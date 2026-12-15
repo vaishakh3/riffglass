@@ -25,6 +25,8 @@ const probe = {};
 for (const query of ['', 'object3d', 'poseKey', 'sceneShot', 'geometry', 'motion']) {
   probe[query || 'start'] = measure(JSON.stringify({ ok: true, data: compactReference(query), diagnostics: [] }));
 }
-console.log(json({ tokenizer: 'js-tiktoken@1.0.21/o200k_base', functions: all.length,
+const manual = /const hub = [\s\S]+?video Spin [^\r\n]+/.exec(quickGuide())[0];
+const turntable = { manual: measure(manual), fitted: measure('video Spin { sequence [Rotor.turntable(3s, id = "blade")] }') };
+console.log(json({ turntable, tokenizer: 'js-tiktoken@1.0.21/o200k_base', functions: all.length,
   records: measure(JSON.stringify(records)), tuples: measure(JSON.stringify(tuples)),
   signatures: measure(compact.join('\n')), guide: measure(quickGuide()), probe }).trim());

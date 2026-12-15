@@ -8,6 +8,7 @@ import * as csg from './csg.mjs';
 import * as unwrapping from './unwrap.mjs';
 import * as simplifying from './simplify.mjs';
 import * as skeleton from './skeleton.mjs';
+import { turntableView } from './turntable.mjs';
 import { createLighting } from './scene-lighting.mjs';
 import { createClipEditor } from './clip-editor.mjs';
 import { createGraphics } from './graphics.mjs';
@@ -26,6 +27,7 @@ import { synthesizeSound } from './web-audio.mjs';
 
 // The names createCore() takes from each mesh module. The browser package passes the same ones, built from the module sources.
 export const coreTools = { 'scene-lighting.mjs': ['createLighting'], 'fields.mjs': ['createFields'], 'csg.mjs': ['boolean'], 'unwrap.mjs': ['unwrap'], 'simplify.mjs': ['simplify'],
+  'turntable.mjs': ['turntableView'],
   'sphere-motion.mjs': ['createSphereMotion'],
   'clip-editor.mjs': ['createClipEditor'],
   'ray-index.mjs': ['poseIndex', 'areaVector'], 'picking.mjs': ['createScreenTools'],
@@ -37,7 +39,7 @@ export const coreTools = { 'scene-lighting.mjs': ['createLighting'], 'fields.mjs
   'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'createMotionSampler', 'rowTransforms', 'rigTransforms', 'sampleMotion', 'slerp', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief', 'bakeSunlit', 'bakeRipples', 'noiseShare'], 'waves.mjs': ['waveMesh'] };
 
 // This factory also runs verbatim in the standalone browser package.
-export function createCore(collisionFactory = createCollision3d, tools = { ...fields, ...deform, ...curves, ...loft, ...rounding, ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...objects, poseIndex, areaVector, createScreenTools, walkGround, createSphereMotion, ...waving, synthesizeSound, createShapeMotion, createSkinMotion, bindInfluences, createGraphics, createLighting, createClipEditor, createTimeline, audioLevels }) {
+export function createCore(collisionFactory = createCollision3d, tools = { ...fields, ...deform, ...curves, ...loft, ...rounding, ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...objects, poseIndex, areaVector, createScreenTools, walkGround, createSphereMotion, ...waving, synthesizeSound, createShapeMotion, createSkinMotion, bindInfluences, createGraphics, createLighting, turntableView, createClipEditor, createTimeline, audioLevels }) {
   const { loftGeometry, roundedBoxGeometry, boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, createMotionSampler, rowTransforms, rigTransforms, sampleMotion, slerp, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, bakeSunlit, bakeRipples, noiseShare, heightAt, terrainMesh, terrainRay, terrainSurface, terrainSpans, waveMesh } = tools;
   function fault(code, message, location, notes = []) {
     throw Object.assign(new Error(message), { code, location, notes });
@@ -2684,6 +2686,21 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       // A mesh operation is paid for by the faces it works on, so a short program cannot build without end.
       if (Array.isArray(target)) meshCharge(target, node.loc);
       switch (node.name) {
+        case 'turntable': {
+          const loc = node.loc;
+          if (compare(a, zero) <= 0) fault('RG308', 'A turntable needs a positive duration.', loc);
+          const { mode, eye, target: aim, size } = tools.turntableView(target, c, d, e,
+            message => fault('RG308', message, loc));
+          const origin = { x: 0, y: 0, z: 0 };
+          const actor = transformNode(f, target, origin, '', 0, 1, 0, 0, loc);
+          actor.keys = [builtin('poseKey', [zero, origin, 0, 1, 0, 0], loc), builtin('poseKey', [a, origin, b, 1, 0, 0], loc)];
+          actor.easing = 'linear';
+          actor.rotation = 'unwrapped';
+          const scene = sceneGraph([actor], view3d(mode, eye, aim, size, loc), g, loc);
+          const studio = lighting({ name: 'lit', loc }, scene,
+            [{ x: -2, y: 3, z: 3 }, '#fff1db', 1.15, '#d4e6ff', 0.54]);
+          return builtin('sceneShot', [studio, a], loc);
+        }
         case 'loopClip':
           return loopClip(target, a, b, node.loc);
         case 'morphNormals':

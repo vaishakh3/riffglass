@@ -283,6 +283,11 @@ export const soundStatements = {
 };
 
 export const meshMethods = {
+  turntable: { params: [
+    parameter('duration', 'Time'), parameter('yaw', 'Angle', 360), parameter('elevation', 'Angle', 12),
+    parameter('aspect', 'Float', 16 / 9), parameter('padding', 'Float', 0.1), parameter('id', 'String', 'product'),
+    parameter('background', 'String', '#182339'),
+  ], result: 'Clip' },
   at: { params: [parameter('x', 'Length'), parameter('y', 'Length'), parameter('z', 'Length')], result: 'Mesh' },
   rotate: { params: [parameter('x', 'Angle'), parameter('y', 'Angle'), parameter('z', 'Angle')], result: 'Mesh' },
   scale: { params: [parameter('x', 'Float'), parameter('y', 'Float'), parameter('z', 'Float')], result: 'Mesh' },

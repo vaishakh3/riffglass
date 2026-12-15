@@ -82,9 +82,9 @@ Omit `--chrome` to skip the shader trial. Use `--keep` to inspect the generated 
 
 ## Compact reference
 
-[Three representations](signatures.json) of the same 385 registered function and method signatures took 16,301 tokens as named JSON records, 9,942 as JSON tuples and 7,327 as typed signature lines. The lines retain order, types and default values. A question mark denotes an omitted host default. These counts cover the compiler tables. Generic list operations and declarations such as `control` have separate rules.
+At 2907306, [three representations](signatures.json) of the same 385 registered function and method signatures took 16,301 tokens as named JSON records, 9,942 as JSON tuples and 7,327 as typed signature lines. The lines retain order, types and default values. A question mark denotes an omitted host default. These counts cover the compiler tables. Generic list operations and declarations such as `control` have separate rules.
 
-The [starter](../../author.md) costs 606 tokens as Markdown and 660 in a tool text block. For the four Finch lookups, switching from full topic list and manual results to compact mode changes 15,662 tokens to 821 (94.8% less). This is **only the text of four replies**. The compact replies give less detail. Their effect on a model’s work needs independent measurement.
+That version of the [starter](../../author.md) cost 606 tokens as Markdown and 660 in a tool text block. For the four Finch lookups, switching from full topic list and manual results to compact mode changes 15,662 tokens to 821 (94.8% less). This is **only the text of four replies**. The compact replies give less detail. Their effect on a model’s work needs independent measurement.
 
 | Query | Full | Compact |
 | --- | ---: | ---: |
@@ -94,6 +94,10 @@ The [starter](../../author.md) costs 606 tokens as Markdown and 660 in a tool te
 | `sceneShot` | 6,057 | 33 |
 
 Run `node benchmarks/authoring/signatures.mjs "$tools"` with the tokenizer directory above. Use `riffglass reference`, `riffglass reference "poseKey Node3D.motion"` or the [MCP tool](../../mcp.md#author-with-a-tool-client). [Tests](../../../test/reference.test.mjs) exercise every signature, a real turn and paging. The full manual remains available for deeper questions.
+
+### Fitted turntable
+
+The [one-scene guide](../../author.md) keeps the manual setup and now also shows a shortcut. On the same tokenizer this brings it to 668 tokens. For an author who wants the standard lit scene, the seven lines from `const hub` through `video Spin` (343 bytes, 134 tokens) become `video Spin { sequence [Rotor.turntable(3s, id = "blade")] }` (59 bytes, 18 tokens). Both turn the same actor through 360° in three seconds. The [shortcut](../../scenes.md#fit-a-rotating-model) chooses different lighting and a fitted lens. Tests check motion, identity and every frame of five edge cases.
 
 ## Small-model pilot protocol
 

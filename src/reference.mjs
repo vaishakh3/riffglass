@@ -11,7 +11,7 @@ const topics = {
   motion: 'point3 object3d group3d poseKey Node3D.motion Node3D.playing Node3D.shaping viewKey Clip.withViews',
   camera: 'perspective orthographic viewKey Clip.withView Clip.withViews Clip.onRail Clip.aimedAt Clip.focusedOn Clip.withLens focusKey Clip.withFocus',
   lights: 'scene3d Scene3D.lit Scene3D.withShadows Scene3D.withGround Scene3D.withLamp Scene3D.withPanel Scene3D.withSpot Scene3D.graded',
-  film: 'sceneShot showcase card compose dissolve Clip.trim Clip.fitDuration Clip.shot Clip.retime Clip.withCaption Clip.withShutter Clip.overlay',
+  film: 'sceneShot Mesh.turntable showcase card compose dissolve Clip.trim Clip.fitDuration Clip.shot Clip.retime Clip.withCaption Clip.withShutter Clip.overlay',
   audio: 'tone note rest tune musicLayer soundFile audioBus audioKey Clip.score Clip.scoreAt Clip.audioGain Clip.withAudioBus',
   games: 'cell tile tilemap entities collisionWorld boxCollider sphereBody walker hudText hudBar takeFile Take.window Clip.interpolated',
 };

@@ -4,7 +4,7 @@ A creator should be able to change a prop, play the game, pick an event from tha
 
 Use [release evidence](evidence.md) for the R1–R6 conformance gates, [support](support.md) for platforms and [benchmarks](../benchmarks/README.md) for raw measurements. The targets here are proposed engineering goals. A row can stay open even when its feature ships.
 
-## Current priorities at 59aa53c
+## Current priorities
 
 **First make it easy for an unfamiliar model to create and revise a real project.** The unit of success is a brief turned into an attractive, editable world with verified deliverables. Keep `.rg` authoritative, including when another tool plans the scene. Source, preview, simulation and final delivery must agree. A compile, a pretty thumbnail or a claim of completion alone cannot pass.
 
@@ -13,7 +13,7 @@ The [historical experiment](agent-proof/README.md) left a stronger signal about 
 | Priority | Next work and dependencies | Exit test or remaining decision |
 | --- | --- | --- |
 | 0 · Measure | [Archived runs and scripted baseline](agent-proof/README.md#scripted-creation-edit-and-export) recorded. Time a real model under matching limits next. | Separate model usage, inference time, tools, compile/evaluate, geometry, shader readiness, preview, encoding, storage, CPU and peak memory. Mark unavailable counters explicitly. |
-| 1 · Language | [Starter and searchable signatures](agent-proof/README.md#compact-reference) tested. Four reference replies fell from 15,662 tokens to 821. [Diagnostic context and checked edits](agent-proof/README.md#checked-repairs) now cover placement, units and common syntax mistakes. Test their effect on actual repair turns. | Compile every example. Count tokens with a pinned tokenizer. Check failures for wrong units, order, names, imports and exports. Preserve existing source, codes and locations. |
+| 1 · Language | [Starter and searchable signatures](agent-proof/README.md#compact-reference) tested. Four reference replies fell from 15,662 tokens to 821. [Diagnostic context and checked edits](agent-proof/README.md#checked-repairs) now cover placement, units and common syntax mistakes. A [fitted turntable](agent-proof/README.md#fitted-turntable) takes one line. Measure model results next. | Compile every example. Count tokens with a pinned tokenizer. Check failures for wrong units, order, names, imports and exports. Preserve existing source, codes and locations. |
 | 2 · Generation | Use the existing typed controls and declaration identities. Compare brief → direct source with an optional structured plan for reusable objects. Bound calls, repairs, input, output, geometry, frames, resolution, samples and time. | Change one material, shot and duration independently. Check unrelated source bytes, geometry hashes, film samples, work avoided and refusal at each budget boundary. |
 | 3 · MCP | Measure tool descriptions, argument and result sizes. Provide focused discovery and short revision-safe edits alongside full access. Share checks with CLI and Studio. | Run a blank project through to actual artifacts over stdio. Exercise stale edits, concurrent writers, missing permissions and cancellation. Local and API hosts must work without embedding secrets. |
 | 4 · See and verify | Return turnarounds and sampled film sheets to a vision client. Inspect cuts, events, transforms, bounds, occlusion and exposure. | Reject a static prop under a moving light or camera. Validate the GLB, decode the movie, count frames and PCM, measure sync. Keep visual review and prompt adherence separate. |

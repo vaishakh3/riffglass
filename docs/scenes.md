@@ -24,6 +24,23 @@ Rendering with `--size 640x360` and probing the MP4 yields 30 H.264 frames and 1
 
 [WebGPU stages](webgpu.md) are available with `?renderer=webgpu` on a game URL or `--renderer webgpu` for a film. See the profile for compatible lights and materials.
 
+## Fit a rotating model
+
+```riffglass
+const Jar = cylinder(0.3m, 0.5m, 48).smooth().paint("#43b9bd").material(0.12, 0.3)
+const Handle = torus(0.15m, 0.024m).rotate(90deg, 0deg, 0deg).at(0.3m, 0m, 0m).smooth()
+const Cup = merge([Jar, Handle.paint("#e4b052").material(0.6, 0.2)])
+export Cup to "cup.glb"
+video Study { sequence [Cup.turntable(3s).shot("reveal")] }
+export Study to "study.mp4" at 24fps
+```
+
+`mesh.turntable(duration)` returns an ordinary 3D clip. The object keeps the exported mesh at the origin. It turns smoothly at constant speed about its own Y axis in warm directional light and cool skylight. Camera distance includes the full circle swept by off-axis features such as the handle. The camera looks at the midpoint of the mesh's vertical extent. To change the pivot, translate the mesh with `at` before the turn.
+
+Optional named arguments are `yaw = 360deg` (negative turns reverse, zero stands still), `elevation = 12deg` (−89° to 89°), `aspect = 1.7777777777777777` (width divided by height, 0.1–10), `padding = 0.1` (fraction along each edge, 0–0.45), `id = "product"` and `background = "#182339"`. Set `aspect = 0.5625` for a 9:16 render. The camera uses a 32° vertical field of view. Very small objects use an orthographic view to clear the 5 cm near plane. The fit uses undeformed geometry. Changing the view, applying a lens, changing the output aspect or moving vertices can change the margin. Check with `riffglass framing Study --subject product --margin 0.1` at delivery size.
+
+Use ordinary clip methods for lights, shadows, sound, camera overrides or retiming. Use `scene3d` for multiple actors and custom motion. Existing `showcase` clips keep their original presentation.
+
 ## Repeated scenery
 
 [Saffron Court](examples/court.rg) reuses six meshes in 233 placements. A moving camera passes lanterns, tiled paths and stone arches. The film and the two exported GLBs share their source geometry.
