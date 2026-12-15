@@ -1,0 +1,157 @@
+{
+  "attempts": 8640,
+  "ticks": 380720,
+  "matches": 257,
+  "hits": 519,
+  "samples": 119140,
+  "sightlines": 180093,
+  "routes": [
+    {
+      "direct": {
+        "first": -22.5,
+        "count": 66,
+        "last": -14.375
+      }
+    },
+    {
+      "west": {
+        "first": -175.875,
+        "count": 26,
+        "last": -172.75
+      },
+      "north": {
+        "first": -135.625,
+        "count": 53,
+        "last": -129.125
+      },
+      "east": {
+        "first": -9.75,
+        "count": 43,
+        "last": -4.5
+      },
+      "south": {
+        "first": 145.875,
+        "count": 74,
+        "last": 155
+      }
+    },
+    {
+      "west/north": {
+        "first": -158.875,
+        "count": 46,
+        "last": -153.25
+      },
+      "north/south": {
+        "first": -57.375,
+        "count": 41,
+        "last": -52.375
+      },
+      "north/east": {
+        "first": -33.625,
+        "count": 44,
+        "last": -28.25
+      },
+      "south/east": {
+        "first": 24.25,
+        "count": 53,
+        "last": 30.75
+      },
+      "south/north": {
+        "first": 62.5,
+        "count": 27,
+        "last": 65.75
+      },
+      "west/south": {
+        "first": 154.75,
+        "count": 46,
+        "last": 160.375
+      }
+    }
+  ],
+  "tightest": {
+    "pearl": {
+      "name": "moon",
+      "margin": 0.04023687959419858,
+      "angle": -22.5,
+      "frame": 0
+    },
+    "breakaway": {
+      "name": "moon",
+      "margin": 0.2730614638330908,
+      "angle": -22.5,
+      "frame": 53.9999
+    },
+    "meet": {
+      "name": "moon",
+      "margin": 0.0341861300270746,
+      "angle": -22.5,
+      "frame": 54
+    },
+    "meridian": {
+      "name": "moon",
+      "margin": 0.13647061383513798,
+      "angle": 145.875,
+      "frame": 95.9999
+    },
+    "return": {
+      "name": "moon",
+      "margin": 0.046461146203347736,
+      "angle": 145.875,
+      "frame": 119.9999
+    },
+    "fall": {
+      "name": "moon",
+      "margin": 0.29511530334380415,
+      "angle": -135.625,
+      "frame": 137.9999
+    },
+    "sundog": {
+      "name": "moon",
+      "margin": 0.05627024982924139,
+      "angle": 155,
+      "frame": 138
+    },
+    "cross": {
+      "name": "moon",
+      "margin": 0.1643240529838665,
+      "angle": -57.375,
+      "frame": 179.9999
+    },
+    "south": {
+      "name": "moon",
+      "margin": 0.06316248463752977,
+      "angle": 30.75,
+      "frame": 197.9999
+    },
+    "climb": {
+      "name": "moon",
+      "margin": 0.24387232907458184,
+      "angle": -158.75,
+      "frame": 215.9999
+    },
+    "north": {
+      "name": "moon",
+      "margin": 0.09386694696509296,
+      "angle": -153.25,
+      "frame": 233.9999
+    },
+    "approach": {
+      "name": "moon",
+      "margin": 0.3886812460715092,
+      "angle": -56.25,
+      "frame": 251.9999
+    },
+    "eclipse": {
+      "name": "moon",
+      "margin": 0.0692330171672097,
+      "angle": 24.25,
+      "frame": 275.9999
+    },
+    "dusk": {
+      "name": "moon",
+      "margin": 0.07243172039848961,
+      "angle": 24.25,
+      "frame": 276
+    }
+  }
+}

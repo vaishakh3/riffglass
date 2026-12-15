@@ -9,22 +9,25 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 import { build, capture, replay } from '../src/jobs.mjs';
-import { loadProject } from '../src/project.mjs';
+import { core, loadProject } from '../src/project.mjs';
 
 const { values } = parseArgs({ options: {
-  carillon: { type: 'boolean' }, input: { type: 'string' },
+  aphelion: { type: 'boolean' }, carillon: { type: 'boolean' }, input: { type: 'string' },
   out: { type: 'string' }, pelagic: { type: 'boolean' }, rimepost: { type: 'boolean' },
   mesa: { type: 'boolean' }, chrome: { type: 'string' }, gpu: { type: 'boolean' }, webgpu: { type: 'boolean' }, pictures: { type: 'boolean' },
 } });
-if ([values.pelagic, values.rimepost, values.carillon].filter(Boolean).length > 1) throw new Error('Choose one game to verify.');
+if ([values.aphelion, values.pelagic, values.rimepost, values.carillon].filter(Boolean).length > 1) throw new Error('Choose one game to verify.');
 if (values.mesa && (values.gpu || values.webgpu)) throw new Error('Choose one graphics profile.');
-const input = values.input ?? (values.carillon ? 'mouse' : 'keyboard');
-if (!(values.carillon ? ['mouse', 'touch', 'buttons', 'digits', 'keyboard', 'gamepad'] : ['keyboard']).includes(input)) {
-  throw new Error('Use --input mouse, touch, buttons, digits, keyboard or gamepad with --carillon. The other games use a keyboard.');
-}
+const methods = values.aphelion ? ['touch', 'mouse'] : values.carillon
+  ? ['mouse', 'touch', 'buttons', 'digits', 'keyboard', 'gamepad'] : ['keyboard'];
+const input = values.input ?? methods[0];
+if (!methods.includes(input)) throw new Error('Choose --input from ' + methods.join(', ') + '.');
 const touches = input === 'touch' || input === 'buttons';
 const pointing = touches || input === 'mouse' || input === 'digits';
-const { game, script, sources, pictures, award, clock, sounds, rate = 30 } = values.carillon ? {
+const { game, script, sources, pictures, award, clock, sounds, rate = 30 } = values.aphelion ? {
+  game: 'Aphelion', script: 'route.json', rate: 24, pictures: [18, 40, 95, 112, 175, 190, 207, 224],
+  sources: ['table.rg'], award: 'Perfect orbit', clock: '3000 pts', sounds: 6,
+} : values.carillon ? {
   game: 'Carillon', script: pointing ? 'melody.json' : 'keys.json', rate: 24,
   pictures: [28, 44, 63, 72, 180, 302, 360, 379],
   sources: ['bells.rg', 'harbour.rg', 'tower.rg', 'village.rg'],
@@ -111,19 +114,33 @@ async function drive(browser, built) {
   await click('settings-close');
   await click('menu-play');
   const route = JSON.parse(read(script)).commands;
+  if (values.aphelion && touches) {
+    // Use the game's Strike button instead of Space for each launch.
+    for (const step of route) if (step.keys.includes('action')) {
+      step.keys = [];
+      step.pointer = { phase: 'press', x: 0.5, y: 0 };
+    }
+  }
   const held = new Set();
   const rect = await page.locator('canvas[data-renderer]').first().boundingBox();
   const width = Math.min(rect.width, rect.height * 16 / 9);
   const height = width * 9 / 16;
   const buttons = { action: 0, up: 12, down: 13, left: 14, right: 15 };
   let tick = 0;
+  const sampleShots = values.carillon || values.aphelion;
   const milliseconds = t => t ? Math.ceil(1000 * t / rate + 0.2) : 0;
-  for (const { ticks, keys, pointer } of route) {
+  for (const step of route) {
+    const { ticks, keys, pointer } = step;
     if (pointer) {
       assert.equal(pointer.phase, 'press');
       const x = rect.x + rect.width / 2 + (pointer.x - 0.5) * width;
       const y = rect.y + rect.height / 2 + (pointer.y - 0.5) * height;
-      if (input === 'buttons' || input === 'digits') {
+      if (values.aphelion && pointer.y === 0) {
+        const strike = page.getByRole('button', { name: 'Strike', exact: true });
+        const box = await strike.boundingBox();
+        assert.ok(box.width >= 44 && box.height >= 44);
+        await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      } else if (input === 'buttons' || input === 'digits') {
         const i = [0.116, 0.305, 0.5, 0.694, 0.883].indexOf(pointer.x);
         assert.ok(i >= 0);
         const button = page.locator('#game-taps button').nth(i);
@@ -157,10 +174,19 @@ async function drive(browser, built) {
     while (tick < until) {
       // Leave room for rounding up to a whole millisecond below the player's 250 ms cap.
       const next = Math.min(until, tick + Math.floor(rate * 0.249),
-        ...(values.carillon && values.pictures ? pictures.filter(t => t > tick) : []));
+        ...(sampleShots && values.pictures ? pictures.filter(t => t > tick) : []));
       await page.clock.fastForward(milliseconds(next) - milliseconds(tick));
       tick = next;
-      if (pictures.includes(tick) && (values.carillon || tick === until)) await picture('tick-' + tick);
+      if (pictures.includes(tick) && (sampleShots || tick === until)) await picture('tick-' + tick);
+      // The last idle span also covers slower glancing shots. Playback
+      // stops on the results screen, which can be a few ticks earlier.
+      if (values.aphelion && step === route.at(-1) && await byId('view').getAttribute('data-mode') === 'result') {
+        const finalTick = Number((await byId('ticks').textContent()).replace(/\D/g, ''));
+        assert.ok(finalTick <= tick && finalTick >= until - 12);
+        step.ticks -= until - finalTick;
+        tick = finalTick;
+        break;
+      }
     }
     await checkStage();
     const shown = Number((await byId('ticks').textContent()).replace(/\D/g, ''));
@@ -217,13 +243,34 @@ try {
   } finally {
     await browser.close();
   }
-  const info = capture(loadProject(root), game, 'takes/test.take', undefined, 'recorded.json');
+  const path = values.aphelion ? 'takes/orbit.take' : 'takes/test.take';
+  const info = capture(loadProject(root), game, path, undefined, 'recorded.json', { compact: !!values.aphelion });
   const verified = replay(loadProject(root), game, info.replay);
   assert.equal(verified.ticks, result.tick);
   const { samples, ...played } = result;
   const take = JSON.parse(read(info.output));
   const { audio } = take;
   let recording;
+  if (values.aphelion) {
+    const contacts = take.events.filter(e => e.id.endsWith('#Touch'));
+    const banks = take.events.filter(e => e.id.endsWith('#Bank'));
+    assert.deepEqual(contacts.map(e => e.fields.rails), [0, 1, 2]);
+    assert.ok(contacts.every(e => e.fields.won));
+    const rails = banks.map(e => e.fields.rail);
+    assert.deepEqual(rails, ['north', 'south', 'north']);
+    const end = take.events.at(-1);
+    assert.ok(end.id.endsWith('#Finish'));
+    assert.equal(end.fields.points, 3000);
+    assert.equal(end.tick + 22, verified.ticks);
+    const film = loadProject(root);
+    const edit = core.timeline(film.plan(film.target('Eclipse')).value);
+    assert.equal(edit.shots.length, 14);
+    assert.equal(core.asNumber(edit.duration), 13);
+    recording = {
+      input, format: take.format, bytes: read(info.output).length, sha256: info.content,
+      rails, hits: contacts.map(e => e.tick), points: end.fields.points, shots: edit.shots.length,
+    };
+  }
   if (values.carillon) {
     const strikes = take.events.filter(event => event.id === 'main.rg#Strike');
     const reply = strikes.filter(e => e.fields.source === 'echo');
@@ -268,7 +315,7 @@ try {
     };
   }
   const cues = new Set(audio.cues.map(cue => cue.id));
-  for (const { layers } of audio.music) for (const { id, gain } of layers) if (gain) cues.add(id);
+  for (const { layers } of audio.music ?? []) for (const { id, gain } of layers) if (gain) cues.add(id);
   const expected = audio.sounds.filter(([id]) => cues.has(id));
   const buffers = Object.fromEntries(expected.map(([id, { pcm }]) =>
     [id, createHash('sha256').update(Buffer.from(pcm, 'base64')).digest('hex')]));

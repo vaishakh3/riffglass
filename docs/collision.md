@@ -70,6 +70,8 @@ Each argument is optional. A value replaces the corresponding coefficient for th
 
 ## Rolling spheres
 
+In [Aphelion](examples/aphelion/), an aiming guide runs the same simulation that drives the shot. Try a two-rail rebound and follow it from the table into a slow-motion close-up.
+
 Use a sphere for a marble, a ball or a moving camera that needs clearance. Aim from the **center**. The cast returns both the center when the surface first touches and the nearest point on the collider.
 
 ```riffglass

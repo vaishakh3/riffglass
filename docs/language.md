@@ -577,6 +577,7 @@ const keys = titleScreen("Chimes").withTapButtons([
 ```
 
 [Carillon](examples/carillon/README.md) maps five buttons to five moving bells.
+[Aphelion](examples/aphelion/) combines drag aiming with buttons for small adjustments and a strike.
 Set `presentation = keys` in the game. The standalone player supplies native
 buttons below the image in place of the direction pad. It keeps the original
 keyboard and controller controls. The number row triggers buttons from 1 to

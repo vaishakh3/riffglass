@@ -1,0 +1,17 @@
+{
+  "commands": [
+    {"ticks":16,"keys":[]},
+    {"ticks":1,"keys":[],"pointer":{"phase":"press","x":0.707123,"y":0.42578}},
+    {"ticks":7,"keys":[]},
+    {"ticks":1,"keys":["action"]},
+    {"ticks":65,"keys":[]},
+    {"ticks":1,"keys":[],"pointer":{"phase":"press","x":0.539682,"y":0.295264}},
+    {"ticks":7,"keys":[]},
+    {"ticks":1,"keys":["action"]},
+    {"ticks":73,"keys":[]},
+    {"ticks":1,"keys":[],"pointer":{"phase":"press","x":0.344523,"y":0.787303}},
+    {"ticks":7,"keys":[]},
+    {"ticks":1,"keys":["action"]},
+    {"ticks":71,"keys":[]}
+  ]
+}
