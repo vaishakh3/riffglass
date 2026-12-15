@@ -323,3 +323,18 @@ test('adjacent shape channels can change grids, hold a single key and step at a 
     }
   }
 });
+
+test('combined skin and expression objects retain lazy public geometry and stable recording fields', () => {
+  const { sample } = study();
+  const scene = sample(0.42), item = scene.objects[0];
+  assert.deepEqual(Object.keys(item), ['id', 'mesh', 'shaped', 'position', 'yaw', 'scale']);
+  assert.ok(Object.hasOwn(item, 'actor') && Object.hasOwn(item, 'morph'));
+  assert.equal(item.shaped, item.morph);
+  const saved = JSON.parse(JSON.stringify(item));
+  assert.equal(saved.actor, undefined);
+  assert.equal(saved.morph, undefined);
+  assert.deepEqual(saved.mesh, JSON.parse(JSON.stringify(item.actor.pose.mesh)));
+  Object.defineProperty(item, 'mesh', { get() { throw Error('Baked the actor during live playback.'); } });
+  const pack = graphics.stageSkins();
+  assert.equal(pack(scene.objects).morphs.morphActors, 4);
+});

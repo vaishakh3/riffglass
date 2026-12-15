@@ -757,7 +757,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
   // WebGL draws a rigid mesh in its original coordinates, including normals. Software,
   // inspection and the replay digest can still request the fully posed geometry.
   const morphMesh = { enumerable: true, configurable: true, get() { return this.morph.mesh; } };
-  const actorMesh = { enumerable: true, get() { return playedMesh(this.actor.rest, this.actor); } };
+  const actorMesh = { enumerable: true, configurable: true, get() { return playedMesh(this.actor.rest, this.actor); } };
   function posedObject(object, turns, seconds, actor) {
     // Keep the live channels off the serialized picture. The software renderer
     // (or an older replay digest) can still request the exact triangle mesh.
@@ -854,19 +854,20 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
 
   const visibleObject = (selection, id) => !selection ||
     (!selection.only || selection.only.has(id)) && !selection.hidden?.has(id);
-  // `world` receives every node's world pose, including groups. Choose levels of detail against `view`.
-  // Add the accessor directly. Replacing a mesh data property with
-  // an accessor on every instance moves live objects off the fast path.
-  function shapeObject(id, shaped, position, yaw, scale) {
+  // Install the lazy mesh without replacing an existing data property.
+  // The actor and morph records stay off the serialized frame.
+  function liveObject(id, shaped, position, yaw, scale, actor) {
     const object = { id };
-    Object.defineProperty(object, 'mesh', morphMesh);
-    object.shaped = shaped;
+    Object.defineProperty(object, 'mesh', actor ? actorMesh : morphMesh);
+    if (shaped) object.shaped = shaped;
     object.position = position;
     object.yaw = yaw;
     object.scale = scale;
-    Object.defineProperty(object, 'morph', { value: shaped });
+    if (actor) Object.defineProperty(object, 'actor', { value: actor });
+    if (shaped) Object.defineProperty(object, 'morph', { value: shaped });
     return object;
   }
+  // `world` receives every node's world pose, including groups. Choose levels of detail against `view`.
   function sampleScene(scene, time, world, view = scene.view, posesOnly = false, animated = false, legacy = false, selection, mount) {
     const objects = [];
     // A flat display list does not need an id map. Tracking and inspection
@@ -949,8 +950,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       }
       const actor = playback && !animated && (legacy && !playback.blend && !shaped && mesh === node.mesh ? { rest: mesh, ...playback }
         : actorAt(mesh, playback, node.play.from, mesh === node.mesh ? undefined : node.mesh, shaped));
-      if (shaped && !animated && !actor && !turns && !node.rig && !drift) {
-        objects.push(shapeObject(node.id, shaped, position, yaw, scale));
+      if ((actor || shaped) && !animated && !turns && !node.rig && !drift && !waved && mesh === node.mesh) {
+        objects.push(liveObject(node.id, shaped, position, yaw, scale, actor));
         continue;
       }
       // Store the full-resolution source before applying rotations.

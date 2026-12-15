@@ -1634,12 +1634,10 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       const box = boxes[joint];
       if (!box) continue; // an unused joint becomes null through JSON
       for (let axis = 0, at = joint * 12; axis < 3; axis++, at += 4) {
-        let min = rows[at + 3], max = min;
-        for (let i = 0; i < 3; i++) {
-          const scale = rows[at + i], a = box[i] * scale, b = box[i + 3] * scale;
-          min += Math.min(a, b);
-          max += Math.max(a, b);
-        }
+        const t = rows[at + 3], x = rows[at], y = rows[at + 1], z = rows[at + 2];
+        const ax = box[0] * x, bx = box[3] * x, ay = box[1] * y, by = box[4] * y, az = box[2] * z, bz = box[5] * z;
+        const min = t + Math.min(ax, bx) + Math.min(ay, by) + Math.min(az, bz);
+        const max = t + Math.max(ax, bx) + Math.max(ay, by) + Math.max(az, bz);
         low[axis] = Math.min(low[axis], min);
         high[axis] = Math.max(high[axis], max);
       }
@@ -1698,13 +1696,23 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       }
       let begin = grow || changed ? 0 : total * 12, end = changed ? prefix * 12 : 0;
       function update(values, offset) {
-        for (let i = 0, at = offset * 12; i < values.length; i++, at++) {
+        // The upload spans every changed row. Determine its endpoints
+        // once per record. Equal values keep their original zero sign.
+        const at = 12 * offset;
+        let i = 0;
+        for (; i < values.length; i++) {
+          const x = Math.fround(values[i]);
+          if (x !== data[at + i]) break;
+        }
+        if (i === values.length) return;
+        if (begin > at + i) begin = at + i;
+        let j = values.length;
+        while (j > i && data[at + j - 1] === Math.fround(values[j - 1])) j--;
+        end = at + j;
+        for (; i < j; i++) {
           const x = Math.fround(values[i]);
           if (!Number.isFinite(x)) throw new Error('The joint transform is outside the renderer range.');
-          if (x === data[at]) continue;
-          data[at] = x;
-          if (begin > at) begin = at;
-          end = at + 1;
+          if (data[at + i] !== x) data[at + i] = x;
         }
       }
       for (const { rows, offset, header } of offsets.values()) {

@@ -640,3 +640,25 @@ test('single material vertices retain float weights, independent UVs and joints 
     assert.equal(graphics.compactSkin(data), data);
   }
 });
+
+test('palette update trims unchanged ends, preserves zero signs and rejects overflow inside the span', () => {
+  const pack = graphics.stageSkins();
+  const boxes = Array.from({ length: 5 }, () => [-1, -1, -1, 1, 1, 1]);
+  const frame = values => pack([{ actor: { pose: { rows: Float64Array.from(values), boxes, geometry: [] } },
+    position: [0, 0, 0], yaw: 0, scale: 1 }]);
+  const values = Array(60).fill(0);
+  for (let j = 0; j < 5; j++) for (let i = 0; i < 3; i++) values[j * 12 + i * 5] = 1;
+  const first = frame(values);
+  assert.equal(first.bytes, 5 * 48);
+  values[14] = 0.5;
+  values[26] = -0;
+  values[40] = -0.25;
+  const changed = frame(values);
+  assert.deepEqual([changed.first, changed.last, changed.bytes], [1, 4, 3 * 48]);
+  assert.equal(changed.data[26], 0);
+  assert.equal(frame(values).bytes, 0);
+  values[14] = 0.25;
+  values[26] = 1e72;
+  values[40] = -0.5;
+  assert.throws(() => frame(values), /outside the renderer range/);
+});
