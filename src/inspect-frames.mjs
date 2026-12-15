@@ -112,10 +112,10 @@ function takeTrack({ clip, start }, id, from, to, fps, projectFrame, budget) {
   return { gaps, turn };
 }
 
-function landmarks({ timeline, first, last, fps }, eventFraction, subject) {
+function landmarks({ timeline, first, last, fps }, eventFraction, subject, cues) {
   const frame = t => Number(ceil(mul(t, fps)));
   const marks = new Map();
-  let spent = 0, truncated = false, candidate;
+  let spent = 0, lightsLeft = markerLimit, truncated = false, candidate;
   function mark(index, kind, event) {
     if (index < first || index >= last) return;
     if (!marks.has(index)) marks.set(index, { frame: index, reasons: [] });
@@ -146,6 +146,24 @@ function landmarks({ timeline, first, last, fps }, eventFraction, subject) {
         // Retiming can put adjacent keys on one output frame. Check
         // the adjacent pictures rather than trusting the key values.
         candidate = { ...turn, frames: [turn.frame, turn.frame - 1, turn.frame + 1].filter(i => i >= from && i < to) };
+      }
+    }
+    // The first and last light values hold beyond the track. An interior
+    // key can flash between uniform probes. Map the clock saved when
+    // withPanelTrack was attached, even through later trims and retimes.
+    // Use a separate allowance so lights cannot crowd out events or poses.
+    if (cues && lightsLeft >= 0 && clip.lighting?.panels) {
+      for (const { keys, origin, speed } of clip.lighting.panels) {
+        if (!keys) continue;
+        for (let i = 1; i < keys.length - 1; i++) {
+          if (--lightsLeft < 0) { truncated = true; break; }
+          const time = add(origin, mul(keys[i].time, speed));
+          if (compare(time, clip.start) < 0) continue;
+          const index = projectFrame(time);
+          if (index >= to) break;
+          if (index >= from) cues.add(index);
+        }
+        if (lightsLeft < 0) break;
       }
     }
     if (visible && clip.kind === 'scene3d') tracked.push([begin, until]);
@@ -212,6 +230,25 @@ function landmarks({ timeline, first, last, fps }, eventFraction, subject) {
   return { entries, boundaries, label, truncated, candidate, tracked, gaps };
 }
 
+// A light pointing away may change no pixels. Suggest probes only, never
+// reserve a tile. Replace nearby uniform samples and protect all landmarks,
+// including the neighbors of a possible subject turn.
+function probeLights(probes, cues, entries, candidate, span) {
+  const fixed = new Set(entries.map(entry => entry.frame));
+  for (const index of candidate?.frames ?? []) fixed.add(index);
+  const free = [...probes].filter(i => !fixed.has(i) && !cues.has(i));
+  const radius = Math.ceil(span / (probeLimit - 1));
+  const missing = [...cues].filter(i => !probes.has(i)).sort((a, b) => a - b);
+  for (const cue of spread(missing, Math.min(4, free.length))) {
+    const near = free.reduce((a, b) => Math.abs(cue - b) < Math.abs(cue - a) ? b : a);
+    // A cluster of light keys must not empty a distant part of the film.
+    if (Math.abs(cue - near) > radius) continue;
+    free.splice(free.indexOf(near), 1);
+    probes.delete(near);
+    probes.add(cue);
+  }
+}
+
 function distance(a, b) {
   let total = 0;
   for (let i = 0; i < a.length; i++) total += Math.abs(a[i] - b[i]);
@@ -220,8 +257,10 @@ function distance(a, b) {
 
 export function selectFrames(prepared, { frames, count = 6, eventFraction, subject }, thumbnail) {
   const { first, last } = prepared;
-  const track = !frames && Math.min(count, last - first) > 2 && subject;
-  const { entries, boundaries, label, truncated, candidate, tracked, gaps } = landmarks(prepared, eventFraction, track);
+  const explore = !frames && Math.min(count, last - first) > 2;
+  const cues = explore && last - first > probeLimit ? new Set() : undefined;
+  const { entries, boundaries, label, truncated, candidate, tracked, gaps } =
+    landmarks(prepared, eventFraction, explore && subject, cues);
   const events = entries.filter(r => r.event).map(r => r.frame);
   const keys = entries.filter(r => r.reasons.includes('key')).map(r => r.frame);
   const notes = { range: [first, last], cuts: boundaries.length, eventFrames: events.length, keyFrames: keys.length,
@@ -253,6 +292,7 @@ export function selectFrames(prepared, { frames, count = 6, eventFraction, subje
     const evenly = n => Array.from({ length: n }, (_, i) => Math.round(first + (last - first - 1) * i / (n - 1)));
     probe(evenly(available));
     probe(evenly(Math.min(probeLimit, last - first)));
+    if (cues?.size) probeLights(probes, cues, entries, candidate, last - first - 1);
   }
   const explored = selected.size < limit;
   const images = new Map();

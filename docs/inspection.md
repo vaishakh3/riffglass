@@ -59,6 +59,7 @@ The last ball contact is frame 264. The tick's end lands at 271 because of slow 
 
 - Video defaults to six 256×144 tiles. Specify 2–8 via `--count` or request 1–8 distinct absolute zero-based indices in any order via `--frames`. `--shot` restricts either form to that shot. The reported range excludes its end.
 - Automatic selection starts with both ends. When space allows, it includes event, transition and animation landmarks and reserves space for visual change. Up to 16 thumbnails guide the remaining choices by mean absolute RGBA difference from the closest selection. Ties prefer the largest time gap. `reasons` lists the landmarks at each picture. `markerLimit` means a scan reached its 4,096-entry budget. A sample can miss a cut, a brief flash or an entire action. Check important frames explicitly.
+- For an animated rectangular light (`withPanelTrack`) in a base shot or a captured 3D game clip, the selector can move up to four nearby uniform probes to interior light keys. It keeps reserved landmarks and possible subject turns. A key only suggests when to look. A `change` tag still requires different thumbnail pixels. A separate scan covers up to 4,096 interior light keys across the range. Dense cues, very short pulses between output frames and changes between the remaining probes can still be missed.
 - With `--subject`, automatic selection also checks the subject’s world position on the same thumbnails. A sharp change of direction in a position track on the subject or its parent can nominate extra candidates within the 16-probe limit. A `subject-turn` tile marks a sampled bend beyond 90°. Among such bends, selection favors the biggest difference between the path through a bend and a straight line between its neighbors. Events, cuts and endpoints keep their reserved slots.
 - For [interpolated 3D game takes](scenes.md), inspection also checks the requested object’s recorded positions and sphere rebounds between ticks. A missing object, mesh change or move beyond the clip’s `maxDistance` breaks the path even when no thumbnail shows the break. Keep object IDs stable. A replacement with the same ID and mesh within that distance looks like continuous motion. Held takes retain event and image selection.
 - A separate budget covers 4,096 recorded ticks and intermediate sweep points across the requested range. If a segment exceeds the remaining budget, inspection skips motion analysis for that segment and subsequent takes. Use `--shot` to narrow the range.
@@ -68,6 +69,16 @@ The last ball contact is frame 264. The tick's end lands at 271 because of slow 
 - Supply `--subject product` with the actual scene object ID to track pose, coverage, blockers, margin and named part sightings. `--margin 0.05` asks for a five percent inset. `cameraStates` and `subjectPoses` count sampled camera and rigid transform states rounded to six decimals. `distinctImages` counts different unlabelled RGBA pictures. None alone proves motion, timing, articulation or continuity.
 - To check one named part, add `--part face/letters` to `--subject post`. Use the full, case-sensitive key. Each tile measures this part’s [margin and visibility](render-quality.md#check-the-framing) even if a pole or support leaves the picture. The pose, travel, automatic frame selection and lists of sampled keys still refer to the whole object. A key seen on one tile can be hidden on another.
 - A pinhole ray grid tests the nearest triangle as opaque, including glass. Assets use 89×89 rays. Films use 65×37 or its portrait transpose. Composite pictures include the layers, but geometry facts apply only to the base. Cards and other non-3D frames report `no-camera`. Check the [full framing report](render-quality.md#check-the-framing) and decode the [delivered film](javascript-api.md#render-and-verify-a-film) before accepting the edit.
+
+### A one-frame light pulse
+
+A light briefly illuminates a stationary box. Neither its pose nor the camera changes. At 20 fps, a pulse at 850 ms falls on frame 17 between the old probes at 13 and 20. A three-picture inspection now shows frames 0, 17 and 99.
+
+| Previous selection · 0, 46, 99 | Light keys considered · 0, 17, 99 |
+| :---: | :---: |
+| ![Three views of a dim box](benchmarks/authoring/pulse-before.png) | ![The middle view shows the box lit at 850 ms](benchmarks/authoring/pulse-after.png) |
+
+The [reproduction](../benchmarks/panel-inspection/METHOD.md) moves the pulse through every interior frame in that five-second shot. With the same 16 probes per request, the previous selector caught 14 of 98 pulses and the new one caught 98 of 98. Each peak changed 484 pixels in a separate 96 × 64 layout preview. Turning the panel away left all pixels unchanged in three control cases, and none received a `change` tag. These offsets test one shot. Other motion may dominate the thumbnail differences.
 
 ### A one-frame reversal
 

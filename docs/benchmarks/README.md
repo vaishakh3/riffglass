@@ -858,6 +858,8 @@ See [reproduction commands](../examples/pelagic/README.md#check-a-change). Captu
 
 ## Rectangular studio lights
 
+For an animated panel, [compare inspection frames](../inspection.md#a-one-frame-light-pulse) and [repeat the pulse test](../../benchmarks/panel-inspection/METHOD.md). Sampling interior light keys raised detection from 14 to 98 of 98 offsets on one stationary subject at 16 probes. All three controls stayed dark.
+
 ```sh
 npm run benchmark:panels -- build/panels
 ```
