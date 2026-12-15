@@ -4,7 +4,7 @@
 
 [Watch After Hours with sound](benchmarks/demos/workshop/AfterHours.mp4) · [Explore the source](examples/workshop/main.rg) · [Browse the recipes](examples/workshop/lib/) · [See the numbers](#measurements)
 
-Start with the gallery of five objects, [animate the desk fan](#animate-a-desk-fan) or [turn a desk plant](#turn-a-desk-plant). The lamp, flat file, sketchbook, pencil cup and cedar pencil appear in this path-traced still and a four-second film. Each object also exports as its own GLB.
+Start with the gallery of five objects, [animate the desk fan](#animate-a-desk-fan), [turn a desk plant](#turn-a-desk-plant) or [fly a letter](examples/zephyr/) past them. The lamp, flat file, sketchbook, pencil cup and cedar pencil appear in this path-traced still and a four-second film. Each object also exports as its own GLB.
 
 ## Start with the gallery
 
