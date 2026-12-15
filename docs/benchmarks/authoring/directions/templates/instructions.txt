@@ -1,0 +1,29 @@
+Write 64 independent, natural requests to edit 3D projects in a desktop editor. Start each request from the original, unchanged values. Assume a selected target plus all its control names and current values are visible on screen. People want to make one specific change or ask about a change, in their own words. Include varied questions, direct commands, conversational phrasings, background or rationale, context, word order, clarification of which thing they mean and explicit preservation clauses. Use ordinary written English, without intentionally confusing cases. Avoid consistently repeating any construction across tasks. No prior chat.
+
+A successful edit unambiguously asks to change ONE displayed control to an absolute, expressible value. Use #RRGGBB colors, quoted text (straight or curly double quotes), plain integers and decimal numbers, lengths in m, cm or mm. In the key return length values in metres. No pre-selected named colors or options exist. There is no guessing arbitrary color names or numbers. Treat a value equal to the current value, a bad unit, an out-of-bounds value, unquoted display text, more than one edit, an unnamed or ambiguous control, relative or vague value or a contradictory requirement as a refusal. An edit affects all exports using that control. If the author asks to keep an export that uses the requested control unchanged, decline.
+
+Generate three successful requests per exposed control and as many refusal cases per project as there are controls. That gives 48 changes and 16 refusals. Include some close distractors involving scope width vs scope title width, different captions, different outputs and shared vs separate controls. Ensure each answer follows from the public information. Use enough context to make preferences unambiguous. No source code or other material.
+
+Project "CreekCrossing" is a bridge model. The deck finish is shared with CanalCrossing. All other settings listed here affect only the selected model. 12 edits and 4 refusals.
+creekSpan | Creek span | 5m, 3..16m
+creekWidth | Creek width | 2m, 1..4m
+creekPosts | Creek posts per side | 6, integer 0..24
+deckFinish | Deck finish | #4da98d
+
+Project "OrbitStudy" is a film with an opening slate, a station shot, a wider comparison, and end credits. It is the only output. Captions appear in their respective shots. Use plausible, different short inscriptions. 18 edits and 6 refusals.
+editionTitle | Edition title | "ORBIT STUDY"
+editionSubtitle | Edition subtitle | "AN EXERCISE IN SCALE"
+stationCaption | Station caption | "SURVEY STATION"
+wideCaption | Wide caption | "WIDE CONFIGURATION"
+accentColor | Station base color | #ff729f
+creditLine | Credit line | "BUILT FROM SOURCE"
+
+Project "SignalScope" is a film with an inset view and title. Orthographic height controls how much of the installation the close-up shows and affects two other exports, KineticSignal and SignalBroadcast. The other five controls affect only the selected film. Use explicit decimal values for quantities without units. 18 edits and 6 refusals.
+nearHeight | Orthographic height | 5.3m, 3..8m
+scopeFeather | Scope feather | 0.025, 0..0.15
+scopeWidth | Scope width | 0.37, 0.15..0.9
+scopeHeight | Scope height | 0.65, 0.15..0.9
+scopeTop | Scope top | 0.09, 0..0.55
+scopeTitleWidth | Scope title width | 0.32, 0.25..0.8
+
+Write UTF-8 requests.json only, a JSON array of 64 objects {id,target,request,expect,category}. Shuffle the order thoroughly before assigning D01..D64. target is one of the three selected names exactly. expect is either {"name": "exactSourceName", "value": <typed value>} or null for a refusal. category gives a concise description. Verify the counts offline. Report only counts and the final SHA-256 to me. Do not reveal any actual cases before I finish implementing the editor and evaluator.
