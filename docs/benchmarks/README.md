@@ -868,6 +868,24 @@ The [driver](../../benchmarks/panels.mjs) checks a wall under a warm rectangle, 
 
 The [raw report](panels.json) includes renderer profiles, comparison module hashes, the source parameters, every picture digest and the errors for each fixture. Rerunning writes all 72 PNGs. At 160 × 90, the full-frame mean absolute RGB difference between Riffglass WebGL2 and Three.js WebGL2 ranged from 0.128 to 3.969 on a 0–255 scale. Both Riffglass browser paths were within 0.003 of software on average in every picture.
 
+### Fading through zero
+
+On a static traced image, switching on a black panel changed **595 of 640 pixels** at four samples per pixel with direct light. The bright panel moved to a different pair of samples. A later panel could also change the spacing of random dimensions on a bounce. The tracer now reserves the original slot and stride for each source. With partial opacity it also samples the dark source's shadow rays so later visibility decisions use the same sequence.
+
+[Reproduce](../../benchmarks/panel-stability/METHOD.md) · [Before](panel-stability/before.json) · [After](panel-stability/after.json)
+
+| Black panel on, 32 × 20 pixels | Pixels changed before | Largest channel change out of 255 | Pixels changed now |
+| --- | ---: | ---: | ---: |
+| Direct, dark panel first | 595 | 77 | 0 |
+| Direct, key first | 0 | 0 | 0 |
+| One bounce, dark panel first | 589 | 84 | 0 |
+| One bounce, key first | 97 | 6 | 0 |
+| Metal | 612 | 94 | 0 |
+| Denoised | 508 | 20 | 0 |
+| 16 samples, second seed | 508 | 20 | 0 |
+
+A white source at strength 10⁻¹¹ gave the same counts in each row. All seven fully lit images kept their exact hashes. The comparison holds for this fixed scene with stable panel order. Reordering the sources, changing the seed, moving the camera or changing visibility can still move the noise pattern.
+
 ### Checking both engines against the lighting equation
 
 At pixel (5, 5) and every tenth pixel in both directions, a separate calculation integrates the projected Lambertian and height-correlated GGX terms over the emitter. It splits the rectangle at the horizon and around the normal projection and reflected eye direction. Increasing the Gauss–Legendre order from 10 to 20 changed the largest unrounded sRGB channel by less than 0.000001 and left every rounded byte unchanged.

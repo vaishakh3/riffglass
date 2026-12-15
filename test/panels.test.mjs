@@ -181,3 +181,36 @@ test('interpolated panel axes stay orthogonal across an upside-down turn, even w
   assert.throws(() => film('shot' + shift.replace('90deg, "linear"', '90deg, "fast"')), /Panel easing/);
   assert.throws(() => film('shot' + shift.replace('0s, eye', '-10ms, eye')), /nonnegative/);
 });
+
+test('a dark panel cue preserves neighboring light samples after trimming, retiming and a bounce', () => {
+  const stage = opacity => `
+const origin = point3(0m, 0m, 0m)
+const eye = point3(0m, 0m, 4m)
+const wall = object3d("wall", box(4m, 4m, 0.1m), point3(0m, 0m, -0.05m))
+const block = object3d("block", box(0.41m, 1.1m, 0.7m).opacity(${opacity}), point3(0.08m, 0m, 0.35m))
+const set = scene3d([wall, block], orthographic(eye, origin, 2m))
+    .lit(eye, sunStrength = 0, skyStrength = 0)
+const lamp = point3(0m, 0m, 2m)
+`;
+  const key = '.withPanel(point3(1m, 0.6m, 1.18m), point3(1m, 0.6m, 0m), 2.4m, 2.2m, "#fffeda", 1.5)';
+  const fill = `.withPanelTrack([
+      panelKey(250ms, lamp, origin, 1m, 1m, "#000000", 0),
+      panelKey(500ms, lamp, origin, 1m, 1m, "#000000", 1),
+      panelKey(750ms, lamp, origin, 1m, 1m, "#ffffff", 1)
+  ])`;
+  // Switching a trailing panel also changes the stride of compacted
+  // samples on the next bounce, even when the first bounce stays fixed.
+  for (const lights of [fill + key, key + fill]) for (const opacity of [1, 0.45]) {
+    const clip = `sceneShot(set, 1s)${lights}.trim(250ms, 750ms).retime(2).pathTraced(4, 1, seed = 7)`;
+    const { declarations } = compile('main.rg', () => stage(opacity) + `video Pulse { sequence [${clip}] }`);
+    const movie = core.timeline(core.createEvaluator([...declarations]).evaluate('main.rg#Pulse'));
+    const at = time => {
+      const target = graphics.raster(20, 12);
+      graphics.draw(target, movie.sample(core.decimal(time)));
+      return target.pixels;
+    };
+    const off = at(0);
+    assert.deepEqual(at(0.125), off);
+    assert.notDeepEqual(at(0.2), off);
+  }
+});

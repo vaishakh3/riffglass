@@ -1,0 +1,160 @@
+{
+  "width": 32,
+  "height": 20,
+  "rows": [
+    {
+      "name": "direct",
+      "black": {
+        "changed": 0,
+        "over8": 0,
+        "max": 0,
+        "mae": 0
+      },
+      "fade": {
+        "changed": 0,
+        "over8": 0,
+        "max": 0,
+        "mae": 0
+      },
+      "control": {
+        "changed": 636,
+        "over8": 294,
+        "max": 24,
+        "mae": 6.5703
+      },
+      "sha256": "a04bfb0ed1f1b158ad475af6973ce4582b377177ae15b68f98d573f9b198d892"
+    },
+    {
+      "name": "directKeyFirst",
+      "black": {
+        "changed": 0,
+        "over8": 0,
+        "max": 0,
+        "mae": 0
+      },
+      "fade": {
+        "changed": 0,
+        "over8": 0,
+        "max": 0,
+        "mae": 0
+      },
+      "control": {
+        "changed": 633,
+        "over8": 296,
+        "max": 25,
+        "mae": 6.6234
+      },
+      "sha256": "36541c092fd23e66d131db5434aac4eb1e6a05fb6b28168080404b8a001d94ba"
+    },
+    {
+      "name": "bounce",
+      "black": {
+        "changed": 0,
+        "over8": 0,
+        "max": 0,
+        "mae": 0
+      },
+      "fade": {
+        "changed": 0,
+        "over8": 0,
+        "max": 0,
+        "mae": 0
+      },
+      "control": {
+        "changed": 633,
+        "over8": 291,
+        "max": 36,
+        "mae": 6.5703
+      },
+      "sha256": "9f36bc0b7461b1e2fd93dd75d525ecc7a8a1fad315035655f4b0bed605471e0d"
+    },
+    {
+      "name": "bounceKeyFirst",
+      "black": {
+        "changed": 0,
+        "over8": 0,
+        "max": 0,
+        "mae": 0
+      },
+      "fade": {
+        "changed": 0,
+        "over8": 0,
+        "max": 0,
+        "mae": 0
+      },
+      "control": {
+        "changed": 633,
+        "over8": 304,
+        "max": 29,
+        "mae": 6.6641
+      },
+      "sha256": "9693400e739a95087e25b92efb1f140eeaf4d8d1a6e2c8ce10ba76520fe35f53"
+    },
+    {
+      "name": "metal",
+      "black": {
+        "changed": 0,
+        "over8": 0,
+        "max": 0,
+        "mae": 0
+      },
+      "fade": {
+        "changed": 0,
+        "over8": 0,
+        "max": 0,
+        "mae": 0
+      },
+      "control": {
+        "changed": 637,
+        "over8": 461,
+        "max": 45,
+        "mae": 10.1776
+      },
+      "sha256": "b8f3a10e62e813edaf5ba9aee0933631e2d447871fd1f48fb71d7d6edce8036f"
+    },
+    {
+      "name": "filtered",
+      "black": {
+        "changed": 0,
+        "over8": 0,
+        "max": 0,
+        "mae": 0
+      },
+      "fade": {
+        "changed": 0,
+        "over8": 0,
+        "max": 0,
+        "mae": 0
+      },
+      "control": {
+        "changed": 640,
+        "over8": 283,
+        "max": 12,
+        "mae": 6.4432
+      },
+      "sha256": "426cc1cc1b451a81b6c566f181ee1390f956e3688e5b0286a0e6c99ecf08838c"
+    },
+    {
+      "name": "sixteen",
+      "black": {
+        "changed": 0,
+        "over8": 0,
+        "max": 0,
+        "mae": 0
+      },
+      "fade": {
+        "changed": 0,
+        "over8": 0,
+        "max": 0,
+        "mae": 0
+      },
+      "control": {
+        "changed": 640,
+        "over8": 288,
+        "max": 15,
+        "mae": 6.4833
+      },
+      "sha256": "39236b1ec58397c4270ed7021a6e6b393009ef60b80babe868d348ecab0857db"
+    }
+  ]
+}

@@ -33,7 +33,12 @@ function integrator(scene, tools, forward, sequence, total) {
   const disk = light.sunStrength > 0 && tracing.sunAngle ? sunDisk(light.toSun, tracing.sunAngle, rays.sun) : undefined;
   const focus = glass && caustics(scene, index, tools, margin, disk);
   const area = emitters(instances, tools);
-  const panels = light.panels?.filter(p => p.strength > 0).map(p => panelLight(p, tools));
+  // When a tracked panel fades to zero, keep the other panels on their
+  // original random dimensions at every bounce. With stochastic opacity,
+  // even a dark panel's shadow rays advance the shared coverage sequence.
+  const panelStride = light.panels?.length ?? 0;
+  const panels = light.panels?.flatMap((p, slot) =>
+    p.strength > 0 || panes ? [{ ...panelLight(p, tools), slot }] : []);
   const panelLane = (tracing.bounces + 1) * (tracing.sunAngle ? 6 : 5) + 2;
   const blockers = {}, hit = {};
   let extra;
@@ -192,9 +197,9 @@ function integrator(scene, tools, forward, sequence, total) {
           direct(result, throughput, s, p, epsilon, rays.toLamp, lamp.light, reach, Math.PI * share, undefined, optics?.media);
         }
       }
-      if (panels) for (let i = 0; i < panels.length; i++) {
-        const [u, v] = sequence.pair(panelLane + depth * panels.length + i);
-        const source = panels[i].sample(p, u, v);
+      if (panels) for (const panel of panels) {
+        const [u, v] = sequence.pair(panelLane + depth * panelStride + panel.slot);
+        const source = panel.sample(p, u, v);
         if (source) direct(result, throughput, s, p, epsilon, source.direction, source.radiance, source.distance, 1, source.pdf);
       }
       if (!ambient.active && !area && !disk && !panels?.length && depth === tracing.bounces) break;
