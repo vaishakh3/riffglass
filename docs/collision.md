@@ -1,6 +1,6 @@
 # 3D collision queries and movement
 
-Use an immutable `CollisionWorld` from a fixed-tick game system. It supports swept box movement, overlap tests, raycasts, and sensor volumes. Positions use right-handed, Y-up meters, with movement and collider bounds quantized to millimeters. The same implementation runs in the CLI, browser, and desktop player.
+Use an immutable `CollisionWorld` from a fixed-tick game system. It supports swept boxes, rolling spheres, overlap tests, raycasts and sensors. Coordinates use right-handed, Y-up meters. Boxes and their bounds use millimeter steps. Spheres keep full precision. The same implementation runs in the CLI, browser, and desktop player.
 
 ```riffglass
 const barrier = box(0.2m, 2m, 4m)
@@ -44,7 +44,40 @@ Ray endpoints count. A ray that starts strictly inside a box returns distance ze
 
 Each step adds gravity, then moves the bodies one at a time in list order. A body is swept against the world's solid boxes and every other body, so boxes never overlap. A struck body exchanges momentum along the struck axis according to both masses and the larger `bounce`. A body that lands on a supported body treats it as ground. A grounded body loses `friction × gravity × dt` of speed relative to what it stands on, so a rider is carried by the box under it.
 
-Bodies are axis-aligned boxes and do not rotate. There are no spheres, joints or sleeping, and the order of the list affects the result. A step moves up to 64 bodies and lasts at most 250 ms. Speeds are limited to 1000 m/s per axis. A body that starts inside a solid box or another body raises `RG428`. A game with `saveVersion` can keep `Body` and `Point3` values in its state.
+A `Body` stays axis-aligned. Its place in the list affects the result. For a rotating ball, use a [sphere](#rolling-spheres). A step moves up to 64 bodies and lasts at most 250 ms. Speeds are limited to 1000 m/s per axis. A body that starts inside a solid box or another body raises `RG428`. A game with `saveVersion` can keep `Body` and `Point3` values in its state.
+
+## Rolling spheres
+
+Use a sphere for a marble, a ball or a moving camera that needs clearance. Aim from the **center**. The cast returns both the center when the surface first touches and the nearest point on the collider.
+
+```riffglass
+const rail = boxCollider("rail", point3(2m, 0.3m, 0m), point3(0.1m, 0.3m, 4m))
+const table = collisionWorld([rail])
+const start = point3(1m, 0.2m, 0m)
+const aim = table.castSphere(start, point3(3m, 0.2m, 0m), 0.1m)
+const cue = sphereBody("cue", start, 0.1m, bounce = 0.8, friction = 0.0)
+const shot = cue.withVelocity(point3(6m, 0m, 0m))
+const after = table.simulateSpheres([shot], 200ms, gravity = 0)
+```
+
+The center reaches x = 1.8 m after 0.8 m of travel. The contact point on the rail is at x = 1.9 m. The sphere rebounds at 4.8 m/s and travels the rest of the step in the opposite direction, ending at x = 1.48 m.
+
+| Operation | Behavior |
+| --- | --- |
+| `world.castSphere(from, to, radius, mask = 65535, sensors = false)` | Returns `Option<SphereHit>` with `id`, center `at`, closest `point`, center travel `distance`, `fraction` along the segment and a floating-point outward normal `normalX/Y/Z`. Turning on sensors includes them alongside solids. |
+| `world.overlapSphere(at, radius, mask = 65535, sensors = false)` | Lists intersecting solid IDs, or only sensor IDs with `sensors = true`. A tangent has no interior overlap. |
+| `sphereBody(id, at, radius, mass = 1, bounce = 0, friction = 0.5, rolling = 0)` | Creates a sphere at rest. `withVelocity`, `push` and `movedTo` work like the box methods. Moving clears contacts, triggers and impacts. |
+| `ball.withSpin(x, y, z)` | Set `spinX`, `spinY` and `spinZ` as world-axis angles per second. Positive rotation follows the right-hand rule. |
+| `ball.node(mesh, scale = 1)` | Draw a centered mesh with the sphere’s ID, position and accumulated orientation. Give the mesh the physical radius. Scale changes only the drawing. |
+| `world.simulateSpheres(bodies, dt, gravity = 9.81, mask = 65535)` | Advance up to 32 spheres together against one another and the selected fixed boxes. Supply `input.dt` in a stage game. The result preserves input order. |
+
+**For a camera**, cast from the subject toward the desired eye position. On a hit, use `hit.at` for the eye. A cast includes both endpoints and grazes. An initially penetrating sphere returns zero distance and a zero normal. Use `overlapSphere` to find a clear start. Equal-time hits choose the lexically first collider.
+
+**For a game**, check `grounded` at the end of the tick. The sorted `contacts` list includes objects that took an impulse and those still touching at rest. The sorted `triggers` list includes the start and each segment actually traveled. `impacts` gives a `List<SphereImpact>` in time order for sound, scoring and animation. Each entry names the other `id`, the contact `point`, outward `normalX/Y/Z`, approach `speed` in m/s, normal `impulse` and the `fraction` of this tick elapsed. A pair reports one entry per side with opposite normals. Choose one side when playing a sound. Ordinary support under gravity is quiet.
+
+The solver applies gravity once, then searches for the earliest contact along the relative motion. It tests box faces, rounded edges and corners separately using closest-point distance. Spheres retain submillimeter positions. Simultaneous constraints use stable ID order. The larger bounce controls restitution. Tangential friction couples translation to spin using solid-sphere inertia. For a pair it uses the geometric mean of the two friction values. On a flat floor, `rolling` slows a rolling sphere by up to `rolling × gravity × dt` per step. Set it to zero to coast.
+
+**Limits.** Keep radii at least 1 mm and fit the spheres inside ±10,000 m. Use a positive step up to 250 ms, speeds up to 1,000 m/s per axis, masses from 0.001 to 1,000,000 and coefficients from 0 to 1. Initial penetrations, duplicate IDs or excessive repeated impacts raise `RG428`. Use smaller ticks in crowded scenes. The game evaluation budget also applies. A moving `Body` box and a `SphereBody` belong to separate simulations. The solver approximates simultaneous contacts, settles small bounces under gravity and combines rapidly repeating contacts across microscopic gaps. A versioned game can save spheres, hits and impacts, including accumulated orientation.
 
 ## Walkers
 

@@ -24,6 +24,20 @@ export function createGameSaveCodec(declarations, game, core, evaluator = core.c
       weightA: 'Float', weightB: 'Float', weightC: 'Float',
     },
     TerrainHit: { at: 'Point3', distance: 'Length', normalX: 'Float', normalY: 'Float', normalZ: 'Float', slope: 'Angle' },
+    SphereBody: {
+      id: 'String', at: 'Point3', radius: 'Length', velocity: 'Point3', mass: 'Float', bounce: 'Float', friction: 'Float',
+      rolling: 'Float', spinX: 'Angle', spinY: 'Angle', spinZ: 'Angle', grounded: 'Bool',
+      contacts: 'List<String>', triggers: 'List<String>', impacts: 'List<SphereImpact>',
+      qx: 'Float', qy: 'Float', qz: 'Float', qw: 'Float',
+    },
+    SphereHit: {
+      id: 'String', at: 'Point3', point: 'Point3', distance: 'Length', fraction: 'Float',
+      normalX: 'Float', normalY: 'Float', normalZ: 'Float',
+    },
+    SphereImpact: {
+      id: 'String', point: 'Point3', speed: 'Float', impulse: 'Float', fraction: 'Float',
+      normalX: 'Float', normalY: 'Float', normalZ: 'Float',
+    },
     Body: {
       id: 'String', at: 'Point3', half: 'Point3', velocity: 'Point3', carry: 'Point3', mass: 'Float', bounce: 'Float', friction: 'Float',
       grounded: 'Bool', contacts: 'List<String>', triggers: 'List<String>',

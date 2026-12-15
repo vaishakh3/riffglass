@@ -19,12 +19,14 @@ import { poseIndex, areaVector } from './ray-index.mjs';
 import { createScreenTools } from './picking.mjs';
 import * as objects from './object-grid.mjs';
 import { walkGround } from './ground-walk.mjs';
+import { createSphereMotion } from './sphere-motion.mjs';
 import * as waving from './waves.mjs';
 import { audioLevels } from './audio-mix.mjs';
 import { synthesizeSound } from './web-audio.mjs';
 
 // The names createCore() takes from each mesh module. The browser package passes the same ones, built from the module sources.
 export const coreTools = { 'scene-lighting.mjs': ['createLighting'], 'fields.mjs': ['createFields'], 'csg.mjs': ['boolean'], 'unwrap.mjs': ['unwrap'], 'simplify.mjs': ['simplify'],
+  'sphere-motion.mjs': ['createSphereMotion'],
   'clip-editor.mjs': ['createClipEditor'],
   'ray-index.mjs': ['poseIndex', 'areaVector'], 'picking.mjs': ['createScreenTools'],
   'object-grid.mjs': ['makeObjectGrid', 'gridObjects'],
@@ -35,12 +37,13 @@ export const coreTools = { 'scene-lighting.mjs': ['createLighting'], 'fields.mjs
   'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'createMotionSampler', 'rowTransforms', 'rigTransforms', 'sampleMotion', 'slerp', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief', 'bakeSunlit', 'bakeRipples', 'noiseShare'], 'waves.mjs': ['waveMesh'] };
 
 // This factory also runs verbatim in the standalone browser package.
-export function createCore(collisionFactory = createCollision3d, tools = { ...fields, ...deform, ...curves, ...loft, ...rounding, ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...objects, poseIndex, areaVector, createScreenTools, walkGround, ...waving, synthesizeSound, createShapeMotion, createSkinMotion, bindInfluences, createGraphics, createLighting, createClipEditor, createTimeline, audioLevels }) {
+export function createCore(collisionFactory = createCollision3d, tools = { ...fields, ...deform, ...curves, ...loft, ...rounding, ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...objects, poseIndex, areaVector, createScreenTools, walkGround, createSphereMotion, ...waving, synthesizeSound, createShapeMotion, createSkinMotion, bindInfluences, createGraphics, createLighting, createClipEditor, createTimeline, audioLevels }) {
   const { loftGeometry, roundedBoxGeometry, boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, createMotionSampler, rowTransforms, rigTransforms, sampleMotion, slerp, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, bakeSunlit, bakeRipples, noiseShare, heightAt, terrainMesh, terrainRay, terrainSurface, terrainSpans, waveMesh } = tools;
   function fault(code, message, location, notes = []) {
     throw Object.assign(new Error(message), { code, location, notes });
   }
   const collision = collisionFactory(fault);
+  const spheres = tools.createSphereMotion?.({ fault, collision, product });
   const curveTools = tools.createCurves?.(fault);
   const fieldTools = tools.createFields?.();
   let coordinateTools;
@@ -2286,6 +2289,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           }
           return { x: a, y: b, z: c };
         case 'boxCollider': return collision.box(a, b, c, d, e, loc);
+        case 'sphereBody': return spheres.body(a, b, c, d, e, f, g, loc);
         case 'body': return collision.body(a, b, c, { x: 0, y: 0, z: 0 }, d, e, f, loc);
         case 'walker': return collision.walker(a, b, c, d, e, loc);
         case 'rampColliders': return collision.ramp(a, b, c, d, e, f, loc);
@@ -2528,6 +2532,11 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       }
       if (node.target.type === 'CollisionWorld') {
         charge(target.colliders.length * (node.name === 'moveBox' ? 8 : 1), node.loc);
+        if (node.name === 'castSphere') return spheres.cast(target, a, b, c, d, e, node.loc);
+        if (node.name === 'overlapSphere') return spheres.overlap(target, a, b, c, d, node.loc);
+        if (node.name === 'simulateSpheres') {
+          return spheres.simulate(target, a, asNumber(b), c, d, node.loc, cost => charge(cost, node.loc));
+        }
         if (node.name === 'simulate') {
           charge(a.length * (target.colliders.length + a.length) * 8, node.loc);
           return collision.simulate(target, a, asNumber(b), c, d, node.loc);
@@ -2606,6 +2615,12 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       if (node.target.type === 'Tilemap') return tilemapMethod(node.name, target, values, node.loc);
       if (node.target.type === 'Entities') return entitiesMethod(node, target, values);
       if (node.target.type === 'Walker') return collision.walker(a, target.half, target.speed, target.jump, target.step, node.loc);
+      if (type === 'SphereBody') {
+        if (node.name !== 'node') return spheres.change(target, node.name, a, b, c, node.loc);
+        const object = transformNode(target.id, a, target.at, '', 0, b, 0, 0, node.loc);
+        object.pose.tilt = spheres.orientation(target, node.loc);
+        return object;
+      }
       if (node.target.type === 'Body') {
         const { x, y, z } = a;
         const { id, at, half, velocity, mass, bounce, friction } = target;

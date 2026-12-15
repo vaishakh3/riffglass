@@ -430,6 +430,13 @@ export function createCollision3d(fault) {
     return { low, high, layers, axis, left: rayIndex(colliders.slice(0, middle)), right: rayIndex(colliders.slice(middle)) };
   }
 
+  // Sphere queries and thin rays share the same lazy index.
+  function spatialIndex(world) {
+    if (world.colliders.length < indexedBoxCount) return world;
+    if (!rayIndexes.has(world)) rayIndexes.set(world, rayIndex(world.colliders.slice()));
+    return rayIndexes.get(world);
+  }
+
   // A ray is asked for far more often than anything else here, so its slab test keeps the
   // segment and the latest entry in plain numbers instead of building arrays and objects.
   // It answers exactly as cast(from, delta, low, high, false) does.
@@ -515,8 +522,7 @@ export function createCollision3d(fault) {
           visit(node.left);
         }
       }
-      if (!rayIndexes.has(target)) rayIndexes.set(target, rayIndex(colliders.slice()));
-      visit(rayIndexes.get(target));
+      visit(spatialIndex(target));
     }
     if (!found) return { variant: 'None', values: [] };
     const ratio = nearN / nearD;
@@ -526,5 +532,5 @@ export function createCollision3d(fault) {
     }] };
   }
 
-  return { box, fromMesh, world, overlap, sweep, ray, body, simulate, ramp, walker, walk };
+  return { box, fromMesh, world, checkMask, spatialIndex, overlap, sweep, ray, body, simulate, ramp, walker, walk };
 }

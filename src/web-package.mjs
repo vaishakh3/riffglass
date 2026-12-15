@@ -248,6 +248,7 @@ const operations = {
   'terrain.mjs': ['heightField'],
   'object-grid.mjs': ['objectGrid'],
   'ground-walk.mjs': ['walkOn'],
+  'sphere-motion.mjs': ['sphereBody', 'castSphere', 'overlapSphere', 'simulateSpheres', 'method.SphereBody'],
   'waves.mjs': ['waving', 'stepped', 'floating'],
   'shape-motion.mjs': ['withShape', 'withShapeClip', 'loopClip', 'morphNormals', 'shaped', 'shaping', 'meshFile'],
   'skin-motion.mjs': ['playing', 'withWeights'],

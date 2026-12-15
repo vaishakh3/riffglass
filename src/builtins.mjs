@@ -145,6 +145,10 @@ export const builtins = {
   shape: { params: [parameter('outline', 'Mask'), parameter('duration', 'Time'), parameter('fill', 'String', '#fff3d8')], result: 'Clip' },
   dissolve: { params: [parameter('first', 'Clip'), parameter('second', 'Clip'), parameter('overlap', 'Time')], result: 'Clip' },
   point3: { params: [parameter('x', 'Length'), parameter('y', 'Length'), parameter('z', 'Length')], result: 'Point3' },
+  sphereBody: { params: [
+    parameter('id', 'String'), parameter('at', 'Point3'), parameter('radius', 'Length'), parameter('mass', 'Float', 1),
+    parameter('bounce', 'Float', 0), parameter('friction', 'Float', 0.5), parameter('rolling', 'Float', 0),
+  ], result: 'SphereBody' },
   body: { params: [
     parameter('id', 'String'), parameter('at', 'Point3'), parameter('half', 'Point3'),
     parameter('mass', 'Float', 1), parameter('bounce', 'Float', 0), parameter('friction', 'Float', 0.5),
@@ -424,6 +428,16 @@ export const methods = {
     moveSocket: { params: [parameter('id', 'String'), parameter('at', 'Point3')], result: 'RigidRig' },
   },
   CollisionWorld: {
+    castSphere: { params: [
+      parameter('from', 'Point3'), parameter('to', 'Point3'), parameter('radius', 'Length'),
+      parameter('mask', 'Int', 65535), parameter('sensors', 'Bool', false),
+    ], result: 'Option<SphereHit>' },
+    overlapSphere: { params: [
+      parameter('at', 'Point3'), parameter('radius', 'Length'), parameter('mask', 'Int', 65535), parameter('sensors', 'Bool', false),
+    ], result: 'List<String>' },
+    simulateSpheres: { params: [
+      parameter('bodies', 'List<SphereBody>'), parameter('dt', 'Time'), parameter('gravity', 'Float', 9.81), parameter('mask', 'Int', 65535),
+    ], result: 'List<SphereBody>' },
     moveBox: { params: [
       parameter('at', 'Point3'), parameter('half', 'Point3'), parameter('delta', 'Point3'), parameter('mask', 'Int', 65535),
     ], result: 'BoxMotion' },
@@ -473,6 +487,13 @@ export const methods = {
   },
   Walker: {
     movedTo: { params: [parameter('at', 'Point3')], result: 'Walker' },
+  },
+  SphereBody: {
+    withVelocity: { params: [parameter('velocity', 'Point3')], result: 'SphereBody' },
+    withSpin: { params: [parameter('x', 'Angle'), parameter('y', 'Angle'), parameter('z', 'Angle')], result: 'SphereBody' },
+    push: { params: [parameter('impulse', 'Point3')], result: 'SphereBody' },
+    movedTo: { params: [parameter('at', 'Point3')], result: 'SphereBody' },
+    node: { params: [parameter('mesh', 'Mesh'), parameter('scale', 'Float', 1)], result: 'Node3D' },
   },
   Body: {
     withVelocity: { params: [parameter('velocity', 'Point3')], result: 'Body' },
@@ -633,6 +654,19 @@ for (const name of ['withShadows', 'withGround', 'withFog', 'withHaze', 'withMis
 }
 
 export const collisionFields = {
+  SphereBody: {
+    id: 'String', at: 'Point3', radius: 'Length', velocity: 'Point3', mass: 'Float', bounce: 'Float', friction: 'Float',
+    rolling: 'Float', spinX: 'Angle', spinY: 'Angle', spinZ: 'Angle', grounded: 'Bool',
+    contacts: 'List<String>', triggers: 'List<String>', impacts: 'List<SphereImpact>',
+  },
+  SphereHit: {
+    id: 'String', at: 'Point3', point: 'Point3', distance: 'Length', fraction: 'Float',
+    normalX: 'Float', normalY: 'Float', normalZ: 'Float',
+  },
+  SphereImpact: {
+    id: 'String', point: 'Point3', speed: 'Float', impulse: 'Float', fraction: 'Float',
+    normalX: 'Float', normalY: 'Float', normalZ: 'Float',
+  },
   BoxMotion: {
     at: 'Point3', blockedX: 'Bool', blockedY: 'Bool', blockedZ: 'Bool', grounded: 'Bool',
     contacts: 'List<String>', triggers: 'List<String>',
