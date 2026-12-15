@@ -233,12 +233,12 @@ function meshScene(mesh) {
 }
 
 const [flatWidth, flatHeight] = [480, 270];
-function paint(sample) {
+function paint(sample, draft) {
   if (sample.kind === 'scene3d' && !sample.tracing && stage) {
     stage.render(sample);
     return { lit: true };
   }
-  const surface = graphics.raster(flatWidth, flatHeight);
+  const surface = draft ? graphics.raster(flatWidth / 3, flatHeight / 3) : graphics.raster(flatWidth, flatHeight);
   graphics.draw(surface, sample);
   return { lit: false, width: surface.width, height: surface.height, pixels: new Uint8ClampedArray(surface.pixels) };
 }
@@ -249,17 +249,17 @@ const told = error => {
   return { code: error.code, message: error.message, notes: error.notes ?? [], file: at?.file, line: at?.line, column: at?.column };
 };
 
-function frame(time) {
-  if (shown?.mesh) return paint(meshScene(shown.mesh));
-  if (!shown?.edit) return {};
+function frame(time, subject = shown, draft = false) {
+  if (subject?.mesh) return paint(meshScene(subject.mesh), draft);
+  if (!subject?.edit) return {};
   // The timeline is half-open. Rounding a scrub at 100% to milliseconds
   // would sample the exclusive end, including on very short clips.
-  const at = core.mul(shown.edit.duration, core.decimal(Math.min(time, 0.999999999)));
-  return { ...paint(shown.edit.sample(at)), at: core.asNumber(at) };
+  const at = core.mul(subject.edit.duration, core.decimal(Math.min(time, 0.999999999)));
+  return { ...paint(subject.edit.sample(at), draft), at: core.asNumber(at) };
 }
 
 self.onmessage = ({ data }) => {
-  const reply = (message, transfer = []) => self.postMessage({ id: data.id, ...message }, transfer);
+  const reply = (message, transfer = []) => self.postMessage({ id: data.id, draft: data.draft, ...message }, transfer);
   if (data.canvas) {
     try {
       stage = createStageRenderer(data.canvas, graphics);
@@ -282,6 +282,11 @@ self.onmessage = ({ data }) => {
     let result;
     if (data.text !== undefined) {
       const { mesh, edit, ...rest } = evaluate(data.text, data.wanted, data.files);
+      if (data.draft) {
+        // A drag must never replace the scene used for downloads and playback.
+        const drawn = frame(data.time ?? 0, { mesh, edit }, true);
+        return reply({ drawn }, drawn.pixels ? [drawn.pixels.buffer] : []);
+      }
       shown = { mesh, edit, duration: rest.duration, name: rest.name };
       result = { ...rest, kind: mesh ? 'mesh' : edit ? 'film' : rest.page ? 'game' : 'note' };
     }

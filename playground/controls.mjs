@@ -174,6 +174,8 @@ export function liveControls({ read, write, reveal }) {
         : element('input', { type: 'color' });
       quick.setAttribute('aria-label', label + (number ? ' slider' : ' color picker'));
       quick.addEventListener('input', () => apply(number ? quick.valueAsNumber : quick.value, true));
+      // Some browsers omit change on a cancelled gesture.
+      quick.addEventListener('pointerdown', () => edits.finish());
       quick.addEventListener('change', () => edits.finish());
       quick.addEventListener('blur', () => edits.finish());
       editor.append(quick);

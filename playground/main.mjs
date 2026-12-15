@@ -5,6 +5,7 @@ const $ = id => document.getElementById(id);
 const [source, problem, target, example, firstCanvas, flatCanvas, play, time, clock, note, gameFrame, transport] =
   ['source', 'problem', 'target', 'example', 'stage', 'flat', 'play', 'time', 'clock', 'note', 'game'].map($).concat(document.querySelector('.transport'));
 const flat = flatCanvas.getContext('2d');
+const draftCanvas = $('draft');
 
 // The compiler, evaluator and renderers run in a worker, so a heavy recipe never stops typing.
 // The worker takes one request at a time; while it works, only the newest request waits.
@@ -19,7 +20,8 @@ let began = 0;
 const ask = message => {
   // Short, consecutive slider changes can share a worker. Only restart
   // a slow compile or one superseded by a direct code edit.
-  if (busy && compiling && message.text !== undefined && (!message.controlEdit || performance.now() - began > 1000)) {
+  if (busy && compiling && message.text !== undefined && !message.draft &&
+      (!message.controlEdit || performance.now() - began > 1000)) {
     engine.terminate();
     clearTimeout(working);
     queued = message;
@@ -73,10 +75,16 @@ function fail(error) {
   }
 }
 
-const frame = () => { if (shown?.kind === 'mesh' || shown?.kind === 'film') ask({ time: Number(time.value), orbit }); };
+const frame = () => {
+  if (!drag?.pending && (shown?.kind === 'mesh' || shown?.kind === 'film')) ask({ time: Number(time.value), orbit });
+};
 // The page says when the newest code has been answered, for anything that waits on it.
 let latest = 0;
 const stale = (change) => {
+  if (change !== 'control') {
+    stopDrag();
+    hideDraft();
+  }
   document.body.dataset.compiling = ++latest;
   $('download').disabled = true;
   if (change === 'source') controls.suspend();
@@ -89,7 +97,8 @@ const run = (controlEdit = false) => {
   if (!latest) stale();
   keep('text', mainSource());
   if (editing !== 'main.rg') keep(`file:${editing}`, files.get(editing));
-  ask({ id: latest, controlEdit, text: mainSource(), wanted: target.value, files, time: Number(time.value), orbit });
+  const draft = controlEdit && drag?.pending ? drag.id : undefined;
+  ask({ id: latest, controlEdit, draft, text: mainSource(), wanted: target.value, files, time: Number(time.value), orbit });
 };
 
 function tick(now) {
@@ -167,6 +176,18 @@ function show(result) {
   else if (playing) setPlaying(true);
 }
 
+function drawPixels(context, drawn) {
+  const small = new OffscreenCanvas(drawn.width, drawn.height);
+  small.getContext('2d').putImageData(new ImageData(drawn.pixels, drawn.width, drawn.height), 0, 0);
+  context.drawImage(small, 0, 0, flatCanvas.width, flatCanvas.height);
+}
+
+function hideDraft() {
+  if (draftCanvas.hidden) return;
+  draftCanvas.hidden = true;
+  flatCanvas.hidden = false;
+}
+
 const answered = ({ data }) => {
   if (data.loaded) {
     if (handed) {
@@ -184,27 +205,33 @@ const answered = ({ data }) => {
   clearTimeout(working);
   if (data.file) save(new Blob([data.file], { type: 'model/gltf-binary' }), data.name);
   if (data.ready) webgl = data.webgl;
-  const current = data.id === undefined || data.id === latest;
+  const current = !data.draft && (data.id === undefined || data.id === latest);
   if (data.error && current) {
+    hideDraft();
     setPlaying(false);
     fail(data.error);
   }
   // The picture is on screen before the status says so.
   const { drawn } = data;
+  // A draft may lag by a few events during a gesture. It is never
+  // authoritative for controls, source, timing, storage or downloads.
+  if (data.draft && data.draft === drag?.id && drag.pending && drawn?.pixels) {
+    drawPixels(draftCanvas.getContext('2d'), drawn);
+    $('draft-note').textContent = 'Draft · Release for full quality';
+    flatCanvas.hidden = true;
+    draftCanvas.hidden = false;
+  }
   if (current && drawn?.lit !== undefined && (data.result ?? shown)?.kind !== 'game') {
+    hideDraft();
     stageCanvas.hidden = !drawn.lit;
     flatCanvas.hidden = drawn.lit;
-    if (drawn.pixels) {
-      const small = new OffscreenCanvas(drawn.width, drawn.height);
-      small.getContext('2d').putImageData(new ImageData(drawn.pixels, drawn.width, drawn.height), 0, 0);
-      flat.drawImage(small, 0, 0, flatCanvas.width, flatCanvas.height);
-    }
+    if (drawn.pixels) drawPixels(flat, drawn);
   }
   if (data.result && current) show(data.result);
   if (current && drawn?.at !== undefined && shown?.duration) clock.textContent = `${drawn.at.toFixed(2)} / ${shown.duration.toFixed(2)} s`;
   // A game counts as answered once its frame holds the new page, not the one from the compile before.
-  const answered = () => { if (data.id === latest) delete document.body.dataset.compiling; };
-  if (data.result?.page) gameFrame.addEventListener('load', answered, { once: true });
+  const answered = () => { if (current && data.id === latest) delete document.body.dataset.compiling; };
+  if (current && data.result?.page) gameFrame.addEventListener('load', answered, { once: true });
   else answered();
   if (drawn) document.body.dataset.frames = Number(document.body.dataset.frames ?? 0) + 1;
   busy = compiling = false;
@@ -458,6 +485,36 @@ function reveal(file, offset, length) {
   const line = source.value.slice(0, offset).split('\n').length - 1;
   source.scrollTop = Math.max(0, (line - 2) * parseFloat(getComputedStyle(source).lineHeight));
 }
+// Only a physical slider gesture on the software fallback uses drafts.
+// A pause, release or interruption asks for full quality immediately.
+let drag, gesture = 0;
+function fullQuality() {
+  if (!drag?.pending) return;
+  drag.pending = false;
+  $('draft-note').textContent = 'Draft · Restoring full quality';
+  stale('control');
+  run(true);
+}
+function stopDrag() {
+  clearTimeout(drag?.timer);
+  drag = undefined;
+}
+function release(event) {
+  if (!drag || (event.pointerId !== undefined && event.pointerId !== drag.pointer)) return;
+  fullQuality();
+  stopDrag();
+}
+$('fields').addEventListener('pointerdown', event => {
+  if (webgl || !event.isPrimary || event.button !== 0 || event.target.type !== 'range' ||
+      !['film', 'mesh'].includes(shown?.kind)) return;
+  if (drag) return;
+  drag = { id: ++gesture, pointer: event.pointerId };
+});
+for (const name of ['pointerup', 'pointercancel', 'lostpointercapture', 'keydown']) {
+  window.addEventListener(name, release, true);
+}
+window.addEventListener('blur', release);
+
 const controls = liveControls({
   read: file => file === 'main.rg' ? mainSource() : files.get(file)?.text,
   write(file, text) {
@@ -471,6 +528,11 @@ const controls = liveControls({
     if (file !== 'main.rg') files.get(file).text = text;
     unlink();
     if (file !== 'main.rg') keep('file:' + file, files.get(file));
+    if (drag) {
+      drag.pending = true;
+      clearTimeout(drag.timer);
+      drag.timer = setTimeout(fullQuality, 250);
+    }
     stale('control');
     // Sample a continuous drag. Debouncing every input until release
     // would leave the old picture on screen for the entire gesture.

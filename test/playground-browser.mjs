@@ -22,14 +22,14 @@ export async function servePlayground(out) {
   return { home: `http://127.0.0.1:${server.address().port}/`, close: () => server.close() };
 }
 
-export async function launchPlayground(t) {
+export async function launchPlayground(t, args = []) {
   const root = mkdtempSync(join(tmpdir(), 'riffglass-playground-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const { home, close } = await servePlayground(buildPlayground(join(root, 'site')));
   t.after(close);
   // RIFFGLASS_PLAYGROUND_BROWSER=firefox or webkit runs the same steps in Playwright's own build of that browser.
   const engine = process.env.RIFFGLASS_PLAYGROUND_BROWSER ?? 'chromium';
-  const browser = await (await import('playwright'))[engine].launch(engine === 'chromium' ? { executablePath: process.env.RIFFGLASS_CHROME, headless: true } : { headless: true });
+  const browser = await (await import('playwright'))[engine].launch(engine === 'chromium' ? { executablePath: process.env.RIFFGLASS_CHROME, headless: true, args } : { headless: true });
   t.after(() => browser.close());
   return { browser, home };
 }
