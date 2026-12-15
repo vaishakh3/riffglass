@@ -1,0 +1,1846 @@
+{
+  "schema": "riffglass.spatial-transfer/1",
+  "seed": 17,
+  "models": {
+    "1.5b": {
+      "model": "Qwen2.5-Coder-1.5B-Instruct",
+      "sessions": 2,
+      "recordedMs": 900139,
+      "usage": {
+        "attempts": 31,
+        "incomplete": 1,
+        "total": null,
+        "lowerBound": {
+          "calls": 30,
+          "input": 20764,
+          "output": 1316,
+          "inferenceMs": 796552
+        },
+        "literalAcceptance": 4,
+        "explicitSamePlan": 0,
+        "changedPlan": 8,
+        "fallback": 16,
+        "repaints": 2
+      },
+      "firstUserPromptPairs": {
+        "identical": 4,
+        "different": 4,
+        "unavailable": 2
+      },
+      "sharedFallback": [
+        "t3a",
+        "t3b",
+        "t4a",
+        "t4b"
+      ],
+      "groups": {
+        "inventory/primary": {
+          "scheduled": 4,
+          "attempted": 4,
+          "blocked": 0,
+          "interrupted": 0,
+          "firstPass": 0,
+          "repaired": 0,
+          "passed": 0,
+          "first": {
+            "attempts": 4,
+            "incomplete": 0,
+            "total": {
+              "calls": 4,
+              "input": 2644,
+              "output": 171,
+              "inferenceMs": 108945
+            },
+            "literalAcceptance": 0,
+            "explicitSamePlan": 0,
+            "changedPlan": 2,
+            "fallback": 2,
+            "repaints": 0
+          },
+          "retries": {
+            "attempts": 4,
+            "incomplete": 0,
+            "total": {
+              "calls": 4,
+              "input": 2943,
+              "output": 174,
+              "inferenceMs": 101828
+            },
+            "literalAcceptance": 0,
+            "explicitSamePlan": 0,
+            "changedPlan": 2,
+            "fallback": 2,
+            "repaints": 0
+          }
+        },
+        "inventory/alternate": {
+          "scheduled": 4,
+          "attempted": 4,
+          "blocked": 0,
+          "interrupted": 0,
+          "firstPass": 0,
+          "repaired": 0,
+          "passed": 0,
+          "first": {
+            "attempts": 4,
+            "incomplete": 0,
+            "total": {
+              "calls": 4,
+              "input": 2624,
+              "output": 193,
+              "inferenceMs": 99059
+            },
+            "literalAcceptance": 0,
+            "explicitSamePlan": 0,
+            "changedPlan": 2,
+            "fallback": 2,
+            "repaints": 0
+          },
+          "retries": {
+            "attempts": 4,
+            "incomplete": 0,
+            "total": {
+              "calls": 4,
+              "input": 2957,
+              "output": 175,
+              "inferenceMs": 101219
+            },
+            "literalAcceptance": 0,
+            "explicitSamePlan": 0,
+            "changedPlan": 2,
+            "fallback": 2,
+            "repaints": 0
+          }
+        },
+        "inventory/revisions": {
+          "scheduled": 2,
+          "attempted": 0,
+          "blocked": 2,
+          "interrupted": 0,
+          "firstPass": 0,
+          "repaired": 0,
+          "passed": 0,
+          "first": {
+            "attempts": 0,
+            "incomplete": 0,
+            "total": {
+              "calls": 0,
+              "input": 0,
+              "output": 0,
+              "inferenceMs": 0
+            },
+            "literalAcceptance": 0,
+            "explicitSamePlan": 0,
+            "changedPlan": 0,
+            "fallback": 0,
+            "repaints": 0
+          },
+          "retries": {
+            "attempts": 0,
+            "incomplete": 0,
+            "total": {
+              "calls": 0,
+              "input": 0,
+              "output": 0,
+              "inferenceMs": 0
+            },
+            "literalAcceptance": 0,
+            "explicitSamePlan": 0,
+            "changedPlan": 0,
+            "fallback": 0,
+            "repaints": 0
+          }
+        },
+        "review/primary": {
+          "scheduled": 4,
+          "attempted": 4,
+          "blocked": 0,
+          "interrupted": 0,
+          "firstPass": 2,
+          "repaired": 0,
+          "passed": 2,
+          "first": {
+            "attempts": 4,
+            "incomplete": 0,
+            "total": {
+              "calls": 4,
+              "input": 2725,
+              "output": 139,
+              "inferenceMs": 94942
+            },
+            "literalAcceptance": 2,
+            "explicitSamePlan": 0,
+            "changedPlan": 0,
+            "fallback": 2,
+            "repaints": 0
+          },
+          "retries": {
+            "attempts": 2,
+            "incomplete": 0,
+            "total": {
+              "calls": 2,
+              "input": 1602,
+              "output": 140,
+              "inferenceMs": 73800
+            },
+            "literalAcceptance": 0,
+            "explicitSamePlan": 0,
+            "changedPlan": 0,
+            "fallback": 2,
+            "repaints": 0
+          }
+        },
+        "review/alternate": {
+          "scheduled": 4,
+          "attempted": 4,
+          "blocked": 0,
+          "interrupted": 0,
+          "firstPass": 2,
+          "repaired": 0,
+          "passed": 2,
+          "first": {
+            "attempts": 4,
+            "incomplete": 0,
+            "total": {
+              "calls": 4,
+              "input": 2705,
+              "output": 161,
+              "inferenceMs": 117374
+            },
+            "literalAcceptance": 2,
+            "explicitSamePlan": 0,
+            "changedPlan": 0,
+            "fallback": 2,
+            "repaints": 0
+          },
+          "retries": {
+            "attempts": 2,
+            "incomplete": 0,
+            "total": {
+              "calls": 2,
+              "input": 1652,
+              "output": 141,
+              "inferenceMs": 71924
+            },
+            "literalAcceptance": 0,
+            "explicitSamePlan": 0,
+            "changedPlan": 0,
+            "fallback": 2,
+            "repaints": 0
+          }
+        },
+        "review/revisions": {
+          "scheduled": 2,
+          "attempted": 2,
+          "blocked": 0,
+          "interrupted": 1,
+          "firstPass": 0,
+          "repaired": 0,
+          "passed": 0,
+          "first": {
+            "attempts": 2,
+            "incomplete": 1,
+            "total": null,
+            "lowerBound": {
+              "calls": 1,
+              "input": 423,
+              "output": 11,
+              "inferenceMs": 11701
+            },
+            "literalAcceptance": 0,
+            "explicitSamePlan": 0,
+            "changedPlan": 0,
+            "fallback": 0,
+            "repaints": 1
+          },
+          "retries": {
+            "attempts": 1,
+            "incomplete": 0,
+            "total": {
+              "calls": 1,
+              "input": 489,
+              "output": 11,
+              "inferenceMs": 15760
+            },
+            "literalAcceptance": 0,
+            "explicitSamePlan": 0,
+            "changedPlan": 0,
+            "fallback": 0,
+            "repaints": 1
+          }
+        }
+      },
+      "cases": [
+        {
+          "task": "t1a",
+          "mode": "inventory",
+          "track": "primary",
+          "status": "failed",
+          "interrupted": false,
+          "attempts": 2,
+          "final": "layout",
+          "sampled": 5
+        },
+        {
+          "task": "t1a",
+          "mode": "review",
+          "track": "primary",
+          "status": "passed",
+          "interrupted": false,
+          "attempts": 1,
+          "final": "accepted",
+          "sampled": 5
+        },
+        {
+          "task": "t1b",
+          "mode": "review",
+          "track": "alternate",
+          "status": "passed",
+          "interrupted": false,
+          "attempts": 1,
+          "final": "accepted",
+          "sampled": 5
+        },
+        {
+          "task": "t1b",
+          "mode": "inventory",
+          "track": "alternate",
+          "status": "failed",
+          "interrupted": false,
+          "attempts": 2,
+          "final": "layout",
+          "sampled": 5
+        },
+        {
+          "task": "t2a",
+          "mode": "inventory",
+          "track": "primary",
+          "status": "failed",
+          "interrupted": false,
+          "attempts": 2,
+          "final": "layout",
+          "sampled": 5
+        },
+        {
+          "task": "t2a",
+          "mode": "review",
+          "track": "primary",
+          "status": "passed",
+          "interrupted": false,
+          "attempts": 1,
+          "final": "accepted",
+          "sampled": 5
+        },
+        {
+          "task": "t2b",
+          "mode": "review",
+          "track": "alternate",
+          "status": "passed",
+          "interrupted": false,
+          "attempts": 1,
+          "final": "accepted",
+          "sampled": 5
+        },
+        {
+          "task": "t2b",
+          "mode": "inventory",
+          "track": "alternate",
+          "status": "failed",
+          "interrupted": false,
+          "attempts": 2,
+          "final": "layout",
+          "sampled": 5
+        },
+        {
+          "task": "t3a",
+          "mode": "inventory",
+          "track": "primary",
+          "status": "failed",
+          "interrupted": false,
+          "attempts": 2,
+          "final": "fallback",
+          "sampled": 5
+        },
+        {
+          "task": "t3a",
+          "mode": "review",
+          "track": "primary",
+          "status": "failed",
+          "interrupted": false,
+          "attempts": 2,
+          "final": "fallback",
+          "sampled": 5
+        },
+        {
+          "task": "t3b",
+          "mode": "review",
+          "track": "alternate",
+          "status": "failed",
+          "interrupted": false,
+          "attempts": 2,
+          "final": "fallback",
+          "sampled": 5
+        },
+        {
+          "task": "t3b",
+          "mode": "inventory",
+          "track": "alternate",
+          "status": "failed",
+          "interrupted": false,
+          "attempts": 2,
+          "final": "fallback",
+          "sampled": 5
+        },
+        {
+          "task": "t4a",
+          "mode": "inventory",
+          "track": "primary",
+          "status": "failed",
+          "interrupted": false,
+          "attempts": 2,
+          "final": "fallback",
+          "sampled": 5
+        },
+        {
+          "task": "t4a",
+          "mode": "review",
+          "track": "primary",
+          "status": "failed",
+          "interrupted": false,
+          "attempts": 2,
+          "final": "fallback",
+          "sampled": 5
+        },
+        {
+          "task": "t4b",
+          "mode": "review",
+          "track": "alternate",
+          "status": "failed",
+          "interrupted": false,
+          "attempts": 2,
+          "final": "fallback",
+          "sampled": 5
+        },
+        {
+          "task": "t4b",
+          "mode": "inventory",
+          "track": "alternate",
+          "status": "failed",
+          "interrupted": false,
+          "attempts": 2,
+          "final": "fallback",
+          "sampled": 5
+        },
+        {
+          "task": "t1e",
+          "mode": "inventory",
+          "track": "revisions",
+          "status": "blocked",
+          "interrupted": false,
+          "attempts": 0,
+          "final": null,
+          "sampled": 0
+        },
+        {
+          "task": "t1e",
+          "mode": "review",
+          "track": "revisions",
+          "status": "failed",
+          "interrupted": true,
+          "attempts": 1,
+          "final": null,
+          "sampled": 0
+        },
+        {
+          "task": "t2e",
+          "mode": "review",
+          "track": "revisions",
+          "status": "failed",
+          "interrupted": false,
+          "attempts": 2,
+          "final": "color",
+          "sampled": 5
+        },
+        {
+          "task": "t2e",
+          "mode": "inventory",
+          "track": "revisions",
+          "status": "blocked",
+          "interrupted": false,
+          "attempts": 0,
+          "final": null,
+          "sampled": 0
+        }
+      ]
+    },
+    "7b": {
+      "model": "Qwen2.5-Coder-7B-Instruct",
+      "sessions": 1,
+      "recordedMs": 3893633,
+      "usage": {
+        "attempts": 28,
+        "incomplete": 0,
+        "total": {
+          "calls": 28,
+          "input": 18955,
+          "output": 992,
+          "inferenceMs": 3724239
+        },
+        "literalAcceptance": 4,
+        "explicitSamePlan": 0,
+        "changedPlan": 8,
+        "fallback": 14,
+        "repaints": 2
+      },
+      "firstUserPromptPairs": {
+        "identical": 4,
+        "different": 4,
+        "unavailable": 2
+      },
+      "sharedFallback": [
+        "t3a",
+        "t3b",
+        "t4a",
+        "t4b"
+      ],
+      "groups": {
+        "inventory/primary": {
+          "scheduled": 4,
+          "attempted": 4,
+          "blocked": 0,
+          "interrupted": 0,
+          "firstPass": 1,
+          "repaired": 0,
+          "passed": 1,
+          "first": {
+            "attempts": 4,
+            "incomplete": 0,
+            "total": {
+              "calls": 4,
+              "input": 2644,
+              "output": 171,
+              "inferenceMs": 600244
+            },
+            "literalAcceptance": 0,
+            "explicitSamePlan": 0,
+            "changedPlan": 2,
+            "fallback": 2,
+            "repaints": 0
+          },
+          "retries": {
+            "attempts": 3,
+            "incomplete": 0,
+            "total": {
+              "calls": 3,
+              "input": 2131,
+              "output": 117,
+              "inferenceMs": 393415
+            },
+            "literalAcceptance": 0,
+            "explicitSamePlan": 0,
+            "changedPlan": 2,
+            "fallback": 1,
+            "repaints": 0
+          }
+        },
+        "inventory/alternate": {
+          "scheduled": 4,
+          "attempted": 4,
+          "blocked": 0,
+          "interrupted": 0,
+          "firstPass": 0,
+          "repaired": 0,
+          "passed": 0,
+          "first": {
+            "attempts": 4,
+            "incomplete": 0,
+            "total": {
+              "calls": 4,
+              "input": 2624,
+              "output": 128,
+              "inferenceMs": 461536
+            },
+            "literalAcceptance": 0,
+            "explicitSamePlan": 0,
+            "changedPlan": 2,
+            "fallback": 2,
+            "repaints": 0
+          },
+          "retries": {
+            "attempts": 4,
+            "incomplete": 0,
+            "total": {
+              "calls": 4,
+              "input": 2891,
+              "output": 139,
+              "inferenceMs": 527882
+            },
+            "literalAcceptance": 0,
+            "explicitSamePlan": 0,
+            "changedPlan": 2,
+            "fallback": 2,
+            "repaints": 0
+          }
+        },
+        "inventory/revisions": {
+          "scheduled": 2,
+          "attempted": 0,
+          "blocked": 2,
+          "interrupted": 0,
+          "firstPass": 0,
+          "repaired": 0,
+          "passed": 0,
+          "first": {
+            "attempts": 0,
+            "incomplete": 0,
+            "total": {
+              "calls": 0,
+              "input": 0,
+              "output": 0,
+              "inferenceMs": 0
+            },
+            "literalAcceptance": 0,
+            "explicitSamePlan": 0,
+            "changedPlan": 0,
+            "fallback": 0,
+            "repaints": 0
+          },
+          "retries": {
+            "attempts": 0,
+            "incomplete": 0,
+            "total": {
+              "calls": 0,
+              "input": 0,
+              "output": 0,
+              "inferenceMs": 0
+            },
+            "literalAcceptance": 0,
+            "explicitSamePlan": 0,
+            "changedPlan": 0,
+            "fallback": 0,
+            "repaints": 0
+          }
+        },
+        "review/primary": {
+          "scheduled": 4,
+          "attempted": 4,
+          "blocked": 0,
+          "interrupted": 0,
+          "firstPass": 3,
+          "repaired": 0,
+          "passed": 3,
+          "first": {
+            "attempts": 4,
+            "incomplete": 0,
+            "total": {
+              "calls": 4,
+              "input": 2725,
+              "output": 137,
+              "inferenceMs": 520458
+            },
+            "literalAcceptance": 2,
+            "explicitSamePlan": 0,
+            "changedPlan": 0,
+            "fallback": 2,
+            "repaints": 0
+          },
+          "retries": {
+            "attempts": 1,
+            "incomplete": 0,
+            "total": {
+              "calls": 1,
+              "input": 805,
+              "output": 80,
+              "inferenceMs": 203114
+            },
+            "literalAcceptance": 0,
+            "explicitSamePlan": 0,
+            "changedPlan": 0,
+            "fallback": 1,
+            "repaints": 0
+          }
+        },
+        "review/alternate": {
+          "scheduled": 4,
+          "attempted": 4,
+          "blocked": 0,
+          "interrupted": 0,
+          "firstPass": 2,
+          "repaired": 0,
+          "passed": 2,
+          "first": {
+            "attempts": 4,
+            "incomplete": 0,
+            "total": {
+              "calls": 4,
+              "input": 2705,
+              "output": 96,
+              "inferenceMs": 523519
+            },
+            "literalAcceptance": 2,
+            "explicitSamePlan": 0,
+            "changedPlan": 0,
+            "fallback": 2,
+            "repaints": 0
+          },
+          "retries": {
+            "attempts": 2,
+            "incomplete": 0,
+            "total": {
+              "calls": 2,
+              "input": 1600,
+              "output": 104,
+              "inferenceMs": 336101
+            },
+            "literalAcceptance": 0,
+            "explicitSamePlan": 0,
+            "changedPlan": 0,
+            "fallback": 2,
+            "repaints": 0
+          }
+        },
+        "review/revisions": {
+          "scheduled": 2,
+          "attempted": 2,
+          "blocked": 0,
+          "interrupted": 0,
+          "firstPass": 2,
+          "repaired": 0,
+          "passed": 2,
+          "first": {
+            "attempts": 2,
+            "incomplete": 0,
+            "total": {
+              "calls": 2,
+              "input": 830,
+              "output": 20,
+              "inferenceMs": 157970
+            },
+            "literalAcceptance": 0,
+            "explicitSamePlan": 0,
+            "changedPlan": 0,
+            "fallback": 0,
+            "repaints": 2
+          },
+          "retries": {
+            "attempts": 0,
+            "incomplete": 0,
+            "total": {
+              "calls": 0,
+              "input": 0,
+              "output": 0,
+              "inferenceMs": 0
+            },
+            "literalAcceptance": 0,
+            "explicitSamePlan": 0,
+            "changedPlan": 0,
+            "fallback": 0,
+            "repaints": 0
+          }
+        }
+      },
+      "cases": [
+        {
+          "task": "t1a",
+          "mode": "inventory",
+          "track": "primary",
+          "status": "failed",
+          "interrupted": false,
+          "attempts": 2,
+          "final": "layout",
+          "sampled": 5
+        },
+        {
+          "task": "t1a",
+          "mode": "review",
+          "track": "primary",
+          "status": "passed",
+          "interrupted": false,
+          "attempts": 1,
+          "final": "accepted",
+          "sampled": 5
+        },
+        {
+          "task": "t1b",
+          "mode": "review",
+          "track": "alternate",
+          "status": "passed",
+          "interrupted": false,
+          "attempts": 1,
+          "final": "accepted",
+          "sampled": 5
+        },
+        {
+          "task": "t1b",
+          "mode": "inventory",
+          "track": "alternate",
+          "status": "failed",
+          "interrupted": false,
+          "attempts": 2,
+          "final": "layout",
+          "sampled": 5
+        },
+        {
+          "task": "t2a",
+          "mode": "inventory",
+          "track": "primary",
+          "status": "failed",
+          "interrupted": false,
+          "attempts": 2,
+          "final": "layout",
+          "sampled": 5
+        },
+        {
+          "task": "t2a",
+          "mode": "review",
+          "track": "primary",
+          "status": "passed",
+          "interrupted": false,
+          "attempts": 1,
+          "final": "accepted",
+          "sampled": 5
+        },
+        {
+          "task": "t2b",
+          "mode": "review",
+          "track": "alternate",
+          "status": "passed",
+          "interrupted": false,
+          "attempts": 1,
+          "final": "accepted",
+          "sampled": 5
+        },
+        {
+          "task": "t2b",
+          "mode": "inventory",
+          "track": "alternate",
+          "status": "failed",
+          "interrupted": false,
+          "attempts": 2,
+          "final": "layout",
+          "sampled": 5
+        },
+        {
+          "task": "t3a",
+          "mode": "inventory",
+          "track": "primary",
+          "status": "passed",
+          "interrupted": false,
+          "attempts": 1,
+          "final": "fallback",
+          "sampled": 5
+        },
+        {
+          "task": "t3a",
+          "mode": "review",
+          "track": "primary",
+          "status": "passed",
+          "interrupted": false,
+          "attempts": 1,
+          "final": "fallback",
+          "sampled": 5
+        },
+        {
+          "task": "t3b",
+          "mode": "review",
+          "track": "alternate",
+          "status": "failed",
+          "interrupted": false,
+          "attempts": 2,
+          "final": "fallback",
+          "sampled": 5
+        },
+        {
+          "task": "t3b",
+          "mode": "inventory",
+          "track": "alternate",
+          "status": "failed",
+          "interrupted": false,
+          "attempts": 2,
+          "final": "fallback",
+          "sampled": 5
+        },
+        {
+          "task": "t4a",
+          "mode": "inventory",
+          "track": "primary",
+          "status": "failed",
+          "interrupted": false,
+          "attempts": 2,
+          "final": "fallback",
+          "sampled": 5
+        },
+        {
+          "task": "t4a",
+          "mode": "review",
+          "track": "primary",
+          "status": "failed",
+          "interrupted": false,
+          "attempts": 2,
+          "final": "fallback",
+          "sampled": 5
+        },
+        {
+          "task": "t4b",
+          "mode": "review",
+          "track": "alternate",
+          "status": "failed",
+          "interrupted": false,
+          "attempts": 2,
+          "final": "fallback",
+          "sampled": 5
+        },
+        {
+          "task": "t4b",
+          "mode": "inventory",
+          "track": "alternate",
+          "status": "failed",
+          "interrupted": false,
+          "attempts": 2,
+          "final": "fallback",
+          "sampled": 5
+        },
+        {
+          "task": "t1e",
+          "mode": "inventory",
+          "track": "revisions",
+          "status": "blocked",
+          "interrupted": false,
+          "attempts": 0,
+          "final": null,
+          "sampled": 0
+        },
+        {
+          "task": "t1e",
+          "mode": "review",
+          "track": "revisions",
+          "status": "passed",
+          "interrupted": false,
+          "attempts": 1,
+          "final": "color",
+          "sampled": 5
+        },
+        {
+          "task": "t2e",
+          "mode": "review",
+          "track": "revisions",
+          "status": "passed",
+          "interrupted": false,
+          "attempts": 1,
+          "final": "color",
+          "sampled": 5
+        },
+        {
+          "task": "t2e",
+          "mode": "inventory",
+          "track": "revisions",
+          "status": "blocked",
+          "interrupted": false,
+          "attempts": 0,
+          "final": null,
+          "sampled": 0
+        }
+      ]
+    }
+  },
+  "pairs": {
+    "1.5b/inventory-v-review/primary": {
+      "scheduled": 4,
+      "first": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 2,
+        "neither": 2
+      },
+      "final": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 2,
+        "neither": 2
+      }
+    },
+    "1.5b/inventory-v-reference/primary": {
+      "scheduled": 4,
+      "first": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 2,
+        "neither": 2
+      },
+      "final": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 2,
+        "neither": 2
+      }
+    },
+    "1.5b/review-v-reference/primary": {
+      "scheduled": 4,
+      "first": {
+        "both": 2,
+        "leftOnly": 0,
+        "rightOnly": 0,
+        "neither": 2
+      },
+      "final": {
+        "both": 2,
+        "leftOnly": 0,
+        "rightOnly": 0,
+        "neither": 2
+      }
+    },
+    "1.5b/inventory-v-review/alternate": {
+      "scheduled": 4,
+      "first": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 2,
+        "neither": 2
+      },
+      "final": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 2,
+        "neither": 2
+      }
+    },
+    "1.5b/inventory-v-reference/alternate": {
+      "scheduled": 4,
+      "first": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 2,
+        "neither": 2
+      },
+      "final": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 2,
+        "neither": 2
+      }
+    },
+    "1.5b/review-v-reference/alternate": {
+      "scheduled": 4,
+      "first": {
+        "both": 2,
+        "leftOnly": 0,
+        "rightOnly": 0,
+        "neither": 2
+      },
+      "final": {
+        "both": 2,
+        "leftOnly": 0,
+        "rightOnly": 0,
+        "neither": 2
+      }
+    },
+    "1.5b/inventory-v-review/revisions": {
+      "scheduled": 2,
+      "first": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 0,
+        "neither": 2
+      },
+      "final": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 0,
+        "neither": 2
+      },
+      "completeOnly": {
+        "tasks": [],
+        "first": {
+          "both": 0,
+          "leftOnly": 0,
+          "rightOnly": 0,
+          "neither": 0
+        },
+        "final": {
+          "both": 0,
+          "leftOnly": 0,
+          "rightOnly": 0,
+          "neither": 0
+        }
+      }
+    },
+    "1.5b/inventory-v-reference/revisions": {
+      "scheduled": 2,
+      "first": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 0,
+        "neither": 2
+      },
+      "final": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 0,
+        "neither": 2
+      },
+      "completeOnly": {
+        "tasks": [],
+        "first": {
+          "both": 0,
+          "leftOnly": 0,
+          "rightOnly": 0,
+          "neither": 0
+        },
+        "final": {
+          "both": 0,
+          "leftOnly": 0,
+          "rightOnly": 0,
+          "neither": 0
+        }
+      }
+    },
+    "1.5b/review-v-reference/revisions": {
+      "scheduled": 2,
+      "first": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 0,
+        "neither": 2
+      },
+      "final": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 0,
+        "neither": 2
+      },
+      "completeOnly": {
+        "tasks": [
+          "t2e"
+        ],
+        "first": {
+          "both": 0,
+          "leftOnly": 0,
+          "rightOnly": 0,
+          "neither": 1
+        },
+        "final": {
+          "both": 0,
+          "leftOnly": 0,
+          "rightOnly": 0,
+          "neither": 1
+        }
+      }
+    },
+    "1.5b/inventory/primary-v-alternate": {
+      "scheduled": 4,
+      "first": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 0,
+        "neither": 4
+      },
+      "final": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 0,
+        "neither": 4
+      }
+    },
+    "1.5b/review/primary-v-alternate": {
+      "scheduled": 4,
+      "first": {
+        "both": 2,
+        "leftOnly": 0,
+        "rightOnly": 0,
+        "neither": 2
+      },
+      "final": {
+        "both": 2,
+        "leftOnly": 0,
+        "rightOnly": 0,
+        "neither": 2
+      }
+    },
+    "7b/inventory-v-review/primary": {
+      "scheduled": 4,
+      "first": {
+        "both": 1,
+        "leftOnly": 0,
+        "rightOnly": 2,
+        "neither": 1
+      },
+      "final": {
+        "both": 1,
+        "leftOnly": 0,
+        "rightOnly": 2,
+        "neither": 1
+      }
+    },
+    "7b/inventory-v-reference/primary": {
+      "scheduled": 4,
+      "first": {
+        "both": 0,
+        "leftOnly": 1,
+        "rightOnly": 2,
+        "neither": 1
+      },
+      "final": {
+        "both": 0,
+        "leftOnly": 1,
+        "rightOnly": 2,
+        "neither": 1
+      }
+    },
+    "7b/review-v-reference/primary": {
+      "scheduled": 4,
+      "first": {
+        "both": 2,
+        "leftOnly": 1,
+        "rightOnly": 0,
+        "neither": 1
+      },
+      "final": {
+        "both": 2,
+        "leftOnly": 1,
+        "rightOnly": 0,
+        "neither": 1
+      }
+    },
+    "7b/inventory-v-review/alternate": {
+      "scheduled": 4,
+      "first": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 2,
+        "neither": 2
+      },
+      "final": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 2,
+        "neither": 2
+      }
+    },
+    "7b/inventory-v-reference/alternate": {
+      "scheduled": 4,
+      "first": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 2,
+        "neither": 2
+      },
+      "final": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 2,
+        "neither": 2
+      }
+    },
+    "7b/review-v-reference/alternate": {
+      "scheduled": 4,
+      "first": {
+        "both": 2,
+        "leftOnly": 0,
+        "rightOnly": 0,
+        "neither": 2
+      },
+      "final": {
+        "both": 2,
+        "leftOnly": 0,
+        "rightOnly": 0,
+        "neither": 2
+      }
+    },
+    "7b/inventory-v-review/revisions": {
+      "scheduled": 2,
+      "first": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 2,
+        "neither": 0
+      },
+      "final": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 2,
+        "neither": 0
+      },
+      "completeOnly": {
+        "tasks": [],
+        "first": {
+          "both": 0,
+          "leftOnly": 0,
+          "rightOnly": 0,
+          "neither": 0
+        },
+        "final": {
+          "both": 0,
+          "leftOnly": 0,
+          "rightOnly": 0,
+          "neither": 0
+        }
+      }
+    },
+    "7b/inventory-v-reference/revisions": {
+      "scheduled": 2,
+      "first": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 0,
+        "neither": 2
+      },
+      "final": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 0,
+        "neither": 2
+      },
+      "completeOnly": {
+        "tasks": [],
+        "first": {
+          "both": 0,
+          "leftOnly": 0,
+          "rightOnly": 0,
+          "neither": 0
+        },
+        "final": {
+          "both": 0,
+          "leftOnly": 0,
+          "rightOnly": 0,
+          "neither": 0
+        }
+      }
+    },
+    "7b/review-v-reference/revisions": {
+      "scheduled": 2,
+      "first": {
+        "both": 0,
+        "leftOnly": 2,
+        "rightOnly": 0,
+        "neither": 0
+      },
+      "final": {
+        "both": 0,
+        "leftOnly": 2,
+        "rightOnly": 0,
+        "neither": 0
+      }
+    },
+    "7b/inventory/primary-v-alternate": {
+      "scheduled": 4,
+      "first": {
+        "both": 0,
+        "leftOnly": 1,
+        "rightOnly": 0,
+        "neither": 3
+      },
+      "final": {
+        "both": 0,
+        "leftOnly": 1,
+        "rightOnly": 0,
+        "neither": 3
+      }
+    },
+    "7b/review/primary-v-alternate": {
+      "scheduled": 4,
+      "first": {
+        "both": 2,
+        "leftOnly": 1,
+        "rightOnly": 0,
+        "neither": 1
+      },
+      "final": {
+        "both": 2,
+        "leftOnly": 1,
+        "rightOnly": 0,
+        "neither": 1
+      }
+    },
+    "1.5b-v-7b/inventory/primary": {
+      "scheduled": 4,
+      "first": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 1,
+        "neither": 3
+      },
+      "final": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 1,
+        "neither": 3
+      }
+    },
+    "1.5b-v-7b/inventory/alternate": {
+      "scheduled": 4,
+      "first": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 0,
+        "neither": 4
+      },
+      "final": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 0,
+        "neither": 4
+      }
+    },
+    "1.5b-v-7b/inventory/revisions": {
+      "scheduled": 2,
+      "first": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 0,
+        "neither": 2
+      },
+      "final": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 0,
+        "neither": 2
+      },
+      "completeOnly": {
+        "tasks": [],
+        "first": {
+          "both": 0,
+          "leftOnly": 0,
+          "rightOnly": 0,
+          "neither": 0
+        },
+        "final": {
+          "both": 0,
+          "leftOnly": 0,
+          "rightOnly": 0,
+          "neither": 0
+        }
+      }
+    },
+    "1.5b-v-7b/review/primary": {
+      "scheduled": 4,
+      "first": {
+        "both": 2,
+        "leftOnly": 0,
+        "rightOnly": 1,
+        "neither": 1
+      },
+      "final": {
+        "both": 2,
+        "leftOnly": 0,
+        "rightOnly": 1,
+        "neither": 1
+      }
+    },
+    "1.5b-v-7b/review/alternate": {
+      "scheduled": 4,
+      "first": {
+        "both": 2,
+        "leftOnly": 0,
+        "rightOnly": 0,
+        "neither": 2
+      },
+      "final": {
+        "both": 2,
+        "leftOnly": 0,
+        "rightOnly": 0,
+        "neither": 2
+      }
+    },
+    "1.5b-v-7b/review/revisions": {
+      "scheduled": 2,
+      "first": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 2,
+        "neither": 0
+      },
+      "final": {
+        "both": 0,
+        "leftOnly": 0,
+        "rightOnly": 2,
+        "neither": 0
+      },
+      "completeOnly": {
+        "tasks": [
+          "t2e"
+        ],
+        "first": {
+          "both": 0,
+          "leftOnly": 0,
+          "rightOnly": 1,
+          "neither": 0
+        },
+        "final": {
+          "both": 0,
+          "leftOnly": 0,
+          "rightOnly": 1,
+          "neither": 0
+        }
+      }
+    }
+  },
+  "deliveries": {
+    "1.5b/t1a/review": {
+      "source": "assets/1.5b-t1a-review.rg",
+      "glb": "assets/1.5b-t1a-review.glb",
+      "mp4": "assets/1.5b-t1a-review.mp4"
+    },
+    "1.5b/t1b/review": {
+      "source": "assets/1.5b-t1b-review.rg",
+      "glb": "assets/1.5b-t1b-review.glb",
+      "mp4": "assets/1.5b-t1a-review.mp4"
+    },
+    "1.5b/t2a/review": {
+      "source": "assets/1.5b-t2a-review.rg",
+      "glb": "assets/1.5b-t2a-review.glb",
+      "mp4": "assets/1.5b-t2a-review.mp4"
+    },
+    "1.5b/t2b/review": {
+      "source": "assets/1.5b-t2b-review.rg",
+      "glb": "assets/1.5b-t2b-review.glb",
+      "mp4": "assets/1.5b-t2a-review.mp4"
+    },
+    "7b/t1a/review": {
+      "source": "assets/1.5b-t1a-review.rg",
+      "glb": "assets/1.5b-t1a-review.glb",
+      "mp4": "assets/1.5b-t1a-review.mp4"
+    },
+    "7b/t1b/review": {
+      "source": "assets/1.5b-t1b-review.rg",
+      "glb": "assets/1.5b-t1b-review.glb",
+      "mp4": "assets/1.5b-t1a-review.mp4"
+    },
+    "7b/t2a/review": {
+      "source": "assets/1.5b-t2a-review.rg",
+      "glb": "assets/1.5b-t2a-review.glb",
+      "mp4": "assets/1.5b-t2a-review.mp4"
+    },
+    "7b/t2b/review": {
+      "source": "assets/1.5b-t2b-review.rg",
+      "glb": "assets/1.5b-t2b-review.glb",
+      "mp4": "assets/1.5b-t2a-review.mp4"
+    },
+    "7b/t3a/inventory": {
+      "source": "assets/7b-t3a-inventory.rg",
+      "glb": "assets/7b-t3a-inventory.glb",
+      "mp4": "assets/7b-t3a-inventory.mp4"
+    },
+    "7b/t3a/review": {
+      "source": "assets/7b-t3a-inventory.rg",
+      "glb": "assets/7b-t3a-inventory.glb",
+      "mp4": "assets/7b-t3a-inventory.mp4"
+    },
+    "7b/t1e/review": {
+      "source": "assets/7b-t1e-review.rg",
+      "glb": "assets/7b-t1e-review.glb",
+      "mp4": "assets/7b-t1e-review.mp4"
+    },
+    "7b/t2e/review": {
+      "source": "assets/7b-t2e-review.rg",
+      "glb": "assets/7b-t2e-review.glb",
+      "mp4": "assets/7b-t2e-review.mp4"
+    }
+  },
+  "frames": {
+    "frames/t1.png": {
+      "sha256": "88f95b0e99bf038ff556df84a5b4c5a13ccb3dc2d3e77f3348269d7a0a53d703",
+      "rows": [
+        {
+          "task": "t1a",
+          "model": "1.5b",
+          "mode": "inventory",
+          "status": "failed",
+          "attempt": 2
+        },
+        {
+          "task": "t1a",
+          "model": "1.5b",
+          "mode": "review",
+          "status": "passed",
+          "attempt": 1
+        },
+        {
+          "task": "t1a",
+          "model": "7b",
+          "mode": "inventory",
+          "status": "failed",
+          "attempt": 2
+        },
+        {
+          "task": "t1a",
+          "model": "7b",
+          "mode": "review",
+          "status": "passed",
+          "attempt": 1
+        },
+        {
+          "task": "t1b",
+          "model": "1.5b",
+          "mode": "inventory",
+          "status": "failed",
+          "attempt": 2
+        },
+        {
+          "task": "t1b",
+          "model": "1.5b",
+          "mode": "review",
+          "status": "passed",
+          "attempt": 1
+        },
+        {
+          "task": "t1b",
+          "model": "7b",
+          "mode": "inventory",
+          "status": "failed",
+          "attempt": 2
+        },
+        {
+          "task": "t1b",
+          "model": "7b",
+          "mode": "review",
+          "status": "passed",
+          "attempt": 1
+        }
+      ]
+    },
+    "frames/t2.png": {
+      "sha256": "17a412f5476020664786087ae2315781610d25c78d80805c5cd08e6d17346168",
+      "rows": [
+        {
+          "task": "t2a",
+          "model": "1.5b",
+          "mode": "inventory",
+          "status": "failed",
+          "attempt": 2
+        },
+        {
+          "task": "t2a",
+          "model": "1.5b",
+          "mode": "review",
+          "status": "passed",
+          "attempt": 1
+        },
+        {
+          "task": "t2a",
+          "model": "7b",
+          "mode": "inventory",
+          "status": "failed",
+          "attempt": 2
+        },
+        {
+          "task": "t2a",
+          "model": "7b",
+          "mode": "review",
+          "status": "passed",
+          "attempt": 1
+        },
+        {
+          "task": "t2b",
+          "model": "1.5b",
+          "mode": "inventory",
+          "status": "failed",
+          "attempt": 2
+        },
+        {
+          "task": "t2b",
+          "model": "1.5b",
+          "mode": "review",
+          "status": "passed",
+          "attempt": 1
+        },
+        {
+          "task": "t2b",
+          "model": "7b",
+          "mode": "inventory",
+          "status": "failed",
+          "attempt": 2
+        },
+        {
+          "task": "t2b",
+          "model": "7b",
+          "mode": "review",
+          "status": "passed",
+          "attempt": 1
+        }
+      ]
+    },
+    "frames/t3.png": {
+      "sha256": "172c267757f2138a4eb8c1df49bbb0656777f0262d456ea21bf6cbc88de268b5",
+      "rows": [
+        {
+          "task": "t3a",
+          "model": "1.5b",
+          "mode": "inventory",
+          "status": "failed",
+          "attempt": 2
+        },
+        {
+          "task": "t3a",
+          "model": "1.5b",
+          "mode": "review",
+          "status": "failed",
+          "attempt": 2
+        },
+        {
+          "task": "t3a",
+          "model": "7b",
+          "mode": "inventory",
+          "status": "passed",
+          "attempt": 1
+        },
+        {
+          "task": "t3a",
+          "model": "7b",
+          "mode": "review",
+          "status": "passed",
+          "attempt": 1
+        },
+        {
+          "task": "t3b",
+          "model": "1.5b",
+          "mode": "inventory",
+          "status": "failed",
+          "attempt": 2
+        },
+        {
+          "task": "t3b",
+          "model": "1.5b",
+          "mode": "review",
+          "status": "failed",
+          "attempt": 2
+        },
+        {
+          "task": "t3b",
+          "model": "7b",
+          "mode": "inventory",
+          "status": "failed",
+          "attempt": 2
+        },
+        {
+          "task": "t3b",
+          "model": "7b",
+          "mode": "review",
+          "status": "failed",
+          "attempt": 2
+        }
+      ]
+    },
+    "frames/t4.png": {
+      "sha256": "9c33ccd4ed9ecbc6e36ee265d3fa9dbb4671171810f417a48f40dcce14106351",
+      "rows": [
+        {
+          "task": "t4a",
+          "model": "1.5b",
+          "mode": "inventory",
+          "status": "failed",
+          "attempt": 2
+        },
+        {
+          "task": "t4a",
+          "model": "1.5b",
+          "mode": "review",
+          "status": "failed",
+          "attempt": 2
+        },
+        {
+          "task": "t4a",
+          "model": "7b",
+          "mode": "inventory",
+          "status": "failed",
+          "attempt": 2
+        },
+        {
+          "task": "t4a",
+          "model": "7b",
+          "mode": "review",
+          "status": "failed",
+          "attempt": 2
+        },
+        {
+          "task": "t4b",
+          "model": "1.5b",
+          "mode": "inventory",
+          "status": "failed",
+          "attempt": 2
+        },
+        {
+          "task": "t4b",
+          "model": "1.5b",
+          "mode": "review",
+          "status": "failed",
+          "attempt": 2
+        },
+        {
+          "task": "t4b",
+          "model": "7b",
+          "mode": "inventory",
+          "status": "failed",
+          "attempt": 2
+        },
+        {
+          "task": "t4b",
+          "model": "7b",
+          "mode": "review",
+          "status": "failed",
+          "attempt": 2
+        }
+      ]
+    },
+    "frames/edits.png": {
+      "sha256": "237be7d71c4bfe7e499b1dc5b77a71e8c78d94bf3972753ac344c9244439ecbc",
+      "rows": [
+        {
+          "task": "t1e",
+          "model": "1.5b",
+          "mode": "inventory",
+          "status": "blocked",
+          "attempt": 0
+        },
+        {
+          "task": "t1e",
+          "model": "1.5b",
+          "mode": "review",
+          "status": "interrupted",
+          "attempt": 1
+        },
+        {
+          "task": "t1e",
+          "model": "7b",
+          "mode": "inventory",
+          "status": "blocked",
+          "attempt": 0
+        },
+        {
+          "task": "t1e",
+          "model": "7b",
+          "mode": "review",
+          "status": "passed",
+          "attempt": 1
+        },
+        {
+          "task": "t2e",
+          "model": "1.5b",
+          "mode": "inventory",
+          "status": "blocked",
+          "attempt": 0
+        },
+        {
+          "task": "t2e",
+          "model": "1.5b",
+          "mode": "review",
+          "status": "failed",
+          "attempt": 2
+        },
+        {
+          "task": "t2e",
+          "model": "7b",
+          "mode": "inventory",
+          "status": "blocked",
+          "attempt": 0
+        },
+        {
+          "task": "t2e",
+          "model": "7b",
+          "mode": "review",
+          "status": "passed",
+          "attempt": 1
+        }
+      ]
+    }
+  }
+}

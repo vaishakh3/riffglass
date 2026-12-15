@@ -377,6 +377,8 @@ node benchmarks/authoring/study-summary.mjs --verify "$OUT"/*/results.json
 
 ### Frozen results and later repairs
 
+- [Reviewing the spatial draft](spatial-models/) added four deliveries per model. Each extra pass was an unchanged copy. Half the prompts had identical input in both arms. Only 7B passed either repaint.
+
 - In the [first 1.5B holdout](fixed-15/#held-out-results), both arms used the same fallback on every prompt. Each delivered 0/24 simple designs. Five open exports passed technical checks. [Two blinded AI reviews](fixed-15/#brief-adherence) found none with all the requested features.
 - With the [same frozen workflow at 7B](fixed-7/), both arms still delivered 0/24 simple designs. Both produced the same six open films. [Two new blinded AI reviews](fixed-7/#what-the-open-films-show) agreed that every film missed at least two features.
 - On the [next four designs](spatial/), both offline readers delivered 4/8 descriptions. The new workflow refused both paint changes. Both earlier edits passed.
