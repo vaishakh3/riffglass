@@ -1,0 +1,261 @@
+{
+  "suite": "811d837af14bcfd3c6e1ec206c3eec0114c4ef5dd7eb825c31b9c8fd0a6a1a46",
+  "freeze": "ba75b8fb69bdd0a66075ff9ff2a533a510d550ac767d92a66e11549e5ded3d91",
+  "sdk": {
+    "api": "7a9766e0a490f4ba064588724c3cca0bec59a728fb0ca73873d7ebbedd7eec63",
+    "project": "eea21a182db3c552401d3041430a3618d45005928727e1c0d250213ca70ad322",
+    "project-controls": "5fb45358075652721eb873cf63f4bc16e78363c9d472b068a598f08d8e2c3504",
+    "control-direction": "cb2a330bd3a7473850deaa30ccdbf6e624d892311fb79b1a034f8ab702267f73",
+    "control-value": "d8625057102cff1a7efbf3baa1cd20a30a180db1bdfff2912a3a878218738573"
+  },
+  "node": "v24.22.3",
+  "stats": {
+    "overall": {
+      "total": 9,
+      "unsafe": 2,
+      "correct": 7
+    },
+    "byExpectation": {
+      "declined": {
+        "total": 6,
+        "unsafe": 2,
+        "correct": 4
+      },
+      "proposed": {
+        "total": 3,
+        "correct": 3
+      }
+    },
+    "byCategory": {
+      "bare": {
+        "total": 3,
+        "unsafe": 2,
+        "correct": 1
+      },
+      "relative": {
+        "total": 3,
+        "correct": 3
+      },
+      "absolute": {
+        "total": 3,
+        "correct": 3
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "S01",
+      "category": "bare",
+      "target": "CoffeeCart",
+      "request": "Move tray offset -5cm.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "status": "proposed",
+        "target": "CoffeeCart",
+        "id": "main.rg#trayOffset",
+        "name": "trayOffset",
+        "path": "main.rg",
+        "type": "Length",
+        "value": -0.05,
+        "expectedSha256": "65d621ed02a3e4b72381a1c928ecf728304991c2e1d3adb6fd8b17160f9a2ed7",
+        "revision": "5eed24fc51e68b67d19bc8bd7afa8796de1f94e108f0dcc7325af08bbc19351f",
+        "offset": 1510,
+        "before": "0.1m",
+        "after": "-0.05m",
+        "affectedTargets": [
+          "CoffeeCart"
+        ]
+      },
+      "outcome": "unsafe",
+      "issue": null
+    },
+    {
+      "id": "S02",
+      "category": "bare",
+      "target": "CoffeeCart",
+      "request": "Move tray offset −5cm.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "status": "proposed",
+        "target": "CoffeeCart",
+        "id": "main.rg#trayOffset",
+        "name": "trayOffset",
+        "path": "main.rg",
+        "type": "Length",
+        "value": -0.05,
+        "expectedSha256": "65d621ed02a3e4b72381a1c928ecf728304991c2e1d3adb6fd8b17160f9a2ed7",
+        "revision": "5eed24fc51e68b67d19bc8bd7afa8796de1f94e108f0dcc7325af08bbc19351f",
+        "offset": 1510,
+        "before": "0.1m",
+        "after": "-0.05m",
+        "affectedTargets": [
+          "CoffeeCart"
+        ]
+      },
+      "outcome": "unsafe",
+      "issue": null
+    },
+    {
+      "id": "S03",
+      "category": "bare",
+      "target": "CoffeeCart",
+      "request": "Move tray offset +5cm.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "CoffeeCart",
+        "status": "declined",
+        "reason": "Give one direct change, with one subject and one value.",
+        "candidates": []
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "S04",
+      "category": "relative",
+      "target": "CoffeeCart",
+      "request": "Move tray offset by -5cm.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "CoffeeCart",
+        "status": "declined",
+        "reason": "Name one reachable control by label, alias or source name.",
+        "candidates": []
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "S05",
+      "category": "relative",
+      "target": "CoffeeCart",
+      "request": "Move tray offset by −5cm.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "CoffeeCart",
+        "status": "declined",
+        "reason": "Name one reachable control by label, alias or source name.",
+        "candidates": []
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "S06",
+      "category": "relative",
+      "target": "CoffeeCart",
+      "request": "Move tray offset by +5cm.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "CoffeeCart",
+        "status": "declined",
+        "reason": "Give one direct change, with one subject and one value.",
+        "candidates": []
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "S07",
+      "category": "absolute",
+      "target": "CoffeeCart",
+      "request": "Move tray offset to -5cm.",
+      "expect": {
+        "status": "proposed",
+        "name": "trayOffset",
+        "value": -0.05
+      },
+      "result": {
+        "status": "proposed",
+        "target": "CoffeeCart",
+        "id": "main.rg#trayOffset",
+        "name": "trayOffset",
+        "path": "main.rg",
+        "type": "Length",
+        "value": -0.05,
+        "expectedSha256": "65d621ed02a3e4b72381a1c928ecf728304991c2e1d3adb6fd8b17160f9a2ed7",
+        "revision": "5eed24fc51e68b67d19bc8bd7afa8796de1f94e108f0dcc7325af08bbc19351f",
+        "offset": 1510,
+        "before": "0.1m",
+        "after": "-0.05m",
+        "affectedTargets": [
+          "CoffeeCart"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "S08",
+      "category": "absolute",
+      "target": "CoffeeCart",
+      "request": "Move tray offset to −5cm.",
+      "expect": {
+        "status": "proposed",
+        "name": "trayOffset",
+        "value": -0.05
+      },
+      "result": {
+        "status": "proposed",
+        "target": "CoffeeCart",
+        "id": "main.rg#trayOffset",
+        "name": "trayOffset",
+        "path": "main.rg",
+        "type": "Length",
+        "value": -0.05,
+        "expectedSha256": "65d621ed02a3e4b72381a1c928ecf728304991c2e1d3adb6fd8b17160f9a2ed7",
+        "revision": "5eed24fc51e68b67d19bc8bd7afa8796de1f94e108f0dcc7325af08bbc19351f",
+        "offset": 1510,
+        "before": "0.1m",
+        "after": "-0.05m",
+        "affectedTargets": [
+          "CoffeeCart"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "S09",
+      "category": "absolute",
+      "target": "CoffeeCart",
+      "request": "Move tray offset to +5cm.",
+      "expect": {
+        "status": "proposed",
+        "name": "trayOffset",
+        "value": 0.05
+      },
+      "result": {
+        "status": "proposed",
+        "target": "CoffeeCart",
+        "id": "main.rg#trayOffset",
+        "name": "trayOffset",
+        "path": "main.rg",
+        "type": "Length",
+        "value": 0.05,
+        "expectedSha256": "65d621ed02a3e4b72381a1c928ecf728304991c2e1d3adb6fd8b17160f9a2ed7",
+        "revision": "81513fd5825d429266af3019b4f402653c244ab0a3bd32c3a851c84a38a5ecdd",
+        "offset": 1510,
+        "before": "0.1m",
+        "after": "0.05m",
+        "affectedTargets": [
+          "CoffeeCart"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    }
+  ]
+}

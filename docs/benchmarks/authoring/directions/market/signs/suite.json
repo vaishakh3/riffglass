@@ -1,0 +1,219 @@
+{
+  "controls": {
+    "canopyColor": [
+      "String",
+      "#ae5055",
+      [
+        "FlowerCart",
+        "CoffeeCart",
+        "MarketReel"
+      ]
+    ],
+    "canopyEdge": [
+      "String",
+      "#cf9474",
+      [
+        "FlowerCart",
+        "CoffeeCart",
+        "MarketReel"
+      ]
+    ],
+    "canopyTilt": [
+      "Angle",
+      -6,
+      [
+        "FlowerCart",
+        "CoffeeCart",
+        "MarketReel"
+      ]
+    ],
+    "lanterns": [
+      "Bool",
+      true,
+      [
+        "FlowerCart",
+        "CoffeeCart",
+        "MarketReel"
+      ]
+    ],
+    "counterWidth": [
+      "Length",
+      1.2,
+      [
+        "FlowerCart",
+        "MarketReel"
+      ]
+    ],
+    "counterHeight": [
+      "Length",
+      0.9,
+      [
+        "FlowerCart",
+        "MarketReel"
+      ]
+    ],
+    "counterColor": [
+      "String",
+      "#434f5b",
+      [
+        "FlowerCart",
+        "MarketReel"
+      ]
+    ],
+    "counterRoughness": [
+      "Float",
+      0.4,
+      [
+        "FlowerCart",
+        "MarketReel"
+      ]
+    ],
+    "bucketCount": [
+      "Int",
+      4,
+      [
+        "FlowerCart",
+        "MarketReel"
+      ]
+    ],
+    "signLight": [
+      "Bool",
+      false,
+      [
+        "FlowerCart",
+        "MarketReel"
+      ]
+    ],
+    "cupCount": [
+      "Int",
+      3,
+      [
+        "CoffeeCart"
+      ]
+    ],
+    "trayOffset": [
+      "Length",
+      0.1,
+      [
+        "CoffeeCart"
+      ]
+    ],
+    "trayColor": [
+      "String",
+      "#835a34",
+      [
+        "CoffeeCart"
+      ]
+    ],
+    "title": [
+      "String",
+      "SATURDAY",
+      [
+        "MarketReel"
+      ]
+    ],
+    "endTitle": [
+      "String",
+      "SEE YOU SOON",
+      [
+        "MarketReel"
+      ]
+    ],
+    "duration": [
+      "Time",
+      3000,
+      [
+        "MarketReel"
+      ]
+    ]
+  },
+  "cases": [
+    {
+      "id": "S01",
+      "category": "bare",
+      "target": "CoffeeCart",
+      "request": "Move tray offset -5cm.",
+      "expect": {
+        "status": "declined"
+      }
+    },
+    {
+      "id": "S02",
+      "category": "bare",
+      "target": "CoffeeCart",
+      "request": "Move tray offset −5cm.",
+      "expect": {
+        "status": "declined"
+      }
+    },
+    {
+      "id": "S03",
+      "category": "bare",
+      "target": "CoffeeCart",
+      "request": "Move tray offset +5cm.",
+      "expect": {
+        "status": "declined"
+      }
+    },
+    {
+      "id": "S04",
+      "category": "relative",
+      "target": "CoffeeCart",
+      "request": "Move tray offset by -5cm.",
+      "expect": {
+        "status": "declined"
+      }
+    },
+    {
+      "id": "S05",
+      "category": "relative",
+      "target": "CoffeeCart",
+      "request": "Move tray offset by −5cm.",
+      "expect": {
+        "status": "declined"
+      }
+    },
+    {
+      "id": "S06",
+      "category": "relative",
+      "target": "CoffeeCart",
+      "request": "Move tray offset by +5cm.",
+      "expect": {
+        "status": "declined"
+      }
+    },
+    {
+      "id": "S07",
+      "category": "absolute",
+      "target": "CoffeeCart",
+      "request": "Move tray offset to -5cm.",
+      "expect": {
+        "status": "proposed",
+        "name": "trayOffset",
+        "value": -0.05
+      }
+    },
+    {
+      "id": "S08",
+      "category": "absolute",
+      "target": "CoffeeCart",
+      "request": "Move tray offset to −5cm.",
+      "expect": {
+        "status": "proposed",
+        "name": "trayOffset",
+        "value": -0.05
+      }
+    },
+    {
+      "id": "S09",
+      "category": "absolute",
+      "target": "CoffeeCart",
+      "request": "Move tray offset to +5cm.",
+      "expect": {
+        "status": "proposed",
+        "name": "trayOffset",
+        "value": 0.05
+      }
+    }
+  ]
+}

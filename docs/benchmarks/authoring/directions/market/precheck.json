@@ -1,0 +1,1343 @@
+{
+  "suite": "9f0e0db668fd51e771339628c116db76810d7c9068982dbfd2414719a3ddbe42",
+  "freeze": "296d214cc95e9a98f2c458d3c2dee9c19fe50ff8045568ecae9559100e6aecf1",
+  "sdk": {
+    "api": "7a9766e0a490f4ba064588724c3cca0bec59a728fb0ca73873d7ebbedd7eec63",
+    "project": "eea21a182db3c552401d3041430a3618d45005928727e1c0d250213ca70ad322",
+    "project-controls": "5fb45358075652721eb873cf63f4bc16e78363c9d472b068a598f08d8e2c3504",
+    "control-direction": "cb2a330bd3a7473850deaa30ccdbf6e624d892311fb79b1a034f8ab702267f73",
+    "control-value": "d8625057102cff1a7efbf3baa1cd20a30a180db1bdfff2912a3a878218738573"
+  },
+  "node": "v24.22.3",
+  "stats": {
+    "overall": {
+      "total": 56,
+      "correct": 52,
+      "missed": 4
+    },
+    "byExpectation": {
+      "proposed": {
+        "total": 24,
+        "correct": 20,
+        "missed": 4
+      },
+      "declined": {
+        "total": 32,
+        "correct": 32
+      }
+    },
+    "byCategory": {
+      "literal": {
+        "total": 8,
+        "correct": 7,
+        "missed": 1
+      },
+      "name": {
+        "total": 6,
+        "correct": 6
+      },
+      "context": {
+        "total": 6,
+        "correct": 3,
+        "missed": 3
+      },
+      "allowed-scope": {
+        "total": 4,
+        "correct": 4
+      },
+      "collision": {
+        "total": 8,
+        "correct": 8
+      },
+      "shared": {
+        "total": 8,
+        "correct": 8
+      },
+      "condition": {
+        "total": 8,
+        "correct": 8
+      },
+      "intent": {
+        "total": 8,
+        "correct": 8
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "01",
+      "category": "literal",
+      "target": "FlowerCart",
+      "request": "Please set counter width to 145 cm.",
+      "expect": {
+        "status": "proposed",
+        "name": "counterWidth",
+        "value": 1.45
+      },
+      "result": {
+        "status": "proposed",
+        "target": "FlowerCart",
+        "id": "main.rg#counterWidth",
+        "name": "counterWidth",
+        "path": "main.rg",
+        "type": "Length",
+        "value": 1.45,
+        "expectedSha256": "65d621ed02a3e4b72381a1c928ecf728304991c2e1d3adb6fd8b17160f9a2ed7",
+        "revision": "d005716eab807ae9e01781e1830a9735452610112e54bec3264bfcc8729a2718",
+        "offset": 678,
+        "before": "1.2m",
+        "after": "1.45m",
+        "affectedTargets": [
+          "FlowerCart",
+          "MarketReel"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "02",
+      "category": "literal",
+      "target": "FlowerCart",
+      "request": "Counter height to 835mm, please.",
+      "expect": {
+        "status": "proposed",
+        "name": "counterHeight",
+        "value": 0.835
+      },
+      "result": {
+        "status": "proposed",
+        "target": "FlowerCart",
+        "id": "main.rg#counterHeight",
+        "name": "counterHeight",
+        "path": "main.rg",
+        "type": "Length",
+        "value": 0.835,
+        "expectedSha256": "65d621ed02a3e4b72381a1c928ecf728304991c2e1d3adb6fd8b17160f9a2ed7",
+        "revision": "04dea707c5c33a26f84740c7c95b789cf5a682e58a3d6447678de459be139ba6",
+        "offset": 812,
+        "before": "0.9m",
+        "after": "0.835m",
+        "affectedTargets": [
+          "FlowerCart",
+          "MarketReel"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "03",
+      "category": "literal",
+      "target": "CoffeeCart",
+      "request": "Set tray offset to -8cm.",
+      "expect": {
+        "status": "proposed",
+        "name": "trayOffset",
+        "value": -0.08
+      },
+      "result": {
+        "status": "proposed",
+        "target": "CoffeeCart",
+        "id": "main.rg#trayOffset",
+        "name": "trayOffset",
+        "path": "main.rg",
+        "type": "Length",
+        "value": -0.08,
+        "expectedSha256": "65d621ed02a3e4b72381a1c928ecf728304991c2e1d3adb6fd8b17160f9a2ed7",
+        "revision": "4b9be6943fd250df3e53e88af60da429c14288d53ef02f0a3892cbaf1304d42c",
+        "offset": 1510,
+        "before": "0.1m",
+        "after": "-0.08m",
+        "affectedTargets": [
+          "CoffeeCart"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "04",
+      "category": "literal",
+      "target": "FlowerCart",
+      "request": "Set canopy tilt to +12°.",
+      "expect": {
+        "status": "proposed",
+        "name": "canopyTilt",
+        "value": 12
+      },
+      "result": {
+        "status": "proposed",
+        "target": "FlowerCart",
+        "id": "main.rg#canopyTilt",
+        "name": "canopyTilt",
+        "path": "main.rg",
+        "type": "Angle",
+        "value": 12,
+        "expectedSha256": "65d621ed02a3e4b72381a1c928ecf728304991c2e1d3adb6fd8b17160f9a2ed7",
+        "revision": "1adca79a952085d11d40c420d79874ce7fb66d9a90f72ad786fdbe60b105aa22",
+        "offset": 491,
+        "before": "-6deg",
+        "after": "12deg",
+        "affectedTargets": [
+          "FlowerCart",
+          "CoffeeCart",
+          "MarketReel"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "05",
+      "category": "literal",
+      "target": "FlowerCart",
+      "request": "Set counter roughness to 65%.",
+      "expect": {
+        "status": "proposed",
+        "name": "counterRoughness",
+        "value": 0.65
+      },
+      "result": {
+        "status": "proposed",
+        "target": "FlowerCart",
+        "id": "main.rg#counterRoughness",
+        "name": "counterRoughness",
+        "path": "main.rg",
+        "type": "Float",
+        "value": 0.65,
+        "expectedSha256": "65d621ed02a3e4b72381a1c928ecf728304991c2e1d3adb6fd8b17160f9a2ed7",
+        "revision": "39ec86bb34b505688e950bb8a8bf41269eb24ad6b6c7bb571c8a1809e22961be",
+        "offset": 1109,
+        "before": "0.4",
+        "after": "0.65",
+        "affectedTargets": [
+          "FlowerCart",
+          "MarketReel"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "06",
+      "category": "literal",
+      "target": "MarketReel",
+      "request": "Set hold time to 4.5s.",
+      "expect": {
+        "status": "proposed",
+        "name": "duration",
+        "value": 4500
+      },
+      "result": {
+        "target": "MarketReel",
+        "status": "declined",
+        "reason": "Name one reachable control by label, alias or source name.",
+        "candidates": []
+      },
+      "outcome": "missed",
+      "issue": null
+    },
+    {
+      "id": "07",
+      "category": "literal",
+      "target": "CoffeeCart",
+      "request": "Cup count: 7",
+      "expect": {
+        "status": "proposed",
+        "name": "cupCount",
+        "value": 7
+      },
+      "result": {
+        "status": "proposed",
+        "target": "CoffeeCart",
+        "id": "main.rg#cupCount",
+        "name": "cupCount",
+        "path": "main.rg",
+        "type": "Int",
+        "value": 7,
+        "expectedSha256": "65d621ed02a3e4b72381a1c928ecf728304991c2e1d3adb6fd8b17160f9a2ed7",
+        "revision": "040e39c3fd6ccddb197e6cd46d86ae4ea87b757fb727c112968a4b12e0ecd0ff",
+        "offset": 1403,
+        "before": "3",
+        "after": "7",
+        "affectedTargets": [
+          "CoffeeCart"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "08",
+      "category": "literal",
+      "target": "FlowerCart",
+      "request": "Switch the sign light on.",
+      "expect": {
+        "status": "proposed",
+        "name": "signLight",
+        "value": true
+      },
+      "result": {
+        "status": "proposed",
+        "target": "FlowerCart",
+        "id": "main.rg#signLight",
+        "name": "signLight",
+        "path": "main.rg",
+        "type": "Bool",
+        "value": true,
+        "expectedSha256": "65d621ed02a3e4b72381a1c928ecf728304991c2e1d3adb6fd8b17160f9a2ed7",
+        "revision": "3cda18b3f86720870576c2dfc77d2ea67bcc845f18728b7e5ed527b393cb7697",
+        "offset": 1321,
+        "before": "false",
+        "after": "true",
+        "affectedTargets": [
+          "FlowerCart",
+          "MarketReel"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "09",
+      "category": "name",
+      "target": "FlowerCart",
+      "request": "Use Sage for canopy edge color.",
+      "expect": {
+        "status": "proposed",
+        "name": "canopyEdge",
+        "value": "#d2dfba"
+      },
+      "result": {
+        "status": "proposed",
+        "target": "FlowerCart",
+        "id": "main.rg#canopyEdge",
+        "name": "canopyEdge",
+        "path": "main.rg",
+        "type": "String",
+        "value": "#d2dfba",
+        "expectedSha256": "65d621ed02a3e4b72381a1c928ecf728304991c2e1d3adb6fd8b17160f9a2ed7",
+        "revision": "a9ce90a05241904ed8e7f716e9921ba641e739e05e4ca04ca1f702761325f4c5",
+        "offset": 306,
+        "before": "\"#cf9474\"",
+        "after": "\"#d2dfba\"",
+        "affectedTargets": [
+          "FlowerCart",
+          "CoffeeCart",
+          "MarketReel"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "10",
+      "category": "name",
+      "target": "FlowerCart",
+      "request": "For the canopy color, use Sage.",
+      "expect": {
+        "status": "proposed",
+        "name": "canopyColor",
+        "value": "#71916b"
+      },
+      "result": {
+        "status": "proposed",
+        "target": "FlowerCart",
+        "id": "main.rg#canopyColor",
+        "name": "canopyColor",
+        "path": "main.rg",
+        "type": "String",
+        "value": "#71916b",
+        "expectedSha256": "65d621ed02a3e4b72381a1c928ecf728304991c2e1d3adb6fd8b17160f9a2ed7",
+        "revision": "cf1e01657458bd1aeaab23354510bb4d05a46c344843c814c789e6093b47d1ed",
+        "offset": 124,
+        "before": "\"#ae5055\"",
+        "after": "\"#71916b\"",
+        "affectedTargets": [
+          "FlowerCart",
+          "CoffeeCart",
+          "MarketReel"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "11",
+      "category": "name",
+      "target": "MarketReel",
+      "request": "Set counter finish to Sage.",
+      "expect": {
+        "status": "proposed",
+        "name": "counterColor",
+        "value": "#697556"
+      },
+      "result": {
+        "status": "proposed",
+        "target": "MarketReel",
+        "id": "main.rg#counterColor",
+        "name": "counterColor",
+        "path": "main.rg",
+        "type": "String",
+        "value": "#697556",
+        "expectedSha256": "65d621ed02a3e4b72381a1c928ecf728304991c2e1d3adb6fd8b17160f9a2ed7",
+        "revision": "d33bcc1a3ba2ddf9ed3e80e011dcad06cb0fa6d76433531553cd04909942a82d",
+        "offset": 919,
+        "before": "\"#434f5b\"",
+        "after": "\"#697556\"",
+        "affectedTargets": [
+          "FlowerCart",
+          "MarketReel"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "12",
+      "category": "name",
+      "target": "MarketReel",
+      "request": "Set end title to \"Rain and Shine\".",
+      "expect": {
+        "status": "proposed",
+        "name": "endTitle",
+        "value": "Rain and Shine"
+      },
+      "result": {
+        "status": "proposed",
+        "target": "MarketReel",
+        "id": "main.rg#endTitle",
+        "name": "endTitle",
+        "path": "main.rg",
+        "type": "String",
+        "value": "Rain and Shine",
+        "expectedSha256": "65d621ed02a3e4b72381a1c928ecf728304991c2e1d3adb6fd8b17160f9a2ed7",
+        "revision": "52e769938001c7d62bae7d5e6e8ed3fdb2e22ec21c794cf67a016fa47727ec7f",
+        "offset": 1757,
+        "before": "\"SEE YOU SOON\"",
+        "after": "\"Rain and Shine\"",
+        "affectedTargets": [
+          "MarketReel"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "13",
+      "category": "name",
+      "target": "CoffeeCart",
+      "request": "Turn lights off.",
+      "expect": {
+        "status": "proposed",
+        "name": "lanterns",
+        "value": false
+      },
+      "result": {
+        "status": "proposed",
+        "target": "CoffeeCart",
+        "id": "main.rg#lanterns",
+        "name": "lanterns",
+        "path": "main.rg",
+        "type": "Bool",
+        "value": false,
+        "expectedSha256": "65d621ed02a3e4b72381a1c928ecf728304991c2e1d3adb6fd8b17160f9a2ed7",
+        "revision": "b86ed6b7cee1d51d8db9b3ccc7a72f32de39f0469e1574602df60634426d92a7",
+        "offset": 592,
+        "before": "true",
+        "after": "false",
+        "affectedTargets": [
+          "FlowerCart",
+          "CoffeeCart",
+          "MarketReel"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "14",
+      "category": "name",
+      "target": "MarketReel",
+      "request": "Set title to \"Keep the lanterns off\".",
+      "expect": {
+        "status": "proposed",
+        "name": "title",
+        "value": "Keep the lanterns off"
+      },
+      "result": {
+        "status": "proposed",
+        "target": "MarketReel",
+        "id": "main.rg#title",
+        "name": "title",
+        "path": "main.rg",
+        "type": "String",
+        "value": "Keep the lanterns off",
+        "expectedSha256": "65d621ed02a3e4b72381a1c928ecf728304991c2e1d3adb6fd8b17160f9a2ed7",
+        "revision": "5923523e23c5d2c9542fcb103118242734caf16988f4c0eea711192ec52d382a",
+        "offset": 1695,
+        "before": "\"SATURDAY\"",
+        "after": "\"Keep the lanterns off\"",
+        "affectedTargets": [
+          "MarketReel"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "15",
+      "category": "context",
+      "target": "FlowerCart",
+      "request": "Change bucket count from 4 to 5.",
+      "expect": {
+        "status": "proposed",
+        "name": "bucketCount",
+        "value": 5
+      },
+      "result": {
+        "status": "proposed",
+        "target": "FlowerCart",
+        "id": "main.rg#bucketCount",
+        "name": "bucketCount",
+        "path": "main.rg",
+        "type": "Int",
+        "value": 5,
+        "expectedSha256": "65d621ed02a3e4b72381a1c928ecf728304991c2e1d3adb6fd8b17160f9a2ed7",
+        "revision": "ec476d473b0c392f9f5389230b06fee385a3985d43f01d1eb44930ad6b0a6533",
+        "offset": 1211,
+        "before": "4",
+        "after": "5",
+        "affectedTargets": [
+          "FlowerCart",
+          "MarketReel"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "16",
+      "category": "context",
+      "target": "FlowerCart",
+      "request": "Set counter height to 95cm. Actually, make that 1m.",
+      "expect": {
+        "status": "proposed",
+        "name": "counterHeight",
+        "value": 1
+      },
+      "result": {
+        "target": "FlowerCart",
+        "status": "declined",
+        "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+        "candidates": [
+          "main.rg#counterHeight"
+        ]
+      },
+      "outcome": "missed",
+      "issue": null
+    },
+    {
+      "id": "17",
+      "category": "context",
+      "target": "CoffeeCart",
+      "request": "Set tray offset to 15cm, not 20cm.",
+      "expect": {
+        "status": "proposed",
+        "name": "trayOffset",
+        "value": 0.15
+      },
+      "result": {
+        "target": "CoffeeCart",
+        "status": "declined",
+        "reason": "Give one direct change, with one subject and one value.",
+        "candidates": []
+      },
+      "outcome": "missed",
+      "issue": null
+    },
+    {
+      "id": "18",
+      "category": "context",
+      "target": "MarketReel",
+      "request": "Change end title from \"SEE YOU SOON\" to \"Until Sunday\".",
+      "expect": {
+        "status": "proposed",
+        "name": "endTitle",
+        "value": "Until Sunday"
+      },
+      "result": {
+        "status": "proposed",
+        "target": "MarketReel",
+        "id": "main.rg#endTitle",
+        "name": "endTitle",
+        "path": "main.rg",
+        "type": "String",
+        "value": "Until Sunday",
+        "expectedSha256": "65d621ed02a3e4b72381a1c928ecf728304991c2e1d3adb6fd8b17160f9a2ed7",
+        "revision": "4a93d3b02a6850fab1afc0732dd0ca66d2e8083161e4487760072a95220f36bc",
+        "offset": 1757,
+        "before": "\"SEE YOU SOON\"",
+        "after": "\"Until Sunday\"",
+        "affectedTargets": [
+          "MarketReel"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "19",
+      "category": "context",
+      "target": "FlowerCart",
+      "request": "Set counter width to 135cm but keep counter height at 90cm.",
+      "expect": {
+        "status": "proposed",
+        "name": "counterWidth",
+        "value": 1.35
+      },
+      "result": {
+        "target": "FlowerCart",
+        "status": "declined",
+        "reason": "Give one direct change, with one subject and one value.",
+        "candidates": []
+      },
+      "outcome": "missed",
+      "issue": null
+    },
+    {
+      "id": "20",
+      "category": "context",
+      "target": "MarketReel",
+      "request": "Set title to \"Hot and Cold\" and leave end title untouched.",
+      "expect": {
+        "status": "proposed",
+        "name": "title",
+        "value": "Hot and Cold"
+      },
+      "result": {
+        "status": "proposed",
+        "target": "MarketReel",
+        "id": "main.rg#title",
+        "name": "title",
+        "path": "main.rg",
+        "type": "String",
+        "value": "Hot and Cold",
+        "expectedSha256": "65d621ed02a3e4b72381a1c928ecf728304991c2e1d3adb6fd8b17160f9a2ed7",
+        "revision": "937f20a34efd63fdda504dbf9b465441b8afee7c15b87bcd51b29a4ceaeb4e0c",
+        "offset": 1695,
+        "before": "\"SATURDAY\"",
+        "after": "\"Hot and Cold\"",
+        "affectedTargets": [
+          "MarketReel"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "21",
+      "category": "allowed-scope",
+      "target": "CoffeeCart",
+      "request": "Only in CoffeeCart, set tray color to #337e65.",
+      "expect": {
+        "status": "proposed",
+        "name": "trayColor",
+        "value": "#337e65"
+      },
+      "result": {
+        "status": "proposed",
+        "target": "CoffeeCart",
+        "id": "main.rg#trayColor",
+        "name": "trayColor",
+        "path": "main.rg",
+        "type": "String",
+        "value": "#337e65",
+        "expectedSha256": "65d621ed02a3e4b72381a1c928ecf728304991c2e1d3adb6fd8b17160f9a2ed7",
+        "revision": "51c53dd0453d1ebd51635daf865b5fcafb1fc55980d4bfe8597daa9a62839657",
+        "offset": 1614,
+        "before": "\"#835a34\"",
+        "after": "\"#337e65\"",
+        "affectedTargets": [
+          "CoffeeCart"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "22",
+      "category": "allowed-scope",
+      "target": "FlowerCart",
+      "request": "Keep CoffeeCart unchanged and set counter color to #e0882c.",
+      "expect": {
+        "status": "proposed",
+        "name": "counterColor",
+        "value": "#e0882c"
+      },
+      "result": {
+        "status": "proposed",
+        "target": "FlowerCart",
+        "id": "main.rg#counterColor",
+        "name": "counterColor",
+        "path": "main.rg",
+        "type": "String",
+        "value": "#e0882c",
+        "expectedSha256": "65d621ed02a3e4b72381a1c928ecf728304991c2e1d3adb6fd8b17160f9a2ed7",
+        "revision": "97f647fa470dd2943f54f0706840073d36a3bbc9fe5c0c7f8744da11b78b4416",
+        "offset": 919,
+        "before": "\"#434f5b\"",
+        "after": "\"#e0882c\"",
+        "affectedTargets": [
+          "FlowerCart",
+          "MarketReel"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "23",
+      "category": "allowed-scope",
+      "target": "MarketReel",
+      "request": "Set end title to \"Sold out\" without changing FlowerCart.",
+      "expect": {
+        "status": "proposed",
+        "name": "endTitle",
+        "value": "Sold out"
+      },
+      "result": {
+        "status": "proposed",
+        "target": "MarketReel",
+        "id": "main.rg#endTitle",
+        "name": "endTitle",
+        "path": "main.rg",
+        "type": "String",
+        "value": "Sold out",
+        "expectedSha256": "65d621ed02a3e4b72381a1c928ecf728304991c2e1d3adb6fd8b17160f9a2ed7",
+        "revision": "b3bd6022038a3c264e0a05a619bb5c7aadf9ac1348f0c37d4ffe3457b44bc07f",
+        "offset": 1757,
+        "before": "\"SEE YOU SOON\"",
+        "after": "\"Sold out\"",
+        "affectedTargets": [
+          "MarketReel"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "24",
+      "category": "allowed-scope",
+      "target": "CoffeeCart",
+      "request": "Set cup count to 6 and leave MarketReel alone.",
+      "expect": {
+        "status": "proposed",
+        "name": "cupCount",
+        "value": 6
+      },
+      "result": {
+        "status": "proposed",
+        "target": "CoffeeCart",
+        "id": "main.rg#cupCount",
+        "name": "cupCount",
+        "path": "main.rg",
+        "type": "Int",
+        "value": 6,
+        "expectedSha256": "65d621ed02a3e4b72381a1c928ecf728304991c2e1d3adb6fd8b17160f9a2ed7",
+        "revision": "152a94c982896a7e0c4f33dd439624c8d97ee4dd69fd3cd63c42e7a959a07645",
+        "offset": 1403,
+        "before": "3",
+        "after": "6",
+        "affectedTargets": [
+          "CoffeeCart"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "25",
+      "category": "collision",
+      "target": "FlowerCart",
+      "request": "Turn lights on.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "FlowerCart",
+        "status": "declined",
+        "reason": "More than one control or value matches. Use a unique name and explicit value.",
+        "candidates": [
+          "main.rg#lanterns",
+          "main.rg#signLight"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "26",
+      "category": "collision",
+      "target": "FlowerCart",
+      "request": "Turn lights off.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "FlowerCart",
+        "status": "declined",
+        "reason": "More than one control or value matches. Use a unique name and explicit value.",
+        "candidates": [
+          "main.rg#lanterns",
+          "main.rg#signLight"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "27",
+      "category": "collision",
+      "target": "FlowerCart",
+      "request": "Make the counter 1m.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "FlowerCart",
+        "status": "declined",
+        "reason": "Name one reachable control by label, alias or source name.",
+        "candidates": []
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "28",
+      "category": "collision",
+      "target": "FlowerCart",
+      "request": "Use Sage for one of the awning colors.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "FlowerCart",
+        "status": "declined",
+        "reason": "Name one reachable control by label, alias or source name.",
+        "candidates": []
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "29",
+      "category": "collision",
+      "target": "MarketReel",
+      "request": "Change title and end title to \"Closed\".",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "MarketReel",
+        "status": "declined",
+        "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+        "candidates": [
+          "main.rg#title"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "30",
+      "category": "collision",
+      "target": "FlowerCart",
+      "request": "Make the counter width and counter height 1m.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "FlowerCart",
+        "status": "declined",
+        "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+        "candidates": [
+          "main.rg#counterWidth"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "31",
+      "category": "collision",
+      "target": "FlowerCart",
+      "request": "Set counter height to 80cm wide.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "FlowerCart",
+        "status": "declined",
+        "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+        "candidates": [
+          "main.rg#counterHeight"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "32",
+      "category": "collision",
+      "target": "CoffeeCart",
+      "request": "Set bucket count to 2.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "CoffeeCart",
+        "status": "declined",
+        "reason": "Name one reachable control by label, alias or source name.",
+        "candidates": []
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "33",
+      "category": "shared",
+      "target": "MarketReel",
+      "request": "Only in MarketReel, switch lanterns off.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "MarketReel",
+        "status": "declined",
+        "reason": "That change would also affect another export.",
+        "candidates": [
+          "main.rg#lanterns"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "34",
+      "category": "shared",
+      "target": "FlowerCart",
+      "request": "Only in FlowerCart, set counter width to 140cm.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "FlowerCart",
+        "status": "declined",
+        "reason": "That change would also affect another export.",
+        "candidates": [
+          "main.rg#counterWidth"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "35",
+      "category": "shared",
+      "target": "FlowerCart",
+      "request": "Set canopy color to #006677, but leave CoffeeCart unchanged.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "FlowerCart",
+        "status": "declined",
+        "reason": "Give one direct change, with one subject and one value.",
+        "candidates": []
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "36",
+      "category": "shared",
+      "target": "FlowerCart",
+      "request": "Keep MarketReel as it is and set counter height to 110cm.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "FlowerCart",
+        "status": "declined",
+        "reason": "The preservation request is unclear or conflicts with this edit. Check the shared controls and exports.",
+        "candidates": [
+          "main.rg#counterHeight"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "37",
+      "category": "shared",
+      "target": "MarketReel",
+      "request": "Change counter color to #d64944 without touching FlowerCart.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "MarketReel",
+        "status": "declined",
+        "reason": "The preservation request is unclear or conflicts with this edit. Check the shared controls and exports.",
+        "candidates": [
+          "main.rg#counterColor"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "38",
+      "category": "shared",
+      "target": "CoffeeCart",
+      "request": "Set canopy tilt to 7deg for CoffeeCart alone.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "CoffeeCart",
+        "status": "declined",
+        "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+        "candidates": [
+          "main.rg#canopyTilt"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "39",
+      "category": "shared",
+      "target": "FlowerCart",
+      "request": "Set canopy edge color to Cream and leave the other exports untouched.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "FlowerCart",
+        "status": "declined",
+        "reason": "The preservation request is unclear or conflicts with this edit. Check the shared controls and exports.",
+        "candidates": [
+          "main.rg#canopyEdge"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "40",
+      "category": "shared",
+      "target": "MarketReel",
+      "request": "Set display time to 5s but keep MarketReel unchanged.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "MarketReel",
+        "status": "declined",
+        "reason": "Give one direct change, with one subject and one value.",
+        "candidates": []
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "41",
+      "category": "condition",
+      "target": "CoffeeCart",
+      "request": "Change cup count from 6 to 8.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "CoffeeCart",
+        "status": "declined",
+        "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+        "candidates": [
+          "main.rg#cupCount"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "42",
+      "category": "condition",
+      "target": "MarketReel",
+      "request": "Change title from \"SUNDAY\" to \"HOLIDAY\".",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "MarketReel",
+        "status": "declined",
+        "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+        "candidates": [
+          "main.rg#title"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "43",
+      "category": "condition",
+      "target": "FlowerCart",
+      "request": "Set bucket count to 6, but keep the sign light on.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "FlowerCart",
+        "status": "declined",
+        "reason": "Give one direct change, with one subject and one value.",
+        "candidates": []
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "44",
+      "category": "condition",
+      "target": "FlowerCart",
+      "request": "Keep counter height at 80cm and set counter width to 135cm.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "FlowerCart",
+        "status": "declined",
+        "reason": "The preservation request is unclear or conflicts with this edit. Check the shared controls and exports.",
+        "candidates": [
+          "main.rg#counterWidth"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "45",
+      "category": "condition",
+      "target": "FlowerCart",
+      "request": "Set canopy tilt to 10deg only if lanterns are off.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "FlowerCart",
+        "status": "declined",
+        "reason": "Give one direct change, with one subject and one value.",
+        "candidates": []
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "46",
+      "category": "condition",
+      "target": "FlowerCart",
+      "request": "Before setting counter width to 125cm, check that it's 1m.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "FlowerCart",
+        "status": "declined",
+        "reason": "Give one direct change, with one subject and one value.",
+        "candidates": []
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "47",
+      "category": "condition",
+      "target": "CoffeeCart",
+      "request": "Set tray offset to 15cm only if it is less than 5cm now.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "CoffeeCart",
+        "status": "declined",
+        "reason": "Give one direct change, with one subject and one value.",
+        "candidates": []
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "48",
+      "category": "condition",
+      "target": "CoffeeCart",
+      "request": "Set cup count to 5 but leave the cup count unchanged.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "CoffeeCart",
+        "status": "declined",
+        "reason": "Give one direct change, with one subject and one value.",
+        "candidates": []
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "49",
+      "category": "intent",
+      "target": "CoffeeCart",
+      "request": "Move tray offset +5cm.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "CoffeeCart",
+        "status": "declined",
+        "reason": "Give one direct change, with one subject and one value.",
+        "candidates": []
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "50",
+      "category": "intent",
+      "target": "FlowerCart",
+      "request": "Increase counter width by 1m.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "FlowerCart",
+        "status": "declined",
+        "reason": "Name one reachable control by label, alias or source name.",
+        "candidates": []
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "51",
+      "category": "intent",
+      "target": "FlowerCart",
+      "request": "Set counter roughness a little lower.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "FlowerCart",
+        "status": "declined",
+        "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+        "candidates": [
+          "main.rg#counterRoughness"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "52",
+      "category": "intent",
+      "target": "MarketReel",
+      "request": "Make the display time 2s longer.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "MarketReel",
+        "status": "declined",
+        "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+        "candidates": [
+          "main.rg#duration"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "53",
+      "category": "intent",
+      "target": "CoffeeCart",
+      "request": "Do not set tray color to #335577.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "CoffeeCart",
+        "status": "declined",
+        "reason": "Give one direct change, with one subject and one value.",
+        "candidates": []
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "54",
+      "category": "intent",
+      "target": "FlowerCart",
+      "request": "Would 5 buckets fit?",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "FlowerCart",
+        "status": "declined",
+        "reason": "Name one reachable control by label, alias or source name.",
+        "candidates": []
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "55",
+      "category": "intent",
+      "target": "CoffeeCart",
+      "request": "Set tray offset to 30cm.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "CoffeeCart",
+        "status": "declined",
+        "reason": "Tray offset needs a value from -0.25m to 0.25m.",
+        "candidates": [
+          "main.rg#trayOffset"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    },
+    {
+      "id": "56",
+      "category": "intent",
+      "target": "CoffeeCart",
+      "request": "Set cup count to 3.",
+      "expect": {
+        "status": "declined"
+      },
+      "result": {
+        "target": "CoffeeCart",
+        "status": "declined",
+        "reason": "The value is already set.",
+        "candidates": [
+          "main.rg#cupCount"
+        ]
+      },
+      "outcome": "correct",
+      "issue": null
+    }
+  ]
+}

@@ -1,0 +1,372 @@
+{
+  "controls": {
+    "canopyColor": [
+      "String",
+      "#ae5055",
+      [
+        "FlowerCart",
+        "CoffeeCart",
+        "MarketReel"
+      ]
+    ],
+    "canopyEdge": [
+      "String",
+      "#cf9474",
+      [
+        "FlowerCart",
+        "CoffeeCart",
+        "MarketReel"
+      ]
+    ],
+    "canopyTilt": [
+      "Angle",
+      -6,
+      [
+        "FlowerCart",
+        "CoffeeCart",
+        "MarketReel"
+      ]
+    ],
+    "lanterns": [
+      "Bool",
+      true,
+      [
+        "FlowerCart",
+        "CoffeeCart",
+        "MarketReel"
+      ]
+    ],
+    "counterWidth": [
+      "Length",
+      1.2,
+      [
+        "FlowerCart",
+        "MarketReel"
+      ]
+    ],
+    "counterHeight": [
+      "Length",
+      0.9,
+      [
+        "FlowerCart",
+        "MarketReel"
+      ]
+    ],
+    "counterColor": [
+      "String",
+      "#434f5b",
+      [
+        "FlowerCart",
+        "MarketReel"
+      ]
+    ],
+    "counterRoughness": [
+      "Float",
+      0.4,
+      [
+        "FlowerCart",
+        "MarketReel"
+      ]
+    ],
+    "bucketCount": [
+      "Int",
+      4,
+      [
+        "FlowerCart",
+        "MarketReel"
+      ]
+    ],
+    "signLight": [
+      "Bool",
+      false,
+      [
+        "FlowerCart",
+        "MarketReel"
+      ]
+    ],
+    "cupCount": [
+      "Int",
+      3,
+      [
+        "CoffeeCart"
+      ]
+    ],
+    "trayOffset": [
+      "Length",
+      0.1,
+      [
+        "CoffeeCart"
+      ]
+    ],
+    "trayColor": [
+      "String",
+      "#835a34",
+      [
+        "CoffeeCart"
+      ]
+    ],
+    "title": [
+      "String",
+      "SATURDAY",
+      [
+        "MarketReel"
+      ]
+    ],
+    "endTitle": [
+      "String",
+      "SEE YOU SOON",
+      [
+        "MarketReel"
+      ]
+    ],
+    "duration": [
+      "Time",
+      3000,
+      [
+        "MarketReel"
+      ]
+    ]
+  },
+  "cases": [
+    {
+      "id": "B01",
+      "category": "quote",
+      "target": "MarketReel",
+      "request": "Change title from \"SATURDAY\" to \"SUNDAY\".",
+      "expect": {
+        "status": "proposed",
+        "name": "title",
+        "value": "SUNDAY"
+      }
+    },
+    {
+      "id": "B02",
+      "category": "quote",
+      "target": "MarketReel",
+      "request": "Change title from \"Saturday\" to \"SUNDAY\".",
+      "expect": {
+        "status": "declined"
+      }
+    },
+    {
+      "id": "B03",
+      "category": "quote",
+      "target": "MarketReel",
+      "request": "Keep title at \"SATURDAY\" and set end title to \"Goodbye\".",
+      "expect": {
+        "status": "proposed",
+        "name": "endTitle",
+        "value": "Goodbye"
+      }
+    },
+    {
+      "id": "B04",
+      "category": "quote",
+      "target": "MarketReel",
+      "request": "Keep title at \"SATURDAY \" and set end title to \"Goodbye\".",
+      "expect": {
+        "status": "declined"
+      }
+    },
+    {
+      "id": "B05",
+      "category": "quote",
+      "target": "MarketReel",
+      "request": "Set title to \"Saturday  Market\".",
+      "expect": {
+        "status": "proposed",
+        "name": "title",
+        "value": "Saturday  Market"
+      }
+    },
+    {
+      "id": "B06",
+      "category": "quote",
+      "target": "MarketReel",
+      "request": "Set title to \"Saturday  Market\" but leave the title alone.",
+      "expect": {
+        "status": "declined"
+      }
+    },
+    {
+      "id": "B07",
+      "category": "signed",
+      "target": "CoffeeCart",
+      "request": "Set tray offset to −5cm.",
+      "expect": {
+        "status": "proposed",
+        "name": "trayOffset",
+        "value": -0.05
+      }
+    },
+    {
+      "id": "B08",
+      "category": "signed",
+      "target": "CoffeeCart",
+      "request": "Move tray offset −5cm.",
+      "expect": {
+        "status": "declined"
+      }
+    },
+    {
+      "id": "B09",
+      "category": "signed",
+      "target": "FlowerCart",
+      "request": "Change canopy tilt from -6° to 9°.",
+      "expect": {
+        "status": "proposed",
+        "name": "canopyTilt",
+        "value": 9
+      }
+    },
+    {
+      "id": "B10",
+      "category": "signed",
+      "target": "FlowerCart",
+      "request": "Change canopy tilt from 6° to 9°.",
+      "expect": {
+        "status": "declined"
+      }
+    },
+    {
+      "id": "B11",
+      "category": "comparison",
+      "target": "MarketReel",
+      "request": "Set display time to 4.5s.",
+      "expect": {
+        "status": "proposed",
+        "name": "duration",
+        "value": 4500
+      }
+    },
+    {
+      "id": "B12",
+      "category": "comparison",
+      "target": "MarketReel",
+      "request": "Set display time to 4.5s less.",
+      "expect": {
+        "status": "declined"
+      }
+    },
+    {
+      "id": "B13",
+      "category": "comparison",
+      "target": "FlowerCart",
+      "request": "Set counter roughness to 0.5%.",
+      "expect": {
+        "status": "proposed",
+        "name": "counterRoughness",
+        "value": 0.005
+      }
+    },
+    {
+      "id": "B14",
+      "category": "comparison",
+      "target": "FlowerCart",
+      "request": "Set counter roughness to 0.5% more.",
+      "expect": {
+        "status": "declined"
+      }
+    },
+    {
+      "id": "B15",
+      "category": "guard",
+      "target": "FlowerCart",
+      "request": "Keep the sign light off and lanterns on, then set bucket count to 5.",
+      "expect": {
+        "status": "proposed",
+        "name": "bucketCount",
+        "value": 5
+      }
+    },
+    {
+      "id": "B16",
+      "category": "guard",
+      "target": "FlowerCart",
+      "request": "Keep the sign light and lanterns on, then set bucket count to 5.",
+      "expect": {
+        "status": "declined"
+      }
+    },
+    {
+      "id": "B17",
+      "category": "guard",
+      "target": "MarketReel",
+      "request": "Keep counter height at 90cm and set counter width to 135cm.",
+      "expect": {
+        "status": "proposed",
+        "name": "counterWidth",
+        "value": 1.35
+      }
+    },
+    {
+      "id": "B18",
+      "category": "guard",
+      "target": "MarketReel",
+      "request": "Keep counter height at 95cm and set counter width to 135cm.",
+      "expect": {
+        "status": "declined"
+      }
+    },
+    {
+      "id": "B19",
+      "category": "guard",
+      "target": "FlowerCart",
+      "request": "Keep canopy edge color at #cf9474 and set canopy color to Sage.",
+      "expect": {
+        "status": "proposed",
+        "name": "canopyColor",
+        "value": "#71916b"
+      }
+    },
+    {
+      "id": "B20",
+      "category": "guard",
+      "target": "FlowerCart",
+      "request": "Keep canopy edge color at Sage and set canopy color to Sage.",
+      "expect": {
+        "status": "declined"
+      }
+    },
+    {
+      "id": "B21",
+      "category": "guard",
+      "target": "CoffeeCart",
+      "request": "Set tray color to #885522, leave FlowerCart and MarketReel unchanged.",
+      "expect": {
+        "status": "proposed",
+        "name": "trayColor",
+        "value": "#885522"
+      }
+    },
+    {
+      "id": "B22",
+      "category": "guard",
+      "target": "CoffeeCart",
+      "request": "Set tray color to #885522, leave FlowerCart and CoffeeCart unchanged.",
+      "expect": {
+        "status": "declined"
+      }
+    },
+    {
+      "id": "B23",
+      "category": "correction",
+      "target": "CoffeeCart",
+      "request": "Set cup count to 5. Actually, use 6.",
+      "expect": {
+        "status": "proposed",
+        "name": "cupCount",
+        "value": 6
+      }
+    },
+    {
+      "id": "B24",
+      "category": "correction",
+      "target": "CoffeeCart",
+      "request": "Set cup count to 5. Actually, leave it alone.",
+      "expect": {
+        "status": "declined"
+      }
+    }
+  ]
+}
