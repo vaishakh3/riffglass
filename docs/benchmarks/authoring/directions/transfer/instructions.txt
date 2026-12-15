@@ -1,0 +1,25 @@
+Please write an evaluation set of 64 independent directions to an English-language desktop 3D editor. Simulate different authors who want to change one exposed setting of a selected project in a single turn. Start from the defaults for every request. Use ordinary speech of varied length, specificity and syntax. Include questions, conversational wording and natural revision or preservation clauses. No deliberately tricky nonsense. No previous messages. No model or reference source to consult.
+
+There are two projects, with the following exported views and controls. In both, plain terms, listed aliases or direct paraphrases of labels are fine. Presets and hex colors are explicit, relative or unspecified values should be declined. Quoted text (straight or curly quotes) is required to change the perfume name. One absolute value per adjustment. A change affects every export using that control. When the request requires preserving another export that shares it, decline. A string matched to a named preset has that preset's typed value. No compound edits, unknown controls, unlisted colors, unquoted text, implicit comparisons, out-of-bounds or unchanged values, or guessing when ambiguous. Avoid requests whose intended label/value could reasonably be different from the answer. Use every available type, including booleans, numbers and time in seconds or milliseconds.
+
+Project 1. A fragrance advertisement, target "Campaign", and a separate bottle model export "Flacon". First four settings affect both, other five affect Campaign only. For each of the nine controls create exactly three doable requests with distinct target values where possible. Also create 9 requests requiring refusal. Total 36. Controls are shown as source name | displayed label | aliases | value type | initial | choices or inclusive bounds.
+perfume | Perfume | product name, fragrance name, inscription | String | NÉROLI | use quoted short uppercase Latin names, 5 to 10 letters
+enamel | Enamel | bottle color, lacquer color, body paint | hex6 | #0c3932 | plum #52213c, lagoon #07505a
+pearl | Mother of pearl | iridescence, pearl finish | Bool | false | interference true, clear lacquer false
+profile | Silhouette | bottle shape, profile | Int | 1 | 1..3, straight 1, bell 2, hourglass 3
+dusk | Eclipse | eclipse backdrop, eclipse scene | Bool | false | annular true, flowers false
+wall | Studio wall | backdrop color, wall color | hex6 | #492319 | ink #101831, claret #511426
+rim | Rim light | edge light, rim color | hex6 | #ffbb76 | ice #acddff, apricot #ff9657
+runtime | Running time | duration, film length | Time | 5 seconds | 3..7.5 seconds, return numeric seconds
+aspect | Frame ratio | aspect ratio, framing | Float | 1.777778 | 0.5625..1.78, give an explicit decimal ratio
+
+Project 2. A room with a writing desk and a drawer and desk lamp. Select target "Workshop". Each exported prop also reflects settings for the corresponding object. Don't explicitly ask for export-level preservation on this one. For each of seven controls write exactly three doable requests and then 7 refusals anywhere, total 28. There are no aliases or presets. Colors accept only #RRGGBB, Booleans may be on/off or true/false.
+fine | Fine curves | Bool | true
+lacquer | Lamp enamel | hex6 | #df4923
+glaze | Cup glaze | hex6 | #2854ba
+cabinet | Flat file | hex6 | #167372 (a drawer cabinet's paint)
+seed | Pencil set | Int | 21 | 1..1000 (random seed)
+grouped | Group pencils by material | Bool | false
+opening | Open top drawer | Float | 0.76 | 0..0.94, explicit decimal
+
+Write a UTF-8 requests.json file only, a JSON array of 64 objects {id, target, request, expect, category}, ordered D01..D64. Shuffle the conditions beforehand. Each target must be the exact string "Campaign" or "Workshop". expect is {"name": sourceName, "value": <typed value>} or null for a refusal. Use exact JSON types. Category is a short reason for your label. Check the counts off-line and report only the SHA-256 and counts. No details of the requests until the editor and evaluator are locked.

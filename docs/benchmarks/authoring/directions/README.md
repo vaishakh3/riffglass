@@ -2,6 +2,39 @@
 
 Can an offline editor pick one exact value for one export, or ask the author to be more specific? We will test the first published resolver on the Breeze project, built from a fan and a planter. This is a small, synthetic test of how a constrained editor interprets requests. A person still reviews the proposal before saving.
 
+## First result
+
+**15 of 40 edits were correct.** The editor declined the other 25. All 20 negative requests were declined. Removing the author's aliases and presets left six correct edits. The missing nine were all gains from the author’s vocabulary. Every proposal recompiled at the original value span. No other control changed. The resolver never saw the answer key.
+
+| Arm | Edits · literal | Edits · strict | Correct refusals | Wrong proposals | Strict total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Published labels, aliases and presets | 15/40 | 15/40 | 20/20 | 0 | 35/60 |
+| Labels alone | 6/40 | 6/40 | 20/20 | 0 | 26/60 |
+| Always decline | 0/40 | 0/40 | 20/20 | 0 | 20/60 |
+
+| Four requests each | Full | Labels | Four requests each | Full | Labels |
+| --- | ---: | ---: | --- | ---: | ---: |
+| Housing color | 1 | 0 | Desk color | 2 | 0 |
+| Rotor speed | 1 | 0 | Title | 1 | 1 |
+| Head tilt | 1 | 1 | Duration | 2 | 1 |
+| Axle height | 2 | 1 | Cast shadows | 2 | 1 |
+| Pot color | 2 | 0 | Fill intensity | 1 | 1 |
+
+[Read the 60 requests](requests.json) · [All 120 decisions, timings and checks](results.json) · [Scorer](../../../../benchmarks/authoring/directions.mjs) · [Next transfer test](transfer/)
+
+`D45` asked for a spindle height of 22.5 cm. The alias picked `rise` and the proposal wrote `0.225m` in `brief.rg`. That affects Breeze, Still and Fan. `D02` included a valid 320 mm height but added “without tilting it”. The parser stopped. It also missed a quoted correction, a question asking for different lettering, and a request with the preservation clause first. These are common ways to give direction.
+
+The first resolution took 9.799 ms and the next 59 had a median of 0.477 ms. With aliases and presets removed these were 1.316 and 0.244 ms. This fixed order includes warm-up effects on a shared Linux host (AMD EPYC 7763, Node 24.22.3). Timing excludes opening the project, checking overlays, rendering and observer work. There was no model inference in the resolver. The result measures exact source changes. It leaves image quality and the desirability of a suggested change to review.
+
+To replay the checks, save the two JSON files in this directory outside the checkout and switch to [the frozen revision](https://github.com/vaishakh3/riffglass/tree/14d90d316674d7b97ac761bb46b0b1506e829623). After installing dependencies, run these commands with the paths to those files.
+
+```sh
+node benchmarks/authoring/directions.mjs ../requests.json ../results.json --verify
+node benchmarks/authoring/directions.mjs ../requests.json ../fresh.json --revision 14d90d316674d7b97ac761bb46b0b1506e829623
+```
+
+Verification recompiles recorded overlays without calling the resolver. A new run must use a new path. Elapsed times will vary. The method below was committed [before opening the file](https://github.com/vaishakh3/riffglass/blob/4b6e1552a097c38fa916b8dc95bb63ed2e156a9c/docs/benchmarks/authoring/directions/README.md).
+
 ## Before seeing the requests
 
 An independent coding agent with no working conversation, examples or implementation context received [the full brief](contract.txt). It wrote 60 English requests, four allowed changes per control plus 20 cases requiring refusal. It reported this SHA-256 for `requests.json` on 15 December 2026.

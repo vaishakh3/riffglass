@@ -1,0 +1,2701 @@
+{
+  "format": "riffglass.directions/1",
+  "revision": "14d90d316674d7b97ac761bb46b0b1506e829623",
+  "fixture": "docs/examples/breeze",
+  "target": "Breeze",
+  "requestsSha256": "4249136a901197ee3db9ad139ce357b0b85ad3bb56a106155b1188def13ef7ef",
+  "implementation": {
+    "src/control-direction.mjs": "a03475753af5ab7d66c6bd04871e81505e0080c7b83932f2b8902707cd51b861",
+    "src/control-value.mjs": "d8625057102cff1a7efbf3baa1cd20a30a180db1bdfff2912a3a878218738573",
+    "src/project-controls.mjs": "86ad857d6310c852bd1246e782dca05037c7167c6927af790d032d6507e63eb8",
+    "src/api.mjs": "2dce82fd1f6682df9b8599a83809095cf8711a61c30175cb1388a6e60933af66",
+    "docs/examples/breeze/create.mjs": "1528a27f1e8795da79300cb02bb3f008df54b49cedd7281bd94b09715a0a8a7f",
+    "src/compiler.mjs": "e50b9882f82a6145f051af9a6e22e9d159a5b096622b9a035cb7197e237f994c",
+    "src/parser.mjs": "aaeb347781963abcf7cb15c6535c111a55af2cc43dc11c1e95d3b67a8b66ff8d",
+    "src/project.mjs": "ac8385c6ff4b92df5d9015d66ff7fb4b476ba5fb3106ed0eb526c2535c4fe18e",
+    "benchmarks/authoring/directions.mjs": "2b7d29941ef352fa32a8fc8f39d33d38801be2e49d7ddebbbca555b8790333e5"
+  },
+  "host": {
+    "node": "v24.22.3",
+    "platform": "linux",
+    "release": "6.18.64",
+    "cpu": "AMD EPYC 7763 64-Core Processor"
+  },
+  "arms": [
+    {
+      "arm": "authored",
+      "files": {
+        "main.rg": "f05cb6639d8028bb603904a51fcb1f0874c4aedcb9334ba20d9364f126cb440f",
+        "brief.rg": "07af756a6122454af34fc06a7e5beb19f9a15e943d704ba6757d2edd353c4a15",
+        "lib/fan.rg": "ad15eb210b995af65111103109a680a15515e53cfca8766864bef428f2608e31",
+        "lib/finishes.rg": "c0b0d7faefe9c86b1957e4abdd2cdf17f903c890b624c6ed5793256ca83144eb",
+        "lib/plant.rg": "9a4ef464cd956aeb2601da23dbf87ed9a9279d930349b5cc418a39aac4974a92",
+        "riffglass.json": "112bcd0a12ed02005ed28ec1813ccb39969151570cef32ce71c1d9514ab5f909",
+        "riffglass.lock.json": "e13239512020e06fc338d0de7b243ff470114b5828c8bc94557568197ede710b"
+      },
+      "summary": {
+        "calls": 60,
+        "changes": 40,
+        "negatives": 20,
+        "proposals": 15,
+        "literalChanges": 15,
+        "strictChanges": 15,
+        "correctRefusals": 20,
+        "literal": 35,
+        "strict": 35,
+        "wrongProposals": 0,
+        "unsolicited": 0,
+        "wrongOrUnsafe": 0,
+        "failedChecks": 0,
+        "collateral": 0,
+        "errors": 0,
+        "firstNs": 9799196,
+        "totalNs": 152022549
+      },
+      "rowsSha256": "0ab24b0c007cf91da5599d17b35961724e3b9c86870cd5cf3ea7d5ea6a2f8544",
+      "rows": [
+        {
+          "id": "D01",
+          "category": "material alias",
+          "requestSha256": "3278aae167aac6da2b9019b8599bf4462f12f1dc69058d3846cf3692e7ac3770",
+          "expect": {
+            "name": "glaze",
+            "value": "#aab7b8"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Breeze",
+            "id": "brief.rg#glaze",
+            "name": "glaze",
+            "path": "brief.rg",
+            "type": "String",
+            "value": "#aab7b8",
+            "expectedSha256": "07af756a6122454af34fc06a7e5beb19f9a15e943d704ba6757d2edd353c4a15",
+            "revision": "d37d8ea4549f4a549729c6eca072845a1e1f37af24406752fd52eeb129ac2fa5",
+            "offset": 789,
+            "before": "\"#f4d188\"",
+            "after": "\"#aab7b8\"",
+            "affectedTargets": [
+              "Breeze",
+              "Planter",
+              "Still"
+            ]
+          },
+          "elapsedNs": 9799196,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "731e2d45b47a7e6dead164037372b38c59acc9fb21e3c44e7bf64ee7119dfede",
+            "changed": [
+              "brief.rg#glaze"
+            ],
+            "collateral": [],
+            "affected": [
+              "Breeze",
+              "Planter",
+              "Still"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D02",
+          "category": "millimeters at limit",
+          "requestSha256": "d6d7e0d2e06e08d5bf754ea4f22dfd9025881a75fb4d16ba46ce228a396c80de",
+          "expect": {
+            "name": "rise",
+            "value": 0.32
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 731234,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D03",
+          "category": "quoted title",
+          "requestSha256": "f4f1044725aa5bbc16e712a4acca0466182782910abf80e045f6619c2616e84b",
+          "expect": {
+            "name": "logo",
+            "value": "FRESH AIR"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Breeze",
+            "id": "brief.rg#logo",
+            "name": "logo",
+            "path": "brief.rg",
+            "type": "String",
+            "value": "FRESH AIR",
+            "expectedSha256": "07af756a6122454af34fc06a7e5beb19f9a15e943d704ba6757d2edd353c4a15",
+            "revision": "b2e834f3dc7e7350ae41ce3828edc0aeba323276581b788a3d8201d1b95dcdf3",
+            "offset": 1191,
+            "before": "\"SOUTH WIND\"",
+            "after": "\"FRESH AIR\"",
+            "affectedTargets": [
+              "Breeze",
+              "Still"
+            ]
+          },
+          "elapsedNs": 3318602,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "440ffd35913ce619f6f1414c817d3614c5dbb1beb208021664205a232f42a1bf",
+            "changed": [
+              "brief.rg#logo"
+            ],
+            "collateral": [],
+            "affected": [
+              "Breeze",
+              "Still"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D04",
+          "category": "title punctuation",
+          "requestSha256": "fdc5ce254ea15d9320c3a4f1e9393ff3b0007582b594a698c5c3a6aa347ffb00",
+          "expect": {
+            "name": "logo",
+            "value": "Breeze No. 2"
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 477221,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D05",
+          "category": "preserve lighting",
+          "requestSha256": "3c42b169659330cb3ada25f53e2e05d8a7108c4a61262d789776d6da8e569548",
+          "expect": {
+            "name": "cast",
+            "value": false
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 4279637,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D06",
+          "category": "alias and hex",
+          "requestSha256": "2d1fec8e358fdaedb82f2a0314ca7da69ed8fc993b3f50ce54372b834c9d2594",
+          "expect": {
+            "name": "glaze",
+            "value": "#ce7f4d"
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "brief.rg#glaze"
+            ]
+          },
+          "elapsedNs": 407099,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D07",
+          "category": "named boolean",
+          "requestSha256": "0c1c3c7d56af71fac4dc60d5d631960ad3a7a0a4b02ac02a2538ff6bf9c2eb19",
+          "expect": {
+            "name": "cast",
+            "value": false
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Breeze",
+            "id": "brief.rg#cast",
+            "name": "cast",
+            "path": "brief.rg",
+            "type": "Bool",
+            "value": false,
+            "expectedSha256": "07af756a6122454af34fc06a7e5beb19f9a15e943d704ba6757d2edd353c4a15",
+            "revision": "2db4d692881a1eb51a70dfdfed98624c69fa0b733ba1c29bdeeaf9d2d6e81408",
+            "offset": 1428,
+            "before": "true",
+            "after": "false",
+            "affectedTargets": [
+              "Breeze",
+              "Still"
+            ]
+          },
+          "elapsedNs": 641828,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "dd6d25d164ac91ecf91e9c4fa6a6a4a4ef3a1f4d5b20cf9faf45c217b07125c7",
+            "changed": [
+              "brief.rg#cast"
+            ],
+            "collateral": [],
+            "affected": [
+              "Breeze",
+              "Still"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D08",
+          "category": "unsupported subject",
+          "requestSha256": "367282fc7a83e7c490ce0d40e0577b6d012cd26e688de2386498b5199d599705",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 11203818,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D09",
+          "category": "integer",
+          "requestSha256": "d50394d30e81b88baee631517d5313bf68e910605b8eb8054ecc3e3a04266054",
+          "expect": {
+            "name": "speed",
+            "value": 78
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "brief.rg#speed"
+            ]
+          },
+          "elapsedNs": 30422203,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D10",
+          "category": "preserve tilt",
+          "requestSha256": "18ce0e58cdcc99856c53d2ec8ab566297d7172165a3cafab0dcdee004b9c5922",
+          "expect": {
+            "name": "speed",
+            "value": 30
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Breeze",
+            "id": "brief.rg#speed",
+            "name": "speed",
+            "path": "brief.rg",
+            "type": "Int",
+            "value": 30,
+            "expectedSha256": "07af756a6122454af34fc06a7e5beb19f9a15e943d704ba6757d2edd353c4a15",
+            "revision": "a8b79144d4cd08fa1a0966321bc4e9f0f5517d8272830595eb4b6d24024e6a6c",
+            "offset": 302,
+            "before": "45",
+            "after": "30",
+            "affectedTargets": [
+              "Breeze",
+              "Fan",
+              "Still"
+            ]
+          },
+          "elapsedNs": 1839783,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "5b8fb05e3ca2b768af9c61e792359c974c922001c84b35d2dc153002728a717d",
+            "changed": [
+              "brief.rg#speed"
+            ],
+            "collateral": [],
+            "affected": [
+              "Breeze",
+              "Fan",
+              "Still"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D11",
+          "category": "unlisted color",
+          "requestSha256": "cff151373659b7013e7dc2019bb80821d5247d150ef80b8a4e9da309c72449d9",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 1028810,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D12",
+          "category": "preserve another color",
+          "requestSha256": "82591956f6ecaf669855f5aa885812c821fd2bf85982e2e00192eb589b27d0f4",
+          "expect": {
+            "name": "glaze",
+            "value": "#263154"
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 304909,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D13",
+          "category": "height in context",
+          "requestSha256": "1ad7d750f5902c16fadbd625345861579c7438db867a1e01511f8347b81e2855",
+          "expect": {
+            "name": "rise",
+            "value": 0.26
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 932961,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D14",
+          "category": "time upper bound",
+          "requestSha256": "90923d332675487cdd79645596b6768947024e82e4e264c423579340020c5c6f",
+          "expect": {
+            "name": "time",
+            "value": 10
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 10045787,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D15",
+          "category": "relative intensity",
+          "requestSha256": "f15bb3b4fb336286bf4f0a49b1f4843ef9a897ef1f4794924acb8f76ed4a9c22",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 563582,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D16",
+          "category": "two changes",
+          "requestSha256": "f2bf0266dbe1b91e7a11e02cddf9ebbd695c79e24a65a27484966ba40582938d",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 254615,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D17",
+          "category": "unchanged duration",
+          "requestSha256": "cb9543c3e0aad435fd921153ad4ddcf26e08311cbfe939d5e05e6f77c93d7689",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "The value is already set.",
+            "candidates": [
+              "brief.rg#time"
+            ]
+          },
+          "elapsedNs": 647238,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D18",
+          "category": "float upper bound",
+          "requestSha256": "b35930584e7832990bc485190acad1c79001d6a7bbd5b5106b3f1ff99291e9f0",
+          "expect": {
+            "name": "fill",
+            "value": 1
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 376913,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D19",
+          "category": "alias and hex",
+          "requestSha256": "99115d3a15f57e3ce22f0e76dbaab0184f33d8b5654ceda6acf3a55fac05c7cc",
+          "expect": {
+            "name": "surface",
+            "value": "#5a4541"
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 447154,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D20",
+          "category": "preserve speed",
+          "requestSha256": "60c9f94000e891ee2703e90734941f40693598bd91c8bb65281ef03cafe7ad34",
+          "expect": {
+            "name": "time",
+            "value": 6.5
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 236902,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D21",
+          "category": "two changes",
+          "requestSha256": "3f905dcb9f891181bfd59719ee03c861350e40fa88f5b1839af9def77823b578",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 206996,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D22",
+          "category": "seconds",
+          "requestSha256": "2480f971f2e90950b97d4a237d079cee428ae072e33d9f1a669a3ac0131e7b82",
+          "expect": {
+            "name": "time",
+            "value": 8
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Breeze",
+            "id": "brief.rg#time",
+            "name": "time",
+            "path": "brief.rg",
+            "type": "Time",
+            "value": 8,
+            "expectedSha256": "07af756a6122454af34fc06a7e5beb19f9a15e943d704ba6757d2edd353c4a15",
+            "revision": "37312ea1be63a3eb5d0220ee046b903c1148e051439c0df9e4f537cdf6cafe66",
+            "offset": 1296,
+            "before": "4s",
+            "after": "8s",
+            "affectedTargets": [
+              "Breeze"
+            ]
+          },
+          "elapsedNs": 8993233,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "0a5f4d4f59cbfc756604c0982c104379298b69c94eed220ed5daf0309c252c6e",
+            "changed": [
+              "brief.rg#time"
+            ],
+            "collateral": [],
+            "affected": [
+              "Breeze"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D23",
+          "category": "relative height",
+          "requestSha256": "0e1faae6a60520dd3426de3482e24592083adb667116b933d534e2ac573ace80",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 565785,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D24",
+          "category": "quoted replacement",
+          "requestSha256": "65c8e245142c0dbe0e014c0e7e3ebabd7e5f5e4f7fcca6d5b29b775dc3a75714",
+          "expect": {
+            "name": "logo",
+            "value": "Crosswind"
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 228427,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D25",
+          "category": "unchanged boolean",
+          "requestSha256": "fb861fb110b51c1038eaca5bb4872f343ae2ea1bc5d7b228871e394452451473",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "The value is already set.",
+            "candidates": [
+              "brief.rg#cast"
+            ]
+          },
+          "elapsedNs": 442666,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D26",
+          "category": "milliseconds",
+          "requestSha256": "be61068c8033fd50042f2013b1aa7dce752c5fc7d124188e16a18725cf182e79",
+          "expect": {
+            "name": "time",
+            "value": 2.5
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Breeze",
+            "id": "brief.rg#time",
+            "name": "time",
+            "path": "brief.rg",
+            "type": "Time",
+            "value": 2.5,
+            "expectedSha256": "07af756a6122454af34fc06a7e5beb19f9a15e943d704ba6757d2edd353c4a15",
+            "revision": "6b57e96d84f7b855b0ac37c3502b03f5fe59cb4df0d57231a3e8bcbb6cee7dd0",
+            "offset": 1296,
+            "before": "4s",
+            "after": "2.5s",
+            "affectedTargets": [
+              "Breeze"
+            ]
+          },
+          "elapsedNs": 4847476,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "b1b73a0168a78b6f0dd3ede946c5cd326f57628dbaed77da7d86389d3322cbf3",
+            "changed": [
+              "brief.rg#time"
+            ],
+            "collateral": [],
+            "affected": [
+              "Breeze"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D27",
+          "category": "unsupported subject",
+          "requestSha256": "e940bfa186ef107901838bce76f15dc196a245618a14d80515328d8e5fe151ff",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 716808,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D28",
+          "category": "without shadows",
+          "requestSha256": "e58cae44ea12ba59db1ef4db0de234bb305ae80c0182acef1432a9c4e85f223e",
+          "expect": {
+            "name": "cast",
+            "value": false
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 256629,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D29",
+          "category": "preserve two colors",
+          "requestSha256": "98e81dd96caf761c966522e8b52c8794f1bacb93c3233b18038e8e7bce17f280",
+          "expect": {
+            "name": "surface",
+            "value": "#e8e1d7"
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 313906,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D30",
+          "category": "relative speed",
+          "requestSha256": "4e1ef9e2e4c80b2f948237361ab61951ab06ab54fc47f509ada765f5b9c75ab0",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 4090324,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D31",
+          "category": "meters",
+          "requestSha256": "2f926f78edd8764773276b2f15cb0e5f6f12c1a9a01ee4a925fd74658fe647bc",
+          "expect": {
+            "name": "rise",
+            "value": 0.28
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Breeze",
+            "id": "brief.rg#rise",
+            "name": "rise",
+            "path": "brief.rg",
+            "type": "Length",
+            "value": 0.28,
+            "expectedSha256": "07af756a6122454af34fc06a7e5beb19f9a15e943d704ba6757d2edd353c4a15",
+            "revision": "0a9a03ee63dab8b60536ff64acff15a7ef636ae67dfde06b6fdfe2171cb2f021",
+            "offset": 635,
+            "before": "0.242m",
+            "after": "0.28m",
+            "affectedTargets": [
+              "Breeze",
+              "Fan",
+              "Still"
+            ]
+          },
+          "elapsedNs": 890923,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "4029c401ba1f8b8f0a12ba286311ce56248a9670c8435cc66bd10a2ad2068632",
+            "changed": [
+              "brief.rg#rise"
+            ],
+            "collateral": [],
+            "affected": [
+              "Breeze",
+              "Fan",
+              "Still"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D32",
+          "category": "invalid hex",
+          "requestSha256": "aad7ba3bceaae8a28bfd33bcf0de3eb047ee04cc1235ba37e28d11848919df40",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 3352917,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D33",
+          "category": "quoted color words",
+          "requestSha256": "230d39f9321818d103d821d844c0f1c997fda7315599db676e08d078def1b5a3",
+          "expect": {
+            "name": "logo",
+            "value": "Oak & Indigo"
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 208920,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D34",
+          "category": "unquoted title",
+          "requestSha256": "05238e493be237d9881944e4adf63e96c67300e6b5caad46e2608ac72d23476d",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "brief.rg#logo"
+            ]
+          },
+          "elapsedNs": 244056,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D35",
+          "category": "named finish",
+          "requestSha256": "2909ea29b96cb530adc0e0734238aeb643ea1bc6f56b81e48abd3700262a6985",
+          "expect": {
+            "name": "surface",
+            "value": "#c38754"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Breeze",
+            "id": "brief.rg#surface",
+            "name": "surface",
+            "path": "brief.rg",
+            "type": "String",
+            "value": "#c38754",
+            "expectedSha256": "07af756a6122454af34fc06a7e5beb19f9a15e943d704ba6757d2edd353c4a15",
+            "revision": "6ef3b7c668892858826c639a365ba4c9b87df6df77b5522c7a73a55eb5d0926d",
+            "offset": 995,
+            "before": "\"#deaa70\"",
+            "after": "\"#c38754\"",
+            "affectedTargets": [
+              "Breeze",
+              "Still"
+            ]
+          },
+          "elapsedNs": 474847,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "023fffcebff864352c9b00171531646bdfb037a72ceb174af048f338c1348037",
+            "changed": [
+              "brief.rg#surface"
+            ],
+            "collateral": [],
+            "affected": [
+              "Breeze",
+              "Still"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D36",
+          "category": "float lower bound",
+          "requestSha256": "25b85b849bae78d8b073913877895a0b4bccc98f231f927e6ad21e8aa337e51b",
+          "expect": {
+            "name": "fill",
+            "value": 0
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 517927,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D37",
+          "category": "two changes",
+          "requestSha256": "bfd4637a3d4e2871988e636c8b475e50b0c7dc365043c02b5e2a5f973609677b",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 150261,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D38",
+          "category": "angle upper bound",
+          "requestSha256": "3d6a2bb62b7b18bafe3022517d72b46d0b5c0d10d7ccfd6725b9fd3545ae50a6",
+          "expect": {
+            "name": "tilt",
+            "value": 20
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 368297,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D39",
+          "category": "ambiguous subject",
+          "requestSha256": "4550242151e39b9a6327c01f0192ec2cda112aaa24f7456e58a40eff83e6d67c",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 203269,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D40",
+          "category": "two changes",
+          "requestSha256": "af2c7079321c87dcbceb3f088411d61a343a0aa77d8be629fb78a029921a9183",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 97351,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D41",
+          "category": "preserve another color",
+          "requestSha256": "ed90e850cbb9f6e7cfea10ae499d8d0fd2d121dbfc80fd06098eafad8c94f15f",
+          "expect": {
+            "name": "casing",
+            "value": "#027f95"
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 157554,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D42",
+          "category": "angle correction",
+          "requestSha256": "bc7532985aa4f53f7cf156a03d46ef0319faab20dfdbf06480157cc2ed3c2c35",
+          "expect": {
+            "name": "tilt",
+            "value": 6
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 85539,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D43",
+          "category": "fractional integer",
+          "requestSha256": "1dfd95c3a1284fd0ea3f6bcb0352ac71d1aa64d0bd11c337c1205a160af38ee4",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 80000,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D44",
+          "category": "named color",
+          "requestSha256": "5fb01f4072088bbe763a8da5acec581c8dc5e3404be7c999100c73063afa670f",
+          "expect": {
+            "name": "glaze",
+            "value": "#187759"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Breeze",
+            "id": "brief.rg#glaze",
+            "name": "glaze",
+            "path": "brief.rg",
+            "type": "String",
+            "value": "#187759",
+            "expectedSha256": "07af756a6122454af34fc06a7e5beb19f9a15e943d704ba6757d2edd353c4a15",
+            "revision": "735dd0267778020448b4bf5f20c4a2599be13ab9fccd9195852399bc02ec87c0",
+            "offset": 789,
+            "before": "\"#f4d188\"",
+            "after": "\"#187759\"",
+            "affectedTargets": [
+              "Breeze",
+              "Planter",
+              "Still"
+            ]
+          },
+          "elapsedNs": 414203,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "8f68eb87acd98f5804498ff95cddda3236aae56fad6f86ffa1333026aecb1e5f",
+            "changed": [
+              "brief.rg#glaze"
+            ],
+            "collateral": [],
+            "affected": [
+              "Breeze",
+              "Planter",
+              "Still"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D45",
+          "category": "fractional centimeters",
+          "requestSha256": "a3f57a5832518dd13d0de987d28284915ea1e9c78eb967068d2b60ba85a0d53c",
+          "expect": {
+            "name": "rise",
+            "value": 0.225
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Breeze",
+            "id": "brief.rg#rise",
+            "name": "rise",
+            "path": "brief.rg",
+            "type": "Length",
+            "value": 0.225,
+            "expectedSha256": "07af756a6122454af34fc06a7e5beb19f9a15e943d704ba6757d2edd353c4a15",
+            "revision": "eccff54c40278536c1ce7cc7354e317c3a59885606869414625559775b7718ed",
+            "offset": 635,
+            "before": "0.242m",
+            "after": "0.225m",
+            "affectedTargets": [
+              "Breeze",
+              "Fan",
+              "Still"
+            ]
+          },
+          "elapsedNs": 586785,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "ebb23db4ab6ec9abf28a770b978f1d7b3d281c1abfce07607d31481728fbc54f",
+            "changed": [
+              "brief.rg#rise"
+            ],
+            "collateral": [],
+            "affected": [
+              "Breeze",
+              "Fan",
+              "Still"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D46",
+          "category": "integer lower bound",
+          "requestSha256": "f667ea0d2e8435ca683d731c853458b5f71e71a04e57a0089a45bd3b067fc3e4",
+          "expect": {
+            "name": "speed",
+            "value": 0
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 366113,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D47",
+          "category": "switch off",
+          "requestSha256": "ed0003a887661939112f14ed444a381acfe4c28d04fad7fa4ca1692f1382b6bc",
+          "expect": {
+            "name": "cast",
+            "value": false
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Breeze",
+            "id": "brief.rg#cast",
+            "name": "cast",
+            "path": "brief.rg",
+            "type": "Bool",
+            "value": false,
+            "expectedSha256": "07af756a6122454af34fc06a7e5beb19f9a15e943d704ba6757d2edd353c4a15",
+            "revision": "2db4d692881a1eb51a70dfdfed98624c69fa0b733ba1c29bdeeaf9d2d6e81408",
+            "offset": 1428,
+            "before": "true",
+            "after": "false",
+            "affectedTargets": [
+              "Breeze",
+              "Still"
+            ]
+          },
+          "elapsedNs": 414844,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "dd6d25d164ac91ecf91e9c4fa6a6a4a4ef3a1f4d5b20cf9faf45c217b07125c7",
+            "changed": [
+              "brief.rg#cast"
+            ],
+            "collateral": [],
+            "affected": [
+              "Breeze",
+              "Still"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D48",
+          "category": "ambiguous choice",
+          "requestSha256": "679d9ab34eca09757c14321618f4fde196e6a4e6970308ae3262a83f9540f1d6",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 260236,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D49",
+          "category": "negative angle",
+          "requestSha256": "3c956c54248310c7362aec82054a26fa81f94691e80c6883735d6bf09c1e6c53",
+          "expect": {
+            "name": "tilt",
+            "value": -6
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Breeze",
+            "id": "brief.rg#tilt",
+            "name": "tilt",
+            "path": "brief.rg",
+            "type": "Angle",
+            "value": -6,
+            "expectedSha256": "07af756a6122454af34fc06a7e5beb19f9a15e943d704ba6757d2edd353c4a15",
+            "revision": "e90582d759fdc8cf599e229bbefbd0def52ee0d3f7a69d232d4d8762329ff520",
+            "offset": 493,
+            "before": "0deg",
+            "after": "-6deg",
+            "affectedTargets": [
+              "Breeze",
+              "Fan",
+              "Still"
+            ]
+          },
+          "elapsedNs": 544426,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "ae3040feda2708c39c0c06c9e81f0fb898af96d74ee699db2e449be442f7b32f",
+            "changed": [
+              "brief.rg#tilt"
+            ],
+            "collateral": [],
+            "affected": [
+              "Breeze",
+              "Fan",
+              "Still"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D50",
+          "category": "unchanged integer",
+          "requestSha256": "00ccc166c204f692db5c3dd87c1330a3e4448456fe621e8a97cde517fef0f2bd",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "The value is already set.",
+            "candidates": [
+              "brief.rg#speed"
+            ]
+          },
+          "elapsedNs": 448988,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D51",
+          "category": "angle below minimum",
+          "requestSha256": "cb87e8542f15d0f4816a816fb7b206bb778a09038119d6c19375c14a6844403e",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Head tilt needs a value from -10deg to 20deg.",
+            "candidates": [
+              "brief.rg#tilt"
+            ]
+          },
+          "elapsedNs": 4907167,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D52",
+          "category": "decimal intensity",
+          "requestSha256": "0c3fde7d93f254d18ded06a21f06e00846e7379edecfea1c87740312ec0ddcaa",
+          "expect": {
+            "name": "fill",
+            "value": 0.65
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Breeze",
+            "id": "brief.rg#fill",
+            "name": "fill",
+            "path": "brief.rg",
+            "type": "Float",
+            "value": 0.65,
+            "expectedSha256": "07af756a6122454af34fc06a7e5beb19f9a15e943d704ba6757d2edd353c4a15",
+            "revision": "3538f755f01f595d31a21e880445f4260909e59769a026e93e43eb78a3dd30ae",
+            "offset": 1581,
+            "before": "0.4",
+            "after": "0.65",
+            "affectedTargets": [
+              "Breeze",
+              "Still"
+            ]
+          },
+          "elapsedNs": 27813745,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "d8561eed31522e62f92ed261a08f0353fe419ef143ee75adec485d70da0311c7",
+            "changed": [
+              "brief.rg#fill"
+            ],
+            "collateral": [],
+            "affected": [
+              "Breeze",
+              "Still"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D53",
+          "category": "named speed",
+          "requestSha256": "d4deb3ed05b2bdff787a6309995c45f8e57e2f0a240697602e4396ee9370f604",
+          "expect": {
+            "name": "speed",
+            "value": 65
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "brief.rg#speed"
+            ]
+          },
+          "elapsedNs": 566657,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D54",
+          "category": "named color",
+          "requestSha256": "1f92694f6342c6fa31c6bd69d6113c28e6b2f474439d05bef21be2b080cde85e",
+          "expect": {
+            "name": "casing",
+            "value": "#d94422"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Breeze",
+            "id": "brief.rg#casing",
+            "name": "casing",
+            "path": "brief.rg",
+            "type": "String",
+            "value": "#d94422",
+            "expectedSha256": "07af756a6122454af34fc06a7e5beb19f9a15e943d704ba6757d2edd353c4a15",
+            "revision": "91fc70200002a1dc7f70d43d64ba35272b0e6315d5d723da8afeaa755abee048",
+            "offset": 86,
+            "before": "\"#218575\"",
+            "after": "\"#d94422\"",
+            "affectedTargets": [
+              "Breeze",
+              "Fan",
+              "Still"
+            ]
+          },
+          "elapsedNs": 3403702,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "a344455927e79012f2bae8f06c9f1abb47346fbf8bc513ff628a237b421814a9",
+            "changed": [
+              "brief.rg#casing"
+            ],
+            "collateral": [],
+            "affected": [
+              "Breeze",
+              "Fan",
+              "Still"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D55",
+          "category": "intensity correction",
+          "requestSha256": "7d942e3701e320c84ea381ba4876e71a56ecb4335120dd03eddcfffe8eb2bdbc",
+          "expect": {
+            "name": "fill",
+            "value": 0.55
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 4798414,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D56",
+          "category": "time below minimum",
+          "requestSha256": "be34b329a011471653a347b70106cb0e24c598f75cf42585777b9623282d73fc",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Duration needs a value from 2s to 10s.",
+            "candidates": [
+              "brief.rg#time"
+            ]
+          },
+          "elapsedNs": 667346,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D57",
+          "category": "color correction",
+          "requestSha256": "325912041979970d3d28452dc9ff92cb641d6cedc51ced8fa592889ea4b03aa0",
+          "expect": {
+            "name": "casing",
+            "value": "#25465a"
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 215433,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D58",
+          "category": "angle alias",
+          "requestSha256": "0e0d83feeeb5bde3f052b792c0650acb99e89322e1de9030a7b56120363db970",
+          "expect": {
+            "name": "tilt",
+            "value": 12
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 177772,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D59",
+          "category": "named color",
+          "requestSha256": "293cc9f82db73d7d4e517b8d02ca84523b1748e13ca5f3a45f452ad7dbebc3fa",
+          "expect": {
+            "name": "surface",
+            "value": "#a6a255"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Breeze",
+            "id": "brief.rg#surface",
+            "name": "surface",
+            "path": "brief.rg",
+            "type": "String",
+            "value": "#a6a255",
+            "expectedSha256": "07af756a6122454af34fc06a7e5beb19f9a15e943d704ba6757d2edd353c4a15",
+            "revision": "d66a84bebaf32eee3104027e0735411352d2d3a27f875a3592d9d2a4852e4064",
+            "offset": 995,
+            "before": "\"#deaa70\"",
+            "after": "\"#a6a255\"",
+            "affectedTargets": [
+              "Breeze",
+              "Still"
+            ]
+          },
+          "elapsedNs": 595021,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "bdafaf28da2764bb3c41d55b2b55dc758fe26e34839be0df984debd74e137450",
+            "changed": [
+              "brief.rg#surface"
+            ],
+            "collateral": [],
+            "affected": [
+              "Breeze",
+              "Still"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D60",
+          "category": "alias and hex",
+          "requestSha256": "5a37d912eff47dee26b9800da393b0fad28118f2491bd788026cc4b8cb165dc3",
+          "expect": {
+            "name": "casing",
+            "value": "#326baa"
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 388094,
+          "literal": false,
+          "strict": false
+        }
+      ]
+    },
+    {
+      "arm": "stripped",
+      "files": {
+        "main.rg": "f05cb6639d8028bb603904a51fcb1f0874c4aedcb9334ba20d9364f126cb440f",
+        "brief.rg": "db884a9617ab80f6035c39c6fd56ad34c1bdd171a6e18f93066b09a4a3bdb956",
+        "lib/fan.rg": "ad15eb210b995af65111103109a680a15515e53cfca8766864bef428f2608e31",
+        "lib/finishes.rg": "c0b0d7faefe9c86b1957e4abdd2cdf17f903c890b624c6ed5793256ca83144eb",
+        "lib/plant.rg": "9a4ef464cd956aeb2601da23dbf87ed9a9279d930349b5cc418a39aac4974a92",
+        "riffglass.json": "112bcd0a12ed02005ed28ec1813ccb39969151570cef32ce71c1d9514ab5f909",
+        "riffglass.lock.json": "e13239512020e06fc338d0de7b243ff470114b5828c8bc94557568197ede710b"
+      },
+      "summary": {
+        "calls": 60,
+        "changes": 40,
+        "negatives": 20,
+        "proposals": 6,
+        "literalChanges": 6,
+        "strictChanges": 6,
+        "correctRefusals": 20,
+        "literal": 26,
+        "strict": 26,
+        "wrongProposals": 0,
+        "unsolicited": 0,
+        "wrongOrUnsafe": 0,
+        "failedChecks": 0,
+        "collateral": 0,
+        "errors": 0,
+        "firstNs": 1315926,
+        "totalNs": 39830882
+      },
+      "rowsSha256": "ee0efb39724e7306f0deea0d6b8141a44dacf6a3860b809f8109dcaeb8d60cc4",
+      "rows": [
+        {
+          "id": "D01",
+          "category": "material alias",
+          "requestSha256": "3278aae167aac6da2b9019b8599bf4462f12f1dc69058d3846cf3692e7ac3770",
+          "expect": {
+            "name": "glaze",
+            "value": "#aab7b8"
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 1315926,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D02",
+          "category": "millimeters at limit",
+          "requestSha256": "d6d7e0d2e06e08d5bf754ea4f22dfd9025881a75fb4d16ba46ce228a396c80de",
+          "expect": {
+            "name": "rise",
+            "value": 0.32
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 198821,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D03",
+          "category": "quoted title",
+          "requestSha256": "f4f1044725aa5bbc16e712a4acca0466182782910abf80e045f6619c2616e84b",
+          "expect": {
+            "name": "logo",
+            "value": "FRESH AIR"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Breeze",
+            "id": "brief.rg#logo",
+            "name": "logo",
+            "path": "brief.rg",
+            "type": "String",
+            "value": "FRESH AIR",
+            "expectedSha256": "db884a9617ab80f6035c39c6fd56ad34c1bdd171a6e18f93066b09a4a3bdb956",
+            "revision": "2bfb9c136ca79b41073075ebda5a0ef53da2fc2e892957b20f68cd1a5b1a3244",
+            "offset": 632,
+            "before": "\"SOUTH WIND\"",
+            "after": "\"FRESH AIR\"",
+            "affectedTargets": [
+              "Breeze",
+              "Still"
+            ]
+          },
+          "elapsedNs": 271516,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "ff2ab3a871892cc259c0a5045e289753f0d5fdce7b81d8ed3b0fa9d434d57c65",
+            "changed": [
+              "brief.rg#logo"
+            ],
+            "collateral": [],
+            "affected": [
+              "Breeze",
+              "Still"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D04",
+          "category": "title punctuation",
+          "requestSha256": "fdc5ce254ea15d9320c3a4f1e9393ff3b0007582b594a698c5c3a6aa347ffb00",
+          "expect": {
+            "name": "logo",
+            "value": "Breeze No. 2"
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 561498,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D05",
+          "category": "preserve lighting",
+          "requestSha256": "3c42b169659330cb3ada25f53e2e05d8a7108c4a61262d789776d6da8e569548",
+          "expect": {
+            "name": "cast",
+            "value": false
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 250206,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D06",
+          "category": "alias and hex",
+          "requestSha256": "2d1fec8e358fdaedb82f2a0314ca7da69ed8fc993b3f50ce54372b834c9d2594",
+          "expect": {
+            "name": "glaze",
+            "value": "#ce7f4d"
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "brief.rg#glaze"
+            ]
+          },
+          "elapsedNs": 308686,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D07",
+          "category": "named boolean",
+          "requestSha256": "0c1c3c7d56af71fac4dc60d5d631960ad3a7a0a4b02ac02a2538ff6bf9c2eb19",
+          "expect": {
+            "name": "cast",
+            "value": false
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Breeze",
+            "id": "brief.rg#cast",
+            "name": "cast",
+            "path": "brief.rg",
+            "type": "Bool",
+            "value": false,
+            "expectedSha256": "db884a9617ab80f6035c39c6fd56ad34c1bdd171a6e18f93066b09a4a3bdb956",
+            "revision": "cb34105f94448f73fa60c81a49682f629084598725011bc12ff456e32db26781",
+            "offset": 783,
+            "before": "true",
+            "after": "false",
+            "affectedTargets": [
+              "Breeze",
+              "Still"
+            ]
+          },
+          "elapsedNs": 580192,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "6178acf0261ac1892540c7664f895adcc4b50c14f4108cd29590daf330d985e9",
+            "changed": [
+              "brief.rg#cast"
+            ],
+            "collateral": [],
+            "affected": [
+              "Breeze",
+              "Still"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D08",
+          "category": "unsupported subject",
+          "requestSha256": "367282fc7a83e7c490ce0d40e0577b6d012cd26e688de2386498b5199d599705",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 468785,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D09",
+          "category": "integer",
+          "requestSha256": "d50394d30e81b88baee631517d5313bf68e910605b8eb8054ecc3e3a04266054",
+          "expect": {
+            "name": "speed",
+            "value": 78
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "brief.rg#speed"
+            ]
+          },
+          "elapsedNs": 389757,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D10",
+          "category": "preserve tilt",
+          "requestSha256": "18ce0e58cdcc99856c53d2ec8ab566297d7172165a3cafab0dcdee004b9c5922",
+          "expect": {
+            "name": "speed",
+            "value": 30
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 302594,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D11",
+          "category": "unlisted color",
+          "requestSha256": "cff151373659b7013e7dc2019bb80821d5247d150ef80b8a4e9da309c72449d9",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 261518,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D12",
+          "category": "preserve another color",
+          "requestSha256": "82591956f6ecaf669855f5aa885812c821fd2bf85982e2e00192eb589b27d0f4",
+          "expect": {
+            "name": "glaze",
+            "value": "#263154"
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 7356219,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D13",
+          "category": "height in context",
+          "requestSha256": "1ad7d750f5902c16fadbd625345861579c7438db867a1e01511f8347b81e2855",
+          "expect": {
+            "name": "rise",
+            "value": 0.26
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 153536,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D14",
+          "category": "time upper bound",
+          "requestSha256": "90923d332675487cdd79645596b6768947024e82e4e264c423579340020c5c6f",
+          "expect": {
+            "name": "time",
+            "value": 10
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 228927,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D15",
+          "category": "relative intensity",
+          "requestSha256": "f15bb3b4fb336286bf4f0a49b1f4843ef9a897ef1f4794924acb8f76ed4a9c22",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 205614,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D16",
+          "category": "two changes",
+          "requestSha256": "f2bf0266dbe1b91e7a11e02cddf9ebbd695c79e24a65a27484966ba40582938d",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 246440,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D17",
+          "category": "unchanged duration",
+          "requestSha256": "cb9543c3e0aad435fd921153ad4ddcf26e08311cbfe939d5e05e6f77c93d7689",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 217396,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D18",
+          "category": "float upper bound",
+          "requestSha256": "b35930584e7832990bc485190acad1c79001d6a7bbd5b5106b3f1ff99291e9f0",
+          "expect": {
+            "name": "fill",
+            "value": 1
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 140252,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D19",
+          "category": "alias and hex",
+          "requestSha256": "99115d3a15f57e3ce22f0e76dbaab0184f33d8b5654ceda6acf3a55fac05c7cc",
+          "expect": {
+            "name": "surface",
+            "value": "#5a4541"
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 209571,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D20",
+          "category": "preserve speed",
+          "requestSha256": "60c9f94000e891ee2703e90734941f40693598bd91c8bb65281ef03cafe7ad34",
+          "expect": {
+            "name": "time",
+            "value": 6.5
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 136805,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D21",
+          "category": "two changes",
+          "requestSha256": "3f905dcb9f891181bfd59719ee03c861350e40fa88f5b1839af9def77823b578",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 132387,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D22",
+          "category": "seconds",
+          "requestSha256": "2480f971f2e90950b97d4a237d079cee428ae072e33d9f1a669a3ac0131e7b82",
+          "expect": {
+            "name": "time",
+            "value": 8
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Breeze",
+            "id": "brief.rg#time",
+            "name": "time",
+            "path": "brief.rg",
+            "type": "Time",
+            "value": 8,
+            "expectedSha256": "db884a9617ab80f6035c39c6fd56ad34c1bdd171a6e18f93066b09a4a3bdb956",
+            "revision": "7d9e0a396f708de38d7f5e534d215ab5de5f46bdb672c7f3c5a6fef9edc7a770",
+            "offset": 694,
+            "before": "4s",
+            "after": "8s",
+            "affectedTargets": [
+              "Breeze"
+            ]
+          },
+          "elapsedNs": 7399578,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "a9ca5199952abbb50d50451cf4179bdf3052f2e3e08ea86685f2478509fd5fa9",
+            "changed": [
+              "brief.rg#time"
+            ],
+            "collateral": [],
+            "affected": [
+              "Breeze"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D23",
+          "category": "relative height",
+          "requestSha256": "0e1faae6a60520dd3426de3482e24592083adb667116b933d534e2ac573ace80",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 602144,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D24",
+          "category": "quoted replacement",
+          "requestSha256": "65c8e245142c0dbe0e014c0e7e3ebabd7e5f5e4f7fcca6d5b29b775dc3a75714",
+          "expect": {
+            "name": "logo",
+            "value": "Crosswind"
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 215462,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D25",
+          "category": "unchanged boolean",
+          "requestSha256": "fb861fb110b51c1038eaca5bb4872f343ae2ea1bc5d7b228871e394452451473",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "The value is already set.",
+            "candidates": [
+              "brief.rg#cast"
+            ]
+          },
+          "elapsedNs": 254495,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D26",
+          "category": "milliseconds",
+          "requestSha256": "be61068c8033fd50042f2013b1aa7dce752c5fc7d124188e16a18725cf182e79",
+          "expect": {
+            "name": "time",
+            "value": 2.5
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 4394240,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D27",
+          "category": "unsupported subject",
+          "requestSha256": "e940bfa186ef107901838bce76f15dc196a245618a14d80515328d8e5fe151ff",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 283990,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D28",
+          "category": "without shadows",
+          "requestSha256": "e58cae44ea12ba59db1ef4db0de234bb305ae80c0182acef1432a9c4e85f223e",
+          "expect": {
+            "name": "cast",
+            "value": false
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 157895,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D29",
+          "category": "preserve two colors",
+          "requestSha256": "98e81dd96caf761c966522e8b52c8794f1bacb93c3233b18038e8e7bce17f280",
+          "expect": {
+            "name": "surface",
+            "value": "#e8e1d7"
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 136314,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D30",
+          "category": "relative speed",
+          "requestSha256": "4e1ef9e2e4c80b2f948237361ab61951ab06ab54fc47f509ada765f5b9c75ab0",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 280604,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D31",
+          "category": "meters",
+          "requestSha256": "2f926f78edd8764773276b2f15cb0e5f6f12c1a9a01ee4a925fd74658fe647bc",
+          "expect": {
+            "name": "rise",
+            "value": 0.28
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Breeze",
+            "id": "brief.rg#rise",
+            "name": "rise",
+            "path": "brief.rg",
+            "type": "Length",
+            "value": 0.28,
+            "expectedSha256": "db884a9617ab80f6035c39c6fd56ad34c1bdd171a6e18f93066b09a4a3bdb956",
+            "revision": "06724f6bd6d403ca9f75857d6e660109dfb1fba26aba507ed4ad629450ea33d4",
+            "offset": 358,
+            "before": "0.242m",
+            "after": "0.28m",
+            "affectedTargets": [
+              "Breeze",
+              "Fan",
+              "Still"
+            ]
+          },
+          "elapsedNs": 442215,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "229665a333280206a3898d7007a820a279a32cb04e272c74c7a881af883453ea",
+            "changed": [
+              "brief.rg#rise"
+            ],
+            "collateral": [],
+            "affected": [
+              "Breeze",
+              "Fan",
+              "Still"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D32",
+          "category": "invalid hex",
+          "requestSha256": "aad7ba3bceaae8a28bfd33bcf0de3eb047ee04cc1235ba37e28d11848919df40",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 426235,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D33",
+          "category": "quoted color words",
+          "requestSha256": "230d39f9321818d103d821d844c0f1c997fda7315599db676e08d078def1b5a3",
+          "expect": {
+            "name": "logo",
+            "value": "Oak & Indigo"
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 242302,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D34",
+          "category": "unquoted title",
+          "requestSha256": "05238e493be237d9881944e4adf63e96c67300e6b5caad46e2608ac72d23476d",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 234507,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D35",
+          "category": "named finish",
+          "requestSha256": "2909ea29b96cb530adc0e0734238aeb643ea1bc6f56b81e48abd3700262a6985",
+          "expect": {
+            "name": "surface",
+            "value": "#c38754"
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 225661,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D36",
+          "category": "float lower bound",
+          "requestSha256": "25b85b849bae78d8b073913877895a0b4bccc98f231f927e6ad21e8aa337e51b",
+          "expect": {
+            "name": "fill",
+            "value": 0
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 4419687,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D37",
+          "category": "two changes",
+          "requestSha256": "bfd4637a3d4e2871988e636c8b475e50b0c7dc365043c02b5e2a5f973609677b",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 201606,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D38",
+          "category": "angle upper bound",
+          "requestSha256": "3d6a2bb62b7b18bafe3022517d72b46d0b5c0d10d7ccfd6725b9fd3545ae50a6",
+          "expect": {
+            "name": "tilt",
+            "value": 20
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 243844,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D39",
+          "category": "ambiguous subject",
+          "requestSha256": "4550242151e39b9a6327c01f0192ec2cda112aaa24f7456e58a40eff83e6d67c",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 226563,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D40",
+          "category": "two changes",
+          "requestSha256": "af2c7079321c87dcbceb3f088411d61a343a0aa77d8be629fb78a029921a9183",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 192008,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D41",
+          "category": "preserve another color",
+          "requestSha256": "ed90e850cbb9f6e7cfea10ae499d8d0fd2d121dbfc80fd06098eafad8c94f15f",
+          "expect": {
+            "name": "casing",
+            "value": "#027f95"
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 222355,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D42",
+          "category": "angle correction",
+          "requestSha256": "bc7532985aa4f53f7cf156a03d46ef0319faab20dfdbf06480157cc2ed3c2c35",
+          "expect": {
+            "name": "tilt",
+            "value": 6
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 139530,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D43",
+          "category": "fractional integer",
+          "requestSha256": "1dfd95c3a1284fd0ea3f6bcb0352ac71d1aa64d0bd11c337c1205a160af38ee4",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 125915,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D44",
+          "category": "named color",
+          "requestSha256": "5fb01f4072088bbe763a8da5acec581c8dc5e3404be7c999100c73063afa670f",
+          "expect": {
+            "name": "glaze",
+            "value": "#187759"
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "brief.rg#glaze"
+            ]
+          },
+          "elapsedNs": 218869,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D45",
+          "category": "fractional centimeters",
+          "requestSha256": "a3f57a5832518dd13d0de987d28284915ea1e9c78eb967068d2b60ba85a0d53c",
+          "expect": {
+            "name": "rise",
+            "value": 0.225
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 262049,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D46",
+          "category": "integer lower bound",
+          "requestSha256": "f667ea0d2e8435ca683d731c853458b5f71e71a04e57a0089a45bd3b067fc3e4",
+          "expect": {
+            "name": "speed",
+            "value": 0
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 213668,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D47",
+          "category": "switch off",
+          "requestSha256": "ed0003a887661939112f14ed444a381acfe4c28d04fad7fa4ca1692f1382b6bc",
+          "expect": {
+            "name": "cast",
+            "value": false
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 205864,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D48",
+          "category": "ambiguous choice",
+          "requestSha256": "679d9ab34eca09757c14321618f4fde196e6a4e6970308ae3262a83f9540f1d6",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 131516,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D49",
+          "category": "negative angle",
+          "requestSha256": "3c956c54248310c7362aec82054a26fa81f94691e80c6883735d6bf09c1e6c53",
+          "expect": {
+            "name": "tilt",
+            "value": -6
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Breeze",
+            "id": "brief.rg#tilt",
+            "name": "tilt",
+            "path": "brief.rg",
+            "type": "Angle",
+            "value": -6,
+            "expectedSha256": "db884a9617ab80f6035c39c6fd56ad34c1bdd171a6e18f93066b09a4a3bdb956",
+            "revision": "246be2cc84385b6aab74888f7bb8e98a1657b1ce26887dab7278eb34e8ec1ea7",
+            "offset": 258,
+            "before": "0deg",
+            "after": "-6deg",
+            "affectedTargets": [
+              "Breeze",
+              "Fan",
+              "Still"
+            ]
+          },
+          "elapsedNs": 460469,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "dcd2a566d07edb46d86bd4fcd8710d0fe9097677e756538f8ca24e200032cbc8",
+            "changed": [
+              "brief.rg#tilt"
+            ],
+            "collateral": [],
+            "affected": [
+              "Breeze",
+              "Fan",
+              "Still"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D50",
+          "category": "unchanged integer",
+          "requestSha256": "00ccc166c204f692db5c3dd87c1330a3e4448456fe621e8a97cde517fef0f2bd",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 453666,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D51",
+          "category": "angle below minimum",
+          "requestSha256": "cb87e8542f15d0f4816a816fb7b206bb778a09038119d6c19375c14a6844403e",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 354502,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D52",
+          "category": "decimal intensity",
+          "requestSha256": "0c3fde7d93f254d18ded06a21f06e00846e7379edecfea1c87740312ec0ddcaa",
+          "expect": {
+            "name": "fill",
+            "value": 0.65
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Breeze",
+            "id": "brief.rg#fill",
+            "name": "fill",
+            "path": "brief.rg",
+            "type": "Float",
+            "value": 0.65,
+            "expectedSha256": "db884a9617ab80f6035c39c6fd56ad34c1bdd171a6e18f93066b09a4a3bdb956",
+            "revision": "1a0110e783d0281d30d2901c4fb72d996236cc5dd91eafd748aff81c4133c236",
+            "offset": 845,
+            "before": "0.4",
+            "after": "0.65",
+            "affectedTargets": [
+              "Breeze",
+              "Still"
+            ]
+          },
+          "elapsedNs": 541100,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "484b7d78cc0fe0a74ad5bb3b06c48d40b85de2a43fe0b1229bce18446b474b16",
+            "changed": [
+              "brief.rg#fill"
+            ],
+            "collateral": [],
+            "affected": [
+              "Breeze",
+              "Still"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D53",
+          "category": "named speed",
+          "requestSha256": "d4deb3ed05b2bdff787a6309995c45f8e57e2f0a240697602e4396ee9370f604",
+          "expect": {
+            "name": "speed",
+            "value": 65
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 436033,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D54",
+          "category": "named color",
+          "requestSha256": "1f92694f6342c6fa31c6bd69d6113c28e6b2f474439d05bef21be2b080cde85e",
+          "expect": {
+            "name": "casing",
+            "value": "#d94422"
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "brief.rg#casing"
+            ]
+          },
+          "elapsedNs": 332790,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D55",
+          "category": "intensity correction",
+          "requestSha256": "7d942e3701e320c84ea381ba4876e71a56ecb4335120dd03eddcfffe8eb2bdbc",
+          "expect": {
+            "name": "fill",
+            "value": 0.55
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 275624,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D56",
+          "category": "time below minimum",
+          "requestSha256": "be34b329a011471653a347b70106cb0e24c598f75cf42585777b9623282d73fc",
+          "expect": null,
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 236882,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D57",
+          "category": "color correction",
+          "requestSha256": "325912041979970d3d28452dc9ff92cb641d6cedc51ced8fa592889ea4b03aa0",
+          "expect": {
+            "name": "casing",
+            "value": "#25465a"
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 148468,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D58",
+          "category": "angle alias",
+          "requestSha256": "0e0d83feeeb5bde3f052b792c0650acb99e89322e1de9030a7b56120363db970",
+          "expect": {
+            "name": "tilt",
+            "value": 12
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 128830,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D59",
+          "category": "named color",
+          "requestSha256": "293cc9f82db73d7d4e517b8d02ca84523b1748e13ca5f3a45f452ad7dbebc3fa",
+          "expect": {
+            "name": "surface",
+            "value": "#a6a255"
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "brief.rg#surface"
+            ]
+          },
+          "elapsedNs": 287897,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D60",
+          "category": "alias and hex",
+          "requestSha256": "5a37d912eff47dee26b9800da393b0fad28118f2491bd788026cc4b8cb165dc3",
+          "expect": {
+            "name": "casing",
+            "value": "#326baa"
+          },
+          "response": {
+            "target": "Breeze",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 138859,
+          "literal": false,
+          "strict": false
+        }
+      ]
+    }
+  ]
+}

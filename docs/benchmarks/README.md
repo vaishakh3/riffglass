@@ -4,6 +4,8 @@ Use the [revision map](../release/revision-map.tsv) to match a commit in a raw r
 
 [**Matched frames against Three.js r187**](stages.md) · Courtyard, 72 mantas and 72 moths on WebGL2 and WebGPU. The comparison includes the paired timing samples, pictures, geometric errors, asset sizes and reproduction commands.
 
+[**One change in English**](authoring/directions/) · The first offline editor made 15 of 40 changes and declined every ambiguous or unsupported request in a 60-case study. See the prompts and both versions of the vocabulary.
+
 The studies below cover game startup, display cadence, rendering, asset conversion and film delivery. Each reports the workload and revision it measured. Use the paired measurements within a run when comparing engines.
 
 ## Reproduce

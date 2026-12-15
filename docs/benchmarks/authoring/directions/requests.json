@@ -1,0 +1,482 @@
+[
+  {
+    "id": "D01",
+    "request": "Can you use #aab7b8 on the ceramic?",
+    "expect": {
+      "name": "glaze",
+      "value": "#aab7b8"
+    },
+    "category": "material alias"
+  },
+  {
+    "id": "D02",
+    "request": "Set the fan height at 320 mm without tilting it.",
+    "expect": {
+      "name": "rise",
+      "value": 0.32
+    },
+    "category": "millimeters at limit"
+  },
+  {
+    "id": "D03",
+    "request": "Set the title to \"FRESH AIR\".",
+    "expect": {
+      "name": "logo",
+      "value": "FRESH AIR"
+    },
+    "category": "quoted title"
+  },
+  {
+    "id": "D04",
+    "request": "Can the inscription read \"Breeze No. 2\"?",
+    "expect": {
+      "name": "logo",
+      "value": "Breeze No. 2"
+    },
+    "category": "title punctuation"
+  },
+  {
+    "id": "D05",
+    "request": "Please turn off cast shadows and keep the fill light where it is.",
+    "expect": {
+      "name": "cast",
+      "value": false
+    },
+    "category": "preserve lighting"
+  },
+  {
+    "id": "D06",
+    "request": "Try #ce7f4d for the glaze.",
+    "expect": {
+      "name": "glaze",
+      "value": "#ce7f4d"
+    },
+    "category": "alias and hex"
+  },
+  {
+    "id": "D07",
+    "request": "Set cast shadows to disabled.",
+    "expect": {
+      "name": "cast",
+      "value": false
+    },
+    "category": "named boolean"
+  },
+  {
+    "id": "D08",
+    "request": "Set the wall color to #e6dcd0.",
+    "expect": null,
+    "category": "unsupported subject"
+  },
+  {
+    "id": "D09",
+    "request": "Bring the rotor speed up to 78.",
+    "expect": {
+      "name": "speed",
+      "value": 78
+    },
+    "category": "integer"
+  },
+  {
+    "id": "D10",
+    "request": "Set blades per minute to 30 without changing the tilt.",
+    "expect": {
+      "name": "speed",
+      "value": 30
+    },
+    "category": "preserve tilt"
+  },
+  {
+    "id": "D11",
+    "request": "Repaint the desk in walnut.",
+    "expect": null,
+    "category": "unlisted color"
+  },
+  {
+    "id": "D12",
+    "request": "Give the planter an indigo finish, keeping the fan paint as is.",
+    "expect": {
+      "name": "glaze",
+      "value": "#263154"
+    },
+    "category": "preserve another color"
+  },
+  {
+    "id": "D13",
+    "request": "I’d like the axle 26 cm above the desk.",
+    "expect": {
+      "name": "rise",
+      "value": 0.26
+    },
+    "category": "height in context"
+  },
+  {
+    "id": "D14",
+    "request": "Can Breeze run for 10 s?",
+    "expect": {
+      "name": "time",
+      "value": 10
+    },
+    "category": "time upper bound"
+  },
+  {
+    "id": "D15",
+    "request": "Dim the fill light slightly.",
+    "expect": null,
+    "category": "relative intensity"
+  },
+  {
+    "id": "D16",
+    "request": "Turn the shadows off and bring the fill intensity up to 0.6.",
+    "expect": null,
+    "category": "two changes"
+  },
+  {
+    "id": "D17",
+    "request": "Make the film length 4000 ms.",
+    "expect": null,
+    "category": "unchanged duration"
+  },
+  {
+    "id": "D18",
+    "request": "Can you bring the fill strength up to 1 and keep shadows enabled?",
+    "expect": {
+      "name": "fill",
+      "value": 1.0
+    },
+    "category": "float upper bound"
+  },
+  {
+    "id": "D19",
+    "request": "Try a table finish of #5a4541.",
+    "expect": {
+      "name": "surface",
+      "value": "#5a4541"
+    },
+    "category": "alias and hex"
+  },
+  {
+    "id": "D20",
+    "request": "Leave the blades at their current speed, but stretch the film length to 6.5 s.",
+    "expect": {
+      "name": "time",
+      "value": 6.5
+    },
+    "category": "preserve speed"
+  },
+  {
+    "id": "D21",
+    "request": "Raise the spindle height to 27 cm and tip the head to 5 deg.",
+    "expect": null,
+    "category": "two changes"
+  },
+  {
+    "id": "D22",
+    "request": "Set the duration to 8 s.",
+    "expect": {
+      "name": "time",
+      "value": 8
+    },
+    "category": "seconds"
+  },
+  {
+    "id": "D23",
+    "request": "Lower the fan height a touch.",
+    "expect": null,
+    "category": "relative height"
+  },
+  {
+    "id": "D24",
+    "request": "Swap \"SOUTH WIND\" for \"Crosswind\" in the headline.",
+    "expect": {
+      "name": "logo",
+      "value": "Crosswind"
+    },
+    "category": "quoted replacement"
+  },
+  {
+    "id": "D25",
+    "request": "Enable cast shadows.",
+    "expect": null,
+    "category": "unchanged boolean"
+  },
+  {
+    "id": "D26",
+    "request": "Make the run time 2500 ms.",
+    "expect": {
+      "name": "time",
+      "value": 2.5
+    },
+    "category": "milliseconds"
+  },
+  {
+    "id": "D27",
+    "request": "Paint the fan blades #c54245.",
+    "expect": null,
+    "category": "unsupported subject"
+  },
+  {
+    "id": "D28",
+    "request": "Can we see Breeze without shadows?",
+    "expect": {
+      "name": "cast",
+      "value": false
+    },
+    "category": "without shadows"
+  },
+  {
+    "id": "D29",
+    "request": "Leave the fan housing and pot as they are. Repaint the desk in #e8e1d7.",
+    "expect": {
+      "name": "surface",
+      "value": "#e8e1d7"
+    },
+    "category": "preserve two colors"
+  },
+  {
+    "id": "D30",
+    "request": "Make the rotor spin a little faster.",
+    "expect": null,
+    "category": "relative speed"
+  },
+  {
+    "id": "D31",
+    "request": "Raise the axle height to 0.28 m.",
+    "expect": {
+      "name": "rise",
+      "value": 0.28
+    },
+    "category": "meters"
+  },
+  {
+    "id": "D32",
+    "request": "Change the pot glaze to #abc.",
+    "expect": null,
+    "category": "invalid hex"
+  },
+  {
+    "id": "D33",
+    "request": "Please keep the desk finish and change just the title to \"Oak & Indigo\".",
+    "expect": {
+      "name": "logo",
+      "value": "Oak & Indigo"
+    },
+    "category": "quoted color words"
+  },
+  {
+    "id": "D34",
+    "request": "Use the words SEA AIR for the headline.",
+    "expect": null,
+    "category": "unquoted title"
+  },
+  {
+    "id": "D35",
+    "request": "Could you make the desk finish oak?",
+    "expect": {
+      "name": "surface",
+      "value": "#c38754"
+    },
+    "category": "named finish"
+  },
+  {
+    "id": "D36",
+    "request": "Take the fill light down to 0.",
+    "expect": {
+      "name": "fill",
+      "value": 0.0
+    },
+    "category": "float lower bound"
+  },
+  {
+    "id": "D37",
+    "request": "Lengthen Breeze to 7 s and have the title read \"HOLD STILL\".",
+    "expect": null,
+    "category": "two changes"
+  },
+  {
+    "id": "D38",
+    "request": "Give me a fan angle of 20 deg. Keep the fan height as it is.",
+    "expect": {
+      "name": "tilt",
+      "value": 20
+    },
+    "category": "angle upper bound"
+  },
+  {
+    "id": "D39",
+    "request": "Can we use #92bca6 for the color?",
+    "expect": null,
+    "category": "ambiguous subject"
+  },
+  {
+    "id": "D40",
+    "request": "Use lagoon for the motor shell and jade for the pot.",
+    "expect": null,
+    "category": "two changes"
+  },
+  {
+    "id": "D41",
+    "request": "Could we get the fan housing in lagoon and leave the pot alone?",
+    "expect": {
+      "name": "casing",
+      "value": "#027f95"
+    },
+    "category": "preserve another color"
+  },
+  {
+    "id": "D42",
+    "request": "Make the head tilt 8 deg. Sorry, I meant 6 deg.",
+    "expect": {
+      "name": "tilt",
+      "value": 6
+    },
+    "category": "angle correction"
+  },
+  {
+    "id": "D43",
+    "request": "I’d like a rotor speed of 47.5.",
+    "expect": null,
+    "category": "fractional integer"
+  },
+  {
+    "id": "D44",
+    "request": "Change the pot color to jade.",
+    "expect": {
+      "name": "glaze",
+      "value": "#187759"
+    },
+    "category": "named color"
+  },
+  {
+    "id": "D45",
+    "request": "Could you lower the spindle height to 22.5 cm?",
+    "expect": {
+      "name": "rise",
+      "value": 0.225
+    },
+    "category": "fractional centimeters"
+  },
+  {
+    "id": "D46",
+    "request": "Take the fan speed down to 0 so the blades stop spinning.",
+    "expect": {
+      "name": "speed",
+      "value": 0
+    },
+    "category": "integer lower bound"
+  },
+  {
+    "id": "D47",
+    "request": "Switch off the shadows.",
+    "expect": {
+      "name": "cast",
+      "value": false
+    },
+    "category": "switch off"
+  },
+  {
+    "id": "D48",
+    "request": "Should we use oak or olive for the desk finish?",
+    "expect": null,
+    "category": "ambiguous choice"
+  },
+  {
+    "id": "D49",
+    "request": "Set the head tilt to -6 deg.",
+    "expect": {
+      "name": "tilt",
+      "value": -6
+    },
+    "category": "negative angle"
+  },
+  {
+    "id": "D50",
+    "request": "Please set the fan speed to 45.",
+    "expect": null,
+    "category": "unchanged integer"
+  },
+  {
+    "id": "D51",
+    "request": "Set the fan angle to -12 deg.",
+    "expect": null,
+    "category": "angle below minimum"
+  },
+  {
+    "id": "D52",
+    "request": "Set fill intensity to 0.65.",
+    "expect": {
+      "name": "fill",
+      "value": 0.65
+    },
+    "category": "decimal intensity"
+  },
+  {
+    "id": "D53",
+    "request": "Can you give me the brisk setting for the fan speed?",
+    "expect": {
+      "name": "speed",
+      "value": 65
+    },
+    "category": "named speed"
+  },
+  {
+    "id": "D54",
+    "request": "Set the housing color to persimmon.",
+    "expect": {
+      "name": "casing",
+      "value": "#d94422"
+    },
+    "category": "named color"
+  },
+  {
+    "id": "D55",
+    "request": "I said 0.7 for the fill light. Make that 0.55.",
+    "expect": {
+      "name": "fill",
+      "value": 0.55
+    },
+    "category": "intensity correction"
+  },
+  {
+    "id": "D56",
+    "request": "Set the run time to 1.5 s.",
+    "expect": null,
+    "category": "time below minimum"
+  },
+  {
+    "id": "D57",
+    "request": "I had #456376 in mind for the fan paint, but use #25465a instead.",
+    "expect": {
+      "name": "casing",
+      "value": "#25465a"
+    },
+    "category": "color correction"
+  },
+  {
+    "id": "D58",
+    "request": "I’d like a cage tilt of 12 deg.",
+    "expect": {
+      "name": "tilt",
+      "value": 12
+    },
+    "category": "angle alias"
+  },
+  {
+    "id": "D59",
+    "request": "Switch the desk color to olive.",
+    "expect": {
+      "name": "surface",
+      "value": "#a6a255"
+    },
+    "category": "named color"
+  },
+  {
+    "id": "D60",
+    "request": "For Breeze, repaint the motor shell in #326baa.",
+    "expect": {
+      "name": "casing",
+      "value": "#326baa"
+    },
+    "category": "alias and hex"
+  }
+]
