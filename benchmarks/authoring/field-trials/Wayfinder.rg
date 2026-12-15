@@ -1,0 +1,26 @@
+const parkTint: String = control("#16837e")
+const sideReach: Length = control(0.08m, min = -0.08m, max = 0.14m, step = 0.01m)
+const upperSpan: Length = control(0.78m, min = 0.66m, max = 0.92m, step = 0.01m)
+const footing: Length = control(0.34m, min = 0.27m, max = 0.44m, step = 0.01m)
+const middleLine: Length = control(1.06m, min = 0.96m, max = 1.16m, step = 0.01m)
+const parkOffset: Length = control(-0.18m, min = -0.32m, max = -0.08m, step = 0.01m)
+const harborTint: String = control("#16837e")
+const sideLength: Length = control(0.52m, min = 0.3m, max = 0.6m, step = 0.01m)
+const faceHeight: Length = control(0.18m, min = 0.12m, max = 0.24m, step = 0.01m)
+const lowerSpan: Length = control(0.78m, min = 0.66m, max = 0.92m, step = 0.01m)
+const harborOffset: Length = control(-0.18m, min = -0.32m, max = -0.08m, step = 0.01m)
+
+const foot = cylinder(footing, 0.12m).at(0m, 0.06m, 0m).paint("#3f5168").namedPart("foot")
+const rim = cylinder(0.26m, 0.06m).at(0m, 0.15m, 0m).paint("#ef6e54").namedPart("rim")
+const mast = cylinder(0.075m, 1.44m).at(0m, 0.9m, 0m).paint("#a0c0be").namedPart("mast")
+const alley = box(0.09m, 0.14m, sideLength).at(0.12m, 0.39m, sideReach).paint("#ef6e54").namedPart("alley")
+const garden = box(lowerSpan, 0.18m, 0.09m).at(parkOffset, 0.7m, 0.12m).paint(parkTint).namedPart("garden")
+const museum = box(0.88m, faceHeight, 0.09m).at(0.18m, middleLine, 0.12m).paint("#ef6e54").namedPart("museum")
+const quay = box(upperSpan, 0.18m, 0.09m).at(harborOffset, 1.42m, 0.12m).paint(harborTint).namedPart("quay")
+const crown = cylinder(0.11m, 0.06m).at(0m, 1.65m, 0m).paint("#3f5168").namedPart("crown")
+const globe = sphere(0.12m).at(0m, 1.8m, 0m).paint("#ffc44e").namedPart("globe")
+
+const Signs = merge([quay, museum, garden, alley])
+const Wayfinder = merge([foot, rim, mast, alley, garden, museum, quay, crown, globe])
+export Signs to "signs.glb"
+export Wayfinder to "wayfinder.glb"
