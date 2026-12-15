@@ -1,4 +1,4 @@
-// Two frozen SDKs, two authored projects, one proposal per request.
+// Two frozen SDKs, one proposal per request. Add --starters for the three templates.
 // FILE OUT --baseline ROOT --revision SHA     or     FILE OUT --verify
 // Verification rebuilds the overlays and scores, never the observed responses.
 import assert from 'node:assert/strict';
@@ -15,23 +15,40 @@ import { hash, json, loadProject } from '../../src/project.mjs';
 import { prepare, summarize } from './directions.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const original = '14d90d316674d7b97ac761bb46b0b1506e829623';
-const baseDigest = '8cf7bd42ad4336170d83afc0c17cc1a193ef8c8d5969abc9d46ea5951e94b86f';
-const requestDigest = '425ce75a27438d8fa22571cb1c89d343e33bb0fbd256c681516f02000840fa72';
-const instructions = 'docs/benchmarks/authoring/directions/transfer/instructions.txt';
-const targets = ['Campaign', 'Workshop'];
+const campaign = {
+  folder: 'transfer', targets: ['Campaign', 'Workshop'],
+  original: '14d90d316674d7b97ac761bb46b0b1506e829623',
+  baseDigest: '8cf7bd42ad4336170d83afc0c17cc1a193ef8c8d5969abc9d46ea5951e94b86f',
+  requestDigest: '425ce75a27438d8fa22571cb1c89d343e33bb0fbd256c681516f02000840fa72',
+  promptDigest: 'f055305c19a4123f9812c5efdda00aa19ca500a9040147171ab5526d117a9edc',
+};
+const starter = {
+  folder: 'templates', targets: ['CreekCrossing', 'OrbitStudy', 'SignalScope'],
+  original: '897aa4bda738577ba3829f425430015a826ed131',
+  baseDigest: 'f2d79bc1f9baddf0182d73a68edfb332077aeb5095959bcffeb9eec18487b2cc',
+  requestDigest: '425730c5e433d642175f8dbd9cdca8eb6f801298a38746b03b6fbc83f34a976e',
+  promptDigest: '1ee482a6127c02a9121b24b926a79311d55b55546600be9fa4ac854ee173a457',
+};
+const study = options => options?.starters ? starter : campaign;
+const templates = { CreekCrossing: 'asset', OrbitStudy: 'motion', SignalScope: 'stage' };
 const arms = ['baseline', 'candidate'];
-const hex = new Set(['enamel', 'wall', 'rim', 'lacquer', 'glaze', 'cabinet']);
-const modules = { Campaign: 'brief.rg', Workshop: 'main.rg' };
+const hex = new Set(['enamel', 'wall', 'rim', 'lacquer', 'glaze', 'cabinet', 'deckFinish', 'accentColor']);
 const graphContract = {
   Campaign: { perfume: ['Flacon'], enamel: ['Flacon'], pearl: ['Flacon'], profile: ['Flacon'],
     dusk: [], wall: [], rim: [], runtime: [], aspect: [] },
   Workshop: { fine: ['Book','Cabinet','Cup','Lamp'], lacquer: ['Lamp'], glaze: ['Cup'], cabinet: ['Cabinet'],
     seed: ['Cup'], grouped: ['Cup'], opening: [] },
+  CreekCrossing: { creekSpan: [], creekWidth: [], creekPosts: [], deckFinish: ['CanalCrossing'] },
+  OrbitStudy: { editionTitle: [], editionSubtitle: [], stationCaption: [], wideCaption: [], accentColor: [], creditLine: [] },
+  SignalScope: { nearHeight: ['KineticSignal', 'SignalBroadcast'], scopeFeather: [], scopeWidth: [],
+    scopeHeight: [], scopeTop: [], scopeTitleWidth: [] },
 };
 const projectDigests = {
   Campaign: 'c82947fc7ef78888e4adf6091b9130d67974b31d8ae9aa2db12236dc6d9b894c',
   Workshop: '507023948cbbc10a245bd5569b1ae45931546a4995738f0bea07bcce85be146f',
+  CreekCrossing: 'e0dad20a9616ee76a3f804c8f7d3630b649f757de66ddbdbff6ab384cfab66e8',
+  OrbitStudy: '85b3d448b408fa125f9748e0004640a5c77d496ec6955484d66af856a72b8e1b',
+  SignalScope: '9cfd443b3035719bcdf9e6a0e72a93fb8e862a2c37c5ec6c8688676f57fc1fff',
 };
 const sha = file => hash(readFileSync(file));
 const snapshot = object => JSON.parse(JSON.stringify(object));
@@ -40,7 +57,8 @@ const problem = error => ({
   code: String(error?.code ?? error?.name ?? 'Error'), message: String(error?.message ?? error).slice(0, 500),
 });
 
-export function readTransfer(bytes) {
+export function readTransfer(bytes, options) {
+  const { requestDigest, targets } = study(options);
   assert.equal(hash(bytes), requestDigest, 'Only the exact preregistered directions may be scored');
   const cases = JSON.parse(bytes);
   assert.deepEqual(cases.map(c => c.id), Array.from({ length: 64 }, (_, i) => 'D' + String(i + 1).padStart(2, '0')));
@@ -76,14 +94,15 @@ export function sdkDigest(dir) {
   return hash(JSON.stringify(['package.json', ...paths.sort()].map(file => [file, sha(join(dir, file))])));
 }
 
-function checkBaseline(dir) {
+function checkBaseline(dir, options) {
+  const { baseDigest, original } = study(options);
   const path = realpathSync(dir);
-  assert.equal(sdkDigest(path), baseDigest, 'Expected the exact frozen 14d90d3 SDK');
+  assert.equal(sdkDigest(path), baseDigest, 'Expected the exact frozen ' + original.slice(0,7) + ' SDK');
   return path;
 }
 
-export async function baselineSDK(dir) {
-  const module = await import(pathToFileURL(join(checkBaseline(dir), 'src/api.mjs')).href);
+export async function baselineSDK(dir, options) {
+  const module = await import(pathToFileURL(join(checkBaseline(dir, options), 'src/api.mjs')).href);
   assert.equal(typeof module.openProject, 'function');
   return module.openProject;
 }
@@ -96,10 +115,11 @@ function temporary(run) {
 
 // Keep precisely the source graph seen by the compiler plus its two manifests.
 // Never pass the example directory, variants file or a request key to an SDK.
-export function fixtures() {
+export function fixtures(options) {
+  const { targets } = study(options);
   return temporary(dir => Object.fromEntries(targets.map(target => {
     const path = target === 'Campaign' ? createCampaign(join(dir, target), undefined, { directions: true })
-      : join(root, 'docs/examples/workshop');
+      : target === 'Workshop' ? join(root, 'docs/examples/workshop') : join(root, 'templates', templates[target]);
     const files = new Map();
     const { manifest: { entry } } = loadProject(path, files);
     for (const name of ['riffglass.json','riffglass.lock.json']) files.set(name, readFileSync(join(path, name), 'utf8'));
@@ -122,14 +142,18 @@ function graph(program) {
 }
 
 export function inspectProject(target, { files, entry }) {
-  const path = modules[target], source = files.get(path);
+  const path = target === 'Campaign' ? 'brief.rg' : 'main.rg', source = files.get(path);
   const build = replacement => compile(entry, file => file === path ? replacement : files.get(file));
-  // Reuse the original scanner for brief.rg. Workshop puts controls in main.rg.
+  // Only Campaign uses the original brief scanner.
   const project = path === 'brief.rg' ? prepare(files, entry) : { source, build, sha256: hash(source), program: build(source) };
   const observed = graph(project.program);
   if (project.targets) assert.deepEqual(project.targets, observed.targets);
   const contract = Object.fromEntries(Object.entries(graphContract[target])
     .map(([name, list]) => [path + '#' + name, [target, ...list].sort()]));
+  // Canal's own controls are inaccessible to Creek requests, but must survive every recompile.
+  if (target === 'CreekCrossing') {
+    for (const key of ['canalSpan', 'canalWidth', 'canalPosts']) contract[path + '#' + key] = ['CanalCrossing'];
+  }
   assert.deepEqual(observed.targets, contract, 'Unexpected authored reachability: ' + target);
   return { ...project, ...observed, path, target, files };
 }
@@ -254,36 +278,60 @@ function compare(left, right) {
     changes: movement(pairs.filter(([a]) => a.expect !== null), 'strict'),
     refusals: movement(pairs.filter(([a]) => a.expect === null), 'strict') };
 }
-const split = (fn, ...sets) => ({
+const split = (targets, fn, ...sets) => ({
   combined: fn(...sets),
   ...Object.fromEntries(targets.map(target => [target, fn(...sets.map(rows => rows.filter(r => r.target === target)))])),
 });
 
-function header(revision, saved) {
+// Group by the answer's declared control type, never by free-form wording or SDK output.
+function byType(projects, left, right) {
+  const groups = {};
+  for (const [index, a] of left.entries()) {
+    const b = right[index];
+    const project = projects[a.target];
+    const name = a.expect?.name;
+    const type = name && project.program.declarations.get(project.path + '#' + name).type;
+    const kind = !name ? 'refusal' : hex.has(name) ? 'color' : type === 'Length' ? 'length'
+      : type === 'String' ? 'text' : 'number';
+    const row = groups[kind] ??= { n: 0, baseline: 0, candidate: 0, gains: 0, losses: 0, unsafe: 0 };
+    row.n++;
+    if (a.strict) row.baseline++;
+    if (b.strict) row.candidate++;
+    if (!a.strict && b.strict) row.gains++;
+    if (a.strict && !b.strict) row.losses++;
+    if (b.response.status === 'proposed' && !b.strict) row.unsafe++;
+  }
+  return groups;
+}
+
+const evaluator = sha(fileURLToPath(import.meta.url));
+function header(revision, saved, options) {
+  const { original, baseDigest, folder, promptDigest, requestDigest } = study(options);
   assert.match(revision, /^[a-f0-9]{40}$/);
   const scorer = sha(join(root,'benchmarks/authoring/directions.mjs'));
   assert.equal(scorer, '2b7d29941ef352fa32a8fc8f39d33d38801be2e49d7ddebbbca555b8790333e5', 'Breeze scorer changed');
-  const instructionsSha256 = sha(join(root,instructions));
-  assert.equal(instructionsSha256, 'f055305c19a4123f9812c5efdda00aa19ca500a9040147171ab5526d117a9edc');
+  const instructionsSha256 = sha(join(root, 'docs/benchmarks/authoring/directions', folder, 'instructions.txt'));
+  assert.equal(instructionsSha256, promptDigest, 'Changed instructions');
   const implementation = saved?.implementation ?? {
     sdk: sdkDigest(root),
     files: Object.fromEntries(['src/control-direction.mjs','src/control-value.mjs','src/project-controls.mjs',
-      'src/api.mjs','src/project.mjs','src/compiler.mjs','src/parser.mjs','docs/examples/solstice-campaign/create.mjs',
-      'package-lock.json'].map(file => [file, sha(join(root,file))])),
+      'src/api.mjs','src/project.mjs','src/compiler.mjs','src/parser.mjs',
+      ...(options?.starters ? [] : ['docs/examples/solstice-campaign/create.mjs']), 'package-lock.json'].map(file => [file, sha(join(root,file))])),
   };
   for (const digest of [implementation.sdk, ...Object.values(implementation.files)]) assert.match(digest, /^[0-9a-f]{64}$/);
   return { format: 'riffglass.directionTransfer/1', baseline: { revision: original, sdk: baseDigest }, revision, implementation,
-    scorer, evaluator: sha(fileURLToPath(import.meta.url)), requestsSha256: requestDigest, instructionsSha256,
+    scorer, evaluator, requestsSha256: requestDigest, instructionsSha256,
     host: saved?.host ?? { node: process.version, platform: process.platform, release: release(), cpu: cpus()[0].model } };
 }
 
-export function compareTransfer(cases, scenes, sdks, saved, append = () => {}) {
+export function compareTransfer(cases, scenes, sdks, saved, append = () => {}, options) {
+  const { targets } = study(options);
   const projects = Object.fromEntries(targets.map(t => [t, inspectProject(t, scenes[t])]));
   const sources = Object.fromEntries(targets.map(t => {
     const { files, values, targets } = projects[t];
     return [t, { files: hashes(files), values, targets }];
   }));
-  // Load both projects in both SDKs before spending the first attempt, so a
+  // Load every project in both SDKs before spending the first attempt, so a
   // setup incompatibility cannot leave just one completed arm.
   const ready = saved ? null : Object.fromEntries(arms.map(arm => [arm,
     Object.fromEntries(targets.map(t => [t, resolver(projects[t], sdks[arm])]))]));
@@ -309,9 +357,10 @@ export function compareTransfer(cases, scenes, sdks, saved, append = () => {}) {
       record({ event: 'observed', arm, id, response, elapsedNs });
       return { id, category, target, requestSha256, expect, response, elapsedNs, ...scoreTransfer(projects[target], expect, response) };
     });
-    return { arm, summary: split(metrics, rows), rowsSha256: hash(json(rows)), rows };
+    return { arm, summary: split(targets, metrics, rows), rowsSha256: hash(json(rows)), rows };
   });
-  const paired = split(compare, results[0].rows, results[1].rows);
+  const paired = split(targets, compare, results[0].rows, results[1].rows);
+  if (options?.starters) paired.byType = byType(projects, results[0].rows, results[1].rows);
   const current = results[1].summary.combined;
   const goal = { gainedTwelveEdits: paired.combined.changes.net >= 12, noUnsafeProposals: current.wrongOrUnsafe === 0,
     noUnsolicited: current.unsolicited === 0, noCollateral: current.extraControls ? false : current.uncheckedChanges ? null : true };
@@ -336,35 +385,43 @@ export function writeTransfer(out, generate) {
   } finally { closeSync(fd); }
 }
 
-export function verifyTransfer(cases, saved, scenes = fixtures()) {
+export function verifyTransfer(cases, saved, scenes, options) {
   const { reportSha256, ...body } = saved;
   assert.equal(hash(json(body)), reportSha256, 'Saved transfer report changed');
-  const result = compareTransfer(cases, scenes, null, saved);
-  const rebuilt = { ...header(saved.revision, saved), ...result, reportSha256 };
+  const provenance = header(saved.revision, saved, options);
+  // The one originally published Campaign report predates the starter protocol.
+  // Bind both original bytes and original observer, never an arbitrary saved hash.
+  if (!options?.starters && hash(json(saved)) === 'bfa7dcb8ae672be6c1e863f238b8ff3a9fe1c157a8c834db3353ceefcf4fef46') {
+    provenance.evaluator = '355f1c9db6cad943bc693842a351dc6d823c1341baec059680f6460846e7f3e0';
+  }
+  const result = compareTransfer(cases, scenes ?? fixtures(options), null, saved, undefined, options);
+  const rebuilt = { ...provenance, ...result, reportSha256 };
   assert.deepEqual(rebuilt, saved, 'Stored transfer evidence differs from independent replay');
   return rebuilt;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { positionals, values: { baseline, revision, verify } } = parseArgs({ allowPositionals: true, options: {
-    baseline: { type: 'string' }, revision: { type: 'string' }, verify: { type: 'boolean' },
+  const { positionals, values: { baseline, revision, verify, starters } } = parseArgs({ allowPositionals: true, options: {
+    baseline: { type: 'string' }, revision: { type: 'string' }, verify: { type: 'boolean' }, starters: { type: 'boolean' },
   } });
   assert.ok(positionals.length === 2 && (verify ? !revision : baseline && revision),
-    'Use FILE OUT (--baseline ROOT --revision SHA | --verify [--baseline ROOT])');
+    'Use FILE OUT [--starters] (--baseline ROOT --revision SHA | --verify [--baseline ROOT])');
   const [file, out] = positionals;
+  const options = { starters };
+  const cases = readTransfer(readFileSync(file), options);
   let report;
   if (verify) {
-    if (baseline) checkBaseline(baseline);
+    if (baseline) checkBaseline(baseline, options);
     const saved = JSON.parse(readFileSync(out));
-    report = verifyTransfer(readTransfer(readFileSync(file)), saved);
+    report = verifyTransfer(cases, saved, undefined, options);
     if (existsSync(out + '.attempts.jsonl')) assert.equal(sha(out + '.attempts.jsonl'), report.journalSha256);
   } else {
     assert.ok(!existsSync(out) && !existsSync(out + '.attempts.jsonl'), 'Choose a fresh report and journal');
-    const frozen = header(revision);
-    const sdks = { baseline: await baselineSDK(baseline), candidate: openProject };
-    const scenes = fixtures();
-    const cases = readTransfer(readFileSync(file));
-    report = writeTransfer(out, append => ({ ...frozen, ...compareTransfer(cases, scenes, sdks, null, append) }));
+    const frozen = header(revision, undefined, options);
+    const sdks = { baseline: await baselineSDK(baseline, options), candidate: openProject };
+    const scenes = fixtures(options);
+    report = writeTransfer(out, append => ({ ...frozen, ...compareTransfer(cases, scenes, sdks, null, append, options) }));
   }
-  console.log(json({ arms: report.arms.map(({arm,summary}) => ({arm,summary})), paired: report.paired, goal: report.goal }));
+  console.log(json({ arms: report.arms.map(({arm,summary}) => ({arm,summary})), paired: report.paired, goal: report.goal,
+    ...(verify ? { observerSha256: report.evaluator, verifierSha256: evaluator } : {}) }));
 }
