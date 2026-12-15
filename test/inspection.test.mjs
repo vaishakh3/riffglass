@@ -13,6 +13,7 @@ import { inspectionWorker } from '../src/mcp/inspection-worker.mjs';
 import { projectService } from '../src/mcp/project-service.mjs';
 import { initializeProject } from '../src/templates.mjs';
 import { capture } from '../src/jobs.mjs';
+import { inspectionInput } from '../src/workspace-input.mjs';
 
 const cli = fileURLToPath(new URL('../bin/riffglass.mjs', import.meta.url));
 const source = `
@@ -200,6 +201,19 @@ test('contact timing respects fractions, same-tick order, trims, slow motion and
     events[2].fields.u = u;
     assert.throws(() => check('u'), e => e.code === 'RG405');
   }
+});
+
+test('MCP film inspection keeps the selected part through schema validation and checks it on the subject', t => {
+  const service = projectService(setup(t));
+  const args = { target: 'Pass', frames: [0], subject: 'lead', part: 'core' };
+  const { report } = service.inspection(inspectionInput.parse(args));
+  assert.equal(report.part, 'core');
+  assert.deepEqual(report.tiles[0].flags, ['blocked']);
+  assert.equal(report.tiles[0].subject.blockers[0].part, 'red');
+  const missing = service.inspection(inspectionInput.parse({ ...args, part: 'absent' }));
+  assert.deepEqual(missing.report.tiles[0].flags, ['missing-part']);
+  assert.throws(() => service.inspection(inspectionInput.parse({ ...args, subject: undefined })), { code: 'RG405' });
+  for (const part of [false, '', 'a'.repeat(129)]) assert.equal(inspectionInput.safeParse({ ...args, part }).success, false);
 });
 
 test('sheet worker bounds concurrency and time, supports cancellation, and releases the slot after an error', async t => {

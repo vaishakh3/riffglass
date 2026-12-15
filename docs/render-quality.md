@@ -78,8 +78,10 @@ riffglass framing Homewater --subject guide --margin 0.05 --portrait --preset 10
 | `clearance` | A surface lies closer than `--clearance` metres along the camera's forward axis. The default is 0.25 m. Even geometry clipped by the 0.05 m near plane counts for this test. Set 0 to disable it. |
 | `margin` | The posed subject crosses an edge of the requested composition or the camera's depth range. See `subject.extent.outside`. |
 | `missing` | The requested object ID is absent in this frame, possibly due to a visibility edit. |
+| `missing-part` | The subject is present but has no triangles with the requested part key. |
+| `sparse` | Only one to three rays reached the selected part in isolation. Review the image. |
 | `unsampled` | The subject alone covered no samples. Check for a small, offscreen or clipped subject. |
-| `blocked` or `mostly-blocked` | Other objects cover all or more than half of the on-screen subject samples. See `subject.blockers` for names and counts. |
+| `blocked` or `mostly-blocked` | Other objects or sibling parts cover all or more than half of the on-screen subject samples. See `subject.blockers` for names and counts. |
 | `no-camera` | The base clip has no 3D camera. Select a 3D shot when checking a mixed edit. |
 
 The test casts a 65 × 37 grid (37 × 65 in portrait) from the centre of the lens at the frame time. It follows tracks, game motion, bones and roll. It measures the model's actual silhouette, so a prop with an offset pivot still counts. `subject.anchor` is the projected object origin measured from the top left in fractions of the picture. It can lie outside the picture and is omitted behind a perspective camera. `coverage` is the visible fraction of the whole grid. `visibility` divides the visible samples by the number the same model would cover alone, or is `null` if no rays touch it. Cropping can reduce coverage even at 100% visibility.
@@ -87,6 +89,17 @@ The test casts a 65 × 37 grid (37 × 65 in portrait) from the centre of the len
 Add `--margin 0` to check for crops or `--margin 0.05` to keep 5% of the picture width clear on each side and 5% of its height at the top and bottom. Supply `--subject` and a fraction from 0 up to, but excluding, 0.5. A close-up can intentionally fill the frame, so the check is optional.
 
 The margin check projects every corner of the posed triangles before clipping or occlusion. It catches a narrow antenna even if the visibility grid misses it. `subject.extent.rect` gives normalized left, top, right and bottom edges relative to the top-left corner. Values can extend outside the picture. `depth` gives the nearest and farthest depths in metres. The camera accepts 0.05 to 50,000 m. A perspective subject touching or crossing the eye plane has no finite rectangle and trips the near edge. The test compares full precision before rounding the report to six decimals.
+
+An offscreen pole can make a whole sign fail the margin check on every frame. Give the raised lettering its own key with `.namedPart("face/letters")`. Supply both the scene object ID and that exact key.
+
+```sh
+riffglass framing Film --shot push --subject post --part face/letters --margin 0.02 --check
+riffglass inspect Film --frames 20,21 --subject post --part face/letters --json
+```
+
+`--part` selects every piece with this key on the subject. It enables a zero margin by default. The projected extent, coverage and visibility refer to the selected geometry. Other objects and even other parts of the same object can occlude it. The report names each blocker by object and by part when available. The anchor and depth still describe the object origin. Clearance still uses the whole scene.
+
+Check [a timed requirement](javascript-api.md#check-lettering-in-a-shot) over its intended frame range. A part with one to three silhouette hits gets a `sparse` flag because one ray changes the fraction by more than 25 percentage points. Both `sparse` and `unsampled` give `visibility: null`. Use the raw counts, the projected extent and a close look at the picture. Increasing the delivery size at the same aspect does not add rays.
 
 This is a geometric check. It treats every triangle as opaque and two-sided. It ignores reflections, atmosphere, focus blur, shutter motion, captions and overlays. Thin obstacles can fall between rays. Use a rendered proxy to judge the finished composition.
 

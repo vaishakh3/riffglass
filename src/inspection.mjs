@@ -6,7 +6,7 @@ import { graphics, png } from './artifacts.mjs';
 import { turntableView } from './turntable.mjs';
 import { previewScene } from './film-preview.mjs';
 import { prepareTimeline } from './jobs.mjs';
-import { inspectCamera } from './framing.mjs';
+import { focusPart, inspectCamera } from './framing.mjs';
 import { positionRays } from './ray-poses.mjs';
 import { selectFrames } from './inspect-frames.mjs';
 import { partContacts, partLabel } from './part-contact.mjs';
@@ -26,7 +26,7 @@ function setup(item, plan, options) {
   if (!options || typeof options !== 'object' || Array.isArray(options)) fail('Give an inspection options object.');
   const video = item.type === 'Video';
   if (!video && item.type !== 'Mesh') throw new Diagnostic('RG404', 'Choose an exported mesh or video for inspection.');
-  const fields = video ? ['count', 'frames', 'subject', 'shot', 'margin', 'eventFraction'] : ['views', 'contacts'];
+  const fields = video ? ['count', 'frames', 'subject', 'part', 'shot', 'margin', 'eventFraction'] : ['views', 'contacts'];
   if (Object.keys(options).some(k => k !== 'size' && !fields.includes(k))) {
     fail(`For ${item.type} inspection use size and ${fields.join(', ')}.`);
   }
@@ -55,7 +55,7 @@ function setup(item, plan, options) {
     Array.from(list).some(value => video ? !Number.isSafeInteger(value) || value < 0 : !inspectionViews.includes(value)))) {
     fail(video ? 'Choose 1 to 8 distinct, nonnegative frame indices.' : `Choose 1 to 8 distinct views from ${inspectionViews.join(', ')}.`);
   }
-  return { target: item.name, type: item.type, fingerprint: plan.fingerprint, tile: { width, height } };
+  return { target: item.name, type: item.type, fingerprint: plan.fingerprint, tile: { width, height }, focus: focusPart(subject, options.part) };
 }
 
 // Orient the camera around the *bounds* center. A model exported in world
@@ -109,7 +109,7 @@ function sceneFacts(scene, data, rays, options, parts) {
       const part = hit.instance.mesh.parts?.[hit.triangle];
       const id = model ? parts.get(part) : part?.key;
       if (id !== undefined) sampled.set(id, 1 + (sampled.get(id) ?? 0));
-    });
+    }, data.focus);
   const facts = { kind: base.kind, ...(composite && { composite }), flags: report.flags };
   if (model) {
     for (const id of sampled.keys()) data.seen.add(id);
@@ -228,7 +228,8 @@ function pack(data, entries, sceneFor, options, parts, observeTile) {
   });
   const bytes = png(sheet);
   if (bytes.length > 1_000_000) throw new Diagnostic('RG410', 'Sheet exceeds 1 MB. Use smaller tiles or fewer views.');
-  const { seen, keys, ...report } = data;
+  const { seen, keys, focus, ...report } = data;
+  if (focus) report.part = focus.key;
   const unique = key => new Set(tiles.filter(t => t[key]).map(t => JSON.stringify(t[key]))).size;
   if (data.type === 'Video') report.cameraStates = unique('camera');
   if (data.subject) report.subjectPoses = unique('pose');

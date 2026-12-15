@@ -18,7 +18,7 @@ project.build('CreekCrossing'); // writes build/assets/creek-crossing.glb, as `r
 - For [vertex paint](fields.md#vertex-colors), `mesh.colors` holds four normalized unsigned shorts per position in a `Uint16Array`. Divide each channel by 65,535 to get its linear value. Multiply the group's linear base color by the interpolated RGB. The fourth channel is 65,535. In Three.js, use `geometry.setAttribute('color', new THREE.BufferAttribute(mesh.colors, 4, true))` and enable `material.vertexColors`. Meshes without vertex paint omit this array.
 - A textured mesh group includes `maps` with any of `texture`, `normalMap`, `surfaceMap`, `glowMap`, `shadeMap`. An image has `id`, `width`, `height` and `pixels` as a top-down RGBA8 `Uint8Array`. Color and emission use sRGB. Data maps are linear. Groups in the same mesh share images by ID. Changing these copies leaves future exports alone. `soft` selects filtered sampling. `repeat` selects wrapping and the scale is already in `uvs`. A normal map also has `normalScale` and `normalRepeat` on the group. `placements` describes per-slot UV sets, transforms and wrapping. A mesh with [field materials](fields.md) includes a `surfaceBake` report and its exported textures.
 - `film(name)` returns a film target's `frames`, `fps` and `seconds`. The software renderer gives you straight RGBA pixels in top-to-bottom rows with `frame(index, width, height)` and PNG bytes with `framePng(...)`. Both default to a single instant. Pass `{ spatial: 2, temporal: 4, shutter: 108 }` as the fourth argument to match a sampled delivery. A [shutter on the clip](render-quality.md#shutter-angle-by-shot) takes precedence over the fallback angle when `temporal` exceeds one.
-- `film(name).framing({ subject: 'guide', shot: 'passage', clearance: 0.25, stride: 1 })` returns a [framing report](render-quality.md#check-the-framing). Pass `margin: 0.05` with a subject for a five percent inset and projected `subject.extent` bounds. Use `margin: 0` to flag any crop. Select one of `frame`, `shot` or `range: [first, last]` (end excluded). Supply `size`, `portrait` or `preset` as in `deliver`. Inspect `flagged` or filter `samples` by object, depth and visibility.
+- `film(name).framing({ subject: 'guide', shot: 'passage', clearance: 0.25, stride: 1 })` returns a [framing report](render-quality.md#check-the-framing). Pass `margin: 0.05` with a subject for a five percent inset and projected `subject.extent` bounds. Use `margin: 0` to flag any crop. Supply `part` for a [named part of the subject](#check-lettering-in-a-shot) in framing or film inspection. Select one of `frame`, `shot` or `range: [first, last]` (end excluded). Supply `size`, `portrait` or `preset` as in `deliver`. Inspect `flagged` or filter `samples` by object, depth and visibility.
 - `film(name).frameGlb(index, width = 640, height = 360)` and `game(name).start().frameGlb(width = 640, height = 360)` return an [editable GLB scene](formats.md#editable-scenes) as bytes. Step the game before exporting to select a later pose. The size sets the aspect ratio.
 - `film(name).animationGlb(first = 0, last = frames, width = 640, height = 360)` returns [animated GLB bytes](formats.md#animated-scenes) for one 3D clip. The frame range includes `first` and excludes `last`.
 - `film(name).animationGlb({ range: [12, 36], subdivisions: 4 })` adds keys between displayed poses. The fields `range`, `width`, `height`, `subdivisions` and `loop` are optional. The default of 1 matches positional calls. Choose 1–8 subdivisions. By default the last frame holds its pose.
@@ -40,6 +40,30 @@ Types are in `src/api.d.ts`. [`docs/examples/tools/to-obj.mjs`](examples/tools/t
 Only what `riffglass` exports is supported, and it follows the package version. Importing any other file of the package is refused by Node.js.
 
 The interface still omits rally games, a game's sound, saves and browser page, Studio panels and hooks that run inside a build. A tool runs your own code with your own permissions, outside the sandbox for `.rg` source.
+
+## Check lettering in a shot
+
+Give each 3D text mesh a stable part key before merging it into its prop. For example, use `title.namedPart("face/letters")` on an object named `post`. Check a push-in and a closing reveal over their own windows. This example requires the letters to clear the edges by 2%, cover at least 24 pixels vertically and be visible on every sampled ray. The height is a production choice for this example.
+
+```js
+const film = project.film('Film');
+for (const requirement of [
+  { subject: 'post', part: 'face/letters', shot: 'push' },
+  { subject: 'slate', part: 'credits', range: [96, 120] }
+]) {
+  const report = film.framing({ ...requirement, size: '1920x1080', margin: 0.02, clearance: 0 });
+  for (const { frame, flags, subject } of report.samples) {
+    const rect = subject?.extent?.rect;
+    const height = rect && (rect[3] - rect[1]) * report.height;
+    if (flags.length || subject?.visibility !== 1 || !rect || height < 24) {
+      console.warn(frame, requirement.part, flags, height, subject?.blockers);
+      process.exitCode = 1;
+    }
+  }
+}
+```
+
+The second check starts on frame 96 and ends on 119. An earlier hidden slate is fine. `missing` means the object is absent and `missing-part` means it lacks the exact key. The [framing flags](render-quality.md#check-the-framing) distinguish obstruction from too few hits to judge. The height measures the full projected rectangle including all letters in the part. Inspect the flagged frames at delivery size for individual glyphs, contrast and readability. This checks mesh lettering on the base track. A screen caption or overlay needs a rendered review.
 
 ## Propose one control change
 

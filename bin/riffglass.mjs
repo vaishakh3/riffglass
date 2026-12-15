@@ -85,6 +85,7 @@ Options:
   --budget <limits>      Cap delivery work, e.g. frames=24,samplePixels=3200000
   --shutter <degrees>    Set the fallback exposure angle, 1–360 (default 180 with temporal sampling)
   --subject <id>         Check this object in framing or film inspection
+  --part <key>           Focus on an exact named part of --subject
   --margin <fraction>    Check the entire subject against the frame edges (0 to less than 0.5)
   --clearance <metres>   Flag geometry closer than this camera depth (default 0.25)
   --stride <frames>      Sample every Nth frame in framing (default 1)
@@ -187,7 +188,7 @@ try {
       frames: { type: 'string' }, views: { type: 'string' }, 'event-fraction': { type: 'string' }, first: { type: 'string' }, count: { type: 'string' }, rate: { type: 'string' },
       authoring: { type: 'boolean' }, 'control-sheet': { type: 'boolean' }, 'allow-write': { type: 'boolean' }, 'allow-jobs': { type: 'boolean' }, 'allow-gpu': { type: 'boolean' },
       template: { type: 'string' }, offset: { type: 'string' }, 'dry-run': { type: 'boolean' },
-      subject: { type: 'string' }, margin: { type: 'string' }, clearance: { type: 'string' }, stride: { type: 'string' },
+      subject: { type: 'string' }, part: { type: 'string' }, margin: { type: 'string' }, clearance: { type: 'string' }, stride: { type: 'string' },
       check: { type: 'boolean' }, compare: { type: 'boolean' }, budget: { type: 'string', multiple: true },
       input: { type: 'string' },
       port: { type: 'string' },
@@ -243,9 +244,10 @@ try {
     if ((values.frames !== undefined || values.views !== undefined || values['event-fraction'] !== undefined) && command !== 'inspect') {
       throw new Diagnostic('RG000', '--frames, --views and --event-fraction are only available for inspect.');
     }
-    for (const option of ['subject', 'clearance', 'stride', 'margin']) {
-      if (command === 'inspect' && ['subject', 'margin'].includes(option)) continue;
-      if (command !== 'framing' && values[option] !== undefined) throw new Diagnostic('RG000', `--${option} is only available for framing.`);
+    for (const option of ['subject', 'part', 'clearance', 'stride', 'margin']) {
+      if (command === 'framing' || values[option] === undefined) continue;
+      const shared = ['subject', 'part', 'margin'].includes(option);
+      if (command !== 'inspect' || !shared) throw new Diagnostic('RG000', `--${option} is only available for framing${shared ? ' and inspect' : ''}.`);
     }
     if (!['fmt', 'render', 'render-batch', 'framing', 'credits'].includes(command) && values.check !== undefined) {
       throw new Diagnostic('RG000', '--check is only available for fmt, render, render-batch, framing and credits.');
@@ -535,7 +537,7 @@ try {
         }
         case 'inspect': {
           const { inspectTarget } = await import('../src/inspection.mjs');
-          const { frames, views, count, subject, shot, size, margin } = values;
+          const { frames, views, count, subject, part, shot, size, margin } = values;
           if (frames !== undefined && !/^\d{1,6}(,\d{1,6}){0,7}$/.test(frames)) {
             throw new Diagnostic('RG000', 'Use --frames with 1 to 8 comma-separated frame indices.');
           }
@@ -545,7 +547,7 @@ try {
           if (!/^build\/_inspection\/[A-Za-z0-9_-][A-Za-z0-9_.-]*\.png$/.test(output)) throw new Diagnostic('RG401', 'Choose a project-relative build/_inspection/name.png output.');
           const opts = Object.fromEntries(Object.entries({
             contacts: values.pair?.split(',') ?? values.contacts,
-            size, subject, shot, eventFraction: values['event-fraction'], frames: frames?.split(',').map(Number), views: views?.split(','),
+            size, subject, part, shot, eventFraction: values['event-fraction'], frames: frames?.split(',').map(Number), views: views?.split(','),
             count: count === undefined ? undefined : Number(count), margin: margin === undefined ? undefined : Number(margin),
           }).filter(([, v]) => v !== undefined));
           let inspection, proposal, comparison;
@@ -583,7 +585,7 @@ try {
         }
         case 'framing': {
           const { framing, framingText } = await import('../src/framing.mjs');
-          const { subject, stride, clearance, margin } = values;
+          const { subject, part, stride, clearance, margin } = values;
           if (stride !== undefined && !/^\d+$/.test(stride)) throw new Diagnostic('RG000', '--stride takes a whole number of frames.');
           if (clearance !== undefined && !/^(?:\d+\.?\d*|\.\d+)$/.test(clearance)) {
             throw new Diagnostic('RG000', '--clearance takes a nonnegative distance in metres, such as 0.25.');
@@ -592,7 +594,7 @@ try {
             throw new Diagnostic('RG000', '--margin takes a fraction of the picture, such as 0.05.');
           }
           const result = framing(prepareTimeline(project, project.target(name), settings), {
-            subject, margin: margin === undefined ? undefined : Number(margin),
+            subject, part, margin: margin === undefined ? undefined : Number(margin),
             stride: stride === undefined ? undefined : Number(stride), clearance: clearance === undefined ? undefined : Number(clearance),
           });
           report(result, framingText(result));

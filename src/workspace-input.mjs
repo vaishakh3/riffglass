@@ -65,6 +65,7 @@ export const inspectionInput = targetInput.extend({
   contacts: z.union([z.literal(true), z.array(z.string().min(1).max(128)).length(2)]).optional(),
   views: z.array(z.enum(['front', 'quarter', 'right', 'back', 'left', 'high', 'low', 'rear'])).min(1).max(8).optional(),
   shot: z.string().min(1).max(32).optional(), subject: z.string().min(1).max(128).optional(),
+  part: z.string().min(1).max(128).optional(),
   margin: z.number().min(0).lt(0.5).optional(), eventFraction: z.string().min(1).max(64).optional(),
 });
 export const cameraInput = filmPreviewInput.pick({ target: true, frame: true, fingerprint: true }).extend({

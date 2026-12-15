@@ -160,9 +160,9 @@ export function openProject(directory) {
         // Straight RGBA, 8 bits a channel, rows from the top.
         frame,
         framePng: (...args) => png(frame(...args)),
-        framing({ frame, range, shot, size, portrait, preset, subject, stride, clearance, margin } = {}) {
+        framing({ frame, range, shot, size, portrait, preset, subject, part, stride, clearance, margin } = {}) {
           const options = { ...frameSelection(frame, range), shot, size, portrait, preset };
-          return framing(prepareTimeline(project, target, options, plan), { subject, stride, clearance, margin });
+          return framing(prepareTimeline(project, target, options, plan), { subject, part, stride, clearance, margin });
         },
         frameGlb(index, width = 640, height = 360) {
           checkFrame(index, width, height);

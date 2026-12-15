@@ -260,13 +260,15 @@ export interface FramingOptions extends Pick<DeliverOptions, 'size' | 'portrait'
   frame?: number;
   range?: readonly [number, number];
   subject?: string;
+  /** Exact named part of the subject. Enables the crop check with margin 0 by default. */
+  part?: string;
   stride?: number;
   /** Minimum camera depth in metres, including geometry before the near plane. */
   clearance?: number;
   /** With a subject, require this fraction of each dimension at all four edges. 0 checks for crops. */
   margin?: number;
 }
-export type FramingFlag = 'no-camera' | 'missing' | 'unsampled' | 'blocked' | 'mostly-blocked' | 'clearance' | 'margin';
+export type FramingFlag = 'no-camera' | 'missing' | 'missing-part' | 'unsampled' | 'sparse' | 'blocked' | 'mostly-blocked' | 'clearance' | 'margin';
 export interface FramingSample {
   frame: number; shot?: string; flags: FramingFlag[];
   close?: number;
@@ -281,14 +283,16 @@ export interface FramingSample {
       rect?: [left: number, top: number, right: number, bottom: number];
       outside: ('near' | 'far' | 'left' | 'top' | 'right' | 'bottom')[];
     };
-    visible: number; potential: number; coverage: number; visibility: number | null;
-    blockers: { object: string; count: number }[];
+    visible: number; potential: number; coverage: number;
+    /** Null with no silhouette hits or fewer than four when selecting a part. */
+    visibility: number | null;
+    blockers: { object: string; part?: string; count: number }[];
   };
 }
 export interface FramingReport {
   target: string; width: number; height: number;
   range: [number, number]; grid: [number, number]; stride: number; clearance: number;
-  subject?: string; margin?: number; flagged: number; samples: FramingSample[];
+  subject?: string; part?: string; margin?: number; flagged: number; samples: FramingSample[];
 }
 export interface FrameSampling {
   /** Render at one or two times the size on each axis. */
@@ -353,6 +357,8 @@ export interface InspectionOptions {
   count?: number;
   shot?: string;
   subject?: string;
+  /** Exact named part of the subject for film visibility and margin checks. */
+  part?: string;
   /** Optional event field indicating contact time within the recorded tick, from 0 to 1. */
   eventFraction?: string;
   margin?: number;
@@ -407,7 +413,7 @@ export interface InspectionReport {
   cuts?: number; eventFrames?: number; eventFraction?: string; keyFrames?: number; probes?: number; probeShadowLimit?: number; markerLimit?: number;
   /** Automatic probes resized from the requested tile when small text would overflow. */
   textProbes?: number;
-  subject?: string; margin?: number;
+  subject?: string; part?: string; margin?: number;
   visibleKeys?: string[]; visibleKeysTotal?: number; unsampledKeys?: string[]; unsampledKeysTotal?: number;
   /** Number of distinct base camera and rigid subject transforms across sampled tiles. */
   cameraStates?: number; subjectPoses?: number;
