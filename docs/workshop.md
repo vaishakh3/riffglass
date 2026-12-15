@@ -73,6 +73,8 @@ For an individual repaint use `Cup.paintPart("pencil1/body", "#503489")`. Before
 
 ## Animate a desk fan
 
+[South Wind](examples/breeze/) pairs the fan with the desk plant in a four-second showroom loop. Change the motor finish or the planter glaze from the same scene in Studio.
+
 <img src="examples/workshop/sunny.jpg" alt="A jade enamel fan with brass ribs beside a vermilion notebook in late sunlight" width="560">
 
 To build [DeskFan](examples/workshop/lib/fan.rg) on its own, run these commands in a checkout. Choose an unused directory for `fan-study`.

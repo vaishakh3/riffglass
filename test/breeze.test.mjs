@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AnimationMixer, LoopOnce, Matrix4, Texture, Vector3 } from 'three';
@@ -12,7 +14,7 @@ import { reachable } from '../src/compiler.mjs';
 import { applyControlPatch, controlPatch } from '../src/control-value.mjs';
 import { inspectCamera } from '../src/framing.mjs';
 import { positionRays } from '../src/ray-poses.mjs';
-import { core, loadProject } from '../src/project.mjs';
+import { core, hash, loadProject } from '../src/project.mjs';
 
 function fixture(t) {
   const directory = mkdtempSync(join(tmpdir(), 'breeze-'));
@@ -159,4 +161,39 @@ test('Breeze replays both rotations in Three.js through the held final frame', a
       }
     }
   }
+});
+
+const demo = name => new URL('../docs/benchmarks/demos/breeze/' + name, import.meta.url);
+
+test('South Wind delivery matches the measured master and the full frame comparison', () => {
+  const render = JSON.parse(readFileSync(demo('render.json')));
+  const proof = JSON.parse(readFileSync(demo('verify.json')));
+  assert.equal(hash(readFileSync(demo('Breeze.mp4'))), proof.sha256);
+  assert.deepEqual([render.target, render.frames, render.rate, render.duration, render.renderer.backend],
+    ['Breeze', 96, '24', '4', 'webgl2']);
+  assert.deepEqual([render.quality.temporal, render.quality.shutterDegrees, render.quality.rasterSize], [4, 90, [1280, 720]]);
+  assert.equal(proof.comparison.frameDigest, render.frameDigest);
+  assert.equal(proof.comparison.digestInManifest, true);
+  assert.ok(proof.comparison.minSSIM > 0.99);
+  assert.deepEqual(proof.video.range, [0, 96]);
+  assert.equal(proof.audio.comparedSamples, 192000);
+  assert.deepEqual(proof.audio.decoded.samplePeak, [0, 0]);
+  assert.deepEqual(proof.warnings, []);
+});
+
+test('South Wind decodes to 96 frames with four seconds of stereo silence', {
+  skip: process.env.RIFFGLASS_MEDIA_TEST !== '1',
+}, () => {
+  const path = fileURLToPath(demo('Breeze.mp4'));
+  const { streams: [video, audio] } = JSON.parse(execFileSync('ffprobe', [
+    '-v', 'error', '-threads', '1', '-count_frames', '-show_streams', '-of', 'json', path,
+  ]));
+  assert.deepEqual([video.codec_name, video.width, video.height, video.avg_frame_rate,
+    Number(video.nb_read_frames), video.color_space, video.color_range],
+    ['h264', 1280, 720, '24/1', 96, 'bt709', 'tv']);
+  assert.deepEqual([audio.codec_name, audio.channels, audio.sample_rate, audio.time_base, audio.duration_ts],
+    ['aac', 2, '48000', '1/48000', 192000]);
+  const pcm = execFileSync('ffmpeg', ['-v', 'error', '-xerror', '-i', path, '-vn', '-f', 's16le', '-']);
+  assert.ok(pcm.length >= 192000 * 4);
+  assert.equal(pcm.every(byte => byte === 0), true);
 });
