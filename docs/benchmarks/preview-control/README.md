@@ -82,3 +82,30 @@ cp src/project.mjs src/control-preview.mjs "$work/reuse/src/"
 taskset -c "$cpu" node benchmarks/preview-plan.mjs "$work/base" "$work/reuse" > "$work/plan.json"
 node --test test/preview-plan-benchmark.test.mjs
 ```
+
+## Keeping one saved sheet
+
+**Keeping the editor open helped repeat edits.** We measured two new edits after the first preview, keeping the same camera views. On the cup the new version needed 30% less CPU time for the two edits together. On the bridge it needed 50% less. Seven of eight pairs improved in each case. On both projects all 320 previews matched, including complete reports, PNGs and per-view change counts.
+
+| Work | Cup, CPU ratio | Bridge, CPU ratio | Cup, elapsed ratio | Bridge, elapsed ratio |
+| --- | ---: | ---: | ---: | ---: |
+| Two new edits, same views | 0.696 | 0.502 | 0.863 | 0.795 |
+| All five edits in one open project | 0.913 | 0.828 | 1.209 | 0.881 |
+| All five edits with a fresh project each time | 1.005 | 1.066 | 0.913 | 1.165 |
+
+Each number is the median of eight paired candidate / baseline ratios. Below one means faster. First use, a reversed layout and restoring the original layout all need the saved view drawn again. For each full session we included project setup. The median peak RSS change was −1,962 KiB across paired processes, with changes from −7,240 to +4,388 KiB. That includes the SDK, verifier and runtime.
+
+The first complete run passed the [registered CPU, output and memory criteria](../../../benchmarks/preview-sessions/PROTOCOL.md). Elapsed time was noisy. A model experiment, film rendering and other checks shared the host. Full sessions with the cup took longer by the paired elapsed measure. The median elapsed time for two more edits on the candidate was 3,962 ms for the cup and 242 ms for the bridge. Neither median establishes a sub-second p95. These were 80 × 80 software tiles in an SDK process. Studio, device display and natural-language inference were outside the timed operation.
+
+[All observations](sessions.json) · [Process log](sessions.json.jsonl) · [Reproduction protocol](../../../benchmarks/preview-sessions/PROTOCOL.md) · [Invalidation and isolation tests](../../../test/control-preview-saved.test.mjs)
+
+We ran the [registered harness](https://github.com/vaishakh3/riffglass/tree/a78405059bce15fc4b90c670e127357a7a43ad85/benchmarks/preview-sessions) on Node 24.22.3, Linux x64, logical CPU 4 of an AMD EPYC 7763. The two archived SDKs both start at `5c6d569`. B changes only the control preview module. To retrieve the measured bytes for the protocol, run the following in a checkout containing [that change](https://github.com/vaishakh3/riffglass/commit/85de44b02be6b8b46bc73bbf83707eef597fb902).
+
+```sh
+mkdir -p build
+candidate=build/session-preview.mjs
+git show 85de44b02be6b8b46bc73bbf83707eef597fb902:src/control-preview.mjs > "$candidate"
+node benchmarks/preview-sessions/run.mjs --verify docs/benchmarks/preview-control/sessions.json
+```
+
+The verifier checks the retained digests and recalculates the summary. Run the full protocol to draw and compare the images again.
