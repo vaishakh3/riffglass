@@ -251,7 +251,7 @@ The placement follow-up overproduced solids, centered identical supports and mix
 | Dimensions | 0/9 · 0/9 | 0/9 · 0/9 | 5/9 | 10,211 + 1,302 | 1,300 | 283.14 |
 | Proportions | 0/9 · 0/9 | 0/9 · 0/9 | 9/9 | 13,017 + 1,916 | 1,553 | 356.32 |
 
-No response used `pair`. Every generated float had three pieces for four requests. Every bench had two pieces for three requests. Five of six final signs had at least one of each requested shape and color but got the height order wrong. The last sign used all 24 slots. The same input and output budget applied to both sizes of model. Load varied on the shared host. The [7B trials](#count-and-proportion-protocol) run separately.
+No response used `pair`. Every generated float had three pieces for four requests. Every bench had two pieces for three requests. Five of six final signs had at least one of each requested shape and color but got the height order wrong. The last sign used all 24 slots. The same input and output budget applied to both sizes of model. Load varied on the shared host. The [7B trials](layout-7/) recorded one mechanical pass in 18. The board and post had the same center height to practical precision. A single floating-point step passed the strict test, and the sign of that tiny difference reversed on GLB readback.
 
 | Float, dimensions, seed 17 | Bench, proportions, seed 17 | Sign, proportions, seed 83 |
 | --- | --- | --- |
