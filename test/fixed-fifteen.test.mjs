@@ -169,3 +169,22 @@ test('each distinct 1.5B review and open export decodes as reported', { skip: !p
     assert.deepEqual([audio.codec_name, audio.channels, Number(audio.sample_rate) * Number(audio.duration)], ['aac', 2, 96000]);
   }
 });
+
+test('both anonymized assessments cover the exact five delivered films and no missing movie', () => {
+  const { reviewers, questions } = JSON.parse(read('holdout/review.json'));
+  const seen = new Set();
+  assert.deepEqual(Object.keys(reviewers), ['cyan', 'orange']);
+  for (const scores of Object.values(reviewers)) {
+    assert.equal(scores.length, delivered.length);
+    for (const row of delivered) {
+      const result = scores.find(r => row.task === r.task && row.seed === r.seed);
+      assert.match(result.alias, /^[A-Z]{5}$/);
+      assert.ok(!seen.has(result.alias));
+      seen.add(result.alias);
+      assert.equal(result.mp4Sha256, sha(read(delivery(row) + '.mp4')));
+      assert.equal(result.answers.length, questions[row.task].length);
+      assert.deepEqual(result.answers, [false, false, row.task === 'x2' && row.seed !== 83]);
+      assert.ok(result.comment.length);
+    }
+  }
+});

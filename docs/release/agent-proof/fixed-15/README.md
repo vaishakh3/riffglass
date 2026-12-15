@@ -68,7 +68,7 @@ Inventory and review have the same counts below. Each used seeds 17, 43 and 83. 
 
 ### Open designs
 
-Both open prompts asked the model to choose its own parts and colors. Five of six trials met the technical delivery contract in each workflow. Stall seed 17 repeated a two-box plan, below the minimum of three solids. **Brief adherence remains unreviewed.** The [registered review](../holdout/#open-probes-and-review) requires two independent reviewers and anonymized playback. These are unblinded snapshots.
+Both open prompts asked the model to choose its own parts and colors. Five of six trials met the technical delivery contract in each workflow. Stall seed 17 repeated a two-box plan, below the minimum of three solids. The [blinded assessments](#brief-adherence) below are separate from this unblinded sheet.
 
 ![Two stall prompts and three clockwork companion prompts each produced groups of three boxes. The fourth row uses black boxes against a dark backdrop.](holdout/views.png)
 
@@ -83,6 +83,22 @@ Rows follow the table. Columns show frames 0, 12 and 24. Every delivered model c
 | Clockwork companion | 83 | [Riffglass](holdout/x2-83.rg) | [GLB](holdout/x2-83.glb) | [MP4](holdout/x2-83.mp4) |
 
 Each GLB had 36 triangles and zero validator errors or warnings. Decoding confirmed 48 frames at 24 fps and 96,000 silent audio samples per channel in each film.
+
+### Brief adherence
+
+**Neither reviewer recognized a fruit stall or saw a face or a winding key.** Both saw an asymmetric silhouette on two companions. No movie satisfied all three questions. A valid turntable can still miss the idea completely.
+
+For the [registered review](../holdout/#open-probes-and-review), two fresh multimodal agents received separate shuffles of the five distinct films, random identifiers and the original briefs. Each viewed 12 equally spaced angles per clip, with no method, model, seed, source or other review in context. Both used the same base model, so agreement offers less evidence than independent human review. No reviewer saw a sixth movie. The stall at seed 17 failed before delivery. The two methods produced identical files, so every rating applies to both.
+
+| Movie | Reviewer A | Reviewer B | Questions in order |
+| --- | --- | --- | --- |
+| Stall 43 | No / No / No | No / No / No | Stall from two sides, striped shade, fruit and vendor space |
+| Stall 83 | No / No / No | No / No / No | Same |
+| Companion 17 | No / No / Yes | No / No / Yes | Face, winding key, asymmetric silhouette |
+| Companion 43 | No / No / Yes | No / No / Yes | Same |
+| Companion 83 | No / No / No | No / No / No | Same |
+
+The [individual assessments](holdout/review.json) include each identifier, answer, comment and movie hash. The two reviewers agreed on all 15 decisions. For the dark companion, reviewer A described a protrusion as a knob. Reviewer B found the dark surfaces hard to read. The judgments concern visible features at this resolution. No automatic pass was changed.
 
 ### Held-out cost
 

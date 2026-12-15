@@ -1,0 +1,141 @@
+{
+  "schema": "riffglass.holdout-judgments/1",
+  "questions": {
+    "x1": [
+      "Stall recognizable from two sides?",
+      "Striped shade?",
+      "Fruit and vendor space both visible?"
+    ],
+    "x2": [
+      "Readable face?",
+      "Winding key visible?",
+      "Asymmetric silhouette?"
+    ]
+  },
+  "reviewers": {
+    "cyan": [
+      {
+        "alias": "HSCLP",
+        "task": "x1",
+        "seed": 83,
+        "mp4Sha256": "ec4a24a1ed9130c373fb95ca0556a82de86f5ac6728e352b180b1b819d37b103",
+        "answers": [
+          false,
+          false,
+          false
+        ],
+        "comment": "Bright blocks have a playful toy-like quality. No counter or canopy gives them a stall identity."
+      },
+      {
+        "alias": "PCSRC",
+        "task": "x2",
+        "seed": 17,
+        "mp4Sha256": "780a8ee569ed505486a977cb276d702675783e36a7f3b8774f86198e66db0e38",
+        "answers": [
+          false,
+          false,
+          true
+        ],
+        "comment": "The offset blocks give the outline a playful bend. There’s no clear expression or direction of gaze."
+      },
+      {
+        "alias": "SKCWC",
+        "task": "x2",
+        "seed": 83,
+        "mp4Sha256": "96cd9ce2b2f3278e30d5a3ca7b77f779bc754f5ca38a6997c0da22d58dcda08c",
+        "answers": [
+          false,
+          false,
+          false
+        ],
+        "comment": "Three evenly aligned blocks read as a colorful bar with little personality."
+      },
+      {
+        "alias": "YLEPP",
+        "task": "x2",
+        "seed": 43,
+        "mp4Sha256": "3f1138effbce6a26c307328d87bf7e36f5deef104e0d804426a702396e1a2b5d",
+        "answers": [
+          false,
+          false,
+          true
+        ],
+        "comment": "A one-sided protrusion gives the dark cube a distinctive profile. It reads as a knob, and I couldn’t discern a winding key or curious expression."
+      },
+      {
+        "alias": "ZEXYE",
+        "task": "x1",
+        "seed": 43,
+        "mp4Sha256": "ff7a163cd0fbfb23328984797e7dd6fcd31a045adcd4c7b6f09643af00251d0b",
+        "answers": [
+          false,
+          false,
+          false
+        ],
+        "comment": "The vivid colors catch the eye, but the low cluster of blocks gives little sense of a summer market."
+      }
+    ],
+    "orange": [
+      {
+        "alias": "HCSLM",
+        "task": "x1",
+        "seed": 43,
+        "mp4Sha256": "ff7a163cd0fbfb23328984797e7dd6fcd31a045adcd4c7b6f09643af00251d0b",
+        "answers": [
+          false,
+          false,
+          false
+        ],
+        "comment": "Bright blocks feel playful, but there’s no recognizable counter or canopy."
+      },
+      {
+        "alias": "PJYAY",
+        "task": "x2",
+        "seed": 17,
+        "mp4Sha256": "780a8ee569ed505486a977cb276d702675783e36a7f3b8774f86198e66db0e38",
+        "answers": [
+          false,
+          false,
+          true
+        ],
+        "comment": "The offset block gives the outline a playful bend. There’s no visible expression."
+      },
+      {
+        "alias": "SAEMZ",
+        "task": "x1",
+        "seed": 83,
+        "mp4Sha256": "ec4a24a1ed9130c373fb95ca0556a82de86f5ac6728e352b180b1b819d37b103",
+        "answers": [
+          false,
+          false,
+          false
+        ],
+        "comment": "The vivid colors catch the eye. The low cluster of blocks gives little sense of a roadside shop."
+      },
+      {
+        "alias": "SNXAL",
+        "task": "x2",
+        "seed": 83,
+        "mp4Sha256": "96cd9ce2b2f3278e30d5a3ca7b77f779bc754f5ca38a6997c0da22d58dcda08c",
+        "answers": [
+          false,
+          false,
+          false
+        ],
+        "comment": "The three colors are lively, but the straight row of equal blocks conveys little personality."
+      },
+      {
+        "alias": "YUTHY",
+        "task": "x2",
+        "seed": 43,
+        "mp4Sha256": "3f1138effbce6a26c307328d87bf7e36f5deef104e0d804426a702396e1a2b5d",
+        "answers": [
+          false,
+          false,
+          true
+        ],
+        "comment": "Uneven projections break up the boxy outline. The dark surfaces make any expression hard to discern."
+      }
+    ]
+  }
+}
