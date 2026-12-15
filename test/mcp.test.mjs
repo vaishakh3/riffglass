@@ -136,6 +136,11 @@ test('previews checked edits without writes and rejects stale or invalid replace
     const short = await call('edit_preview', { path: current.path, expectedSha256: current.sha256,
       text: current.text.replace('const Scout = scout(radius = wheelRadius)', 'const Scout = scout(radius = wheelRadius, wheels = 4)') });
     assert.equal(short.structuredContent.diagnostics[0].code, 'RG206');
+    assert.equal(short.structuredContent.diagnostics[0].context.actual, 'wheels');
+    assert.equal(short.structuredContent.diagnostics[0].context.call, 'scout');
+    const missing = await success('fixes', { draft: { path: 'main.rg', text: 'const A = poseKey(0s, yaw = 12deg)' } });
+    assert.equal(missing.diagnostic.context.parameter, 'at');
+    assert.deepEqual(missing.fixes.map(fix => [fix.replacement, fix.intent]), [[', at = point3(0m, 0m, 0m)', 'review']]);
     assert.match(short.structuredContent.diagnostics[0].notes[0], /^Takes \(radius: Length/);
     const misspelled = await success('fixes', { draft: { path: 'main.rg', text: current.text.replace('const Scout = scout(radius = wheelRadius)', 'const Scout = scout(radius = wheelRadus)') } });
     assert.equal(misspelled.diagnostic.code, 'RG205');

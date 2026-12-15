@@ -52,9 +52,14 @@ export function parse(file, source) {
     return token && (token.kind === value || (!kinds.has(value) && token.kind === 'name' && token.value === value));
   };
   const take = value => is(value) ? tokens[index++] : undefined;
-  function expect(value) {
+  function expect(value, note) {
     const token = take(value);
-    if (!token) throw new Diagnostic('RG101', `Expected ${value}, found ${JSON.stringify(current().value)}.`, current().loc);
+    if (!token) {
+      const actual = current();
+      const context = { kind: 'syntax', expected: value, actual: String(actual.value).slice(0, 120) };
+      if (note) context.suggestion = note;
+      throw new Diagnostic('RG101', `Expected ${value}, found ${JSON.stringify(actual.value)}.`, actual.loc, note ? [note] : [], context);
+    }
     return token;
   }
 
@@ -242,10 +247,20 @@ export function parse(file, source) {
   while (!is('eof')) {
     const pub = Boolean(take('pub'));
     const { value: kind, loc } = expect('name');
+    if ((kind === 'import' || kind === 'include') && is('string')) {
+      const suggestion = 'Write use "parts.rg" and mark shared declarations pub in that module.';
+      throw new Diagnostic('RG101', `Unknown declaration ${kind}.`, loc, [suggestion],
+        { kind: 'module', expected: 'use', actual: kind, suggestion });
+    }
     if (kind === 'use') declarations.push({ kind, path: expect('string').value, loc });
     else if (kind === 'export') {
       const { value: name, loc: nameLoc } = expect('name');
-      expect('to');
+      if (is('(') && is(')', 1) && is('to', 2)) {
+        const suggestion = 'Export a name without parentheses. Call a recipe that needs arguments in a separate const.';
+        throw new Diagnostic('RG101', 'Expected to, found "(".', current().loc, [suggestion],
+          { kind: 'export', expected: 'to', actual: '()', suggestion });
+      }
+      expect('to', 'Write export Name to "model.glb" or export Film to "film.mp4" at 24fps.');
       const path = expect('string').value;
       const fps = take('at') ? expression() : undefined;
       declarations.push({ kind, name, nameLoc, path, fps, loc });

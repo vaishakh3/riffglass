@@ -120,7 +120,7 @@ The compiler traces each declaration through every function it reaches, across m
 
 ## Diagnostics
 
-Every diagnostic has a stable code, a message, and a source location.
+Diagnostics carry a stable code and a message, plus a location when available. Lines and columns start at one. Columns and lengths count UTF-16 code units. CLI JSON, JavaScript and MCP may return an additional `context` object. The language server passes that information in diagnostic `data`. Check for the field before reading it. A type mismatch can identify `expected`, `actual`, `call`, `parameter` and `signature`. When `reference` is present it names a built-in in `riffglass reference`. The signature marks optional arguments with `= …`. Syntax errors can include the expected token and a suggestion. A suggestion may require creative judgment. No repair runs automatically.
 
 | Range | Raised while |
 | --- | --- |

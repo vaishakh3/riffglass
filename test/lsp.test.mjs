@@ -112,6 +112,16 @@ test('uses typed cross-file symbols, checks unsaved edits, and rejects scope-cap
   const [added] = arm.edit.documentChanges[0].edits;
   assert.equal(added.newText, '        Oiled(coats) { }\n');
   assert.deepEqual(added.range.start, added.range.end);
+  await lsp.change(main, 42, [{ text: source + '\nconst size = box(1, 2m, 3m)\n' }]);
+  const [width] = await lsp.diagnostics(main, 42);
+  assert.equal(width.data.parameter, 'width');
+  const [units] = await lsp.request('codeAction', main, { range: width.range, context: { diagnostics: [width] } });
+  assert.equal(units.edit.documentChanges[0].edits[0].newText, 'm');
+  await lsp.change(main, 43, [{ text: source + '\nconst Set = sphere(1m)\nexport Set() to "set.glb"\n' }]);
+  const [badExport] = await lsp.diagnostics(main, 43);
+  assert.equal(badExport.data.kind, 'export');
+  const [repair] = await lsp.request('codeAction', main, { range: badExport.range, context: { diagnostics: [badExport] } });
+  assert.equal(repair.edit.documentChanges[0].edits[0].newText, '');
   await lsp.change(main, 4, [{ text: source }]);
   assert.deepEqual((await lsp.diagnostics(main, 4)).filter(({ severity }) => severity === 1), []);
 

@@ -1,0 +1,102 @@
+{
+  "count": 15,
+  "oneStep": 3,
+  "rows": [
+    {
+      "name": "import",
+      "code": "RG101",
+      "context": false,
+      "compilingFixes": []
+    },
+    {
+      "name": "include",
+      "code": "RG101",
+      "context": false,
+      "compilingFixes": []
+    },
+    {
+      "name": "exportCall",
+      "code": "RG101",
+      "context": false,
+      "compilingFixes": []
+    },
+    {
+      "name": "radius",
+      "code": "RG206",
+      "context": false,
+      "compilingFixes": []
+    },
+    {
+      "name": "hex",
+      "code": "RG206",
+      "context": false,
+      "compilingFixes": []
+    },
+    {
+      "name": "atPose",
+      "code": "RG206",
+      "context": false,
+      "compilingFixes": []
+    },
+    {
+      "name": "atObject",
+      "code": "RG206",
+      "context": false,
+      "compilingFixes": []
+    },
+    {
+      "name": "atGroup",
+      "code": "RG206",
+      "context": false,
+      "compilingFixes": []
+    },
+    {
+      "name": "fps",
+      "code": "RG204",
+      "context": false,
+      "compilingFixes": []
+    },
+    {
+      "name": "unit",
+      "code": "RG204",
+      "context": false,
+      "compilingFixes": [
+        "Write 1 as 1m"
+      ]
+    },
+    {
+      "name": "spelling",
+      "code": "RG205",
+      "context": false,
+      "compilingFixes": [
+        "Replace spheer with sphere"
+      ]
+    },
+    {
+      "name": "missing",
+      "code": "RG206",
+      "context": false,
+      "compilingFixes": [
+        "Add depth = 1m"
+      ]
+    },
+    {
+      "name": "ambiguous",
+      "code": "RG206",
+      "context": false,
+      "compilingFixes": []
+    },
+    {
+      "name": "wrongUnit",
+      "code": "RG204",
+      "context": false,
+      "compilingFixes": []
+    },
+    {
+      "name": "needsMesh",
+      "code": "RG206",
+      "context": false,
+      "compilingFixes": []
+    }
+  ]
+}

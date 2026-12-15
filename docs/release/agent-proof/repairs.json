@@ -1,0 +1,120 @@
+{
+  "count": 15,
+  "oneStep": 12,
+  "rows": [
+    {
+      "name": "import",
+      "code": "RG101",
+      "context": true,
+      "compilingFixes": [
+        "Use the Riffglass module syntax"
+      ]
+    },
+    {
+      "name": "include",
+      "code": "RG101",
+      "context": true,
+      "compilingFixes": [
+        "Use the Riffglass module syntax"
+      ]
+    },
+    {
+      "name": "exportCall",
+      "code": "RG101",
+      "context": true,
+      "compilingFixes": [
+        "Export the name without parentheses"
+      ]
+    },
+    {
+      "name": "radius",
+      "code": "RG206",
+      "context": true,
+      "compilingFixes": [
+        "Replace raduis with radius"
+      ]
+    },
+    {
+      "name": "hex",
+      "code": "RG206",
+      "context": true,
+      "compilingFixes": [
+        "Replace hxe with hex"
+      ]
+    },
+    {
+      "name": "atPose",
+      "code": "RG206",
+      "context": true,
+      "compilingFixes": [
+        "Add at = point3(0m, 0m, 0m)"
+      ]
+    },
+    {
+      "name": "atObject",
+      "code": "RG206",
+      "context": true,
+      "compilingFixes": [
+        "Add at = point3(0m, 0m, 0m)"
+      ]
+    },
+    {
+      "name": "atGroup",
+      "code": "RG206",
+      "context": true,
+      "compilingFixes": [
+        "Add at = point3(0m, 0m, 0m)"
+      ]
+    },
+    {
+      "name": "fps",
+      "code": "RG204",
+      "context": true,
+      "compilingFixes": [
+        "Write 30 as 30fps"
+      ]
+    },
+    {
+      "name": "unit",
+      "code": "RG204",
+      "context": true,
+      "compilingFixes": [
+        "Write 1 as 1m"
+      ]
+    },
+    {
+      "name": "spelling",
+      "code": "RG205",
+      "context": false,
+      "compilingFixes": [
+        "Replace spheer with sphere"
+      ]
+    },
+    {
+      "name": "missing",
+      "code": "RG206",
+      "context": true,
+      "compilingFixes": [
+        "Add depth = 1m"
+      ]
+    },
+    {
+      "name": "ambiguous",
+      "code": "RG206",
+      "context": true,
+      "compilingFixes": []
+    },
+    {
+      "name": "wrongUnit",
+      "code": "RG204",
+      "context": true,
+      "compilingFixes": []
+    },
+    {
+      "name": "needsMesh",
+      "code": "RG206",
+      "context": true,
+      "compilingFixes": []
+    }
+  ]
+}

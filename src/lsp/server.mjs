@@ -13,7 +13,7 @@ import { parse } from '../parser.mjs';
 import { loadProject, version } from '../project.mjs';
 import { SymbolIndex, signature } from './symbols.mjs';
 import { format } from '../format.mjs';
-import { argumentFix, armFix, misspelled, nearby } from '../quick-fixes.mjs';
+import { argumentFix, armFix, misspelled, nearby, syntaxFix, unitFix } from '../quick-fixes.mjs';
 
 const keywords = [
   'asset', 'const', 'enum', 'event', 'export', 'fn', 'game', 'input', 'message', 'on', 'pub', 'record', 'rule',
@@ -113,7 +113,7 @@ export function serveLanguage(directory) {
         (sources.has(file) && TextDocument.create(uri, 'riffglass', 0, sources.get(file)));
       current.set(uri, [{
         range: locationRange(diagnostic.location, document), severity: DiagnosticSeverity.Error,
-        source: 'riffglass', code: diagnostic.code,
+        source: 'riffglass', code: diagnostic.code, ...(diagnostic.context && { data: diagnostic.context }),
         message: [diagnostic.message, ...diagnostic.notes].join('\n'),
       }]);
     };
@@ -266,11 +266,20 @@ export function serveLanguage(directory) {
         return [{ title: fix.title, kind: CodeActionKind.QuickFix, diagnostics: marked, edit: workspaceEdit(new Map([[file, edits]]), open) }];
       });
     }
-    if (!['RG204', 'RG205', 'RG206', 'RG207', 'RG209'].includes(error?.code) || error.location?.file !== file ||
+    if (!['RG101', 'RG204', 'RG205', 'RG206', 'RG207', 'RG209'].includes(error?.code) || error.location?.file !== file ||
         !params.context.diagnostics.some(diagnostic => diagnostic.code === error.code &&
           diagnostic.range.start.line === error.location.line - 1 &&
           diagnostic.range.start.character === error.location.column - 1)) return [];
     const written = (open.get(file) ?? TextDocument.create(uriFor(file), 'riffglass', 0, sources.get(file))).getText();
+    const edit = syntaxFix(error, written) ?? unitFix(error, written);
+    if (edit) {
+      const edits = [textEdit(edit, edit.replacement)];
+      const document = open.get(file) ?? TextDocument.create(uriFor(file), 'riffglass', 0, written);
+      if (analyze(open, new Map([[file, TextDocument.applyEdits(document, edits)]])).error) return [];
+      return [{ title: edit.title, kind: CodeActionKind.QuickFix,
+        diagnostics: params.context.diagnostics.filter(diagnostic => diagnostic.code === error.code),
+        edit: workspaceEdit(new Map([[file, edits]]), open) }];
+    }
     const arm = armFix(error, written) ?? argumentFix(error, written);
     if (arm) {
       // New arms are empty and a new argument holds a placeholder: both are there for the author to fill in.

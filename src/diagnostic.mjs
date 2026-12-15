@@ -1,13 +1,14 @@
 export class Diagnostic extends Error {
-  constructor(code, message, location, notes = []) {
+  constructor(code, message, location, notes = [], context) {
     super(message);
     this.code = code;
     this.location = location;
     this.notes = notes;
+    if (context) this.context = context;
   }
 
   toJSON() {
-    return { code: this.code, message: this.message, location: this.location, notes: this.notes };
+    return { code: this.code, message: this.message, location: this.location, notes: this.notes, ...(this.context && { context: this.context }) };
   }
 
   format(sources) {

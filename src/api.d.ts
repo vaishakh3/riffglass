@@ -2,11 +2,22 @@ export declare const version: string;
 export declare const language: string;
 
 export interface Location { file: string; line: number; column: number; length: number }
-export interface DiagnosticJSON { code: string; message: string; location?: Location; notes: string[] }
+export interface DiagnosticContext {
+  kind: string;
+  expected?: string;
+  actual?: string;
+  call?: string;
+  parameter?: string;
+  signature?: string;
+  reference?: string;
+  suggestion?: string;
+}
+export interface DiagnosticJSON { code: string; message: string; location?: Location; notes: string[]; context?: DiagnosticContext }
 export declare class Diagnostic extends Error {
   code: string;
   location?: Location;
   notes: string[];
+  context?: DiagnosticContext;
   toJSON(): DiagnosticJSON;
 }
 

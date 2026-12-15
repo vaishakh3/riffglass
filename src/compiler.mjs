@@ -86,7 +86,7 @@ export const displayType = type => type.replace(/Var<(\w+)>/g, '$1').replace(/(?
   .replace(/((?:Record|Enum|Event|Events|Predicate)<)[^#<>]+#([^<>]+)>/g,
     (_, prefix, name) => ['Record<', 'Enum<'].includes(prefix) ? name : `${prefix}${name}>`);
 const display = displayType;
-const fail = (code, message, node, notes) => { throw new Diagnostic(code, message, node.loc, notes); };
+const fail = (code, message, node, notes, context) => { throw new Diagnostic(code, message, node.loc, notes, context); };
 const own = (object, key) => Object.hasOwn(object, key) ? object[key] : undefined;
 const param = (name, annotation) => ({ name, annotation });
 // Store methods that name records: least and most names, parameters, and the result with $ for the first record.
@@ -323,7 +323,7 @@ export function compile(entry, read, semantic, resolvePackage) {
     if (decl.kind === 'const' && decl.annotation) decl.type = decl.annotation;
   }
 
-  function requireType(actual, expected, node) {
+  function requireType(actual, expected, node, describe, parameter) {
     // Any record can be a component. The evaluator tags the value with its record so a store can find it by type.
     const record = expected === 'Component' && declarations.get(nominalId(actual, 'Record'));
     if (record) {
@@ -331,7 +331,21 @@ export function compile(entry, read, semantic, resolvePackage) {
       node.component = record.id;
       return;
     }
-    if (!canAssign(actual, expected)) fail('RG204', `Expected ${display(expected)}, found ${display(actual)}.`, node);
+    if (!canAssign(actual, expected)) {
+      const found = display(actual), wanted = display(expected);
+      const details = { kind: 'type', expected: wanted, actual: found };
+      const notes = [];
+      if (describe) {
+        Object.assign(details, describe(), { parameter: parameter.name });
+        notes.push(`Argument ${parameter.name} in ${details.signature}.`);
+      }
+      const unit = own({ Length: 'm', Time: 's', Angle: 'deg', Pixels: 'px', Fps: 'fps' }, wanted);
+      if (unit && node.kind === 'number' && !node.unit) {
+        details.suggestion = `If the number is in ${unit}, write ${node.value}${unit}.`;
+        notes.push(details.suggestion);
+      }
+      fail('RG204', `Expected ${wanted}, found ${found}.`, node, notes, details);
+    }
   }
 
   function lookup(name, module, node) {
@@ -384,31 +398,56 @@ export function compile(entry, read, semantic, resolvePackage) {
     const hints = new Map();
     if (variables && expected && !expected.includes('Var<')) unify(signature.result, expected, hints);
     const hinted = type => type.replace(/Var<(\w+)>/g, (variable, name) => inferred.get(name) ?? hints.get(name) ?? variable);
-    // Argument errors say what the call takes, so the fix does not need the reference.
-    const takes = [`Takes (${signature.params.map(parameter =>
-      `${parameter.name}: ${display(parameter.annotation)}${parameter.fallback ? ' = …' : ''}`).join(', ')}).`];
+    // Format only when reporting an error. Keep the first "Takes" note for
+    // clients that predate structured context.
+    function describe() {
+      const receiver = node.target?.type;
+      const name = node.callee?.name ?? node.name ?? signature.name ?? 'call';
+      const call = receiver ? display(receiver) + '.' + name : name;
+      const params = signature.params.map(p => `${p.name}: ${display(p.annotation)}${p.fallback ? ' = …' : ''}`);
+      const reference = node.builtin ?? (receiver && own(methods, receiver)?.[name] === signature ? call : undefined);
+      return { call, signature: call + '(' + params.join(', ') + ')', ...(reference && { reference }) };
+    }
+    function badArgument(message, at, kind, extra = {}) {
+      const context = { kind, ...describe(), ...extra };
+      const notes = ['Takes ' + context.signature.slice(context.call.length) + '.'];
+      if (context.suggestion) notes.push(context.suggestion);
+      fail('RG206', message, at, notes, context);
+    }
     node.bound = node.args.map(({ name, nameLoc, value }, position) => {
       if (name) named = true;
-      else if (named) fail('RG206', 'Positional arguments must precede named arguments.', value);
+      else if (named) badArgument('Positional arguments must precede named arguments.', value, 'order',
+        { suggestion: 'Give this value its parameter name or move it before all named arguments.' });
       const index = name ? signature.params.findIndex(parameter => parameter.name === name) : position;
       const parameter = signature.params[index];
-      if (!parameter) fail('RG206', name ? `Unknown argument ${name}.` : 'Too many arguments.', value, takes);
-      if (used.has(index)) fail('RG206', `Repeated argument ${parameter.name}.`, value);
+      if (!parameter) {
+        const free = signature.params.filter((_, i) => !used.has(i)).map(p => p.name);
+        badArgument(name ? `Unknown argument ${name}.` : 'Too many arguments.', nameLoc ? { loc: nameLoc } : value,
+          name ? 'unknown-argument' : 'extra-argument', name ? { actual: name, expected: free.join(', ') } : {});
+      }
+      if (used.has(index)) badArgument(`Repeated argument ${parameter.name}.`, nameLoc ? { loc: nameLoc } : value, 'repeated-argument',
+        { parameter: parameter.name });
       used.add(index);
       if (nameLoc) semantic?.reference(parameter, nameLoc);
       if (!variables) {
-        requireType(expression(value, ctx, parameter.annotation), parameter.annotation, value);
+        requireType(expression(value, ctx, parameter.annotation), parameter.annotation, value, describe, parameter);
       } else {
         const wanted = open(parameter.annotation) ? hinted(parameter.annotation) : substitute(parameter.annotation);
         const actual = expression(value, ctx, wanted.includes('Var<') ? undefined : wanted);
         unify(parameter.annotation, actual);
-        requireType(actual, substitute(parameter.annotation), value);
+        requireType(actual, substitute(parameter.annotation), value, describe, parameter);
       }
       return { index, value };
     });
     for (const [index, parameter] of signature.params.entries()) {
       if (used.has(index)) continue;
-      if (!parameter.fallback) fail('RG206', `Missing argument ${parameter.name}.`, node, takes);
+      if (!parameter.fallback) {
+        const details = { parameter: parameter.name, expected: display(parameter.annotation) };
+        if (parameter.name === 'at' && parameter.annotation === 'Point3') {
+          details.suggestion = 'Choose the position in metres. Use at = point3(0m, 0m, 0m) for the origin.';
+        }
+        badArgument(`Missing argument ${parameter.name}.`, node, 'missing-argument', details);
+      }
       if (parameter.fallback.kind === 'literal') node.bound.push({ index, value: parameter.fallback });
     }
     if (!variables) return signature.result;

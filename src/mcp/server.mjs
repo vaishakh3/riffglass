@@ -21,6 +21,7 @@ import {
 const position = z.object({ file: z.string(), line: z.number().int(), column: z.number().int(), length: z.number().int() });
 const diagnostic = z.object({
   code: z.string(), message: z.string(), location: position.optional(), notes: z.array(z.string()),
+  context: z.record(z.string(), z.string()).optional(),
 });
 const outputSchema = z.object({ ok: z.boolean(), data: z.record(z.string(), z.json()).optional(), diagnostics: z.array(diagnostic) });
 const mutable = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false };
@@ -49,7 +50,8 @@ function result(data, content = []) {
 
 function failure(error) {
   const diagnostics = [typeof error?.code === 'string' && /^RG\d+$/.test(error.code)
-    ? { code: error.code, message: error.message, location: error.location, notes: [...error.notes ?? [],
+    ? { code: error.code, message: error.message, location: error.location,
+      ...(error instanceof Diagnostic && error.context && { context: error.context }), notes: [...error.notes ?? [],
       ...(error.code === 'RG402' && error.message === 'Missing project input riffglass.json.'
         ? ['This directory has no project yet. Call riffglass_initialize with a template; it needs a server started with --allow-write.'] : [])] }
     : { code: 'RG499', message: 'The local project operation failed.', notes: [] }];

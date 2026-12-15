@@ -28,7 +28,7 @@ project.build('CreekCrossing'); // writes build/assets/creek-crossing.glb, as `r
 - `film(name).deliver(options)` renders in software and returns the paths of the MP4 and WAV. Use `audioOnly: true` for just the mix or `pngOnly: true` for a PNG sequence and WAV. Options include `size` or `preset`, `portrait`, `shot`, `spatial`, `temporal`, `shutter`, `loudness` and `stems`.
 - `await film(name).deliverBrowser(options)` accepts the same picture and mix controls, a `renderer` of `"webgl"` (default) or `"webgpu"` and an optional `chrome` executable path. Fully traced shots stay in software. Both film methods use the [CLI sampling rules](render-quality.md) and save checksummed frames.
 - `await verifyFilm(directory, manifest, options)` checks an MP4 and its siblings without reading the source. Set `compare: true` to measure picture loss and pass an optional `signal` from an AbortController. See [decoded verification](render-quality.md#check-the-finished-movie).
-- `checkSource(text)` checks one module without a project folder and returns the first error as plain data, or an empty list. It cannot read other modules.
+- `checkSource(text)` checks one module without a project folder and returns the first error as plain data, or an empty list. It cannot read other modules. Diagnostics can include a [structured context](specification.md#diagnostics). For example, `checkSource('const k = poseKey(0s, 60deg)')[0].context` identifies parameter `at`, type `Point3` and supplied type `Angle`.
 - `formatSource(text)` returns the text as `riffglass format` writes it.
 
 Types are in `src/api.d.ts`. [`docs/examples/tools/to-obj.mjs`](examples/tools/to-obj.mjs) is a complete exporter to Wavefront OBJ in 40 lines; a test runs it and reads the file back.

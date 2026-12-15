@@ -93,13 +93,35 @@ export function armFix(error, text) {
 }
 
 // A value to stand in for an argument of a plain type until the author writes the one they mean.
-const placeholders = { Length: '1m', Time: '1s', Angle: '0deg', Int: '1', Float: '1.0', String: '""', Bool: 'false' };
+const placeholders = { Length: '1m', Time: '1s', Angle: '0deg', Int: '1', Float: '1.0', String: '""', Bool: 'false', Point3: 'point3(0m, 0m, 0m)' };
+
+// A suggestion is never a write. An unambiguous token correction can be
+// distinguished from choices of position, spelling, units and missing code.
+export function syntaxFix(error, text) {
+  const { context, location } = error ?? {};
+  if (!context || !location || text === undefined) return null;
+  const offset = offsetOf(text, location);
+  if (offset < 0) return null;
+  const { file: path, line, column, length } = location;
+  if (context.kind === 'export' && text.slice(offset, offset + 2) === '()') {
+    return { title: 'Export the name without parentheses', path, line, column, length: 2, replacement: '', intent: 'syntax' };
+  }
+  if (context.kind === 'module' && text.slice(offset, offset + length) === context.actual) {
+    return { title: 'Use the Riffglass module syntax', path, line, column, length, replacement: 'use', intent: 'syntax' };
+  }
+  if (context.kind === 'unknown-argument' && text.slice(offset, offset + length) === context.actual) {
+    const choices = context.expected.split(', ').filter(name => name && nearby(name, context.actual));
+    if (choices.length === 1) return { title: `Replace ${context.actual} with ${choices[0]}`, path, line, column, length,
+      replacement: choices[0], intent: 'spelling' };
+  }
+  return null;
+}
 
 // The edit that gives a call the argument it is missing, by name, with a placeholder value of the argument's type.
 export function argumentFix(error, text) {
   const name = error?.code !== 'RG206' || !error.location ? undefined : /^Missing argument ([A-Za-z_]\w*)\.$/.exec(error.message)?.[1];
   const takes = !name ? undefined : error.notes?.map(note => /^Takes \((.*)\)\.$/.exec(note)?.[1]).find(Boolean);
-  const type = takes?.split(', ').map(parameter => /^(\w+): (\w+)$/.exec(parameter)).find(found => found?.[1] === name)?.[2];
+  const type = name && (error.context?.expected ?? takes?.split(', ').map(parameter => /^(\w+): (\w+)$/.exec(parameter)).find(found => found?.[1] === name)?.[2]);
   if (!type || !Object.hasOwn(placeholders, type) || text === undefined) return null;
   const open = offsetOf(text, error.location) + error.location.length;
   if (open < error.location.length || text[open] !== '(') return null;
@@ -128,7 +150,7 @@ export function argumentFix(error, text) {
 
 // Every fix on offer for a diagnostic. `check(path, text)` compiles the project with that file replaced and returns
 // the diagnostic that remains, if any.
-const units = { Length: 'm', Time: 's', Angle: 'deg' };
+const units = { Length: 'm', Time: 's', Angle: 'deg', Pixels: 'px', Fps: 'fps' };
 
 // The edit that gives a bare number the unit its place asks for: `box(0.08, …)` where a length belongs, or `span / 2 + 3`.
 // The number is taken to be in meters, seconds or degrees; the title says so, since it may have been meant otherwise.
@@ -136,7 +158,7 @@ export function unitFix(error, text) {
   if (text === undefined) return null;
   let wanted;
   let at = error.location;
-  if (error.code === 'RG204') wanted = /^Expected (Length|Time|Angle), found (?:Int|Float)\.$/.exec(error.message)?.[1];
+  if (error.code === 'RG204') wanted = /^Expected (Length|Time|Angle|Pixels|Fps), found (?:Int|Float)\.$/.exec(error.message)?.[1];
   else if (error.code === 'RG207') {
     const sides = error.notes?.map(note => /^(?:Left|Right) operand at (\d+):(\d+) has type (\w+)\.$/.exec(note));
     if (!/^Operator [+-] cannot combine /.test(error.message) || sides?.length !== 2 || !sides.every(Boolean)) return null;
@@ -156,11 +178,11 @@ export function unitFix(error, text) {
 export function fixesFor(error, sources, declared, check) {
   if (!(error instanceof Diagnostic) || !error.location || error.location.file.startsWith('@')) return [];
   const text = sources.get(error.location.file);
-  const arm = armFix(error, text) ?? argumentFix(error, text) ?? unitFix(error, text);
+  const arm = syntaxFix(error, text) ?? armFix(error, text) ?? argumentFix(error, text) ?? unitFix(error, text);
   if (!arm) return nameFixes(error, sources, declared, check);
   const offset = offsetOf(text, arm);
-  const remaining = check(arm.path, text.slice(0, offset) + arm.replacement + text.slice(offset));
+  const remaining = check(arm.path, text.slice(0, offset) + arm.replacement + text.slice(offset + arm.length));
   // A call may lack several arguments: the next one missing from the same call is a step forward, not the same error.
   if (remaining?.code === error.code && remaining.message === error.message && remaining.location?.line === error.location.line && remaining.location.file === arm.path) return [];
-  return [{ ...arm, ...(remaining && { remaining: { code: remaining.code, message: remaining.message, location: remaining.location } }) }];
+  return [{ intent: 'review', ...arm, ...(remaining && { remaining: { code: remaining.code, message: remaining.message, location: remaining.location } }) }];
 }
