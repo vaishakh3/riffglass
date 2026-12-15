@@ -129,7 +129,7 @@ function verifyPoseReport(row, blocks, joints) {
 }
 
 test('pose reports retain paired blocks, isolated warmups and exact palette and bounds checks', () => {
-  for (const kind of ['moth', 'rig', 'scene', 'slots-moth', 'slots-rig']) {
+  for (const kind of ['moth', 'rig', 'scene', 'slots-moth', 'slots-rig', 'pack-moth', 'pack-rig']) {
     const reports = ['even', 'stagger'].map(mode => poseReport(`${kind}-${mode}`));
     const [even, staggered] = reports;
     assert.deepEqual(reports.map(row => row.phases), ['even', 'staggered']);
@@ -137,10 +137,10 @@ test('pose reports retain paired blocks, isolated warmups and exact palette and 
     for (const key of ['paletteSHA256', 'boundsSHA256']) assert.notEqual(even[key], staggered[key]);
     for (const row of reports) {
       assert.notEqual(row.currentSHA256, row.referenceSHA256);
-      const recent = kind.startsWith('slots-');
+      const recent = kind.includes('-');
       verifyPoseReport(row, recent ? 10 : 6, kind.endsWith('moth') ? 0 : 17);
       if (recent) {
-        const original = poseReport(kind.slice(6) + (row === even ? '-even' : '-stagger'));
+        const original = poseReport(kind.split('-')[1] + (row === even ? '-even' : '-stagger'));
         for (const key of ['sourceSHA256', 'paletteSHA256', 'boundsSHA256']) assert.equal(row[key], original[key]);
       }
     }

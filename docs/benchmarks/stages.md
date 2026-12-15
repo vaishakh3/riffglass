@@ -107,6 +107,23 @@ Median moth cost fell by 20% with even starts and 24% with irregular starts. The
 
 Repeat the four commands above with `3ddcec4` and `b5e8612` in place of `c0f2182` and `b07150e`, and add `--blocks 10` to the shared command.
 
+### Preparing joint data for a draw
+
+[ef960a3](https://github.com/vaishakh3/riffglass/tree/ef960a3954a4b370d2222bdae0aeb6cb2d978099) gives animated objects a lazy mesh from the outset. A GPU draw can now skip creating a mesh property and then replacing it with a getter. The renderer finds the first and last changed entries of each joint record before writing it. It also computes the extremes of each transformed bounding box directly.
+
+We compared against [a1f5102](https://github.com/vaishakh3/riffglass/tree/a1f5102700d214e19408865db694f62e90baae4d) in ten paired blocks per row. Both implementations produced the original joint, shape and bounds hashes for all four schedules. Each run checked 144 frames, warmed up for 432 and measured 432 in a fresh Node process. We repeated the entire set with the film work on a separate CPU after finding overlap with a reference render in an exploratory run.
+
+| Workload | Median ms, new / old | Ratio (95% interval) | p95 ms, new / old | Ratio (95% interval) |
+| --- | ---: | ---: | ---: | ---: |
+| [Moths · even](pose-pack-moth-even.json) | 0.149 / 0.182 | 0.820 (0.624–1.036) | 0.272 / 0.357 | 0.761 (0.473–1.141) |
+| [Moths · staggered](pose-pack-moth-stagger.json) | 0.181 / 0.177 | 1.026 (0.817–1.280) | 0.309 / 0.328 | 0.943 (0.734–1.143) |
+| [Mantas · even](pose-pack-rig-even.json) | 0.237 / 0.304 | 0.781 (0.725–0.838) | 0.496 / 0.702 | 0.708 (0.601–0.857) |
+| [Mantas · staggered](pose-pack-rig-stagger.json) | 0.723 / 0.964 | 0.750 (0.683–0.829) | 1.791 / 2.064 | 0.868 (0.692–1.074) |
+
+Median preparation time fell by 22% and 25% for the two manta schedules. The p95 change is clear only with even starts. Neither moth schedule shows a conclusive difference. These timings end before drawing. For the impact of rasterization and browser overhead, see [completed frames](#completed-frames).
+
+To repeat, use `ef960a3` and `a1f5102` in the four commands above in place of `c0f2182` and `b07150e`. Include `--blocks 10` in the shared command.
+
 ## Conditions
 
 - Linux on an AMD EPYC 7763 host, Node.js 24.22.3, Chromium 159.0.8154.6, SwiftShader software rendering, 640 × 360, 4× MSAA. The browser and driver shared three logical CPUs. Other film work ran on a separate CPU. Shared memory bandwidth and host scheduling still affect timings.
