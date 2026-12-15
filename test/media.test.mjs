@@ -234,9 +234,87 @@ test('imports a numbered alpha sequence at an exact rate and rejects incomplete 
   assert.equal(opaque.picture(1).pixels[3], 255);
 });
 
+// Locator.evaluate only times out while locating the element. Bound the actual
+// media promises as well, and surface the player state if Chrome stops responding.
+const playerTimeout = 8_000;
+async function playCut(video, { name, timeout }) {
+  // Chrome can autoplay a standalone MP4. Let this short cut buffer before
+  // seeking so the initial playback cannot reach the end during the check.
+  video.autoplay = false;
+  video.preload = 'auto';
+  video.pause();
+  video.muted = true;
+
+  const events = new AbortController();
+  const once = { once: true, signal: events.signal };
+  const next = type => new Promise(resolve => video.addEventListener(type, resolve, once));
+  let phase = 'buffer', timer;
+  const failure = new Promise((_, reject) => {
+    const fail = () => reject(new Error(name + ' failed to ' + phase + ' at ' + video.currentTime +
+      's, readyState ' + video.readyState + ', seeking ' + video.seeking + ', paused ' + video.paused +
+      (video.error ? ', media error ' + video.error.code + ' ' + video.error.message : ', timeout after ' + timeout + ' ms')));
+    if (video.error) return fail();
+    video.addEventListener('error', fail, once);
+    timer = setTimeout(fail, timeout);
+  });
+  try {
+    if (video.error || video.readyState < video.HAVE_FUTURE_DATA) await Promise.race([failure, next('canplay')]);
+    phase = 'seek';
+    const sought = next('seeked');
+    const target = 0.17;
+    video.currentTime = target;
+    await Promise.race([failure, sought]);
+    const delta = Math.abs(video.currentTime - target);
+    if (video.seeking || !Number.isFinite(delta) || delta > 1001 / 60000) {
+      throw new Error(name + ' missed the 0.17s seek by more than half a frame at 30000/1001 fps.');
+    }
+    phase = 'play';
+    await Promise.race([failure, video.play()]);
+    phase = 'advance past 0.25s';
+    while (!(video.currentTime > 0.25)) await Promise.race([failure, next('timeupdate')]);
+    return [video.videoWidth, video.videoHeight];
+  } finally {
+    clearTimeout(timer);
+    events.abort();
+    video.pause();
+  }
+}
+
+test('Studio player reports stalled seeks, decoder errors and blocked playback', { timeout: 2_000 }, async () => {
+  const player = () => Object.assign(new EventTarget(), {
+    HAVE_FUTURE_DATA: 3, readyState: 4, pause() {}, play: () => Promise.reject(new Error('play failed')),
+  });
+  const options = { name: 'cut.mp4', timeout: playerTimeout };
+  await assert.rejects(playCut(player(), { ...options, timeout: 25 }), /cut\.mp4 failed to seek .*timeout/);
+  const broken = player();
+  broken.error = { code: 3, message: 'decode' };
+  await assert.rejects(playCut(broken, options), /media error 3 decode/);
+  const rejected = player();
+  const attempt = playCut(rejected, options);
+  rejected.dispatchEvent(new Event('seeked'));
+  await assert.rejects(attempt, /play failed/);
+  const stalled = player();
+  stalled.play = () => new Promise(() => {});
+  const playback = playCut(stalled, { ...options, timeout: 25 });
+  stalled.dispatchEvent(new Event('seeked'));
+  await assert.rejects(playback, /cut\.mp4 failed to play .*timeout/);
+  const frozen = player();
+  frozen.play = async () => {};
+  const progression = playCut(frozen, { ...options, timeout: 25 });
+  frozen.dispatchEvent(new Event('seeked'));
+  await assert.rejects(progression, /failed to advance past 0\.25s .*timeout/);
+});
+
 test('edits footage, fractional-rate sequence and narration in Studio and decodes both deliveries', {
   skip: !mediaEnabled, timeout: 60_000,
 }, async t => {
+  let stage = 'source imports', studio;
+  // node:test runs after hooks in registration order. Release the project's
+  // open files before removing it, including on a failed Studio request.
+  t.after(async () => {
+    if (!t.passed) t.diagnostic('Last Studio media stage: ' + stage);
+    await studio?.close();
+  });
   const { root, run, film, voice } = importedFilm(t);
   const originals = join(root, 'sequence');
   mkdirSync(originals);
@@ -276,6 +354,7 @@ export PortraitCut to "portrait.mp4" at rate(30000, 1001)
   const at = time => [...timeline.sample(time).picture.pixels.subarray(0, 4)];
   assert.deepEqual(at(fraction(31n * 1001n - 1n, 60000n)), colors[2]);
   assert.deepEqual(at(fraction(31n * 1001n, 60000n)), colors[3]);
+  stage = 'sequence frame and audio checks';
   const expected = new Map();
   for (const frame of [18, 15, 17, 16]) {
     const out = run('render', 'SequenceCut', '--frame', String(frame), '--size', '128x72');
@@ -292,10 +371,11 @@ export PortraitCut to "portrait.mp4" at rate(30000, 1001)
   assert.ok(pcm.subarray(audioStart * 4).some(value => value !== 0));
   for (let offset = 2; offset < pcm.length; offset += 4) assert.equal(pcm.readInt16LE(offset), 0);
 
-  const studio = await serveStudio(root, { allowJobs: true });
-  t.after(() => studio.close());
+  stage = 'Studio launch';
+  studio = await serveStudio(root, { allowJobs: true });
   const url = new URL(studio.url);
   async function request(action, input) {
+    stage = 'Studio ' + action;
     const response = await fetch(url.origin + '/api', { method: 'POST',
       headers: { Origin: url.origin, Authorization: 'Bearer ' + url.hash.slice(1), 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, input }),
@@ -330,6 +410,7 @@ export PortraitCut to "portrait.mp4" at rate(30000, 1001)
   const overlay = core.timeline(portraitPlan.value).sample(core.zero);
   assert.equal(overlay.layers[0].scene.sourceImage, 1002);
   assert.deepEqual([...overlay.layers[0].scene.picture.pixels.subarray(0, 4)], colors[1]);
+  stage = 'portrait render and delivery probes';
   const portrait = run('render', 'PortraitCut', '--portrait', '--size', '72x128');
   for (const [delivery, width, height, frames] of [[wide, 128, 72, 19], [portrait, 72, 128, 15]]) {
     const { streams } = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-count_frames', '-show_streams', '-of', 'json',
@@ -341,42 +422,38 @@ export PortraitCut to "portrait.mp4" at rate(30000, 1001)
 
   const verifyPlayer = process.env.RIFFGLASS_MEDIA_STUDIO_BROWSER === '1';
   if (process.env.RIFFGLASS_CHROME || verifyPlayer) {
+    stage = 'Chrome launch';
     const { chromium } = await import('playwright');
     const engine = process.env.RIFFGLASS_CHROME ? { executablePath: process.env.RIFFGLASS_CHROME } : { channel: 'chrome' };
-    const browser = await chromium.launch({ ...engine, headless: true });
+    // Playwright's launch default (three minutes) exceeds this entire test.
+    const browser = await chromium.launch({ ...engine, headless: true, timeout: 30_000 });
     try {
       const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-      page.setDefaultTimeout(8_000);
+      stage = 'Studio browser preview';
+      page.setDefaultTimeout(playerTimeout);
       await page.goto(studio.url);
       await page.getByAltText('SequenceCut, frame 0').waitFor();
       await page.locator('#track').getByRole('button', { name: 'Image sequence' }).click();
       const preview = page.getByAltText('SequenceCut, frame 15');
       await preview.waitFor();
-      const source = await preview.evaluate(async image => {
+      stage = 'SequenceCut frame 15 decode';
+      const source = await page.waitForFunction(async image => {
         await image.decode();
         return [image.naturalWidth, image.naturalHeight, document.querySelector('#preview-time').textContent,
           document.querySelector('#monitor-mode').textContent];
-      });
-      assert.deepEqual(source, [768, 432, '00:00.501', 'Image sequence · #1003']);
+      }, await preview.elementHandle());
+      assert.deepEqual(await source.jsonValue(), [768, 432, '00:00.501', 'Image sequence · #1003']);
       if (verifyPlayer) {
         for (const [delivery, width, height] of [[wide, 128, 72], [portrait, 72, 128]]) {
-          await page.goto(pathToFileURL(join(root, delivery.output)).href);
-          await page.waitForFunction(() => document.querySelector('video')?.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA);
-          const dimensions = await page.locator('video').evaluate(async video => {
-            video.pause();
-            video.muted = true;
-            await new Promise(resolve => {
-              video.addEventListener('seeked', resolve, { once: true });
-              video.currentTime = 0.17;
-            });
-            await video.play();
-            return [video.videoWidth, video.videoHeight];
-          });
+          stage = 'Chrome delivery ' + delivery.output;
+          await page.goto(pathToFileURL(join(root, delivery.output)).href, { waitUntil: 'domcontentloaded' });
+          const dimensions = await page.locator('video').evaluate(playCut, { name: delivery.output, timeout: playerTimeout });
           assert.deepEqual(dimensions, [width, height]);
-          await page.waitForFunction(() => document.querySelector('video').currentTime > 0.25);
+          await page.waitForLoadState('load');
         }
         t.diagnostic(`Both MP4 deliveries played in Chrome ${browser.version()}.`);
       }
+      stage = 'Chrome shutdown';
     } finally {
       await browser.close();
     }
