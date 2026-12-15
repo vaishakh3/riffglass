@@ -5,6 +5,8 @@ import { reachable } from './compiler.mjs';
 import { applyControlPatch, controlPatch, isHex6 } from './control-value.mjs';
 import { resolveDirection } from './control-direction.mjs';
 import { Diagnostic } from './diagnostic.mjs';
+import { partFields } from './part-fields.mjs';
+import { partMetres } from './part-units.mjs';
 import { hash } from './project.mjs';
 
 // A rendering fingerprint deliberately excludes labels. An edit must
@@ -55,22 +57,21 @@ export function affectedTargets(program, id) {
 
 // A sheet is bound to one export and the loaded sources. The subsequent
 // proposal still gets its own control-and-value revision for preview and apply.
-function sheetRevision(project, sources, target) {
-  return hash(JSON.stringify(['riffglass.control-sheet/1', project.manifest,
+function sheetRevision(project, sources, target, version = 'riffglass.control-sheet/1') {
+  return hash(JSON.stringify([version, project.manifest,
     Array.from(sources, ([file, text]) => [file, hash(text)]), target]));
 }
 
 const color = c => c.format === 'hex6' || isHex6(c.value);
 
-export function controlSheet(project, sources, target, budget = Infinity) {
-  const controls = targetControls(project, sources, target);
+function otherTargets(program, target, controls, budget) {
   // Even the shortest row has an ID, a type and a value.
   if (controls.length * 12 > budget) return null;
   const others = new Map(controls.map(c => [c.id, []]));
-  for (const item of project.program.exports.values()) {
+  for (const item of program.exports.values()) {
     if (!controls.length) break;
     if (item.name === target) continue;
-    for (const id of reachable(project.program, item.id, item.settings).keys()) {
+    for (const id of reachable(program, item.id, item.settings).keys()) {
       const users = others.get(id);
       if (!users) continue;
       // A shared literal can have many consumers. Stop once even their
@@ -80,6 +81,13 @@ export function controlSheet(project, sources, target, budget = Infinity) {
       users.push(item.name);
     }
   }
+  return others;
+}
+
+export function controlSheet(project, sources, target, budget = Infinity) {
+  const controls = targetControls(project, sources, target);
+  const others = otherTargets(project.program, target, controls, budget);
+  if (!others) return null;
   const rows = controls.map(c => {
     const options = {};
     if (c.label !== c.name) options.label = c.label;
@@ -101,6 +109,49 @@ export function controlSheet(project, sources, target, budget = Infinity) {
   return { target, sheetRevision: sheetRevision(project, sources, target), columns: ['id', 'type', 'value', 'options?'], rows };
 }
 
+// A separate revision namespace prevents a model response to an ID sheet
+// being applied as a part edit, even with the identical source and target.
+const partVersion = 'riffglass.part-sheet/1';
+
+export function partSheet(project, sources, target, budget = Infinity) {
+  const controls = new Map(targetControls(project, sources, target).map(c => [c.id, c]));
+  const fields = partFields(project.program, target);
+  const others = otherTargets(project.program, target, fields, budget);
+  if (!others) return null;
+  const rows = fields.map(({ part, field, id }) => {
+    const c = controls.get(id);
+    return [part, field, c.value, field === 'color' ? null : [c.min, c.max], others.get(id)];
+  });
+  return { target, sheetRevision: sheetRevision(project, sources, target, partVersion),
+    unit: 'm', columns: ['part', 'field', 'value', 'range', 'also'], rows };
+}
+
+const decline = (reason, candidates = []) => ({ reason, candidates });
+
+function partChoice(program, target, controls, selection, invalid) {
+  if (![3, 4].includes(selection.length) || selection.some(v => typeof v !== 'string')) invalid();
+  const [part, field] = selection, by = selection.length === 4;
+  if (by && selection[2] !== 'by') invalid();
+  const diameter = field === 'diameter';
+  const binding = partFields(program, target).find(row =>
+    row.part === part && row.field === (diameter ? 'radius' : field));
+  if (!binding) return decline('Choose a part and field from this sheet. A radius also accepts diameter.');
+  const control = controls.find(c => c.id === binding.id);
+  const amount = selection.at(-1);
+  if (field === 'color') {
+    if (by) return decline('Choose an absolute #RRGGBB color.', [binding.id]);
+    return { control, value: amount };
+  }
+  const value = partMetres(amount, { diameter, from: by ? control.value : undefined });
+  if (value === undefined) {
+    return decline('Use an exact length in m, cm or mm. Include a + or - sign for a change by an amount.', [binding.id]);
+  }
+  if (!['x', 'y', 'z'].includes(field) && value <= 0) {
+    return decline('A part dimension must stay above zero.', [binding.id]);
+  }
+  return { control, value };
+}
+
 // Require plain data. Reject sparse or extended tuples, inherited properties,
 // getters and proxies before accessing any proposed control or literal.
 function plain(object, array) {
@@ -110,30 +161,41 @@ function plain(object, array) {
   if (array && keys.length !== object.length + 1) return false;
   return keys.every((key, i) => {
     if (array && key !== (i === object.length ? 'length' : String(i))) return false;
-    if (!array && !['sheetRevision', 'selection', 'preserveTargets'].includes(key)) return false;
+    if (!array && !['sheetRevision', 'selection', 'part', 'preserveTargets'].includes(key)) return false;
     return Object.hasOwn(Object.getOwnPropertyDescriptor(object, key), 'value');
   });
 }
 
 function selectControl(project, sources, target, controls, input) {
   const invalid = () => {
-    throw new Diagnostic('RG429', 'Supply sheetRevision, selection ([control ID, typed value] or null) and optional preserveTargets.');
+    throw new Diagnostic('RG429', 'Supply sheetRevision with one selection or part tuple (or null) and optional preserveTargets.');
   };
-  if (!plain(input, false) || !Object.hasOwn(input, 'sheetRevision') || !Object.hasOwn(input, 'selection')) invalid();
-  const { sheetRevision: revision, selection } = input;
+  if (!plain(input, false) || !Object.hasOwn(input, 'sheetRevision')) invalid();
+  const byPart = Object.hasOwn(input, 'part');
+  if (byPart === Object.hasOwn(input, 'selection')) invalid();
+  const revision = input.sheetRevision;
   const preserve = Object.hasOwn(input, 'preserveTargets') ? input.preserveTargets : [];
   if (typeof revision !== 'string' || !/^[0-9a-f]{64}$/.test(revision) || !plain(preserve, true) ||
       preserve.some(name => typeof name !== 'string')) invalid();
-  if (sheetRevision(project, sources, target) !== revision) {
+  if (sheetRevision(project, sources, target, byPart ? partVersion : undefined) !== revision) {
     throw new Diagnostic('RG411', 'The control sheet changed. Reopen the project and review the new sheet.');
   }
-  const decline = (reason, candidates = []) => ({ reason, candidates });
+  const selection = byPart ? input.part : input.selection;
   if (selection === null) return decline('No control selected.');
-  if (!plain(selection, true) || selection.length !== 2 || typeof selection[0] !== 'string' ||
-      !['boolean','number','string'].includes(typeof selection[1])) invalid();
-  const [id, value] = selection;
-  const control = controls.find(c => c.id === id);
-  if (!control) return decline('Choose an exact ID from this control sheet.');
+  if (!plain(selection, true)) invalid();
+  let control, value;
+  if (byPart) {
+    const result = partChoice(project.program, target, controls, selection, invalid);
+    if (!result.control) return result;
+    ({ control, value } = result);
+  } else {
+    if (selection.length !== 2 || typeof selection[0] !== 'string' ||
+        !['boolean','number','string'].includes(typeof selection[1])) invalid();
+    control = controls.find(c => c.id === selection[0]);
+    if (!control) return decline('Choose an exact ID from this control sheet.');
+    value = selection[1];
+  }
+  const { id } = control;
   if (typeof value === 'string' && (value.length > 4096 || /[\p{Bidi_Control}\p{Cs}\p{Cc}]/u.test(value))) {
     return decline('Use up to 4096 characters without control characters.', [id]);
   }

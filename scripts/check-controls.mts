@@ -62,3 +62,17 @@ layoutModel({ parts: [deck, { ...feet, count: 2 }] });
 layoutModel({ parts: [{ ...deck, count: 2, axis: 'z' }] });
 // @ts-expect-error The support and side belong together.
 layoutModel({ parts: [{ ...deck, on: 'foot' }] });
+
+export function movePart(project: Project): ControlProposal {
+  const { sheetRevision, rows } = project.partSheet('Model');
+  for (const row of rows) {
+    if (row[1] === 'color') row[2].toLowerCase();
+    else row[3][0].toFixed(2);
+  }
+  project.previewControl('Model', { sheetRevision, part: ['knob', 'diameter', '120mm'] });
+  // @ts-expect-error A color can only be set absolutely.
+  project.proposeControl('Model', { sheetRevision, part: ['knob', 'color', 'by', '#123456'] });
+  // @ts-expect-error A measurement must include its unit.
+  project.proposeControl('Model', { sheetRevision, part: ['knob', 'radius', 0.06] });
+  return project.proposeControl('Model', { sheetRevision, part: ['knob', 'z', 'by', '-9cm'] });
+}

@@ -504,6 +504,28 @@ export interface ControlSelection {
   readonly preserveTargets?: readonly string[];
 }
 
+export type PartLengthField = 'width' | 'height' | 'depth' | 'radius' | 'x' | 'y' | 'z';
+
+export interface PartSheet {
+  readonly target: string;
+  readonly sheetRevision: string;
+  readonly unit: 'm';
+  readonly columns: readonly ['part', 'field', 'value', 'range', 'also'];
+  readonly rows: readonly (
+    | readonly [part: string, field: PartLengthField, value: number, range: readonly [number, number], also: readonly string[]]
+    | readonly [part: string, field: 'color', value: string, range: null, also: readonly string[]]
+  )[];
+}
+
+export interface PartSelection {
+  readonly sheetRevision: string;
+  /** A measured length, a signed change in m, cm or mm, a hex6 color, or a refusal. */
+  readonly part: readonly [part: string, field: PartLengthField | 'diameter' | 'color', value: string]
+    | readonly [part: string, field: PartLengthField | 'diameter', operation: 'by', delta: string]
+    | null;
+  readonly preserveTargets?: readonly string[];
+}
+
 export interface ControlPreviewOptions extends InspectionOptions {
   /** Also inspect the saved values at the same angles or absolute frames. */
   compare?: boolean;
@@ -527,10 +549,12 @@ export interface Project {
   controls(name: string): ProjectControl[];
   /** Compact controls and a revision bound to this export and all loaded modules. */
   controlSheet(name: string): ControlSheet;
+  /** Direct, unique fields of named mesh parts. Unsupported constructions return no rows. */
+  partSheet(name: string): PartSheet;
   /** Propose one changed literal on this source snapshot. No evaluation or disk writes. */
-  proposeControl(name: string, request: string | ControlSelection): ControlProposal;
+  proposeControl(name: string, request: string | ControlSelection | PartSelection): ControlProposal;
   /** Inspect an unsaved control change. Refuses stale input. No file writes. */
-  previewControl(name: string, request: string | ControlSelection, options?: ControlPreviewOptions): ControlPreview;
+  previewControl(name: string, request: string | ControlSelection | PartSelection, options?: ControlPreviewOptions): ControlPreview;
   /** In-memory labelled contact sheet of a model or film. No file operations on output. */
   inspect(name: string, options?: InspectionOptions): Inspection;
   mesh(name: string): Mesh;

@@ -165,6 +165,44 @@ The app can protect exact export names with `preserveTargets`. Unknown or affect
 
 For Campaign’s nine controls, the sheet costs 513 tokens including its revision, versus 1,372 for `controls()` using o200k_base. These counts cover one compact JSON serialization and exclude prompts and previews. For a known ID, a [filtered MCP lookup](mcp.md#find-a-control-without-reading-the-entire-target) can be smaller. See the [five-project measurements](benchmarks/README.md#finding-the-right-control) or [compare payload sizes](../benchmarks/control-sheet.mjs) with `node benchmarks/control-sheet.mjs`. Add `--tokens DIR` for token counts with `js-tiktoken@1.0.21` installed in that directory.
 
+### Edit one named part with a measurement
+
+A designer asks for a **120 mm dial**. The project stores a radius in metres. A part sheet lets you refer to the dial and give its diameter directly, without looking up the control name or calculating the conversion.
+
+Use the [tabletop synth](https://github.com/vaishakh3/riffglass/blob/main/benchmarks/authoring/literal/synth.rg) as `main.rg` in a new asset project.
+
+```js
+import { openProject } from 'riffglass';
+
+const project = openProject('synth');
+const { sheetRevision, rows } = project.partSheet('Model');
+console.log(rows.find(([name, field]) => name === 'dial_right' && field === 'radius'));
+// ['dial_right', 'radius', 0.09, [0.05, 0.13], ['Film']]
+
+const request = { sheetRevision, part: ['dial_right', 'diameter', '120mm'] };
+const result = project.previewControl('Model', request, {
+  compare: true, views: ['front', 'quarter'], size: '160x96'
+});
+if (result.status === 'proposed') {
+  console.log(result.before, result.after, result.comparison.changedPixels);
+  // 0.09m 0.06m and the number of changed pixels per view
+}
+```
+
+| To change | Send as `part` | Result on the original synth |
+| --- | --- | --- |
+| Absolute position | `["dial_right","z","+0.21m"]` | Set Z to 0.21 m |
+| Relative position | `["dial_left","z","by","-9 cm"]` | 0.14 m → 0.05 m |
+| Diameter | `["dial_right","diameter","by","-60mm"]` | Radius 0.09 m → 0.06 m |
+| Swatch | `["pad_left","color","#ff6552"]` | Repaint the left pad |
+| Decline | `null` | No proposed edit |
+
+Each row gives **part, field, value, range and other affected exports**. For length fields use short decimal strings in `m`, `cm` or `mm`, up to 64 characters. Use `by` and an explicit sign for a relative change. The SDK computes the result in decimal and declines it if the numeric literal would lose digits. A radius row also accepts diameter. Dimensions must remain positive. Bounds refer to the stored field. A bevel can impose a tighter limit than the authored range, so check the preview. Colors take one absolute `#rrggbb` value.
+
+Rows require a uniquely named primitive in this mesh export. The control must be local and used directly in one field. Other exports can reuse the same primitive under different names. Check `also` and use `preserveTargets` to protect them. A box exposes controlled width, height and depth. Spheres, cylinders and cones can expose radius, and cylinders and cones also expose height. Look for `x`, `y` and `z` on `.at` and `color` on `.paint`. These are authored dimensions and coordinates before any scene placement. A repeated use, expression or ambiguous key can hide a field. A single unsupported construction, such as a rotated sibling, returns an empty sheet for the whole assembly. Use [the full list](#give-an-agent-the-available-controls) for those projects.
+
+Keep the part sheet revision in the host. It differs from the ID sheet revision. The same `preserveTargets`, preview and stale-input checks apply. Inspect the picture and actual patch before saving. A valid choice can still address the wrong part.
+
 ### Try it at the command line
 
 ```sh
@@ -174,7 +212,7 @@ riffglass propose CreekCrossing --project bridges --input direction.txt
 printf 'Set creek span to 625cm' | riffglass propose CreekCrossing --project bridges --input - --json
 ```
 
-The CLI prints the SDK result, indented by default or one line with `--json`. It accepts a project-relative UTF-8 `.txt` file or stdin up to 2,048 bytes. Both `declined` and `proposed` exit successfully. Inspect `status`. A malformed request or project exits with code 1, an invalid invocation with code 2. To inspect it, add `--input` to [`inspect`](inspection.md#look-at-an-unsaved-change). For a checked write, use [MCP](mcp.md#preview-a-direction).
+The CLI prints the SDK result, indented by default or one line with `--json`. For English requests use a project-relative UTF-8 `.txt` file or stdin up to 2,048 bytes. For a control or part sheet use `riffglass check <target> --sheet controls` or `--sheet parts`, then pass a project-relative `.json` request to `propose` or `inspect` with `--input`. Both `declined` and `proposed` exit successfully. Inspect `status`. A malformed request or project exits with code 1, an invalid invocation with code 2. To inspect it, add `--input` to [`inspect`](inspection.md#look-at-an-unsaved-change). For a checked write, use [MCP](mcp.md#preview-a-direction).
 
 ## Model GLB
 

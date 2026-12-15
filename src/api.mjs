@@ -8,7 +8,7 @@ import { inspectTarget } from './inspection.mjs';
 import { framing } from './framing.mjs';
 import { frameExposure, pictureQuality, sampledFrame } from './render-quality.mjs';
 import { compile } from './compiler.mjs';
-import { controlSheet, proposeControl, targetControls } from './project-controls.mjs';
+import { controlSheet, partSheet, proposeControl, targetControls } from './project-controls.mjs';
 import { openForPreview } from './control-preview.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { formatModule } from './format.mjs';
@@ -67,6 +67,7 @@ export function openProject(directory) {
     targets: () => [...project.program.exports.values()].map(({ name, type, path }) => ({ name, kind: kinds[type] ?? type, path })),
     controls(name) { return targetControls(project, sources, name); },
     controlSheet(name) { return controlSheet(project, sources, name); },
+    partSheet(name) { return partSheet(project, sources, name); },
     proposeControl(name, request) { return proposeControl(project, sources, name, request); },
     previewControl,
     inspect(name, options) { return inspectTarget(project, item(name), options); },
