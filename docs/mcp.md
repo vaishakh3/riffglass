@@ -139,6 +139,7 @@ For example, read `{"path":"main.rg","declaration":"deckFinish"}` in the asset t
 ```
 
 - `replace` matches a literal fragment exactly once within the declaration, or the file if no declaration is given. Multiple matches, including overlapping ones, fail with `RG447`. All surrounding bytes survive.
+- To change several places at once, add `"also":[{"declaration":"trim","find":"0.1m","text":"0.2m"}]` to a `replace` patch. Each of up to 15 extra replacements is resolved against the same original file. They must be unambiguous and disjoint. Order does not matter. One failed match, overlap, stale revision or compile error rejects the entire patch. The [float repair](release/agent-proof/README.md#an-inspected-repair) checks two sets of pictures before saving three changes together.
 - `plan` takes up to 32 KiB of [model JSON](javascript-api.md#start-from-a-model-plan) as `text` and writes generated source with the same revision guard as `file`. Use neither `find` nor `declaration`. Only the resulting `.rg` file is needed afterwards.
 - `append` adds the supplied `text` exactly. Include a leading newline where needed. `file` replaces the file or creates one with `expectedSha256: null`. These two modes take neither `find` nor `declaration`.
 - An optional `target` triggers evaluation. Add `frame` for a 320 × 180 layout PNG from a video. A bad target, failed evaluation or failed frame stops the write. Without a target, the project compiles, and a new module outside the entry graph is parsed only. Check `reachable`.

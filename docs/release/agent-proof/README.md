@@ -149,6 +149,24 @@ Across the nine final plans, front rays missed two of 29 part keys and [six angl
 
 ![Float, five actual film samples](pilot-1-turn.png)
 
+### An inspected repair
+
+A reviewer can use the evidence above to repair the float without replacing the module. The following is a **manual post-hoc demonstration**. After looking at the images I chose three changes. The ivory tab projects from the teal body with 8 cm of overlap, the upper cylinder sits directly on the lower one, and the red cap is seated 9 cm into the upper cylinder. The four names, paint controls, camera, timing and exports are unchanged.
+
+![Five frames after moving the tab and seating the cap and shoulder](float-after.png)
+
+[Replay the repair](../../../benchmarks/authoring/repair-float.mjs) with `node benchmarks/authoring/repair-float.mjs <new-directory>` after installing dependencies. It checks the original response hash, makes eight actual MCP calls including a read of each affected declaration, inspects two unsaved sheets, saves the reviewed result in one patch, compares the saved and proposed PNGs, then runs the same independent delivery checker as the pilot.
+
+| Measurement | Failed model answer | Manual repair |
+| --- | ---: | ---: |
+| Sampled camera states | 1 | 1 |
+| Sampled product poses | 5 | 5 |
+| Different pictures | 1 | 5 |
+| Part keys absent from every sampled film view | 1 | 0 |
+| Artifacts passing the delivery checker | 0 | GLB and MP4 |
+
+The save arguments took 605 UTF-8 bytes versus 1,642 for the same pinned full-file replacement. This comparison excludes discovery, review and transport. [Raw data](float-review.json) includes individual calls, transforms, timing under concurrent rendering and checksums. The 732-triangle [GLB](float.glb) passed the glTF validator and Three.js reimport. All 48 H.264 frames of the [two-second turn](float.mp4) decoded at 24 fps and compared to the PNGs with mean SSIM 0.99872. Both channels of the silent track match the 96,000-sample duration. The float is still a simple four-piece study. These results show a possible repair, with no independent assessment of its styling.
+
 ## Checked repairs
 
 A [15-case regression corpus](../../../benchmarks/authoring/repairs.mjs) based on observed mistakes went from [3 cases](repairs-2907306.json) to [12 cases](repairs.json) with an offered edit that compiles in one step. The ambiguous argument, incompatible angle and missing mesh have no offered edit. A syntactic fix such as removing parentheses from an exported name differs from choosing the origin, guessing a unit or changing a spelling. Review those choices. The corpus deliberately concentrates on covered errors. It cannot tell us how often a model will select the edit or whether it meets the creative brief.

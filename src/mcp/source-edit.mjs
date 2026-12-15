@@ -21,8 +21,8 @@ function declarations(path, text) {
   return spans;
 }
 
-function scope(path, text, declaration) {
-  const [one, two] = declarations(path, text).filter(item =>
+function scope(path, text, declaration, spans = declarations(path, text)) {
+  const [one, two] = spans.filter(item =>
     item.kind !== 'export' && item.kind !== 'use' && item.name === declaration);
   if (!one || two) throw new Diagnostic('RG447', `Expected one declaration named ${declaration} in ${path}.`,
     undefined, ['Read the outline or use an exact, unique source fragment.']);
@@ -70,13 +70,14 @@ export function revisionError(path, current, declaration) {
 }
 
 // "file" is explicit. A missing or ambiguous anchor must never silently fall
-// back to replacing a module. All operations have one contiguous edit.
-export function spliceSource(source, { mode, path, text, find, declaration }) {
+// back to replacing a module. Resolve each replacement on the original bytes
+// so none can accidentally change what another one finds.
+export function spliceSource(source, { mode, path, text, find, declaration, also }) {
   if (!text.isWellFormed()) throw new Diagnostic('RG447', 'Use well-formed Unicode source.');
   const prior = source?.text ?? '';
   if (source && hash(prior) !== source.sha256) throw new Diagnostic('RG447', 'Save valid UTF-8 before editing this module.');
-  if (mode !== 'replace' && (find !== undefined || declaration !== undefined)) {
-    throw new Diagnostic('RG447', 'Use find or declaration only with replace.');
+  if (mode !== 'replace' && (find !== undefined || declaration !== undefined || also !== undefined)) {
+    throw new Diagnostic('RG447', 'Use find, declaration or also only with replace.');
   }
   if (mode === 'file') return text;
   if (mode === 'plan') {
@@ -86,12 +87,33 @@ export function spliceSource(source, { mode, path, text, find, declaration }) {
   if (!source) throw new Diagnostic('RG447', 'Use file or plan with expectedSha256 null to create a module.');
   if (mode === 'append') return prior + text;
   if (mode !== 'replace' || !find || !find.isWellFormed()) throw new Diagnostic('RG447', 'Use replace with a nonempty literal find string.');
-  const { start, end } = declaration ? scope(path, prior, declaration) : { start: 0, end: prior.length };
-  const slice = prior.slice(start, end);
-  const at = slice.indexOf(find);
-  if (at < 0 || slice.indexOf(find, at + 1) >= 0) {
-    throw new Diagnostic('RG447', 'The exact source fragment must occur once in the selected scope.', undefined,
-      ['Read the relevant declaration and choose a longer unique fragment.']);
+  if (also !== undefined && (!Array.isArray(also) || !also.length || also.length > 15)) {
+    throw new Diagnostic('RG447', 'Add 1 to 15 more replacements in also.');
   }
-  return prior.slice(0, start + at) + text + prior.slice(start + at + find.length);
+  let spans, size = Buffer.byteLength(prior);
+  const edits = [{ find, text, declaration }, ...(also ?? [])].map(({ find, text, declaration }, i) => {
+    if (!find || !find.isWellFormed() || !text.isWellFormed()) throw new Diagnostic('RG447', 'Use nonempty find and well-formed Unicode.');
+    const { start, end } = declaration ? scope(path, prior, declaration, spans ??= declarations(path, prior)) :
+      { start: 0, end: prior.length };
+    const slice = prior.slice(start, end);
+    const at = slice.indexOf(find);
+    if (at < 0 || slice.indexOf(find, at + 1) >= 0) {
+      throw new Diagnostic('RG447', 'The exact source fragment must occur once in the selected scope.', undefined,
+        [`Check replacement ${i + 1} in ${declaration ?? path} against the original source.`,
+          'Read the relevant declaration and choose a longer unique fragment.']);
+    }
+    size += Buffer.byteLength(text) - Buffer.byteLength(find);
+    return { start: start + at, end: start + at + find.length, text };
+  });
+  edits.sort((a, b) => a.start - b.start);
+  const chunks = [];
+  let cursor = 0;
+  for (const edit of edits) {
+    if (edit.start < cursor) throw new Diagnostic('RG447', 'Replacements overlap. Combine them into one unique source fragment.');
+    chunks.push(prior.slice(cursor, edit.start), edit.text);
+    cursor = edit.end;
+  }
+  if (size > 256_000) throw new Diagnostic('RG401', 'Source exceeds the per-file byte limit.');
+  chunks.push(prior.slice(cursor));
+  return chunks.join('');
 }

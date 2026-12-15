@@ -35,6 +35,53 @@ function start(t, text = code) {
     args: { path, mode: 'replace', declaration: 'ink', find: '#773355', text: '#bb6644', expectedSha256: source.sha256, target: 'Show', frame: 11 } };
 }
 
+test('review and atomically save related edits resolved together on the original bytes', t => {
+  const { service, args, saved } = start(t);
+  const also = [
+    { declaration: 'Tile', find: 'edge = 1m', text: 'edge = 0.6m' },
+    { declaration: 'Label', find: '🙂', text: '☁' },
+    { declaration: 'same', find: '#773355', text: '#113355' },
+  ];
+  const { frame, target, ...patch } = args;
+  const draft = { ...patch, also };
+  const request = { target, frames: [frame, 0], draft, size: '96x72' };
+  const report = service.inspection(request).report;
+  const expected = code.replace('#773355', args.text).replace('edge = 1m', 'edge = 0.6m').replace('🙂', '☁').replace('#773355', '#113355');
+  assert.equal(report.draft.sha256, hash(expected));
+  assert.equal(service.patch({ ...draft, target, also: also.toReversed() }).details.sha256, report.draft.sha256);
+  assert.equal(saved(), code);
+  const previewFingerprint = report.fingerprint;
+  const applied = service.patch({ ...draft, previewFingerprint, target }, true).details;
+  assert.equal(applied.applied, true);
+  assert.equal(applied.fingerprint, previewFingerprint);
+  assert.equal(saved(), expected);
+  assert.equal(service.inspection({ ...request, draft: undefined }).report.sha256, report.sha256);
+  assert.throws(() => service.patch({ ...draft, target }, true), { code: 'RG411' });
+  assert.equal(saved(), expected);
+});
+
+test('no partial save if a replacement overlaps, chains, exceeds bounds, fails to compile or targets a missing declaration', t => {
+  const { service, args, saved } = start(t);
+  const edit = { declaration: 'Tile', find: 'edge = 1m', text: 'edge = 0.7m' };
+  const reject = (patch, diagnostic) => {
+    assert.throws(() => service.patch({ ...args, ...patch }, true), diagnostic ? { code: diagnostic } : /./);
+    assert.equal(saved(), code);
+  };
+  for (const bad of [
+    { find: '#773', text: 'x', declaration: 'ink' }, { find: args.find, text: 'x' },
+    { find: 'ink = "#773355"', text: 'foo' }, { find: 'edge = 0.7m', text: 'x' },
+    { find: '1m', text: 'x' }, { find: '🙂', text: '\ud800' },
+    { ...edit, declaration: 'unknown' }, { ...edit, find: '' },
+  ]) reject({ also: [edit, bad] }, 'RG447');
+  reject({ also: [{ ...edit, text: '☁'.repeat(90_000) }] }, 'RG401');
+  reject({ also: [{ ...edit, text: 'edge = )' }] });
+  reject({ also: Array(16).fill(edit) }, 'RG447');
+  reject({ also: [] }, 'RG447');
+  reject({ mode: 'file', find: undefined, declaration: undefined, text: code, also: [edit] }, 'RG447');
+  assert.throws(() => patchInput.parse({ ...args, also: [{ ...edit, path: 'other.rg' }] }));
+  assert.throws(() => patchInput.parse({ ...args, also: Array(16).fill(edit) }));
+});
+
 test('inspect an unsaved change and pin the result across changes to a different module', t => {
   const source = 'use "palette.rg"\n' + code.replace('ink = "#773355"', 'ink = shade');
   const { root, service, saved } = start(t, source);

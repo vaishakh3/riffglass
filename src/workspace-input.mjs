@@ -26,6 +26,9 @@ export const sectionInput = sourceInput.extend({
 export const patchInput = editInput.extend({
   mode: z.enum(['append', 'replace', 'file', 'plan']), find: z.string().min(1).max(256_000).optional(),
   declaration: targetName.optional(), target: targetName.optional(), frame: frameIndex.optional(),
+  also: z.array(z.strictObject({
+    declaration: targetName.optional(), find: z.string().min(1).max(256_000), text: z.string().max(256_000),
+  })).min(1).max(15).optional(),
 });
 export const batchInput = z.strictObject({
   path: pathName.regex(/^(?!-).+\.json$/).optional(),

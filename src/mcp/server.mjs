@@ -198,7 +198,7 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
       const { details, bytes } = project.patch(args, apply);
       return result(details, bytes ? [{ type: 'image', mimeType: 'image/png', data: bytes.toString('base64') }] : []);
     };
-    tool(server, 'riffglass_patch_preview', 'Try append, replace a unique find fragment (optionally within declaration) or set file (plan converts JSON text to a whole module). Check target and return a layout PNG for frame.',
+    tool(server, 'riffglass_patch_preview', 'Try append, replace one unique fragment and optionally more with also, set file or convert a JSON plan to a module. Check target and return a layout PNG for frame.',
       patchInput, readOnly, args => patch(args, false));
     tool(server, 'riffglass_edit_preview', 'Compile a proposed full-file replacement in memory. Pass the SHA-256 you read, or null to create a file.',
       editInput, readOnly, args => result(project.edit({ ...args, apply: false })));

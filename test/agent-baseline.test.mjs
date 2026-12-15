@@ -92,6 +92,26 @@ test('local pilot evidence accounts for every failed attempt, including repeated
   assert.throws(() => pilotSummary(raw));
 });
 
+test('the reviewed float remains distinct from the failed model and the saved GLB and film match the report', () => {
+  const root = new URL('../docs/release/agent-proof/', import.meta.url);
+  const report = JSON.parse(readFileSync(new URL('float-review.json', root)));
+  const bytes = name => readFileSync(new URL(name, root));
+  assert.equal(report.before.distinctImages, 1);
+  assert.deepEqual(report.before.unsampledKeys, ['product3']);
+  assert.deepEqual(report.after.unsampledKeys, []);
+  assert.equal(report.after.distinctImages, 5);
+  assert.equal(report.after.draft.sha256, report.saved.sha256);
+  assert.equal(report.result.source.sha256, report.saved.sha256);
+  assert.equal(report.result.passed, true);
+  assert.equal(report.calls.length, 8);
+  assert.equal(report.after.sha256, hash(bytes('float-after.png')));
+  assert.equal(report.result.glb.sha256, hash(bytes('float.glb')));
+  assert.equal(report.result.mp4.sha256, hash(bytes('float.mp4')));
+  assert.equal(report.calls.at(-1).request, Buffer.byteLength(JSON.stringify({ ...report.draft,
+    target: 'Film', previewFingerprint: report.after.fingerprint })));
+  assert.ok(report.calls.at(-1).request < report.fullFileRequestBytes / 2);
+});
+
 test('visibility audit includes all evaluated plans and distinguishes asset, motion and image evidence', () => {
   const file = read('docs/release/agent-proof/pilot-1.json');
   const data = JSON.parse(read('docs/release/agent-proof/pilot-1-visibility.json'));

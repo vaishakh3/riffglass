@@ -1,0 +1,1139 @@
+{
+  "review": "Manual post-hoc edits, excluded from pilot counts",
+  "task": "buoy",
+  "seed": 83,
+  "calls": [
+    {
+      "tool": "inspect",
+      "image": "old-film",
+      "ms": 4342,
+      "request": 93,
+      "response": 3036
+    },
+    {
+      "tool": "inspect",
+      "image": "old-model",
+      "ms": 5067,
+      "request": 18,
+      "response": 1140
+    },
+    {
+      "tool": "source_read",
+      "ms": 62,
+      "request": 48,
+      "response": 326
+    },
+    {
+      "tool": "source_read",
+      "ms": 42,
+      "request": 48,
+      "response": 339
+    },
+    {
+      "tool": "source_read",
+      "ms": 232,
+      "request": 48,
+      "response": 329
+    },
+    {
+      "tool": "inspect",
+      "image": "new-film",
+      "ms": 4399,
+      "request": 603,
+      "response": 3265
+    },
+    {
+      "tool": "inspect",
+      "image": "new-model",
+      "ms": 4970,
+      "request": 528,
+      "response": 1377
+    },
+    {
+      "tool": "patch_apply",
+      "ms": 304,
+      "request": 605,
+      "response": 381
+    }
+  ],
+  "draft": {
+    "mode": "replace",
+    "path": "main.rg",
+    "expectedSha256": "3cffe38c706239de80157f84667fb57f9dba1dabcaa5632682094e656d652dd9",
+    "declaration": "part_product3",
+    "find": "box(0.5m, 0.5m, 0.5m).at(0.25m, 0.5m, 0m)",
+    "text": "box(0.4m, 0.225m, 0.27m).place(part_product, \"right\", -0.08m)",
+    "also": [
+      {
+        "declaration": "part_product1",
+        "find": ".at(0m, 0.555556m, 0m)",
+        "text": ".place(part_product, \"above\")"
+      },
+      {
+        "declaration": "part_product2",
+        "find": ".at(0m, 0.777778m, 0m)",
+        "text": ".place(part_product1, \"above\", -0.09m)"
+      }
+    ]
+  },
+  "saved": {
+    "path": "main.rg",
+    "previousSha256": "3cffe38c706239de80157f84667fb57f9dba1dabcaa5632682094e656d652dd9",
+    "sha256": "20e2dc44d5087a798a6c8dbfefd1e3b096cdba61883d3566378470cef0a002e0",
+    "reachable": true,
+    "applied": true,
+    "target": "Film",
+    "type": "Video",
+    "fingerprint": "dd18d8549e4074992e69bbba04568f1459b3279d573fedd08f969947d109caa6",
+    "frames": 48,
+    "fps": "24"
+  },
+  "fullFileRequestBytes": 1642,
+  "before": {
+    "target": "Film",
+    "type": "Video",
+    "fingerprint": "88f7cfe9cf32b0ab880cb0c5213529df43964bca6d0709729c9c9aa87cfe6675",
+    "tile": {
+      "width": 320,
+      "height": 180
+    },
+    "range": [
+      0,
+      48
+    ],
+    "cuts": 0,
+    "eventFrames": 0,
+    "keyFrames": 1,
+    "probes": 0,
+    "quality": "layout",
+    "grid": [
+      65,
+      37
+    ],
+    "fps": "24",
+    "frames": 48,
+    "duration": "2",
+    "subject": "product",
+    "margin": 0.01,
+    "cameraStates": 1,
+    "subjectPoses": 5,
+    "visibleKeys": [
+      "product",
+      "product1",
+      "product2"
+    ],
+    "unsampledKeys": [
+      "product3"
+    ],
+    "width": 960,
+    "height": 408,
+    "columns": 3,
+    "tiles": [
+      {
+        "frame": 0,
+        "reasons": [
+          "start",
+          "key"
+        ],
+        "time": "0",
+        "x": 0,
+        "y": 0,
+        "kind": "scene3d",
+        "flags": [],
+        "camera": {
+          "mode": "perspective",
+          "eye": [
+            0,
+            1.513205,
+            5.354836
+          ],
+          "target": [
+            0,
+            0.375,
+            0
+          ],
+          "size": 32
+        },
+        "objectCount": 1,
+        "visible": [
+          "product"
+        ],
+        "subject": {
+          "depth": 5.552433,
+          "anchor": [
+            0.5,
+            0.615193
+          ],
+          "visible": 636,
+          "potential": 636,
+          "coverage": 0.264449,
+          "visibility": 1,
+          "blockers": [],
+          "extent": {
+            "depth": [
+              4.027458,
+              7.077407
+            ],
+            "outside": [],
+            "rect": [
+              0.222162,
+              0.291453,
+              0.777838,
+              0.9
+            ]
+          }
+        },
+        "pose": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "yaw": 0,
+          "scale": 1
+        }
+      },
+      {
+        "frame": 12,
+        "reasons": [],
+        "time": "1/2",
+        "x": 320,
+        "y": 0,
+        "kind": "scene3d",
+        "flags": [],
+        "camera": {
+          "mode": "perspective",
+          "eye": [
+            0,
+            1.513205,
+            5.354836
+          ],
+          "target": [
+            0,
+            0.375,
+            0
+          ],
+          "size": 32
+        },
+        "objectCount": 1,
+        "visible": [
+          "product"
+        ],
+        "subject": {
+          "depth": 5.552433,
+          "anchor": [
+            0.5,
+            0.615193
+          ],
+          "visible": 636,
+          "potential": 636,
+          "coverage": 0.264449,
+          "visibility": 1,
+          "blockers": [],
+          "extent": {
+            "depth": [
+              4.027458,
+              7.077407
+            ],
+            "outside": [],
+            "rect": [
+              0.222162,
+              0.291453,
+              0.777838,
+              0.9
+            ]
+          }
+        },
+        "pose": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "yaw": 90,
+          "scale": 1
+        }
+      },
+      {
+        "frame": 24,
+        "reasons": [],
+        "time": "1",
+        "x": 640,
+        "y": 0,
+        "kind": "scene3d",
+        "flags": [],
+        "camera": {
+          "mode": "perspective",
+          "eye": [
+            0,
+            1.513205,
+            5.354836
+          ],
+          "target": [
+            0,
+            0.375,
+            0
+          ],
+          "size": 32
+        },
+        "objectCount": 1,
+        "visible": [
+          "product"
+        ],
+        "subject": {
+          "depth": 5.552433,
+          "anchor": [
+            0.5,
+            0.615193
+          ],
+          "visible": 636,
+          "potential": 636,
+          "coverage": 0.264449,
+          "visibility": 1,
+          "blockers": [],
+          "extent": {
+            "depth": [
+              4.027458,
+              7.077407
+            ],
+            "outside": [],
+            "rect": [
+              0.222162,
+              0.291453,
+              0.777838,
+              0.9
+            ]
+          }
+        },
+        "pose": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "yaw": 180,
+          "scale": 1
+        }
+      },
+      {
+        "frame": 36,
+        "reasons": [],
+        "time": "3/2",
+        "x": 0,
+        "y": 204,
+        "kind": "scene3d",
+        "flags": [],
+        "camera": {
+          "mode": "perspective",
+          "eye": [
+            0,
+            1.513205,
+            5.354836
+          ],
+          "target": [
+            0,
+            0.375,
+            0
+          ],
+          "size": 32
+        },
+        "objectCount": 1,
+        "visible": [
+          "product"
+        ],
+        "subject": {
+          "depth": 5.552433,
+          "anchor": [
+            0.5,
+            0.615193
+          ],
+          "visible": 636,
+          "potential": 636,
+          "coverage": 0.264449,
+          "visibility": 1,
+          "blockers": [],
+          "extent": {
+            "depth": [
+              4.027458,
+              7.077407
+            ],
+            "outside": [],
+            "rect": [
+              0.222162,
+              0.291453,
+              0.777838,
+              0.9
+            ]
+          }
+        },
+        "pose": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "yaw": 270,
+          "scale": 1
+        }
+      },
+      {
+        "frame": 46,
+        "reasons": [],
+        "time": "23/12",
+        "x": 320,
+        "y": 204,
+        "kind": "scene3d",
+        "flags": [],
+        "camera": {
+          "mode": "perspective",
+          "eye": [
+            0,
+            1.513205,
+            5.354836
+          ],
+          "target": [
+            0,
+            0.375,
+            0
+          ],
+          "size": 32
+        },
+        "objectCount": 1,
+        "visible": [
+          "product"
+        ],
+        "subject": {
+          "depth": 5.552433,
+          "anchor": [
+            0.5,
+            0.615193
+          ],
+          "visible": 636,
+          "potential": 636,
+          "coverage": 0.264449,
+          "visibility": 1,
+          "blockers": [],
+          "extent": {
+            "depth": [
+              4.027458,
+              7.077407
+            ],
+            "outside": [],
+            "rect": [
+              0.222162,
+              0.291453,
+              0.777838,
+              0.9
+            ]
+          }
+        },
+        "pose": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "yaw": 345,
+          "scale": 1
+        }
+      }
+    ],
+    "distinctImages": 1,
+    "flagged": 0,
+    "sha256": "748350161cc87e47f38f6d1e6f037c4101d9f68b0bae9b9d1d043df0b60d4157"
+  },
+  "after": {
+    "target": "Film",
+    "type": "Video",
+    "fingerprint": "dd18d8549e4074992e69bbba04568f1459b3279d573fedd08f969947d109caa6",
+    "tile": {
+      "width": 320,
+      "height": 180
+    },
+    "range": [
+      0,
+      48
+    ],
+    "cuts": 0,
+    "eventFrames": 0,
+    "keyFrames": 1,
+    "probes": 0,
+    "quality": "layout",
+    "grid": [
+      65,
+      37
+    ],
+    "fps": "24",
+    "frames": 48,
+    "duration": "2",
+    "subject": "product",
+    "margin": 0.01,
+    "cameraStates": 1,
+    "subjectPoses": 5,
+    "visibleKeys": [
+      "product",
+      "product1",
+      "product2",
+      "product3"
+    ],
+    "unsampledKeys": [],
+    "width": 960,
+    "height": 408,
+    "columns": 3,
+    "tiles": [
+      {
+        "frame": 0,
+        "reasons": [
+          "start",
+          "key"
+        ],
+        "time": "0",
+        "x": 0,
+        "y": 0,
+        "kind": "scene3d",
+        "flags": [],
+        "camera": {
+          "mode": "perspective",
+          "eye": [
+            0,
+            1.609467,
+            5.562024
+          ],
+          "target": [
+            0,
+            0.427222,
+            0
+          ],
+          "size": 32
+        },
+        "objectCount": 1,
+        "visible": [
+          "product"
+        ],
+        "subject": {
+          "depth": 5.775108,
+          "anchor": [
+            0.5,
+            0.626174
+          ],
+          "visible": 590,
+          "potential": 590,
+          "coverage": 0.245322,
+          "visibility": 1,
+          "blockers": [],
+          "extent": {
+            "depth": [
+              4.250133,
+              7.300082
+            ],
+            "outside": [],
+            "rect": [
+              0.233753,
+              0.28294,
+              0.817656,
+              0.9
+            ]
+          }
+        },
+        "pose": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "yaw": 0,
+          "scale": 1
+        }
+      },
+      {
+        "frame": 12,
+        "reasons": [],
+        "time": "1/2",
+        "x": 320,
+        "y": 0,
+        "kind": "scene3d",
+        "flags": [],
+        "camera": {
+          "mode": "perspective",
+          "eye": [
+            0,
+            1.609467,
+            5.562024
+          ],
+          "target": [
+            0,
+            0.427222,
+            0
+          ],
+          "size": 32
+        },
+        "objectCount": 1,
+        "visible": [
+          "product"
+        ],
+        "subject": {
+          "depth": 5.775108,
+          "anchor": [
+            0.5,
+            0.626174
+          ],
+          "visible": 581,
+          "potential": 581,
+          "coverage": 0.24158,
+          "visibility": 1,
+          "blockers": [],
+          "extent": {
+            "depth": [
+              4.250133,
+              7.578726
+            ],
+            "outside": [],
+            "rect": [
+              0.233753,
+              0.28294,
+              0.766247,
+              0.9
+            ]
+          }
+        },
+        "pose": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "yaw": 90,
+          "scale": 1
+        }
+      },
+      {
+        "frame": 24,
+        "reasons": [],
+        "time": "1",
+        "x": 640,
+        "y": 0,
+        "kind": "scene3d",
+        "flags": [],
+        "camera": {
+          "mode": "perspective",
+          "eye": [
+            0,
+            1.609467,
+            5.562024
+          ],
+          "target": [
+            0,
+            0.427222,
+            0
+          ],
+          "size": 32
+        },
+        "objectCount": 1,
+        "visible": [
+          "product"
+        ],
+        "subject": {
+          "depth": 5.775108,
+          "anchor": [
+            0.5,
+            0.626174
+          ],
+          "visible": 590,
+          "potential": 590,
+          "coverage": 0.245322,
+          "visibility": 1,
+          "blockers": [],
+          "extent": {
+            "depth": [
+              4.250133,
+              7.300082
+            ],
+            "outside": [],
+            "rect": [
+              0.182344,
+              0.28294,
+              0.766247,
+              0.9
+            ]
+          }
+        },
+        "pose": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "yaw": 180,
+          "scale": 1
+        }
+      },
+      {
+        "frame": 36,
+        "reasons": [],
+        "time": "3/2",
+        "x": 0,
+        "y": 204,
+        "kind": "scene3d",
+        "flags": [],
+        "camera": {
+          "mode": "perspective",
+          "eye": [
+            0,
+            1.609467,
+            5.562024
+          ],
+          "target": [
+            0,
+            0.427222,
+            0
+          ],
+          "size": 32
+        },
+        "objectCount": 1,
+        "visible": [
+          "product"
+        ],
+        "subject": {
+          "depth": 5.775108,
+          "anchor": [
+            0.5,
+            0.626174
+          ],
+          "visible": 581,
+          "potential": 581,
+          "coverage": 0.24158,
+          "visibility": 1,
+          "blockers": [],
+          "extent": {
+            "depth": [
+              3.971489,
+              7.300082
+            ],
+            "outside": [],
+            "rect": [
+              0.233753,
+              0.28294,
+              0.766247,
+              0.9
+            ]
+          }
+        },
+        "pose": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "yaw": 270,
+          "scale": 1
+        }
+      },
+      {
+        "frame": 46,
+        "reasons": [],
+        "time": "23/12",
+        "x": 320,
+        "y": 204,
+        "kind": "scene3d",
+        "flags": [],
+        "camera": {
+          "mode": "perspective",
+          "eye": [
+            0,
+            1.609467,
+            5.562024
+          ],
+          "target": [
+            0,
+            0.427222,
+            0
+          ],
+          "size": 32
+        },
+        "objectCount": 1,
+        "visible": [
+          "product"
+        ],
+        "subject": {
+          "depth": 5.775108,
+          "anchor": [
+            0.5,
+            0.626174
+          ],
+          "visible": 594,
+          "potential": 594,
+          "coverage": 0.246985,
+          "visibility": 1,
+          "blockers": [],
+          "extent": {
+            "depth": [
+              4.250133,
+              7.300082
+            ],
+            "outside": [],
+            "rect": [
+              0.233753,
+              0.28294,
+              0.827307,
+              0.9
+            ]
+          }
+        },
+        "pose": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "yaw": 345,
+          "scale": 1
+        }
+      }
+    ],
+    "distinctImages": 5,
+    "flagged": 0,
+    "sha256": "888aad783de8f09249e086bb442bc4397f7317d42ac5f2b021817172719b18ae",
+    "draft": {
+      "path": "main.rg",
+      "previousSha256": "3cffe38c706239de80157f84667fb57f9dba1dabcaa5632682094e656d652dd9",
+      "sha256": "20e2dc44d5087a798a6c8dbfefd1e3b096cdba61883d3566378470cef0a002e0",
+      "reachable": true,
+      "applied": false
+    }
+  },
+  "asset": {
+    "target": "Model",
+    "type": "Mesh",
+    "fingerprint": "1e33da0767272f5d5e48f690520dbba18a5afe0d3c7432154ded69837fa7a698",
+    "tile": {
+      "width": 240,
+      "height": 240
+    },
+    "grid": [
+      89,
+      89
+    ],
+    "triangles": 732,
+    "bounds": [
+      [
+        -1.5,
+        1.8199999999999998
+      ],
+      [
+        -0.277778,
+        1.132222
+      ],
+      [
+        -1.5,
+        1.5
+      ]
+    ],
+    "pieces": 4,
+    "parts": [
+      "product",
+      "product1",
+      "product2",
+      "product3"
+    ],
+    "quality": "studio",
+    "unsampledParts": [],
+    "width": 720,
+    "height": 528,
+    "columns": 3,
+    "tiles": [
+      {
+        "view": "front",
+        "x": 0,
+        "y": 0,
+        "kind": "scene3d",
+        "flags": [],
+        "partIndices": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "coverage": 0.215124
+      },
+      {
+        "view": "quarter",
+        "x": 240,
+        "y": 0,
+        "kind": "scene3d",
+        "flags": [],
+        "partIndices": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "coverage": 0.312334
+      },
+      {
+        "view": "right",
+        "x": 480,
+        "y": 0,
+        "kind": "scene3d",
+        "flags": [],
+        "partIndices": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "coverage": 0.201868
+      },
+      {
+        "view": "back",
+        "x": 0,
+        "y": 264,
+        "kind": "scene3d",
+        "flags": [],
+        "partIndices": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "coverage": 0.215124
+      },
+      {
+        "view": "left",
+        "x": 240,
+        "y": 264,
+        "kind": "scene3d",
+        "flags": [],
+        "partIndices": [
+          0,
+          1,
+          2
+        ],
+        "coverage": 0.221184
+      },
+      {
+        "view": "high",
+        "x": 480,
+        "y": 264,
+        "kind": "scene3d",
+        "flags": [],
+        "partIndices": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "coverage": 0.420906
+      }
+    ],
+    "distinctImages": 6,
+    "flagged": 0,
+    "sha256": "fe736869bc69d857f943523d0ef6d70f433d12ac218f22eaccb2d273aa034044",
+    "draft": {
+      "path": "main.rg",
+      "previousSha256": "3cffe38c706239de80157f84667fb57f9dba1dabcaa5632682094e656d652dd9",
+      "sha256": "20e2dc44d5087a798a6c8dbfefd1e3b096cdba61883d3566378470cef0a002e0",
+      "reachable": true,
+      "applied": false
+    }
+  },
+  "result": {
+    "compiled": true,
+    "evaluated": true,
+    "asset": true,
+    "motion": true,
+    "passed": true,
+    "errors": [],
+    "ms": {
+      "compile": 34,
+      "geometry": 21,
+      "scene": 41,
+      "toScene": 128,
+      "preview": 2236,
+      "build": 230,
+      "glbCheck": 230,
+      "renderAndEncode": 13802,
+      "decode": 2370,
+      "total": 18996
+    },
+    "source": {
+      "bytes": 1357,
+      "sha256": "20e2dc44d5087a798a6c8dbfefd1e3b096cdba61883d3566378470cef0a002e0"
+    },
+    "geometry": {
+      "bounds": [
+        [
+          -1.5,
+          1.8199999999999998
+        ],
+        [
+          -0.277778,
+          1.132222
+        ],
+        [
+          -1.5,
+          1.5
+        ]
+      ],
+      "triangles": 732,
+      "parts": [
+        {
+          "shape": "cylinder",
+          "color": "#138a88",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            3,
+            0.555556,
+            3
+          ]
+        },
+        {
+          "shape": "cylinder",
+          "color": "#f7e7bc",
+          "at": [
+            0,
+            0.5,
+            0
+          ],
+          "size": [
+            2.2,
+            0.444444,
+            2.2
+          ]
+        },
+        {
+          "shape": "sphere",
+          "color": "#d84336",
+          "at": [
+            0,
+            0.8822220000000001,
+            0
+          ],
+          "size": [
+            0.5,
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "shape": "box",
+          "color": "#f7e7bc",
+          "at": [
+            1.6199999999999999,
+            0,
+            0
+          ],
+          "size": [
+            0.4,
+            0.225,
+            0.27
+          ]
+        }
+      ]
+    },
+    "samples": [
+      {
+        "frame": 0,
+        "yaw": 0,
+        "expected": 0,
+        "rect": [
+          0.233753,
+          0.28294,
+          0.817656,
+          0.9
+        ],
+        "coverage": 0.245322,
+        "flags": [],
+        "sha256": "72a31b0fd2b252fff4f1ccfa68f51571faefc3c443d2ba0b931d67e95323c532"
+      },
+      {
+        "frame": 12,
+        "yaw": 90,
+        "expected": 90,
+        "rect": [
+          0.233753,
+          0.28294,
+          0.766247,
+          0.9
+        ],
+        "coverage": 0.24158,
+        "flags": [],
+        "sha256": "a7415d882e284a1353276d016ab9e92f98b2e7f5c0c09abe5a8f3db7a20fa833"
+      },
+      {
+        "frame": 24,
+        "yaw": 180,
+        "expected": 180,
+        "rect": [
+          0.182344,
+          0.28294,
+          0.766247,
+          0.9
+        ],
+        "coverage": 0.245322,
+        "flags": [],
+        "sha256": "17ec5d250ba272e4abf3934c9dff59988eb23d079e1764022c7f2604c626e98e"
+      },
+      {
+        "frame": 36,
+        "yaw": 270,
+        "expected": 270,
+        "rect": [
+          0.233753,
+          0.28294,
+          0.766247,
+          0.9
+        ],
+        "coverage": 0.24158,
+        "flags": [],
+        "sha256": "48cc5b7a301e079a135838baa52c90938f7a5c50c8587a13fd74153a713525e7"
+      },
+      {
+        "frame": 46,
+        "yaw": 345,
+        "expected": 345,
+        "rect": [
+          0.233753,
+          0.28294,
+          0.827307,
+          0.9
+        ],
+        "coverage": 0.246985,
+        "flags": [],
+        "sha256": "204c9ed6bb8f2854f54bae170bb9c74d58f8adfd123a252b9dd258a54d685766"
+      }
+    ],
+    "glb": {
+      "bytes": 18428,
+      "sha256": "95bff53a2fb8d5717634bee649536b84e784c28a0871b1243dc8f623bb2f5ef4",
+      "triangles": 732,
+      "errors": 0,
+      "warnings": 0
+    },
+    "mp4": {
+      "bytes": 21876,
+      "sha256": "6503f1cdae746f4388769bf04595927d9b7588960a1bed67fa4b0762458348da",
+      "frames": 48,
+      "range": [
+        0,
+        48
+      ],
+      "width": 320,
+      "height": 180,
+      "rate": "24",
+      "codec": "h264",
+      "pixelFormat": "yuv420p",
+      "color": "bt709",
+      "rangeMode": "limited",
+      "meanSSIM": 0.99872,
+      "frameDigest": "aff18384ba5789db96012b9aaca27574ee49ca612484b986c1db014e5a5c1ebc",
+      "samples": 96000,
+      "comparedSamples": 96000,
+      "warnings": []
+    },
+    "maxRssKiB": 257340
+  }
+}

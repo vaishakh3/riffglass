@@ -6,7 +6,7 @@ export const authoringTools = new Map(Object.entries({
   reference: 'Starter program, or query signatures or "plan". Set compact false for manuals.',
   source_read: 'Read a module, declaration, paged outline or lines with SHA-256.',
   check: 'Check project or inspect a target and its controls. detail returns full data.',
-  patch_preview: 'Try append, unique literal replace, file, or plan (JSON text to file). Include target and frame for PNG.',
+  patch_preview: 'Try append, unique replace (also for more), file or plan (JSON text to file). Give target and frame for PNG.',
   patch_apply: 'Save on exact revision. Optional previewFingerprint pins the reviewed target result.',
   fixes: 'Find compiler-checked fixes for source or a draft.',
   control_preview: 'Try a control value from check. Optional frame PNG.',
