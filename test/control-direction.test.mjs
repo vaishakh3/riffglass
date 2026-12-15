@@ -284,3 +284,21 @@ test('dimension qualifiers and object shorthand cannot erase a property name', t
   assert.equal(project.proposeControl('Reel', 'Set heading width to 8px wide').value, 8);
   assert.deepEqual(saved(), start);
 });
+
+test('a signed amount needs an explicit destination before any topic or scope rewrite', t => {
+  const { project } = setup(t);
+  const propose = text => project.proposeControl('Gallery', text);
+  for (const sign of ['-', '−', '+']) {
+    const number = sign + '5deg';
+    for (const phrase of [
+      'Move tilt angle ', 'Shift tilt angle by ', 'Slide spin ', 'For tilt angle, ',
+      'For tilt angle, I want ', 'On Gallery, adjust spin ', 'Set tilt angle to 8deg, actually ',
+    ]) assert.equal(propose(phrase + number).status, 'declined', phrase + number);
+    for (const phrase of ['Set tilt angle to ', 'Tilt angle: ', 'Spin=', 'Change spin from -3deg to ']) {
+      assert.equal(propose(phrase + number).value, sign === '+' ? 5 : -5, phrase + number);
+    }
+  }
+  assert.equal(propose('Set spin to −.5deg').value, -0.5);
+  assert.equal(propose('Move spin −.5deg').status, 'declined');
+  assert.equal(project.proposeControl('Reel', 'Set title to "Shift −5cm"').value, 'Shift −5cm');
+});
