@@ -1,0 +1,702 @@
+[
+  {
+    "id": "R01",
+    "text": "Start with a tall box named tower (#384152). On its left face, mount a vertical row of four small cylinders called pin (#EB754A).",
+    "expected": {
+      "anchor": "tower",
+      "parts": [
+        {
+          "name": "pin",
+          "shape": "cylinder",
+          "count": 4,
+          "side": "left",
+          "axis": "y",
+          "bias": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "R02",
+    "text": "Make a wide box called case (#406959). Put a small sphere called pearl (#F9BD84) on the front near the right edge and a small box called latch (#C9DDFA) on the front near the left edge.",
+    "expected": {
+      "anchor": "case",
+      "parts": [
+        {
+          "name": "pearl",
+          "shape": "sphere",
+          "count": 1,
+          "side": "front",
+          "axis": null,
+          "bias": "right"
+        },
+        {
+          "name": "latch",
+          "shape": "box",
+          "count": 1,
+          "side": "front",
+          "axis": null,
+          "bias": "left"
+        }
+      ]
+    }
+  },
+  {
+    "id": "R03",
+    "text": "Use a box named hub (#522633). Attach exactly three small cones named spike (#FDC244) in one horizontal row on the front, with exactly four spikes in that row.",
+    "expected": null
+  },
+  {
+    "id": "R04",
+    "text": "Make a box named cradle (#364757). Directly below it, attach a wide cylinder named foot (#DDAA33).",
+    "expected": {
+      "anchor": "cradle",
+      "parts": [
+        {
+          "name": "foot",
+          "shape": "cylinder",
+          "count": 1,
+          "side": "below",
+          "axis": null,
+          "bias": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "R05",
+    "text": "The base is a wide box called bench (#214A63). Fit five small spheres called bead (#DE7972) in a row from left to right on its back face.",
+    "expected": {
+      "anchor": "bench",
+      "parts": [
+        {
+          "name": "bead",
+          "shape": "sphere",
+          "count": 5,
+          "side": "back",
+          "axis": "x",
+          "bias": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "R06",
+    "text": "Build a box called rail (#803247). Add two small boxes called stop (#A2EEE3) in a horizontal row running from front to back along its right face.",
+    "expected": {
+      "anchor": "rail",
+      "parts": [
+        {
+          "name": "stop",
+          "shape": "box",
+          "count": 2,
+          "side": "right",
+          "axis": "z",
+          "bias": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "R07",
+    "text": "Begin with a wide box called trunk (#78564A). Fix one small torus called loop (#FCB851) to either the front or the back, whichever side I marked in my missing sketch.",
+    "expected": null
+  },
+  {
+    "id": "R08",
+    "text": "Use a box called shell (#262F54) as the main body. On the front place a vertical row of three small tori called ring (#F67752), and on the back attach a small cone called tail (#7DEEC4).",
+    "expected": {
+      "anchor": "shell",
+      "parts": [
+        {
+          "name": "ring",
+          "shape": "torus",
+          "count": 3,
+          "side": "front",
+          "axis": "y",
+          "bias": null
+        },
+        {
+          "name": "tail",
+          "shape": "cone",
+          "count": 1,
+          "side": "back",
+          "axis": null,
+          "bias": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "R09",
+    "text": "Build a wide box called shelf (#695844). Just above it, mount a small cone named bud (#B2DB73) near its left edge and a small sphere named seed (#CA6188) near its right edge.",
+    "expected": {
+      "anchor": "shelf",
+      "parts": [
+        {
+          "name": "bud",
+          "shape": "cone",
+          "count": 1,
+          "side": "above",
+          "axis": null,
+          "bias": "left"
+        },
+        {
+          "name": "seed",
+          "shape": "sphere",
+          "count": 1,
+          "side": "above",
+          "axis": null,
+          "bias": "right"
+        }
+      ]
+    }
+  },
+  {
+    "id": "R10",
+    "text": "Make a tall box named post (#A89772). Its right face carries a single small sphere named knob (#407CBF).",
+    "expected": {
+      "anchor": "post",
+      "parts": [
+        {
+          "name": "knob",
+          "shape": "sphere",
+          "count": 1,
+          "side": "right",
+          "axis": null,
+          "bias": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "R11",
+    "text": "Create a tall box called column (#42535B). Arrange the same pair of small spheres named stud (#F8D864) on the front in a single row that is both strictly vertical and strictly horizontal.",
+    "expected": null
+  },
+  {
+    "id": "R12",
+    "text": "I need a wide box called deck (#386045). Attach a row of three small cylinders named roller (#9FD3F0) below the deck, running left to right.",
+    "expected": {
+      "anchor": "deck",
+      "parts": [
+        {
+          "name": "roller",
+          "shape": "cylinder",
+          "count": 3,
+          "side": "below",
+          "axis": "x",
+          "bias": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "R13",
+    "text": "Start with a box called block (#C97142). Across the left face put a horizontal row of four small cones called tooth (#FFE0B4).",
+    "expected": {
+      "anchor": "block",
+      "parts": [
+        {
+          "name": "tooth",
+          "shape": "cone",
+          "count": 4,
+          "side": "left",
+          "axis": "z",
+          "bias": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "R14",
+    "text": "Use a box called cabin (#36394D). On its back face place a small cylinder called port (#A4D6F3) near the left edge and a small torus called rim (#E09365) near the right edge.",
+    "expected": {
+      "anchor": "cabin",
+      "parts": [
+        {
+          "name": "port",
+          "shape": "cylinder",
+          "count": 1,
+          "side": "back",
+          "axis": null,
+          "bias": "left"
+        },
+        {
+          "name": "rim",
+          "shape": "torus",
+          "count": 1,
+          "side": "back",
+          "axis": null,
+          "bias": "right"
+        }
+      ]
+    }
+  },
+  {
+    "id": "R15",
+    "text": "Make a box called panel (#446D71). Attach a horizontal row of small boxes named tile (#F9A894) to the front using the exact count on the order form I forgot to include.",
+    "expected": null
+  },
+  {
+    "id": "R16",
+    "text": "Use a tall box named gate (#425D73). Mount two small boxes named lug (#F5C55A) in a vertical row on the back and three small spheres named cap (#EB7954) in a vertical row on the right.",
+    "expected": {
+      "anchor": "gate",
+      "parts": [
+        {
+          "name": "lug",
+          "shape": "box",
+          "count": 2,
+          "side": "back",
+          "axis": "y",
+          "bias": null
+        },
+        {
+          "name": "cap",
+          "shape": "sphere",
+          "count": 3,
+          "side": "right",
+          "axis": "y",
+          "bias": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "R17",
+    "text": "Build a wide box named beam (#6F5037). A single small torus named hook (#4A99B8) should sit against the left face.",
+    "expected": {
+      "anchor": "beam",
+      "parts": [
+        {
+          "name": "hook",
+          "shape": "torus",
+          "count": 1,
+          "side": "left",
+          "axis": null,
+          "bias": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "R18",
+    "text": "Use a box called drum (#30786D). Put just one small cone named horn (#FD9A38) at the center of the left face and have that same cone centered on the opposite right face too.",
+    "expected": null
+  },
+  {
+    "id": "R19",
+    "text": "Model a wide box called plinth (#53423B). Just above the plinth, set four small cones named peak (#ADCE82) in a line from back to front.",
+    "expected": {
+      "anchor": "plinth",
+      "parts": [
+        {
+          "name": "peak",
+          "shape": "cone",
+          "count": 4,
+          "side": "above",
+          "axis": "z",
+          "bias": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "R20",
+    "text": "Start with a tall box named mast (#74506B). Down the front face, attach five small boxes called step (#F4B559) in a single column.",
+    "expected": {
+      "anchor": "mast",
+      "parts": [
+        {
+          "name": "step",
+          "shape": "box",
+          "count": 5,
+          "side": "front",
+          "axis": "y",
+          "bias": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "R21",
+    "text": "Make a box called cabinet (#274E65). Put a small cylinder called dial (#F2A272) and a small box called key (#91DBAF) on opposite edges of the front, keeping the dial on the left and the key on the right.",
+    "expected": {
+      "anchor": "cabinet",
+      "parts": [
+        {
+          "name": "dial",
+          "shape": "cylinder",
+          "count": 1,
+          "side": "front",
+          "axis": null,
+          "bias": "left"
+        },
+        {
+          "name": "key",
+          "shape": "box",
+          "count": 1,
+          "side": "front",
+          "axis": null,
+          "bias": "right"
+        }
+      ]
+    }
+  },
+  {
+    "id": "R22",
+    "text": "Start with a box called seat (#668866). Attach two small spheres called pad (#FDC352) in a horizontal row below it running left to right, with one sphere directly in front of the other on the same centerline.",
+    "expected": null
+  },
+  {
+    "id": "R23",
+    "text": "I need a box named pod (#334957). Attach a single small box named pack (#C37CBE) to its back.",
+    "expected": {
+      "anchor": "pod",
+      "parts": [
+        {
+          "name": "pack",
+          "shape": "box",
+          "count": 1,
+          "side": "back",
+          "axis": null,
+          "bias": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "R24",
+    "text": "Use a wide box named sill (#8C6841). Place a small sphere named ball (#5DAFBB) below the sill near its right edge and a small cone named tip (#E895A4) below the sill near its left edge.",
+    "expected": {
+      "anchor": "sill",
+      "parts": [
+        {
+          "name": "ball",
+          "shape": "sphere",
+          "count": 1,
+          "side": "below",
+          "axis": null,
+          "bias": "right"
+        },
+        {
+          "name": "tip",
+          "shape": "cone",
+          "count": 1,
+          "side": "below",
+          "axis": null,
+          "bias": "left"
+        }
+      ]
+    }
+  },
+  {
+    "id": "R25",
+    "text": "Make a tall box called rack (#333D61). On its right face, install three small tori named eye (#E2AC60) in a row with the exact orientation from my other design, which is unavailable.",
+    "expected": null
+  },
+  {
+    "id": "R26",
+    "text": "Begin with a wide box called base (#4A6577). The front needs a horizontal row of two small tori called seal (#FEB767), and the back needs a horizontal row of four small cylinders called plug (#95D5A1).",
+    "expected": {
+      "anchor": "base",
+      "parts": [
+        {
+          "name": "seal",
+          "shape": "torus",
+          "count": 2,
+          "side": "front",
+          "axis": "x",
+          "bias": null
+        },
+        {
+          "name": "plug",
+          "shape": "cylinder",
+          "count": 4,
+          "side": "back",
+          "axis": "x",
+          "bias": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "R27",
+    "text": "Create a box named chest (#73543F). On the right face, run a horizontal row of three small spheres named bolt (#9DB9DF) from back to front.",
+    "expected": {
+      "anchor": "chest",
+      "parts": [
+        {
+          "name": "bolt",
+          "shape": "sphere",
+          "count": 3,
+          "side": "right",
+          "axis": "z",
+          "bias": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "R28",
+    "text": "Model a wide box called bridge (#35545A). Place a small sphere called drop (#E9A768) and a small box called tab (#81BCD3) on the front so the drop is strictly left of the tab and the tab is strictly left of the drop.",
+    "expected": null
+  },
+  {
+    "id": "R29",
+    "text": "Use a tall box called wall (#356449). A pair of small cones called peg (#FE926A) should form a vertical row on the left face.",
+    "expected": {
+      "anchor": "wall",
+      "parts": [
+        {
+          "name": "peg",
+          "shape": "cone",
+          "count": 2,
+          "side": "left",
+          "axis": "y",
+          "bias": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "R30",
+    "text": "Start with a wide box called stage (#493885). Above it, attach five small spheres called light (#FED78B) in a row running left to right.",
+    "expected": {
+      "anchor": "stage",
+      "parts": [
+        {
+          "name": "light",
+          "shape": "sphere",
+          "count": 5,
+          "side": "above",
+          "axis": "x",
+          "bias": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "R31",
+    "text": "Build a box called module (#894557). Attach a small cylinder named handle (#C3E7B1) to its left face and a small torus named wheel (#91BBDF) to its right face.",
+    "expected": {
+      "anchor": "module",
+      "parts": [
+        {
+          "name": "handle",
+          "shape": "cylinder",
+          "count": 1,
+          "side": "left",
+          "axis": null,
+          "bias": null
+        },
+        {
+          "name": "wheel",
+          "shape": "torus",
+          "count": 1,
+          "side": "right",
+          "axis": null,
+          "bias": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "R32",
+    "text": "Use a box called slab (#2F5B72). Mount a vertical row of three small cylinders called rod (#FCC081) on the back and leave the entire back face bare.",
+    "expected": null
+  },
+  {
+    "id": "R33",
+    "text": "Make a tall box called spine (#3C466A). Against its back, stack four small spheres called node (#EF9569) in one vertical row.",
+    "expected": {
+      "anchor": "spine",
+      "parts": [
+        {
+          "name": "node",
+          "shape": "sphere",
+          "count": 4,
+          "side": "back",
+          "axis": "y",
+          "bias": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "R34",
+    "text": "Start with a box named cart (#475E4E). Below the cart attach two small boxes called skid (#DF835C) in a line running from front to back.",
+    "expected": {
+      "anchor": "cart",
+      "parts": [
+        {
+          "name": "skid",
+          "shape": "box",
+          "count": 2,
+          "side": "below",
+          "axis": "z",
+          "bias": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "R35",
+    "text": "Build a box named frame (#68452D). Place one small sphere named gem (#41C7BD) on the exact face I picked, either left or right, but I cannot recall which.",
+    "expected": null
+  },
+  {
+    "id": "R36",
+    "text": "Make a box called desk (#305D79). Attach one small cone called marker (#F6BB5C) directly above it.",
+    "expected": {
+      "anchor": "desk",
+      "parts": [
+        {
+          "name": "marker",
+          "shape": "cone",
+          "count": 1,
+          "side": "above",
+          "axis": null,
+          "bias": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "R37",
+    "text": "Use a wide box called body (#715E8D). At the right end of its back face attach a small box named clip (#9CCFD1), and at the left end of the same face attach a small cone named fin (#E99067).",
+    "expected": {
+      "anchor": "body",
+      "parts": [
+        {
+          "name": "clip",
+          "shape": "box",
+          "count": 1,
+          "side": "back",
+          "axis": null,
+          "bias": "right"
+        },
+        {
+          "name": "fin",
+          "shape": "cone",
+          "count": 1,
+          "side": "back",
+          "axis": null,
+          "bias": "left"
+        }
+      ]
+    }
+  },
+  {
+    "id": "R38",
+    "text": "Create a box called stand (#6A563D). A single vertical row of three small boxes called switch (#E78063) goes on its front face.",
+    "expected": {
+      "anchor": "stand",
+      "parts": [
+        {
+          "name": "switch",
+          "shape": "box",
+          "count": 3,
+          "side": "front",
+          "axis": "y",
+          "bias": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "R39",
+    "text": "Make a tall box named pillar (#345668). Run a vertical row of five small tori called band (#DDA649) along its right face.",
+    "expected": {
+      "anchor": "pillar",
+      "parts": [
+        {
+          "name": "band",
+          "shape": "torus",
+          "count": 5,
+          "side": "right",
+          "axis": "y",
+          "bias": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "R40",
+    "text": "Begin with a box named dock (#6A577C). On its left face attach three small boxes named slot (#F28C65) in a front to back row, and above the dock mount a small cylinder named lamp (#B2D493).",
+    "expected": {
+      "anchor": "dock",
+      "parts": [
+        {
+          "name": "slot",
+          "shape": "box",
+          "count": 3,
+          "side": "left",
+          "axis": "z",
+          "bias": null
+        },
+        {
+          "name": "lamp",
+          "shape": "cylinder",
+          "count": 1,
+          "side": "above",
+          "axis": null,
+          "bias": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "R41",
+    "text": "Build a wide box called board (#376354). Put exactly two small boxes called block (#EAAF48) in a single row on the front with a third identical block between those two in the same row.",
+    "expected": null
+  },
+  {
+    "id": "R42",
+    "text": "Make a box called tank (#3E4974). Fix one small cylinder called valve (#E7C05B) to the front and put a horizontal row of three small cones called vent (#E58570) along the right face.",
+    "expected": {
+      "anchor": "tank",
+      "parts": [
+        {
+          "name": "valve",
+          "shape": "cylinder",
+          "count": 1,
+          "side": "front",
+          "axis": null,
+          "bias": null
+        },
+        {
+          "name": "vent",
+          "shape": "cone",
+          "count": 3,
+          "side": "right",
+          "axis": "z",
+          "bias": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "R43",
+    "text": "Use a box named bin (#855F48). Attach one small cylinder called cap (#93D2F3) above it with a gap of exactly zero and exactly two centimeters between the cap and the bin.",
+    "expected": null
+  },
+  {
+    "id": "R44",
+    "text": "Start with a wide box called plate (#354C51). Across its front face, arrange a pair of small cylinders called button (#FB995F) in a horizontal row.",
+    "expected": {
+      "anchor": "plate",
+      "parts": [
+        {
+          "name": "button",
+          "shape": "cylinder",
+          "count": 2,
+          "side": "front",
+          "axis": "x",
+          "bias": null
+        }
+      ]
+    }
+  }
+]
