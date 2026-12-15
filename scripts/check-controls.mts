@@ -1,5 +1,5 @@
 // Type-check the public package entry and its discriminated unions without emitting JavaScript.
-import { openProject } from 'riffglass';
+import { composeModel, layoutModel, openProject } from 'riffglass';
 import type { ControlPreview, ControlProposal, Project, ProjectControl } from 'riffglass';
 
 function display(control: ProjectControl): string {
@@ -51,3 +51,14 @@ function invalid(project: Project, proposal: ControlProposal) {
     proposal.value = 6;
   }
 }
+
+const deck = { id: 'deck', shape: 'box', color: '#48715e', proportion: 'flat' } as const;
+const feet = { id: 'foot', shape: 'box', color: '#efbe78', proportion: 'small', on: 'deck', side: 'below' } as const;
+const fitted = layoutModel({ parts: [{ ...feet, axis: 'x', count: 2 }, deck] });
+composeModel({ ...fitted, height: fitted.height / 2 });
+// @ts-expect-error Rows must declare their axis.
+layoutModel({ parts: [deck, { ...feet, count: 2 }] });
+// @ts-expect-error A root cannot be a row.
+layoutModel({ parts: [{ ...deck, count: 2, axis: 'z' }] });
+// @ts-expect-error The support and side belong together.
+layoutModel({ parts: [{ ...deck, on: 'foot' }] });

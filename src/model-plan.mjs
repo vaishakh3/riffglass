@@ -1,6 +1,8 @@
 // A small, optional input surface for models and tools. The output is normal
 // source with no dependency on this module. All geometry stays in the engine.
+import { compile, reachable } from './compiler.mjs';
 import { Diagnostic } from './diagnostic.mjs';
+import { arrange, proportions } from './brief.mjs';
 import { core } from './project.mjs';
 import { recipe, recipeNames, recipeSource } from './recipes.mjs';
 
@@ -220,22 +222,108 @@ function shotsSource(plan, aspect, fps, source) {
   source.push('', `video Film { sequence [${[...clips].join(', ')}] }`);
 }
 
-export function composeModel(plan) {
-  record(plan, 'plan', ['parts', 'height', 'background', 'duration', 'fps', 'yaw', 'elevation', 'aspect', 'padding', 'shots']);
+function groups(plan) {
   if (!Object.hasOwn(plan, 'parts') || !Array.isArray(plan.parts) || !plan.parts.length || plan.parts.length > 24) {
     issue('parts', 'needs 1 to 24 parts.');
   }
+  return plan.parts;
+}
+
+function groupId(part, path, names) {
+  const id = optional(part, 'id');
+  if (typeof id !== 'string' || !/^[a-z][a-z0-9_]{0,39}$/.test(id)) {
+    issue(path + '.id', 'needs a lowercase letter followed by up to 39 lowercase letters, digits or underscores.');
+  }
+  if (names.has(id)) issue(path + '.id', 'must be unique.');
+  return id;
+}
+
+const layoutFields = ['id', 'shape', 'color', 'proportion', 'count', 'on', 'side', 'axis'];
+
+// Arrange bounding boxes by face without assigning dimensions or numbering
+// supports. Keep source generation and all downstream edits on the normal plan.
+export function layoutModel(layout) {
+  record(layout, 'layout', ['height', 'parts']);
+  const height = optional(layout, 'height', 1);
+  number(height, 'height', 0.001, 100);
+  const parts = groups(layout);
+  const waiting = new Map();
+  let total = 0, roots = 0;
+  for (let i = 0; i < parts.length; i++) {
+    const item = parts[i], path = `parts[${i}]`;
+    record(item, path, layoutFields);
+    const id = groupId(item, path, waiting);
+    const shape = optional(item, 'shape'), proportion = optional(item, 'proportion');
+    const swatch = optional(item, 'color'), count = optional(item, 'count', 1);
+    if (typeof shape !== 'string' || !Object.hasOwn(counts, shape) || shape === 'roundedBox') {
+      issue(path + '.shape', 'needs a box, cylinder, sphere, cone or torus.');
+    }
+    color(swatch, path + '.color');
+    if (!proportions.includes(proportion)) issue(path + '.proportion', `must be one of ${proportions.join(', ')}.`);
+    if (!Number.isInteger(count) || count < 1 || (total += count) > 24) {
+      issue(path + '.count', 'needs a positive integer within the 24-piece total.');
+    }
+    const on = optional(item, 'on'), side = optional(item, 'side'), axis = optional(item, 'axis');
+    if (!Object.hasOwn(item, 'on')) {
+      if (Object.hasOwn(item, 'side') || count > 1 || ++roots > 1) {
+        issue(path, 'use one single part without on or side as the root.');
+      }
+    } else {
+      if (typeof on !== 'string') issue(path + '.on', 'needs a support ID.');
+      if (!sides.includes(side) || side === 'center') issue(path + '.side', 'needs above, below, front, back, left or right.');
+    }
+    if (count === 1) {
+      if (Object.hasOwn(item, 'axis')) issue(path + '.axis', 'is only for a repeated part.');
+    } else if (!['x', 'y', 'z'].includes(axis) || axis === 'xyz'[Math.floor(sides.indexOf(side) / 2)]) {
+      issue(path + '.axis', 'choose x, y or z along the support face.');
+    }
+    waiting.set(id, { path, on, side, proportion, row: { id, shape, color: swatch, count, relation: { axis } } });
+  }
+
+  // Take the earliest ready part, repeating at most 24 times. Siblings
+  // retain author order, including those listed ahead of their support.
+  const rows = [], hints = [], positions = new Map();
+  for (const { path, on } of waiting.values()) {
+    if (on !== undefined && !waiting.has(on)) issue(path + '.on', 'must name a part in this layout.');
+  }
+  while (waiting.size) {
+    const next = [...waiting.values()].find(p => p.on === undefined || positions.has(p.on));
+    if (!next) issue('parts', 'contains a support cycle. Attach every part back to one root.');
+    const { path, on, side, proportion, row } = next;
+    const target = positions.get(on), anchor = rows[target];
+    if (anchor?.count > 1) issue(path + '.on', 'must name a single support.');
+    if (row.count > 1 && anchor.shape !== 'box') issue(path + '.on', 'a row needs one box as its support.');
+    waiting.delete(row.id);
+    positions.set(row.id, rows.length);
+    rows.push(row);
+    hints.push({ target, side, proportion });
+  }
+  const plan = arrange(rows, hints, height);
+  // A legal height and valid source can still yield an oversized mesh
+  // or a camera outside the scene. Evaluate the same two exports a
+  // caller gets by default, without reading files or rendering frames.
+  const source = composeModel(plan);
+  const program = compile('main.rg', () => source);
+  const { id } = program.exports.get('Film');
+  try {
+    core.createEvaluator([...reachable(program, id)]).evaluate(id);
+  } catch (error) {
+    if (!['RG302', 'RG308'].includes(error?.code)) throw error;
+    issue('height', `is outside the usable range for these proportions. ${error.message}`);
+  }
+  return plan;
+}
+
+export function composeModel(plan) {
+  record(plan, 'plan', ['parts', 'height', 'background', 'duration', 'fps', 'yaw', 'elevation', 'aspect', 'padding', 'shots']);
+  groups(plan);
   const names = new Set(), used = new Set(), source = [];
   let total = 0;
   for (let i = 0; i < plan.parts.length; i++) {
     const part = plan.parts[i], path = `parts[${i}]`;
     const isRecipe = part != null && Object.hasOwn(part, 'recipe');
     record(part, path, isRecipe ? recipeFields : primitiveFields);
-    const id = optional(part, 'id');
-    if (typeof id !== 'string' || !/^[a-z][a-z0-9_]{0,39}$/.test(id)) {
-      issue(path + '.id', 'needs a lowercase letter followed by up to 39 lowercase letters, digits or underscores.');
-    }
-    if (names.has(id)) issue(path + '.id', 'must be unique.');
+    const id = groupId(part, path, names);
     let { mesh, finish, controls } = isRecipe ? assembly(part, path, used) : primitive(part, path);
     if (Object.hasOwn(part, 'rotate')) mesh += `.rotate(${tuple(part.rotate, path + '.rotate', 3, -360, 360, 'deg')})`;
     const { count, call } = repetition(part, path);

@@ -217,6 +217,44 @@ This yields five pieces, three color controls, a model and a two-second turntabl
 - For two feet under a panel, try `A wide #1366bb box panel rests on two narrow #a63a12 cylinders feet.` You can also say `Two narrow #a63a12 cylinders feet support the panel.` This makes one row with a shared color, centered under the box. “On the underside” means below. If several pieces could be the support, use a name. For separate controls put a pair on opposite faces, such as “left and right of the panel”.
 - This is a bounded draft of a parts list. Use `the tray` or `the blue box` for references, and name the support if there is more than one possible match. Unknown anchors and circular dependencies can stop the draft. A later mention like `both cylinders` does not declare a new group. It can miss modifiers, material instructions and references. Repeated groups can overlap other geometry. Inspect the plan, [check the surfaces](part-contacts.md) and view the turntable before saving. Use an explicit plan for exact dimensions, measured gaps, individual copy positions or other layouts. Ambiguity, unsupported forms and input over 8192 UTF-8 bytes or 1024 lexical tokens can raise `RG448`. When available, `context.start` and `context.end` give offsets as decimal strings.
 
+## Arrange parts by name
+
+Use `layoutModel` when you know the pieces and their relative proportions. Name each support once, in any order. The result is an ordinary [model plan](#start-from-a-model-plan). Replace any computed dimensions or add shots before generating source.
+
+```js
+import { layoutModel, composeModel } from 'riffglass';
+
+const plan = layoutModel({
+  height: 0.3,
+  parts: [
+    { id: 'lamp', shape: 'sphere', color: '#fcab42', proportion: 'small',
+      on: 'panel', side: 'front', count: 4, axis: 'x' },
+    { id: 'panel', shape: 'box', color: '#304465', proportion: 'wide' }
+  ]
+});
+console.log(plan.parts.map(part => part.id)); // ['panel', 'lamp']
+const source = composeModel(plan);
+```
+
+The four lamps share one color control. In the model they have separate keys, `copy1/lamp` to `copy4/lamp`. A change to the row count recalculates size and spacing when you run `layoutModel` again on the layout.
+
+- Give every part a unique `id` (a lowercase ASCII letter followed by up to 39 lowercase letters, digits or underscores), a `shape`, a `#rrggbb` color and a `proportion`. Use one root without `on` or `side`. Attach each remaining part to a single piece. Faces are `left` and `right` (X), `below` and `above` (Y), `back` and `front` (Z, positive toward the front).
+- A repeated group needs `count` and an `axis` along a box face. A row uses at most 88% of that span before rounding. The other axes can overhang. Limit the whole layout to 24 pieces including copies.
+- `height` fits the entire model in metres, from 0.001 to 100, default 1. The function evaluates the generated model and default turntable in memory. Some combinations of size and proportion exceed the mesh or camera limits even within the height range. Adjust the layout or use a numeric plan if you get `RG446` or `RG448`.
+
+| Proportion | X × Y × Z | Proportion | X × Y × Z | Proportion | X × Y × Z |
+| --- | --- | --- | --- | --- | --- |
+| tiny | 1 × 1 × 1 | narrow | 2 × 5 × 3 | broad | 10 × 5 × 8 |
+| small | 2 × 2 × 2 | thin | 1 × 7 × 1 | flat | 12 × 1 × 5 |
+| medium | 6 × 4 × 4 | short | 4 × 2 × 4 | tall | 2 × 12 × 2 |
+| large | 10 × 10 × 10 | deep | 3 × 4 × 10 | wide | 12 × 3 × 5 |
+
+These relative lengths apply to boxes before row spacing and fitting. Cylinders and cones take X as diameter and Y as height. Spheres and horizontal tori use X for the outer diameter. A torus tube is one fifth as wide.
+
+Placement aligns bounding boxes. A sphere can float over the hole of a ring, and siblings on one face can coincide. [Check the surfaces](part-contacts.md) and inspect the views. For explicit positions, gaps or independent colors per copy use [numeric parts](#start-from-a-model-plan).
+
+At the command line, save the layout as JSON and pipe `riffglass layout parts.json | riffglass compose -`. See [eight pictured assemblies](https://github.com/vaishakh3/riffglass/tree/main/docs/release/agent-proof/layout) and [draft review over MCP](mcp.md).
+
 ## Repaint one group
 
 `repaintModel(plan, request)` selects one primitive in a valid model plan. It returns a new plan plus the group ID and both swatches. The original plan stays unchanged. A plan is required because the editor uses group IDs and attachments to identify the control.

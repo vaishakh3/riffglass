@@ -787,7 +787,27 @@ function separate(parts, shifts) {
   }
 }
 
-function arrange(rows, hints, height, original = []) {
+// Use the occupied height, including vertical rows, to keep fitSize
+// within its scale range on millimetre designs. Adjacent pieces may
+// share the same height. All shifts produced here are horizontal.
+function layoutHeight(parts, hints) {
+  let low = Infinity, high = -Infinity;
+  const centers = [], halves = [];
+  for (const [i, { shape, size, row }] of parts.entries()) {
+    const length = shape === 'torus' ? size[1] * 2 : shape === 'sphere' ? size[0] * 2 : size[1];
+    const half = (row?.axis === 'y' ? row.count * length + (row.count - 1) * row.gap : length) / 2;
+    const { target, side } = hints[i];
+    const direction = side === 'above' ? 1 : side === 'below' ? -1 : 0;
+    const center = i === 0 ? 0 : centers[target] + direction * (halves[target] + half);
+    centers.push(center);
+    halves.push(half);
+    low = Math.min(low, center - half);
+    high = Math.max(high, center + half);
+  }
+  return high - low;
+}
+
+export function arrange(rows, hints, height, original = []) {
   const widths = [], shifts = [];
   const parts = [];
   for (const [i, row] of rows.entries()) {
@@ -822,14 +842,7 @@ function arrange(rows, hints, height, original = []) {
     parts.push(part);
   }
   separate(parts, shifts);
-  // In very small objects (e.g. a 2 mm bead) the default shared units
-  // could force fitSize below its minimum scale. Reduce all authored
-  // dimensions together, using an upper bound on the Y span.
-  const maxHeight = parts.reduce((sum, { shape, size, row }) => {
-    const height = shape === 'torus' ? size[1] * 2 : shape === 'sphere' ? size[0] * 2 : size[1];
-    return sum + (row?.axis === 'y' ? row.count * height + (row.count - 1) * row.gap : height);
-  }, 0);
-  const scale = Math.min(1, height * 990 / maxHeight);
+  const scale = Math.min(1, height * 990 / layoutHeight(parts, hints));
   const resize = x => rounded(x * scale);
   for (const part of parts) {
     if (scale < 1) {

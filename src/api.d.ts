@@ -645,6 +645,28 @@ export interface ModelPlan {
   aspect?: number;
   padding?: number;
 }
+export type ModelProportion = 'tiny' | 'small' | 'medium' | 'large' | 'narrow' | 'thin' | 'short' | 'deep' | 'broad' | 'flat' | 'tall' | 'wide';
+export type ModelLayoutPart = {
+  id: string;
+  shape: Exclude<ModelPart['shape'], 'roundedBox'>;
+  color: string;
+  proportion: ModelProportion;
+} & (
+  | { on?: never; side?: never; count?: 1; axis?: never }
+  | { on: string; side: Exclude<ModelPlacement['side'], 'center'> } & (
+    | { count?: 1; axis?: never }
+    | { count: number; axis: 'x' | 'y' | 'z' }
+  )
+);
+export interface ModelLayout {
+  /** Height of the whole assembly in metres. Defaults to 1. */
+  height?: number;
+  /** One root. Other parts name their support, which can appear later. */
+  parts: readonly ModelLayoutPart[];
+}
+/** Arrange bounding boxes by face for composeModel. Check actual contact and overlap separately. */
+export declare function layoutModel(layout: ModelLayout): ModelPlan & { height: number; parts: ModelPart[] };
+
 export interface ModelDraft {
   /** Offsets are zero-based UTF-16 code units, as in brief.slice(start, end).
    * swatch points to the #, including when a name reuses an earlier color. */
@@ -657,7 +679,7 @@ export interface ModelDraft {
     end: number;
     swatch: number;
     reused?: true;
-    proportion?: 'tiny' | 'small' | 'medium' | 'large' | 'narrow' | 'thin' | 'short' | 'deep' | 'broad' | 'flat' | 'tall' | 'wide';
+    proportion?: ModelProportion;
     defaultSide?: true;
   }[];
   /** Explicit overall height limits in metres. Omitted if no height was parsed. */
