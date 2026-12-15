@@ -46,6 +46,13 @@ export function compactReference(query = '', offset = 0) {
   }
   const words = query.match(/[a-z_]\w*(?:\.[a-z_]\w*)?/gi) ?? [];
   if (!query.trim()) return { guide: quickGuide() };
+  if (query.trim().toLowerCase() === 'plan') return { guide: [
+    'Convert JSON to editable .rg with riffglass compose or MCP patch mode "plan" (JSON text replaces a whole module).',
+    '{"parts":[{"id":"cap","shape":"cylinder","size":[0.3,0.1],"at":[0,0,0],"color":"#bc7232"}]}',
+    'Exports Model to model.glb and Film to film.mp4. Give 1–24 parts unique lowercase ids. Centers [x,y,z] in meters, Y up.',
+    'size: box [width,height,depth], roundedBox adds corner radius, cylinder/cone [radius,height], sphere [radius], torus [ringRadius,tubeRadius].',
+    'Optional per part rotate [x,y,z] degrees, metallic and roughness 0–1. Optional top-level duration seconds (2), fps (24), yaw degrees (360), elevation (12), padding (0.1), aspect and background (#RRGGBB).',
+  ].join('\n') };
   const exact = words.flatMap(token => {
     // Exact case disambiguates Scene3D (receiver) from scene3d (constructor).
     const word = lower(token);

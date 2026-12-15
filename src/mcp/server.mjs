@@ -8,13 +8,14 @@ import { z } from 'zod';
 import { Diagnostic } from '../diagnostic.mjs';
 import { hash, version } from '../project.mjs';
 import { projectService } from './project-service.mjs';
+import { authoringInstructions, authoringTools, briefCheck, briefControl, briefJob, briefProject } from './authoring.mjs';
 import { artifactLimit, projectJobs } from './jobs.mjs';
 import { readArtifact } from './history.mjs';
 import { initializeProject, templateNames } from '../templates.mjs';
 import { saveExtension } from '../save-migration.mjs';
 import { preflightBatch } from '../batch.mjs';
 import {
-  audioMeterInput, batchInput, batchSource, controlInput, controlPreviewInput, editInput, estimateInput, jobId, jobInput, listInput, cameraInput, filmPreviewInput, patchInput, sectionInput, targetInput, targetName,
+  authoringJobInput, audioMeterInput, batchInput, batchSource, controlInput, controlPreviewInput, editInput, estimateInput, jobId, jobInput, listInput, cameraInput, filmPreviewInput, patchInput, sectionInput, targetInput, targetName,
   waveformInput,
 } from '../workspace-input.mjs';
 
@@ -59,7 +60,7 @@ function failure(error) {
     content: [{ type: 'text', text: JSON.stringify(diagnostics[0]) }] };
 }
 
-function tool(server, name, description, inputSchema, annotations, handler) {
+function register(server, name, description, inputSchema, annotations, handler) {
   server.registerTool(name, { description, inputSchema, outputSchema, annotations }, async (args, context) => {
     try {
       return await handler(args, context.mcpReq);
@@ -129,14 +130,25 @@ function lookUp(query, offset = 0, example) {
   return { query, matches: scored.length, sections: found, ...(next < scored.length && { nextOffset: next }) };
 }
 
-export function createAgent(directory, { allowWrite = false, allowJobs = false, allowGPU = false, chrome } = {}) {
+export function createAgent(directory, { allowWrite = false, allowJobs = false, allowGPU = false, chrome, authoring = false } = {}) {
   const project = projectService(directory);
   const jobs = projectJobs(project.root, { chrome, allowGPU });
   const capabilities = { applySource: allowWrite, runJobs: allowJobs, webglJobs: allowGPU };
   const reference = new URL('../../docs/language.md', import.meta.url);
+  function tool(server, name, description, ...rest) {
+    if (authoring && !authoringTools.has(name)) return;
+    register(server, name, authoring ? authoringTools.get(name) : description, ...rest);
+  }
+  // Printing the expanded UUID grammar on every model request is expensive.
+  // A host sees a fixed-length handle and the server still checks the UUID.
+  const handle = authoring ? z.string().length(36).refine(id => jobId.safeParse(id).success, 'Use the job UUID.') : jobId;
+  const detail = authoring ? { detail: z.boolean().optional() } : {};
+  const describe = full => authoring && !full ? briefProject(project.describe()) : project.describe();
+  const jobData = job => authoring ? briefJob(job) : job;
+  const controlData = details => authoring ? briefControl(details) : details;
   function factory() {
     const server = new McpServer({ name: 'riffglass', version }, {
-      instructions: 'Start with riffglass_reference({compact:true}) for a complete program. Add query for short signatures or omit compact for manual sections. '
+      instructions: authoring ? authoringInstructions : 'Start with riffglass_reference({compact:true}) for a complete program. Add query for short signatures or omit compact for manual sections. '
         + 'Use riffglass_project or riffglass_source_read to inspect the configured project. '
         + 'Use riffglass_check and riffglass_edit_preview for preflight. Only registered write and job tools are enabled. '
         + 'Frame previews sample absolute time and return a PNG without writing an artifact.',
@@ -157,19 +169,23 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
       mimeType: 'text/plain',
     }, async (uri, { path }) => ({ contents: [{ uri: uri.href, mimeType: 'text/plain', text: project.source(path).text }] }));
 
-    tool(server, 'riffglass_project', 'List project targets, sources and enabled agent capabilities.', z.strictObject({}), readOnly,
-      () => result({ ...project.describe(), capabilities }));
+    tool(server, 'riffglass_project', 'List project targets, sources and enabled agent capabilities.', z.strictObject(detail), readOnly,
+      args => result({ ...describe(args.detail), capabilities }));
     tool(server, 'riffglass_reference', 'Set compact for a complete scene, or add query for signatures by name or topic. Otherwise list or search manual sections. Use example for bundled .rg code.',
       z.strictObject({ compact: z.boolean().optional(), query: z.string().min(1).max(200).optional(), example: z.string().regex(/^[a-z0-9-]{1,40}(\.rg)?$/).optional(), offset: z.number().int().min(0).max(1000).optional() }), readOnly,
-      args => result(args.compact && !args.example ? compactReference(args.query, args.offset) : lookUp(args.query, args.offset, args.example)));
+      args => result((args.compact ?? authoring) && !args.example ? compactReference(args.query, args.offset) : lookUp(args.query, args.offset, args.example)));
     tool(server, 'riffglass_source_read', 'Read a source with SHA-256. Choose the whole file, one declaration, outline with offset or 1-based fromLine and lines.', sectionInput, readOnly,
       args => result(project.readSection(args)));
     tool(server, 'riffglass_check', 'Check project source or preflight one target. With no target, also lists locals, constants and functions that are never used and use lines that bring in nothing used. Video inspection includes nested overlays and mask definitions.',
-      z.strictObject({ target: targetName.optional() }), readOnly,
-      ({ target }) => {
-        if (target) return result(project.inspect(target));
+      z.strictObject({ target: targetName.optional(), ...detail }), readOnly,
+      ({ target, detail }) => {
+        if (target) {
+          const check = project.inspect(target);
+          return result(authoring && !detail ? briefCheck(check) : check);
+        }
         const unused = warnings(project.root);
-        return result({ ...project.describe(), ...(unused.length ? { warnings: unused } : {}) });
+        if (authoring && !detail) return result({ ...describe(), warnings: unused.slice(0, 8), warningCount: unused.length });
+        return result({ ...describe(true), ...(unused.length ? { warnings: unused } : {}) });
       });
     tool(server, 'riffglass_subtitles', 'Read a page of exact, timeline-relative subtitle cues for a checked video target.',
       targetInput.extend({ offset: z.number().int().min(0).max(4096).default(0), limit: z.number().int().min(1).max(128).default(64) }),
@@ -180,7 +196,7 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
       const { details, bytes } = project.patch(args, apply);
       return result(details, bytes ? [{ type: 'image', mimeType: 'image/png', data: bytes.toString('base64') }] : []);
     };
-    tool(server, 'riffglass_patch_preview', 'Try append, replace a unique find fragment (optionally within declaration) or set file. Check target and return a layout PNG for frame.',
+    tool(server, 'riffglass_patch_preview', 'Try append, replace a unique find fragment (optionally within declaration) or set file (plan converts JSON text to a whole module). Check target and return a layout PNG for frame.',
       patchInput, readOnly, args => patch(args, false));
     tool(server, 'riffglass_edit_preview', 'Compile a proposed full-file replacement in memory. Pass the SHA-256 you read, or null to create a file.',
       editInput, readOnly, args => result(project.edit({ ...args, apply: false })));
@@ -192,7 +208,7 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
     tool(server, 'riffglass_control_preview', 'Propose a typed control value using its inspected revision. Pass a frame to include the draft picture.',
       controlPreviewInput, readOnly, args => {
         const { details, bytes } = project.editControl(args);
-        return result(details, bytes ? [{ type: 'image', mimeType: 'image/png', data: bytes.toString('base64') }] : []);
+        return result(controlData(details), bytes ? [{ type: 'image', mimeType: 'image/png', data: bytes.toString('base64') }] : []);
       });
     tool(server, 'riffglass_preview_frame', 'Sample a zero-based video frame as a software PNG with timings and masks. Choose layout for a pinhole view, draft for reduced sampling or authored (default).',
       filmPreviewInput, readOnly,
@@ -216,14 +232,14 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
       tool(server, 'riffglass_initialize', 'Scaffold a project in the selected directory without overwriting any existing project files.',
         z.strictObject({ template: z.enum(templateNames).default('rover-rally') }), mutable, ({ template }) => jobs.write(() => {
           const initialized = initializeProject(project.root, template);
-          return result({ template: initialized.template, entry: 'main.rg' });
+          return result({ template: initialized.template, entry: 'main.rg', ...(authoring && { sha256: project.source('main.rg').sha256 }) });
         }));
       tool(server, 'riffglass_patch_apply', 'Apply one revision-checked patch. Same modes and optional target and frame as patch_preview. Any check failure prevents the write.',
         patchInput, mutable, args => jobs.write(() => patch(args, true)));
       tool(server, 'riffglass_edit_apply', 'Apply one checked source-file replacement if its SHA-256 revision still matches.',
         editInput, mutable, args => jobs.write(() => result(project.edit({ ...args, apply: true }))));
       tool(server, 'riffglass_control_apply', 'Apply a checked typed control value if the inspected source revision still matches.',
-        controlInput, mutable, args => jobs.write(() => result(project.editControl({ ...args, apply: true }).details)));
+        controlInput, mutable, args => jobs.write(() => result(controlData(project.editControl({ ...args, apply: true }).details))));
     }
 
     if (allowJobs) {
@@ -238,22 +254,23 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
           ? { text: bytes.toString('utf8') } : { blob: bytes.toString('base64') };
         return { contents: [{ uri: uri.href, mimeType: file.mimeType, ...content }] };
       });
-      const withArtifacts = ({ files: snapshot, ...job }) => {
+      const withArtifacts = ({ files: snapshot, ...job }, full) => {
         const files = artifacts({ ...job, files: snapshot });
-        return result({ ...job, artifacts: files }, files.filter(file => file.uri).slice(0, 24).map(file => ({
+        const data = authoring && !full ? briefJob(job) : { ...job, artifacts: files };
+        return result(data, files.filter(file => file.uri).slice(0, 24).map(file => ({
           type: 'resource_link', uri: file.uri, name: file.path, mimeType: file.mimeType,
         })));
       };
       tool(server, 'riffglass_job_start', 'Queue a build, package operation, media, font or subtitle import, subtitle export, capture, replay, render, batch or verify-film job. Returns a handle for polling.',
-        z.strictObject({ operation: jobInput }), mutable, ({ operation }) => result(jobs.start(operation)));
+        z.strictObject({ operation: authoring ? authoringJobInput : jobInput }), mutable, ({ operation }) => result(jobData(jobs.start(operation))));
       tool(server, 'riffglass_job_status', 'Read the current status or saved outcome of a project job.',
-        z.strictObject({ id: jobId }), readOnly, ({ id }) => withArtifacts(jobs.status(id)));
+        z.strictObject({ id: handle }), readOnly, ({ id }) => withArtifacts(jobs.status(id)));
       tool(server, 'riffglass_job_list', 'List queued, running, interrupted, and recent completed jobs from this project.',
         listInput, readOnly,
         ({ limit }) => result({ jobs: jobs.list(limit) }));
       tool(server, 'riffglass_job_wait', 'Wait up to ten seconds for a job result. Cancelling this request stops waiting.',
-        z.strictObject({ id: jobId, waitMs: z.number().int().min(0).max(10_000).default(4000) }), readOnly,
-        async ({ id, waitMs }, request) => {
+        z.strictObject({ id: handle, waitMs: z.number().int().min(0).max(10_000).default(4000), ...detail }), readOnly,
+        async ({ id, waitMs, detail }, request) => {
           const progressToken = request._meta?.progressToken;
           if (progressToken !== undefined) {
             await request.notify({ method: 'notifications/progress', params: { progressToken, progress: 0, total: 1, message: 'Waiting for the toolchain job.' } });
@@ -262,12 +279,12 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
           if (progressToken !== undefined && !request.signal.aborted) {
             await request.notify({ method: 'notifications/progress', params: { progressToken, progress: 1, total: 1, message: `Job status: ${job.status}.` } });
           }
-          return withArtifacts(job);
+          return withArtifacts(job, detail);
         });
       tool(server, 'riffglass_job_cancel', 'Cancel a queued or running toolchain job by handle.',
-        z.strictObject({ id: jobId }), { ...mutable, idempotentHint: true }, ({ id }) => result(jobs.cancel(id)));
+        z.strictObject({ id: handle }), { ...mutable, idempotentHint: true }, ({ id }) => result(jobData(jobs.cancel(id))));
       tool(server, 'riffglass_job_resume', 'Start a new attempt from a saved interrupted, failed or cancelled job. Returns a new handle linked by retryOf.',
-        z.strictObject({ id: jobId }), mutable, ({ id }) => result(jobs.resume(id)));
+        z.strictObject({ id: handle }), mutable, ({ id }) => result(jobs.resume(id)));
     }
 
     server.registerPrompt('riffglass_edit_workflow', {
@@ -276,7 +293,7 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
     }, ({ target }) => ({
       messages: [{
         role: 'user',
-        content: { type: 'text', text: `Preflight Riffglass target ${target}. Read the relevant .rg sources and their SHA-256 revisions. Use riffglass_edit_preview before applying a replacement. If enabled, run the relevant job and report its artifact paths. For video, sample the key frames.` },
+        content: { type: 'text', text: `Preflight Riffglass target ${target}. Read the relevant .rg sources and their SHA-256 revisions. Use ${authoring ? 'riffglass_patch_preview' : 'riffglass_edit_preview'} before applying a replacement. If enabled, run the relevant job and report its artifact paths. For video, sample the key frames.` },
       }],
     }));
     return server;

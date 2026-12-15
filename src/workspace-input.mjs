@@ -24,7 +24,7 @@ export const sectionInput = sourceInput.extend({
   fromLine: z.number().int().min(1).max(256_001).optional(), lines: z.number().int().min(1).max(256).optional(),
 });
 export const patchInput = editInput.extend({
-  mode: z.enum(['append', 'replace', 'file']), find: z.string().min(1).max(256_000).optional(),
+  mode: z.enum(['append', 'replace', 'file', 'plan']), find: z.string().min(1).max(256_000).optional(),
   declaration: targetName.optional(), target: targetName.optional(), frame: frameIndex.optional(),
 });
 export const batchInput = z.strictObject({
@@ -93,6 +93,15 @@ export const jobInput = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('replay'), target: targetName, path: replayPath }),
   batchInput.extend({ kind: z.literal('render-batch') }),
   renderInput.extend({ kind: z.literal('render') }),
+]);
+
+// Authoring operations are a strict subset. All requests still pass through
+// jobInput and the same worker, renderer and permission checks.
+export const authoringJobInput = z.discriminatedUnion('kind', [
+  targetInput.extend({ kind: z.literal('build') }),
+  renderInput.pick({ target: true, size: true, renderer: true, shot: true, frame: true, range: true })
+    .extend({ kind: z.literal('render') }),
+  verifyFilmInput,
 ]);
 
 export function validateJob(request, allowGPU) {

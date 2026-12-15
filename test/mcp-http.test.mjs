@@ -175,3 +175,23 @@ test('shares capture and verified assets across HTTP clients and streams job pro
   assert.equal(preview.structuredContent.data.time, '1/2');
   assert.equal(Buffer.from(preview.content[1].data, 'base64').subarray(1, 4).toString(), 'PNG');
 });
+
+test('focused authoring remains read-only across HTTP handshakes', { skip: !enabled, timeout: 20_000 }, async t => {
+  const { configuration: { url, headers } } = await launch(t, { flags: ['--authoring'] });
+  assert.equal((await post(url, {})).status, 401);
+  for (const mode of [modern, 'legacy']) {
+    const { client, success } = await connect(t, url, headers.Authorization, mode);
+    const names = (await client.listTools()).tools.map(t => t.name);
+    assert.ok(names.includes('riffglass_patch_preview'));
+    assert.ok(!names.includes('riffglass_job_start'));
+    assert.ok(!names.includes('riffglass_patch_apply'));
+    const { capabilities } = await success('project');
+    assert.equal(capabilities.applySource, false);
+    assert.equal(capabilities.runJobs, false);
+    assert.match((await success('reference', { query: 'plan' })).guide, /model.glb/);
+    const check = await success('check', { target: 'DockingBay' });
+    assert.equal(check.declarations, undefined);
+    assert.equal(check.type, 'Game');
+    assert.ok(check.stage.tickRate);
+  }
+});

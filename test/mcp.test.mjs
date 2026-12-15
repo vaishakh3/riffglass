@@ -892,3 +892,89 @@ test('a job checks the actual delivered movie independently of source and pins t
     assert.equal((await terminalJob(success, retry.id)).diagnostic.code, 'RG411');
   } finally { await close(); }
 });
+
+test('focused authoring respects permissions and preserves access to full information in both protocol eras', async t => {
+  const directory = workspace(t, 'motion');
+  assert.throws(() => execFileSync(process.execPath, [cli, 'check', '--project', directory, '--authoring'], { stdio: 'pipe' }), /only available for mcp/);
+  for (const mode of ['legacy', modern]) {
+    const { client, success, call, close } = await connect(mode, directory, '--authoring');
+    try {
+      const names = (await client.listTools()).tools.map(tool => tool.name);
+      assert.ok(names.includes('riffglass_patch_preview'));
+      for (const name of ['patch_apply', 'edit_apply', 'control_apply', 'initialize', 'job_start', 'job_wait']) {
+        assert.ok(!names.includes('riffglass_' + name));
+      }
+      assert.match((await success('reference')).guide, /turntable/);
+      assert.match((await success('reference', { query: 'plan' })).guide, /unique lowercase/);
+      assert.ok((await success('reference', { compact: false, query: 'box' })).sections.length > 0);
+      const brief = await success('project'), full = await success('project', { detail: true });
+      assert.equal(brief.files[0].sha256, full.files[0].sha256);
+      assert.equal(brief.targets[0].location, undefined);
+      assert.ok(full.targets[0].location);
+      const { name: target } = brief.targets[0];
+      const info = await success('check', { target }), details = await success('check', { target, detail: true });
+      assert.equal(info.fingerprint, details.fingerprint);
+      assert.equal(info.declarations, undefined);
+      assert.ok(details.declarations.length);
+      const source = await success('source_read', { path: full.entry });
+      const bad = { path: full.entry, mode: 'plan', expectedSha256: source.sha256 };
+      for (const [text, code] of [['{', 'RG403'], ['{"parts":[]}', 'RG446'], [' '.repeat(32769), 'RG446']]) {
+        const response = await call('patch_preview', { ...bad, text });
+        assert.equal(response.structuredContent.diagnostics[0].code, code);
+      }
+      assert.equal((await success('source_read', { path: full.entry })).text, source.text);
+      const prompt = await client.getPrompt({ name: 'riffglass_edit_workflow', arguments: { target } });
+      assert.match(prompt.messages[0].content.text, /riffglass_patch_preview/);
+    } finally { await close(); }
+  }
+});
+
+test('focused MCP can take a JSON model from an empty project to editable source, a PNG and a built asset', async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'riffglass-mcp-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const { client, success, call, close } = await connect(modern, directory, '--authoring', '--allow-write', '--allow-jobs');
+  try {
+    const names = (await client.listTools()).tools.map(tool => tool.name);
+    assert.ok(names.length <= 16);
+    assert.ok(names.includes('riffglass_patch_apply') && names.includes('riffglass_job_cancel'));
+    assert.ok(!names.includes('riffglass_job_resume'));
+    const { entry: path, sha256: expectedSha256 } = await success('initialize', { template: 'asset' });
+    assert.match(expectedSha256, /^[a-f0-9]{64}$/);
+    const target = 'Film';
+    const text = JSON.stringify({ parts: [{ id: 'shell', shape: 'sphere', size: [0.24], at: [0, 0, 0], color: '#123456' }] });
+    const draft = { path, mode: 'plan', text, expectedSha256, target, frame: 0 };
+    const picture = await call('patch_preview', draft);
+    assert.equal(picture.content[1].type, 'image');
+    assert.equal((await success('source_read', { path })).sha256, expectedSha256);
+    const saved = await success('patch_apply', draft);
+    assert.equal(saved.applied, true);
+    assert.equal(saved.picture.sha256, picture.structuredContent.data.picture.sha256);
+    assert.equal(saved.frames, 48);
+    const code = await success('source_read', { path, declaration: 'part_shell' });
+    assert.match(code.text, /sphere\(0\.24m\)/);
+    assert.equal(code.sha256, saved.sha256);
+    const check = await success('check', { target });
+    assert.equal(check.revisions[path], saved.sha256);
+    const control = check.controls.find(c => c.value === '#123456');
+    const update = { target, id: control.id, value: '#aa55aa', expectedSha256: check.revisions[control.path] };
+    const preview = await success('control_preview', { ...update, frame: 0 });
+    assert.equal(preview.patch, undefined);
+    const changed = await success('control_apply', update);
+    assert.equal(changed.sha256, preview.sha256);
+    assert.equal(changed.applied, true);
+    assert.equal((await call('patch_apply', draft)).structuredContent.diagnostics[0].code, 'RG411');
+    const { asset } = await success('check', { target: 'Model' });
+    assert.equal(asset.parts[0].key, 'shell');
+    assert.ok(asset.triangles > 0);
+    assert.equal((await call('job_start', { operation: { kind: 'deps' } })).isError, true);
+    assert.equal((await call('job_start', { operation: { kind: 'render', target, renderer: 'webgl' } })).isError, true);
+    const { id } = await success('job_start', { operation: { kind: 'build', target: 'Model' } });
+    const job = await terminalJob(success, id);
+    assert.equal(job.status, 'succeeded');
+    assert.equal(job.result[0].output, 'build/model.glb');
+    assert.ok(existsSync(join(directory, job.result[0].output)));
+    const detailed = await success('job_wait', { id, detail: true });
+    assert.ok(detailed.artifacts.find(a => a.path === job.result[0].output).uri);
+    assert.equal(job.artifacts, undefined);
+  } finally { await close(); }
+});

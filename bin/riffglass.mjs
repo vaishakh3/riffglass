@@ -88,6 +88,7 @@ Options:
   --renderer <profile>   Select software (default), webgl or webgpu for video
   --chrome <path>        Use this Chrome executable for browser delivery
   --allow-write          Enable checked source writes through MCP or Studio
+  --authoring            Focus MCP tools on editing, previews, builds and film verification
   --allow-jobs           Enable local build, capture and render jobs through MCP or Studio
   --allow-gpu            Enable WebGL and WebGPU jobs with --allow-jobs
   --offset <number>      Continue a reference query at a result index
@@ -139,7 +140,7 @@ try {
       'audio-only': { type: 'boolean' }, stems: { type: 'boolean' }, loudness: { type: 'string' },
       profile: { type: 'string' }, runtime: { type: 'string' }, offline: { type: 'boolean' },
       first: { type: 'string' }, count: { type: 'string' }, rate: { type: 'string' },
-      'allow-write': { type: 'boolean' }, 'allow-jobs': { type: 'boolean' }, 'allow-gpu': { type: 'boolean' },
+      authoring: { type: 'boolean' }, 'allow-write': { type: 'boolean' }, 'allow-jobs': { type: 'boolean' }, 'allow-gpu': { type: 'boolean' },
       template: { type: 'string' }, offset: { type: 'string' }, 'dry-run': { type: 'boolean' },
       subject: { type: 'string' }, margin: { type: 'string' }, clearance: { type: 'string' }, stride: { type: 'string' },
       check: { type: 'boolean' }, compare: { type: 'boolean' },
@@ -175,6 +176,7 @@ try {
         (command === 'demo' && ['size', 'png-only'].includes(option)) || ((localHost || command === 'doctor') && option === 'chrome');
       if (!supported) throw new Diagnostic('RG000', `--${option} is unavailable for ${command}.`);
     }
+    if (values.authoring && command !== 'mcp') throw new Diagnostic('RG000', '--authoring is only available for mcp.');
     for (const option of ['allow-write', 'allow-jobs', 'allow-gpu']) {
       if (!localHost && values[option] !== undefined) throw new Diagnostic('RG000', `--${option} is only available for mcp and studio.`);
     }
@@ -264,7 +266,7 @@ try {
       if (values['allow-gpu'] && !values['allow-jobs']) throw new Diagnostic('RG000', 'GPU jobs require --allow-jobs.');
       if (values.chrome && !values['allow-gpu']) throw new Diagnostic('RG000', '--chrome requires --allow-gpu for mcp and studio.');
       const permissions = {
-        allowJobs: values['allow-jobs'], allowWrite: values['allow-write'], allowGPU: values['allow-gpu'], chrome: values.chrome,
+        authoring: values.authoring, allowJobs: values['allow-jobs'], allowWrite: values['allow-write'], allowGPU: values['allow-gpu'], chrome: values.chrome,
       };
       if (mcpHttp) {
         const { serveAgentHttp } = await import('../src/mcp/http.mjs');

@@ -2,7 +2,8 @@
 // the compiler. Replacements splice the exact string, including existing CRLF.
 import { Diagnostic } from '../diagnostic.mjs';
 import { parse } from '../parser.mjs';
-import { hash } from '../project.mjs';
+import { hash, parseJson } from '../project.mjs';
+import { composeModel } from '../model-plan.mjs';
 
 function offsets(text) {
   const starts = [0];
@@ -78,7 +79,11 @@ export function spliceSource(source, { mode, path, text, find, declaration }) {
     throw new Diagnostic('RG447', 'Use find or declaration only with replace.');
   }
   if (mode === 'file') return text;
-  if (!source) throw new Diagnostic('RG447', 'Use file and expectedSha256 null to create a module.');
+  if (mode === 'plan') {
+    if (Buffer.byteLength(text) > 32_768) throw new Diagnostic('RG446', 'Limit model plan JSON to 32768 bytes.');
+    return composeModel(parseJson(text, 'model plan'));
+  }
+  if (!source) throw new Diagnostic('RG447', 'Use file or plan with expectedSha256 null to create a module.');
   if (mode === 'append') return prior + text;
   if (mode !== 'replace' || !find || !find.isWellFormed()) throw new Diagnostic('RG447', 'Use replace with a nonempty literal find string.');
   const { start, end } = declaration ? scope(path, prior, declaration) : { start: 0, end: prior.length };

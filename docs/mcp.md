@@ -56,6 +56,34 @@ The local endpoint validates Host and Origin and requires the token on every req
 
 A host controls these launch options. Source operations are confined to the selected project and apply to Riffglass source files. Jobs call the installed CLI with schema-checked arguments. Job process and artifact limits apply to both transports.
 
+## Focused authoring
+
+Use `--authoring` for smaller model contexts. It works over stdio and HTTP and grants no additional permissions. For example, point the client above at an empty directory with these arguments.
+
+```sh
+riffglass mcp --project ./fresh --authoring --allow-write --allow-jobs
+```
+
+1. Call `riffglass_project` for an existing project, or `riffglass_initialize({"template":"asset"})` in an empty directory. The latter returns `entry` and its `sha256`.
+2. `riffglass_reference({})` gives a complete example. A `query` like `"roundedBox"` gives short signatures, `"plan"` explains the optional JSON route and `compact: false` opens manual search.
+3. To start from a model plan, send a JSON string as `text` to `riffglass_patch_preview`. Use the actual entry revision. This replaces a whole module. Use a starter file you intend to replace.
+
+```json
+{
+  "path": "main.rg",
+  "expectedSha256": "<current SHA-256>",
+  "mode": "plan",
+  "text": "{\"parts\":[{\"id\":\"dial\",\"shape\":\"cylinder\",\"size\":[0.3,0.05],\"at\":[0,0,0],\"color\":\"#bc7232\"}]}",
+  "target": "Film",
+  "frame": 0
+}
+```
+
+4. Inspect the picture, then `riffglass_patch_apply` with the same arguments if the change is right. Edit the resulting `.rg` with a local replacement or a typed control. `riffglass_check({"target":"Film"})` lists controls and a `revisions` map keyed by source path. For `riffglass_control_preview` or `riffglass_control_apply` supply the exact `id`, `value`, `target` and `expectedSha256` from the control's path. Recheck after applying.
+5. With jobs enabled use `riffglass_job_start` for a named build, a render or a film check. Renders accept `size`, `renderer` and one of `shot`, `frame` or `range`. Wait with `riffglass_job_wait`, handle any failure and inspect artifact links. `riffglass_job_cancel` takes the same id.
+
+Pass `detail: true` to `project`, `check` or `job_wait` for the full result, including when a list has a `Total` field showing more entries. Use the default server for other workflows such as importing media, tracing gameplay, reading job history or resuming interrupted work. This mode shares the project's resources, compiler, locks and job store.
+
 ## Author with a tool client
 
 Start with `riffglass_reference({"compact":true})` or the [one-scene guide](author.md). Add `"query":"Mesh"` for the methods of a type, `"query":"motion"` for animation signatures or `"query":"object3d poseKey Node3D.motion"` for specific calls. This reads the checker’s function and method tables, including parameter types, order and defaults. A `?` means optional with no source literal as a default. The names before the dot denote receiver types. Call `mesh.paint("#caff69")` on a value of type `Mesh`. Follow `nextOffset` with the same query and `offset` to page through matches. Special syntax such as `control`, generic list methods and the meaning of values still require the manual.
@@ -110,6 +138,7 @@ For example, read `{"path":"main.rg","declaration":"deckFinish"}` in the asset t
 ```
 
 - `replace` matches a literal fragment exactly once within the declaration, or the file if no declaration is given. Multiple matches, including overlapping ones, fail with `RG447`. All surrounding bytes survive.
+- `plan` takes up to 32 KiB of [model JSON](javascript-api.md#start-from-a-model-plan) as `text` and writes generated source with the same revision guard as `file`. Use neither `find` nor `declaration`. Only the resulting `.rg` file is needed afterwards.
 - `append` adds the supplied `text` exactly. Include a leading newline where needed. `file` replaces the file or creates one with `expectedSha256: null`. These two modes take neither `find` nor `declaration`.
 - An optional `target` triggers evaluation. Add `frame` for a 320 × 180 layout PNG from a video. A bad target, failed evaluation or failed frame stops the write. Without a target, the project compiles, and a new module outside the entry graph is parsed only. Check `reachable`.
 - With `--allow-write`, `riffglass_patch_apply` takes the same arguments. It repeats validation under the project writer lock and checks the revision again before saving. On `RG411`, `context.currentSha256` and, when available, a short current declaration excerpt help locate changes. Read the current source, reconcile the edit and make a new proposal. External editors do not take this lock.
