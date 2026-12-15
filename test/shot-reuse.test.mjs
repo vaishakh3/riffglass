@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { score } from '../benchmarks/shot-reuse/run.mjs';
 import { hash } from '../src/project.mjs';
@@ -99,4 +100,24 @@ test('cross-edit H.264 bytes can differ independently from exact source PNG reus
   assert.equal(result.reuseGoal, true);
   assert.equal(result.angle.decodedOuterMatches, 15);
   assert.deepEqual(result.coldMovieBytesMatch, [false, true]);
+});
+
+test('the published cut edits save every outer frame without changing either clean movie', () => {
+  const reports = ['before', 'after'].map(name =>
+    JSON.parse(readFileSync(new URL('../docs/benchmarks/shot-reuse/' + name + '.json', import.meta.url))));
+  const [before, after] = reports;
+  assert.deepEqual(before.inputs, after.inputs);
+  for (const record of reports) assert.deepEqual(score(record.rows), record.summary);
+  assert.equal(before.summary.reuseGoal, false);
+  assert.equal(after.summary.reuseGoal, true);
+  assert.deepEqual(after.summary.coldMovieBytesMatch, [true, true]);
+  for (const key of ['angle', 'duration']) {
+    assert.equal(before.rows[key].reusedFrames, 0);
+    assert.equal(after.rows[key].reusedFrames, 16);
+  }
+  for (const key of Object.keys(after.rows)) {
+    for (const item of ['source', 'glbs', 'png', 'movie', 'decoded', 'camera', 'wav', 'samples']) {
+      assert.deepEqual(after.rows[key][item], before.rows[key][item], key + ' ' + item);
+    }
+  }
 });

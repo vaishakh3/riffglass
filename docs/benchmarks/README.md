@@ -42,6 +42,8 @@ To reproduce, run `node benchmarks/control-sheet.mjs --tokens DIR` with `js-tikt
 
 [**Previewing a control change**](preview-control/) · Across 30 paired runs, the SDK returned the same saved and draft PNGs as editing a temporary copy. It ran with filesystem writes disabled on three existing projects and took less time in 10 of the 30 pairs.
 
+[**Changing one shot**](shot-reuse/) · A camera edit reduced software draws from 24 to 8. Extending the middle shot reduced draws from 28 to 12. Both MP4s matched clean renders byte for byte at 160 × 90. These counts measure work avoided. Larger renders still need timing tests.
+
 ## Building turned shapes
 
 A sphere, cylinder, cone, torus and custom profile form 12,140 faces. Sharing the rings of the surface keeps both ends of a texture seam distinct. All five meshes matched the previous engine at every corner, including signed zero, and produced identical GLB bytes.
