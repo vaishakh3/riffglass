@@ -97,3 +97,59 @@ test('propose requires exactly one bounded UTF-8 request and rejects unsafe path
   assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), source);
   assert.ok(!readdirSync(root).includes('proposal.json'));
 });
+
+test('inspect --input writes only the draft and requested saved sheet with SDK pixel counts', t => {
+  const { root, source } = setup(t);
+  const project = openProject(root);
+  const options = { size: '128x96', views: ['front', 'quarter'] };
+  const { inspection, comparison, ...edit } = project.previewControl(target, request, { ...options, compare: true });
+  const args = ['inspect', target, '--views', options.views.join(','), '--size', options.size, '--json'];
+  const saved = JSON.parse(ok(run(root, args)));
+  assert.equal(saved.output, 'build/_inspection/CreekCrossing.png');
+  const output = 'build/_inspection/CreekCrossing.draft.png';
+  const draft = JSON.parse(ok(run(root, [...args, '--input', 'direction.txt'])));
+  assert.deepEqual(draft, JSON.parse(JSON.stringify({ ...edit, inspection: { ...inspection.report, output } })));
+  assert.deepEqual(readdirSync(join(root, 'build', '_inspection')).sort(), ['CreekCrossing.draft.png', 'CreekCrossing.png']);
+  const custom = 'build/_inspection/review.png';
+  const pair = JSON.parse(ok(run(root, [...args, '--out', custom, '--input=-', '--compare'], request)));
+  assert.equal(pair.inspection.output, custom);
+  assert.equal(pair.comparison.saved.output, 'build/_inspection/review.saved.png');
+  assert.equal(pair.comparison.saved.sha256, saved.sha256);
+  assert.deepEqual(pair.comparison.changedPixels, comparison.changedPixels);
+  for (const file of [custom, output]) assert.deepEqual(readFileSync(join(root, file)), Buffer.from(inspection.png));
+  for (const file of [saved.output, pair.comparison.saved.output]) {
+    assert.deepEqual(readFileSync(join(root, file)), Buffer.from(comparison.saved.png));
+  }
+  assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), source);
+  assert.match(ok(run(root, ['inspect', target, '--input', '-', '--compare', '--views', 'front'], request)),
+    /Draft · main.rg#deckFinish · affects CreekCrossing, CanalCrossing[\s\S]+changed pixels/);
+});
+
+test('inspect declines keep earlier sheets intact and invalid invocations never write', t => {
+  const { root, source } = setup(t);
+  const args = ['inspect', target, '--json'];
+  for (const [options, code] of [
+    [['--compare'], 'RG000'],
+    [['--input', '-', '--input', 'direction.txt'], 'RG000'],
+    [['--input', 'main.rg'], 'RG429'],
+    [['--input', '../direction.txt'], 'RG401'],
+    [['--input', '-', '--out', 'build/report.png'], 'RG401'],
+    [['--input', '-', '--compare', '--size', '33x33'], 'RG405'],
+  ]) {
+    const result = run(root, [...args, ...options], request);
+    assert.equal(result.status, code === 'RG000' ? 2 : 1, result.stderr);
+    assert.equal(JSON.parse(result.stderr).code, code);
+  }
+  assert.ok(!readdirSync(root).includes('build'));
+  const compare = [...args, '--input', '-', '--compare', '--views', 'front'];
+  ok(run(root, compare, request));
+  const folder = join(root, 'build', '_inspection');
+  const files = () => readdirSync(folder).sort().map(path => [path, readFileSync(join(folder, path))]);
+  const old = files();
+  const text = 'Set deck finish to #233748, leave CanalCrossing unchanged';
+  const decline = JSON.parse(ok(run(root, compare, text)));
+  assert.equal(decline.status, 'declined');
+  assert.deepEqual(decline, openProject(root).proposeControl(target, text));
+  assert.deepEqual(files(), old);
+  assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), source);
+});

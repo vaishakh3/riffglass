@@ -36,7 +36,7 @@ Usage: riffglass <command> [target] [options]
   trace <game>           Play an --input script and print each tick's state changes, events and step time
   migrate               Upgrade the manifest, lock and source to this toolchain; preview with --dry-run
   migrate-save <game> <path>  Preview a portable save upgrade or write a new save with --out
-  inspect <target>       Inspect mesh angles or selected video frames as one PNG with geometry checks
+  inspect <target>       Inspect model views or film frames. Add --input direction.txt for an unsaved change
   framing <video>        Find camera obstructions and measure subject visibility
   render <video>         Render PNG frames, a WAV master and an MP4
   verify-film <manifest> Check the files, picture timestamps and decoded AAC of an MP4 delivery
@@ -65,7 +65,7 @@ Options:
   --ticks <number>       Limit a scripted capture
   --compact              Store a 3D game's take with shared poses and lossless asset compression
   --editable             Build model GLBs with one mesh node per named part
-  --input <path>         Local .txt or - for propose or repaint, JSON script for capture or trace (optional for a rally game)
+  --input <path>         Local .txt or - for propose, inspect or repaint, JSON script for capture or trace (optional for a rally game)
   --first <number>       Set the first image number for ingest-sequence (default 0)
   --count <number>       Number of images to import or automatic inspection tiles (2–8)
   --frames <indices>     Inspect these absolute film frames in order, such as 0,12,24
@@ -88,7 +88,7 @@ Options:
   --margin <fraction>    Check the entire subject against the frame edges (0 to less than 0.5)
   --clearance <metres>   Flag geometry closer than this camera depth (default 0.25)
   --stride <frames>      Sample every Nth frame in framing (default 1)
-  --compare              Compare every decoded frame to its checked PNG with verify-film
+  --compare              Check decoded frames in verify-film or pair saved and draft sheets in inspect --input
   --png-only             Save PNGs and WAV without encoding MP4
   --glb                  Export an editable 3D frame, range or shot to binary glTF
   --glb-loop             Close an animated GLB on its first pose for repeat playback
@@ -216,7 +216,7 @@ try {
     if (values.editable && command !== 'build') throw new Diagnostic('RG000', '--editable is only available for build.');
     for (const option of ['out', 'ticks', 'input', 'budget', 'frame', 'range', 'shot', 'portrait', 'size', 'preset', 'spatial', 'temporal', 'shutter', 'glb', 'glb-loop', 'glb-subdivisions', 'exr', 'passes', 'png-only', 'audio-only', 'stems', 'loudness', 'renderer', 'chrome']) {
       if (values[option] === undefined) continue;
-      const supported = ['out', 'ticks', 'input'].includes(option) ? command === 'capture' || (['migrate-save', 'doctor', 'inspect', 'pack-take', 'unpack-take'].includes(command) && option === 'out') || (['trace', 'repaint', 'propose'].includes(command) && option === 'input') :
+      const supported = ['out', 'ticks', 'input'].includes(option) ? command === 'capture' || (['migrate-save', 'doctor', 'inspect', 'pack-take', 'unpack-take'].includes(command) && option === 'out') || (['trace', 'repaint', 'propose', 'inspect'].includes(command) && option === 'input') :
         command === 'render' || (command === 'inspect' && ['shot', 'size'].includes(option)) || (command === 'framing' && ['frame', 'range', 'shot', 'portrait', 'size', 'preset'].includes(option)) ||
         (command === 'trace' && option === 'range') || (command === 'render-batch' && ['renderer', 'chrome'].includes(option)) ||
         (command === 'demo' && ['size', 'png-only'].includes(option)) || ((localHost || command === 'doctor') && option === 'chrome');
@@ -312,7 +312,13 @@ try {
     if (values.chrome !== undefined && !localHost && command !== 'doctor' && !['webgl', 'webgpu'].includes(values.renderer)) {
       throw new Diagnostic('RG000', 'Use --chrome with --renderer webgl or --renderer webgpu.');
     }
-    if (values.compare && command !== 'verify-film') throw new Diagnostic('RG000', '--compare is only available for verify-film.');
+    const draftInspection = command === 'inspect' && values.input !== undefined;
+    if (draftInspection && (!values.input || tokens.filter(t => t.kind === 'option' && t.name === 'input').length !== 1)) {
+      throw new Diagnostic('RG000', 'Give one --input direction.txt or --input - for a draft inspection.');
+    }
+    if (values.compare && command !== 'verify-film' && !draftInspection) {
+      throw new Diagnostic('RG000', 'Use --compare with verify-film or inspect --input.');
+    }
     if (command === 'draft') {
       const { draftModel } = await import('../src/brief.mjs');
       const draft = draftModel(await readModelBrief(name, values.project));
@@ -443,7 +449,9 @@ try {
       if (!['ready', 'succeeded'].includes(result.status)) process.exitCode = 1;
     } else {
       const directory = values.project ?? (command === 'demo' ? fileURLToPath(template) : '.');
-      const project = loadProject(directory, sources);
+      const { project, previewControl } = draftInspection
+        ? (await import('../src/control-preview.mjs')).openForPreview(directory, sources)
+        : { project: loadProject(directory, sources) };
       const buildables = [...project.program.exports.values()].filter(item => item.type !== 'Video');
       switch (command) {
         case 'credits': {
@@ -533,16 +541,36 @@ try {
           }
           if (count !== undefined && !/^[2-8]$/.test(count)) throw new Diagnostic('RG000', 'Use --count from 2 to 8.');
           if (margin !== undefined && !/^(?:\d+\.?\d*|\.\d+)$/.test(margin)) throw new Diagnostic('RG000', 'Use a fractional --margin.');
-          const output = values.out ?? `build/_inspection/${name}.png`;
+          const output = values.out ?? `build/_inspection/${name}${draftInspection ? '.draft' : ''}.png`;
           if (!/^build\/_inspection\/[A-Za-z0-9_-][A-Za-z0-9_.-]*\.png$/.test(output)) throw new Diagnostic('RG401', 'Choose a project-relative build/_inspection/name.png output.');
           const opts = Object.fromEntries(Object.entries({
             contacts: values.pair?.split(',') ?? values.contacts,
             size, subject, shot, eventFraction: values['event-fraction'], frames: frames?.split(',').map(Number), views: views?.split(','),
             count: count === undefined ? undefined : Number(count), margin: margin === undefined ? undefined : Number(margin),
           }).filter(([, v]) => v !== undefined));
-          const { png, report: data } = inspectTarget(project, project.target(name), opts);
-          project.write(output, png);
+          let inspection, proposal, comparison;
+          if (draftInspection) {
+            const request = await readControlRequest(values.input, project.root);
+            const result = previewControl(name, request, { ...opts, compare: values.compare });
+            if (result.status === 'declined') {
+              report(result, `Declined · ${result.reason}`);
+              break;
+            }
+            ({ inspection, comparison, ...proposal } = result);
+          } else inspection = inspectTarget(project, project.target(name), opts);
+          const { png, report: data } = inspection;
           const lines = [`${output} · ${data.tiles.length} tiles · ${data.distinctImages} distinct · ${data.flagged} flagged`];
+          if (proposal) {
+            lines.unshift(`Draft · ${proposal.id} · affects ${proposal.affectedTargets.join(', ')}`);
+            if (comparison) {
+              const { saved, changedPixels } = comparison;
+              const path = output.slice(0, -4) + '.saved.png';
+              project.write(path, saved.png);
+              proposal.comparison = { saved: { ...saved.report, output: path }, changedPixels };
+              lines.push(`${path} · changed pixels per picture · ${changedPixels.join(', ')}`);
+            }
+          }
+          project.write(output, png);
           if (data.contacts) {
             const { checked, total, separatedByBounds, unchecked, shown, limited } = data.contacts;
             const note = limited ? ' · limited by ' + limited.join(', ') : '';
@@ -550,7 +578,7 @@ try {
             if (separatedByBounds || unchecked) lines.push(`${separatedByBounds} separated by bounds · ${unchecked} unchecked`);
             for (const { parts, kind, distance } of shown) lines.push(`${parts.join(' ↔ ')} · ${kind} · ${distance} m`);
           }
-          report({ ...data, output }, lines.join('\n'));
+          report(proposal ? { ...proposal, inspection: { ...data, output } } : { ...data, output }, lines.join('\n'));
           break;
         }
         case 'framing': {

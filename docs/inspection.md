@@ -21,6 +21,17 @@ The first sheet is `radio/build/_inspection/Model.png`. Use `--out build/_inspec
 - `parts` lists unique named groups or generated piece numbers. `partIndices` and `unsampledParts` use zero-based indices into that order. The first 128 labels, first 64 hits per tile and first 64 misses are listed. A corresponding `Total` field indicates truncation.
 - A part can be visible on the asset and missing from every film sample. A miss can indicate a thin feature, an occluder, clipping or an enclosed solid. Zoom in or use more angles before deciding.
 
+## Look at an unsaved change
+
+```sh
+riffglass init bridges --template asset
+printf 'Set deck finish to #233748' | riffglass inspect CreekCrossing --project bridges --input - --views front,quarter,high,back --size 200x160 --compare --out build/_inspection/review.png --json
+```
+
+Read one request from stdin or a project-relative `.txt` file. The CLI writes the proposed pictures to `review.png` and the matched originals to `review.saved.png`. Without `--out` the draft name is `CreekCrossing.draft.png`. Omit `--compare` to draw only the draft. Source stays unchanged.
+
+Read `status` before opening a file. A refusal returns `declined` with a reason and writes nothing. An earlier sheet may still exist. For `proposed`, check `affectedTargets`, `inspection.output` and, when requested, `comparison.saved.output` and `comparison.changedPixels`. The counts exclude the labels. Film comparisons use absolute frame numbers from the draft, so choose frames common to both cuts. See [the SDK](javascript-api.md#preview-before-saving) for details.
+
 ## Measure a joint
 
 Add `--contacts` to a mesh inspection to check nearby surfaces. Use `--pair` to focus on one joint. Both keep the same PNG and return advisory measurements in metres. The [part contact guide](part-contacts.md) covers deliberate overlaps, partial results, a reviewed repair and independent geometry checks.

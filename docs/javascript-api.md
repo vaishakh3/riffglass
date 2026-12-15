@@ -146,7 +146,7 @@ riffglass propose CreekCrossing --project bridges --input direction.txt
 printf 'Set creek span to 625cm' | riffglass propose CreekCrossing --project bridges --input - --json
 ```
 
-The CLI prints the SDK result, indented by default or one line with `--json`. It accepts a project-relative UTF-8 `.txt` file or stdin up to 2,048 bytes. Both `declined` and `proposed` exit successfully. Inspect `status`. A malformed request or project exits with code 1, an invalid invocation with code 2. To see a picture and save the checked change, use [MCP](mcp.md#preview-a-direction).
+The CLI prints the SDK result, indented by default or one line with `--json`. It accepts a project-relative UTF-8 `.txt` file or stdin up to 2,048 bytes. Both `declined` and `proposed` exit successfully. Inspect `status`. A malformed request or project exits with code 1, an invalid invocation with code 2. To inspect it, add `--input` to [`inspect`](inspection.md#look-at-an-unsaved-change). For a checked write, use [MCP](mcp.md#preview-a-direction).
 
 ## Model GLB
 
