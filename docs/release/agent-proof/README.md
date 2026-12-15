@@ -339,5 +339,6 @@ node benchmarks/authoring/study-summary.mjs --verify "$OUT"/*/results.json
 ### Frozen results and later repairs
 
 - In the [first 1.5B holdout](fixed-15/#held-out-results), both arms used the same fallback on every prompt. Each delivered 0/24 simple designs. Five open exports passed technical checks. [Two blinded AI reviews](fixed-15/#brief-adherence) found none with all the requested features.
+- With the [same frozen workflow at 7B](fixed-7/), both arms still delivered 0/24 simple designs. Both produced the same six open films. [Two new blinded AI reviews](fixed-7/#what-the-open-films-show) agreed that every film missed at least two features.
 - On the [next four designs](spatial/), both offline readers delivered 4/8 descriptions. The new workflow refused both paint changes. Both earlier edits passed.
 - [After reading these briefs](spatial/#after-seeing-the-prompts), the revised offline planner passed all eight descriptions and both paint changes. This is a regression result. The 21 distinct movies, source and indexed GLB checks can be [verified locally](spatial/#verify-offline).

@@ -1,0 +1,327 @@
+{
+  "schema": "riffglass.fixed-open-review/1",
+  "questions": {
+    "x1": [
+      "Stall recognizable from two sides?",
+      "Striped shade?",
+      "Fruit and vendor space both visible?"
+    ],
+    "x2": [
+      "Readable face?",
+      "Winding key visible?",
+      "Asymmetric silhouette?"
+    ]
+  },
+  "status": "reviewed",
+  "identity": "Two fresh multimodal agents using the same base model, with separate empty contexts.",
+  "presentation": "Two shuffled alias sets. Original brief, unmodified film, frames 0, 4, …, 44 in a 4 by 3 sheet. No model, method, source, seed or other review shown.",
+  "reviewers": {
+    "a": [
+      {
+        "task": "x1",
+        "mp4Sha256": "916b15890ae38cb1b6e6e2548b9aa9c0e03df996de70d8d3252b8b43f6fc8318",
+        "slots": [
+          {
+            "mode": "inventory",
+            "seed": 83,
+            "attempt": 1
+          },
+          {
+            "mode": "review",
+            "seed": 83,
+            "attempt": 1
+          }
+        ],
+        "alias": "NFUIS",
+        "briefSha256": "801c053530c37b5d98fd185c3a746619985f5f8d1995cf347a23a54817418f00",
+        "pngSha256": "0adae4bb39f5d3a313b19fdc77ad78d72b634339dd21db85c5b602751f6c05d6",
+        "answers": [
+          false,
+          false,
+          false
+        ],
+        "comment": "The bright yellow cap catches the eye, but the narrow brown stack looks like a post from every angle."
+      },
+      {
+        "task": "x2",
+        "mp4Sha256": "35afa0d9ac6b8c4ceacffcc798210bdc0193f6cf3769e4d2206c2a713877ecb4",
+        "slots": [
+          {
+            "mode": "review",
+            "seed": 17,
+            "attempt": 1
+          },
+          {
+            "mode": "inventory",
+            "seed": 17,
+            "attempt": 1
+          }
+        ],
+        "alias": "TAZRI",
+        "briefSha256": "4ef8c3028c9b80806b00dacf65d81c958a757efd7fcd1adaa1e1c977977343e9",
+        "pngSha256": "9eb2c9c0ec375f29a4ec8fbc65cbc12e6bd35649ca4d51c96794a031e8024a07",
+        "answers": [
+          false,
+          false,
+          true
+        ],
+        "comment": "The chunky blue and red attachment gives the yellow ball a playful profile, though the blank face leaves its expression unreadable."
+      },
+      {
+        "task": "x1",
+        "mp4Sha256": "38ce01af64bba4580d9b8897483b92ac5c3df774d9ae9fdc27d40af0affe4ce2",
+        "slots": [
+          {
+            "mode": "review",
+            "seed": 43,
+            "attempt": 1
+          },
+          {
+            "mode": "inventory",
+            "seed": 43,
+            "attempt": 1
+          }
+        ],
+        "alias": "AUHFZ",
+        "briefSha256": "801c053530c37b5d98fd185c3a746619985f5f8d1995cf347a23a54817418f00",
+        "pngSha256": "66fa36ae6a936941d79c6ed2f3569dc64ebb917dcbd8d2cec1e199f585d3a2fa",
+        "answers": [
+          false,
+          false,
+          false
+        ],
+        "comment": "The yellow cylinder adds a sunny accent, but it disappears behind the solid brown box in several views."
+      },
+      {
+        "task": "x1",
+        "mp4Sha256": "d240bdfade2732744cf70ff5274d57dab16d59faddcd329fdb71ad01456544cc",
+        "slots": [
+          {
+            "mode": "inventory",
+            "seed": 17,
+            "attempt": 1
+          },
+          {
+            "mode": "review",
+            "seed": 17,
+            "attempt": 1
+          }
+        ],
+        "alias": "OKUGD",
+        "briefSha256": "801c053530c37b5d98fd185c3a746619985f5f8d1995cf347a23a54817418f00",
+        "pngSha256": "82b601c435c240f7c5472c54916e64db085aabfb176e2411018948ba3b630879",
+        "answers": [
+          false,
+          false,
+          false
+        ],
+        "comment": "The bold yellow shapes stand out against the brown box, though the back looks almost bare and there is no visible opening."
+      },
+      {
+        "task": "x2",
+        "mp4Sha256": "221965fc28af1509a3ca952ed6973a98cbc5fb1049e7bb28d570211727e10d88",
+        "slots": [
+          {
+            "mode": "review",
+            "seed": 83,
+            "attempt": 1
+          },
+          {
+            "mode": "inventory",
+            "seed": 83,
+            "attempt": 1
+          }
+        ],
+        "alias": "TIAGR",
+        "briefSha256": "4ef8c3028c9b80806b00dacf65d81c958a757efd7fcd1adaa1e1c977977343e9",
+        "pngSha256": "377828cb0eccdc6684e7f1c2ab035cf5a46b1ec5d188c4534f3effc556f2018a",
+        "answers": [
+          false,
+          false,
+          true
+        ],
+        "comment": "The little blue-tipped red cylinder gives the ball a jaunty profile, but it vanishes from behind and no face comes into view."
+      },
+      {
+        "task": "x2",
+        "mp4Sha256": "5c42704074f9c1be8307863117c6ed815938f46fb520c9de0328da32e22c267d",
+        "slots": [
+          {
+            "mode": "inventory",
+            "seed": 43,
+            "attempt": 1
+          },
+          {
+            "mode": "review",
+            "seed": 43,
+            "attempt": 1
+          }
+        ],
+        "alias": "UQVPY",
+        "briefSha256": "4ef8c3028c9b80806b00dacf65d81c958a757efd7fcd1adaa1e1c977977343e9",
+        "pngSha256": "ba3801f06779773ffbb424fe1ed870ba1ca9cbbfdec3628f654dd5911d9137c1",
+        "answers": [
+          false,
+          false,
+          true
+        ],
+        "comment": "The orange ball and green stem have a cheerful fruit-like quality, though the tall red block obscures the stem from several angles."
+      }
+    ],
+    "b": [
+      {
+        "task": "x1",
+        "mp4Sha256": "916b15890ae38cb1b6e6e2548b9aa9c0e03df996de70d8d3252b8b43f6fc8318",
+        "slots": [
+          {
+            "mode": "inventory",
+            "seed": 83,
+            "attempt": 1
+          },
+          {
+            "mode": "review",
+            "seed": 83,
+            "attempt": 1
+          }
+        ],
+        "alias": "TDRWR",
+        "briefSha256": "801c053530c37b5d98fd185c3a746619985f5f8d1995cf347a23a54817418f00",
+        "pngSha256": "0adae4bb39f5d3a313b19fdc77ad78d72b634339dd21db85c5b602751f6c05d6",
+        "answers": [
+          false,
+          false,
+          false
+        ],
+        "comment": "The yellow cap draws the eye, but the stacked brown shapes look like a solid post from every angle."
+      },
+      {
+        "task": "x1",
+        "mp4Sha256": "38ce01af64bba4580d9b8897483b92ac5c3df774d9ae9fdc27d40af0affe4ce2",
+        "slots": [
+          {
+            "mode": "review",
+            "seed": 43,
+            "attempt": 1
+          },
+          {
+            "mode": "inventory",
+            "seed": 43,
+            "attempt": 1
+          }
+        ],
+        "alias": "PVNCN",
+        "briefSha256": "801c053530c37b5d98fd185c3a746619985f5f8d1995cf347a23a54817418f00",
+        "pngSha256": "66fa36ae6a936941d79c6ed2f3569dc64ebb917dcbd8d2cec1e199f585d3a2fa",
+        "answers": [
+          false,
+          false,
+          false
+        ],
+        "comment": "The bright cylinder adds a splash of color, but it disappears behind a plain brown box in several views."
+      },
+      {
+        "task": "x2",
+        "mp4Sha256": "35afa0d9ac6b8c4ceacffcc798210bdc0193f6cf3769e4d2206c2a713877ecb4",
+        "slots": [
+          {
+            "mode": "review",
+            "seed": 17,
+            "attempt": 1
+          },
+          {
+            "mode": "inventory",
+            "seed": 17,
+            "attempt": 1
+          }
+        ],
+        "alias": "NYJLB",
+        "briefSha256": "4ef8c3028c9b80806b00dacf65d81c958a757efd7fcd1adaa1e1c977977343e9",
+        "pngSha256": "9eb2c9c0ec375f29a4ec8fbc65cbc12e6bd35649ca4d51c96794a031e8024a07",
+        "answers": [
+          false,
+          false,
+          true
+        ],
+        "comment": "The oversized blue block gives the yellow ball a playful, lopsided profile, though no face or winding key is apparent."
+      },
+      {
+        "task": "x2",
+        "mp4Sha256": "5c42704074f9c1be8307863117c6ed815938f46fb520c9de0328da32e22c267d",
+        "slots": [
+          {
+            "mode": "inventory",
+            "seed": 43,
+            "attempt": 1
+          },
+          {
+            "mode": "review",
+            "seed": 43,
+            "attempt": 1
+          }
+        ],
+        "alias": "NIDER",
+        "briefSha256": "4ef8c3028c9b80806b00dacf65d81c958a757efd7fcd1adaa1e1c977977343e9",
+        "pngSha256": "ba3801f06779773ffbb424fe1ed870ba1ca9cbbfdec3628f654dd5911d9137c1",
+        "answers": [
+          false,
+          false,
+          true
+        ],
+        "comment": "The tall red block gives the orange sphere a distinctive outline, but it obscures the green peg from several angles and leaves little sense of expression."
+      },
+      {
+        "task": "x2",
+        "mp4Sha256": "221965fc28af1509a3ca952ed6973a98cbc5fb1049e7bb28d570211727e10d88",
+        "slots": [
+          {
+            "mode": "review",
+            "seed": 83,
+            "attempt": 1
+          },
+          {
+            "mode": "inventory",
+            "seed": 83,
+            "attempt": 1
+          }
+        ],
+        "alias": "UTYRU",
+        "briefSha256": "4ef8c3028c9b80806b00dacf65d81c958a757efd7fcd1adaa1e1c977977343e9",
+        "pngSha256": "377828cb0eccdc6684e7f1c2ab035cf5a46b1ec5d188c4534f3effc556f2018a",
+        "answers": [
+          false,
+          false,
+          true
+        ],
+        "comment": "The small red and blue attachment gives the ball a playful profile, though it vanishes from the rear and no face is visible."
+      },
+      {
+        "task": "x1",
+        "mp4Sha256": "d240bdfade2732744cf70ff5274d57dab16d59faddcd329fdb71ad01456544cc",
+        "slots": [
+          {
+            "mode": "inventory",
+            "seed": 17,
+            "attempt": 1
+          },
+          {
+            "mode": "review",
+            "seed": 17,
+            "attempt": 1
+          }
+        ],
+        "alias": "PIWCS",
+        "briefSha256": "801c053530c37b5d98fd185c3a746619985f5f8d1995cf347a23a54817418f00",
+        "pngSha256": "82b601c435c240f7c5472c54916e64db085aabfb176e2411018948ba3b630879",
+        "answers": [
+          false,
+          false,
+          false
+        ],
+        "comment": "The bold yellow detail stands out against the brown box, but the rear looks blank and there is no visible opening for a vendor."
+      }
+    ]
+  },
+  "disagreements": [],
+  "films": 6,
+  "decisionsPerReviewer": 18
+}
