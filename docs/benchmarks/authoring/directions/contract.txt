@@ -1,0 +1,13 @@
+Study of 60 single-control change directions in English. Source is a custom exhibition of an enamel desk fan and a small potted plant. Every direction starts from the same source. The primary target is a turntable film named Breeze. All listed controls affect it. Other unchanged targets include models Fan (only the first four controls), Planter (only control 5) and Still (all except duration). No other controls. A response is a single change to a typed literal, or refusal. Keep explicit values or use listed named choices. Presets are open-ended suggestions. Colors only accept explicit #RRGGBB or a supplied choice. String titles must be quoted in positive requests. Numeric bounds inclusive. Time in s or ms, Length in m or cm or mm, Angle in deg, Int unitless, scalar Float unitless. Score the exact typed value in base units below (decimal m, s, deg, Float 0..1, Int number, Bool JSON true or false, String JSON quoted).
+control name — label | aliases | type | default | bounds or choices
+casing — Housing color | motor shell, fan paint, fan housing | hex6 | #218575 | persimmon #d94422, lagoon #027f95
+speed — Rotor speed | blades per minute, fan speed | Int | 45 | 0..90 | slow 20, brisk 65
+tilt — Head tilt | fan angle, cage tilt | Angle | 0 | -10..20
+rise — Axle height | fan height, spindle height | Length | 0.242 | 0.21..0.32
+glaze — Pot color | glaze, planter color, ceramic | hex6 | #f4d188 | jade #187759, indigo #263154
+surface — Desk color | table finish, desk finish | hex6 | #deaa70 | oak #c38754, olive #a6a255
+logo — Title | inscription, headline | String | SOUTH WIND
+time — Duration | run time, film length | Time | 4 | 2..10
+cast — Cast shadows | shadows | Bool | true | enabled true, disabled false
+fill — Fill intensity | fill light, fill strength | Float | 0.4 | 0..1
+Queries requiring two changes, unknown subjects, ambiguity, no change, nonliteral relative directives or invalid values must be declined. Please balance 40 doable, 20 refusal across named, aliases, choices, units, natural verbs, preservation clauses, corrections and unusual controls. Avoid contrived riddles. Write exactly requests.json in your scratch folder as a JSON array of {id: "D01" to "D60",request: English string, expect: {name: string, value: typed raw literal} OR null if must abstain, category: short descriptive label}. Do not reveal content until the resolver is frozen. Report only the digest and counts. Do not run the test.
