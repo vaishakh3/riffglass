@@ -132,10 +132,14 @@ function assembly(part, path, used) {
   used.add(name);
   const controls = [], values = [];
   for (const param of params) {
+    // Omission preserves a recipe's native finish. An explicit glaze
+    // must be a valid color both here and on subsequent control edits.
+    if (param.preset && !Object.hasOwn(args, param.name)) continue;
     const key = `cfg_${id}_${param.name}`;
     const value = optional(args, param.name, param.value);
     const input = setting(value, param, path + '.args.' + param.name);
-    controls.push(`const ${key}: ${param.type} = control(${input})`);
+    const format = param.preset ? ', format = "hex6"' : '';
+    controls.push(`const ${key}: ${param.type} = control(${input}${format})`);
     values.push(`${param.name} = ${key}`);
   }
   return { controls, mesh: `${name}(\n    ${values.join(',\n    ')}\n).namespaceParts("${id}")` };

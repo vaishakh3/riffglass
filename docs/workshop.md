@@ -119,6 +119,8 @@ input Ochre: Mesh = DeskPlant(fine = false, pot = "#e88820")
 
 Omit `pot` for indigo glaze with a terracotta foot and lip. A hex color covers the whole pot with a lightly mottled finish. The ivory rings stay separate. Six names select the `pot`, `rings`, `soil` and three layers of leaves (`rosette`, `crown`, `bud`). The leaves use vertex colors and a clear coat. No image files are needed.
 
+In a [model plan](javascript-api.md#start-from-an-editable-prop), `{"parts":[{"id":"jade","recipe":"DeskPlant","args":{"pot":"#e88820"},"at":[0,0,0]}]}` adds a glaze control named `cfg_jade_pot`. Omit `pot` to keep the original finish without that control.
+
 To export both detail levels, turn the plant and render the still, use a fresh directory from the repository root.
 
 ```sh

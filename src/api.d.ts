@@ -475,6 +475,10 @@ export type ModelRecipePart = PartPlacement & {
   | { recipe: 'DeskFan'; args?: {
       height?: number; tilt?: number; phase?: number; blades?: number; color?: string; vane?: string; fine?: boolean;
     } }
+  | { recipe: 'DeskPlant'; args?: {
+      /** Omit pot for indigo glaze and a terracotta rim, or supply a #RRGGBB glaze for the whole pot. */
+      pot?: string; fine?: boolean;
+    } }
   | { recipe: 'FlatFile'; args?: {
       width?: number; depth?: number; drawers?: number; open?: number; color?: string; ink?: string; fine?: boolean;
     } }

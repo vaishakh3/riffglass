@@ -30,6 +30,9 @@ test('every standalone recipe has the geometry, shading, names and motion of its
     const project = loadProject(root);
     return project.plan(project.target('Model')).value;
   };
+  assert.deepEqual(new Set(recipeNames), new Set([
+    'ArcLamp', 'DeskFan', 'DeskPlant', 'FlatFile', 'Sketchbook', 'CedarPencil', 'PencilCup',
+  ]));
   for (const name of recipeNames) {
     const source = one(prop(name));
     assert.equal(source, formatSource(source));
@@ -59,6 +62,33 @@ test('every standalone recipe has the geometry, shading, names and motion of its
       assert.ok(parts.every(p => p.key.startsWith('item/')));
     }
   }
+});
+
+test('a desk plant preserves its original glaze unless the plan requests an editable pot color', t => {
+  const { root, file } = start(t);
+  const defaults = one(prop('DeskPlant'));
+  assert.doesNotMatch(defaults, /cfg_item_pot/);
+  assert.match(defaults, /cfg_item_fine: Bool = control\(true\)/);
+  const guide = referenceText(compactReference('DeskPlant'));
+  const example = JSON.parse(guide.split('\n')[1]).parts[0];
+  const { preset } = recipe('DeskPlant').params.find(p => p.name === 'pot');
+  assert.deepEqual(example.args, { pot: preset });
+  assert.match(preset, /^#[0-9a-f]{6}$/i);
+  const plant = pot => one(prop('DeskPlant', { fine: false, pot }));
+  const source = plant(preset);
+  assert.equal(source, formatSource(source));
+  writeFileSync(file, source);
+  const service = projectService(root);
+  const glaze = service.inspect('Model').controls.find(c => c.label === 'cfg_item_pot');
+  assert.equal(glaze.value, preset);
+  assert.equal(glaze.format, 'hex6');
+  const edit = { target: 'Model', id: glaze.id, expectedSha256: glaze.sha256, apply: true };
+  assert.throws(() => service.editControl({ ...edit, value: '' }), { code: 'RG429' });
+  service.editControl({ ...edit, value: '#e88820' });
+  assert.equal(readFileSync(file, 'utf8'), plant('#e88820'));
+  const result = openProject(root).mesh('Model');
+  assert.equal(result.groups.find(g => g.part === 'item/pot').color, '#e88820');
+  assert.equal(result.groups.find(g => g.part === 'item/rings').color, '#ffefc9');
 });
 
 test('composition deduplicates reachable declarations and keeps measured contact and stable repeated names', t => {
@@ -152,11 +182,13 @@ test('catalogue lookup needs no project and accepts only typed bounded input', t
     reject({ ...prop('PencilCup'), args }, '.args');
   }
   reject(prop('DeskFan', { spin: 240 }), '.args');
+  reject(prop('DeskPlant', { color: '#123456' }), '.args');
   for (const [name, field, arg] of [
     ['ArcLamp', 'tilt', 31], ['ArcLamp', 'glow', null], ['ArcLamp', 'color', '#ffffff")'],
     ['DeskFan', 'blades', 4.25], ['DeskFan', 'blades', 2], ['DeskFan', 'blades', 7],
     ['DeskFan', 'height', 0.197], ['DeskFan', 'tilt', 9], ['DeskFan', 'phase', -361],
     ['DeskFan', 'vane', 'red'], ['DeskFan', 'fine', 0],
+    ['DeskPlant', 'pot', ''], ['DeskPlant', 'pot', null], ['DeskPlant', 'pot', '#123'], ['DeskPlant', 'fine', 'false'],
     ['Sketchbook', 'fine', 'true'], ['Sketchbook', 'width', 0.095], ['CedarPencil', 'length', Infinity],
     ['FlatFile', 'open', -0.3], ['FlatFile', 'drawers', 1.5], ['PencilCup', 'seed', 2 ** 31],
     ['PencilCup', 'count', 11], ['PencilCup', 'height', 0.1050002], ['PencilCup', 'grouped', 1],

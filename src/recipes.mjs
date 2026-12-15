@@ -16,6 +16,10 @@ const catalogue = {
     file: 'fan.rg', note: 'foot at origin, height at pivot, faces +Z',
     height: [0.198, 0.36, 0.001], tilt: [-24, 8, 1], phase: [-360, 360, 1], blades: [3, 6, 1],
   },
+  DeskPlant: {
+    file: 'plant.rg', note: 'foot at origin, omit pot for indigo and terracotta',
+    presets: { pot: '#245b95' },
+  },
   FlatFile: {
     file: 'file.rg', note: 'top drawer opens toward +Z',
     width: [0.25, 0.6, 0.001], depth: [0.15, 0.45, 0.001], drawers: [1, 5, 1], open: [0, 1, 0.01],
@@ -62,7 +66,10 @@ function load() {
       if (numeric ? !bounds || !(value >= bounds[0] && value <= bounds[1]) : !['bool', 'string'].includes(literal.kind)) {
         throw new Error(`Check the bundled recipe parameter ${id}.${name}.`);
       }
-      return { name, type, value, unit, bounds };
+      // A blank native glaze uses the original two-tone finish. Keep a
+      // separate valid color for the picker and the JSON example.
+      const preset = spec.presets?.[name];
+      return { name, type, value, unit, bounds, ...(preset && { preset }) };
     });
     recipes.set(name, { id, params });
   }
@@ -85,16 +92,17 @@ export function recipeGuide(query) {
   const all = query === 'recipes';
   const names = all ? recipeNames : recipeNames.filter(name => name.toLowerCase() === query);
   if (!names.length) return;
+  const example = catalogue[names[0]].presets ?? { color: '#d25c32' };
   const lines = [
     'Use riffglass compose or MCP patch mode "plan". Example for a whole module',
-    JSON.stringify({ parts: [{ id: 'prop', recipe: names[0], args: { color: '#d25c32' }, at: [0, 0, 0] }] }),
+    JSON.stringify({ parts: [{ id: 'prop', recipe: names[0], args: example, at: [0, 0, 0] }] }),
     'Use recipe and optional args in place of shape, size and surface fields. Each arg becomes a control.',
     'Plain JSON numbers in metres and degrees, Int for whole numbers, colors #RRGGBB. Defaults below. Where present, fine false reduces detail.',
     'at moves the base. Use place for measured contact. See "plan" for row, radial and framing.',
   ];
   for (const name of names) {
-    const args = recipe(name).params.map(({ name, type, value, bounds }) =>
-      `${name}:${type}=${JSON.stringify(value)}` + (bounds ? ` [${bounds[0]}..${bounds[1]}]` : ''));
+    const args = recipe(name).params.map(({ name, type, value, bounds, preset }) =>
+      `${name}:${type}=${preset ? 'omit' : JSON.stringify(value)}` + (bounds ? ` [${bounds[0]}..${bounds[1]}]` : ''));
     lines.push(`${name}(${args.join(', ')}) — ${catalogue[name].note}.`);
   }
   return lines.join('\n');

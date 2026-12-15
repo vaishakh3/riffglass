@@ -129,7 +129,7 @@ const source = composeModel({
 console.log(checkSource(source));
 ```
 
-For [assembled props](#start-from-an-editable-prop), see the five bundled recipes below. Give each of 1–24 parts a unique `id` of up to 40 lowercase letters, digits or underscores, starting with a letter. `color` is a six-digit sRGB hex string. `at` locates the primitive center in metres, XYZ within ±100, Y up. Optional `rotate` angles in degrees from −360 to 360 apply in XYZ order before translation. `metallic` and `roughness` run from 0 to 1 and default to 0 and 0.36. Round solids use smooth normals.
+For [assembled props](#start-from-an-editable-prop), see the seven bundled recipes below. Give each of 1–24 parts a unique `id` of up to 40 lowercase letters, digits or underscores, starting with a letter. `color` is a six-digit sRGB hex string. `at` locates the primitive center in metres, XYZ within ±100, Y up. Optional `rotate` angles in degrees from −360 to 360 apply in XYZ order before translation. `metallic` and `roughness` run from 0 to 1 and default to 0 and 0.36. Round solids use smooth normals.
 
 For relative positioning, replace a part's `at` with e.g. `"place":{"part":"shell","side":"above","align":[0.8,0,0],"gap":-0.01}`. Name an earlier part. This keeps the relationship in the generated source, so resizing `part_shell` also moves the button. Optional `offset` adds an XYZ translation after alignment. Use ±100 m for each offset or gap. See [mesh placement](language.md) for all seven sides and edge alignment. An optional top-level `height` from 0.001 to 100 m scales the **whole assembled model** uniformly. The individual declarations keep their original dimensions.
 
@@ -177,6 +177,7 @@ Run `riffglass reference recipes` for the catalogue or `riffglass reference ArcL
 | --- | --- |
 | [ArcLamp](examples/workshop/lib/lamp.rg) | Base under the foot. The shade reaches toward −X. Height locates the hinge. Tilt aims the shade. Glow controls the bulb material. |
 | [DeskFan](examples/workshop/lib/fan.rg) | Base on the table, facing +Z. Set the hinge `height` and `tilt`, then turn the wheel with `phase`. Choose 3–6 `blades` and a separate `vane` color. [Animate the axle](workshop.md#animate-a-desk-fan) in a scene. |
+| [DeskPlant](examples/workshop/lib/plant.rg) | Place by the foot. Omit `pot` for indigo and terracotta, or pass a hex color for an editable glaze. Both detail levels keep twelve leaves. [Turn the plant](workshop.md#turn-a-desk-plant). |
 | [FlatFile](examples/workshop/lib/file.rg) | Feet on the floor. Choose 1–5 drawers. `open` moves the top drawer toward +Z from shut (0) to full travel (1). The GLB includes an opening clip. |
 | [Sketchbook](examples/workshop/lib/book.rg) | Flat on the table, spine on −X. Choose the page dimensions, cover, stamped motif and ribbon colors. |
 | [CedarPencil](examples/workshop/lib/pencils.rg) | Flat end at the origin, tip up. Rotate 90° around Z to lay the pencil down, then use `place` to rest it on a surface. |
@@ -184,7 +185,7 @@ Run `riffglass reference recipes` for the catalogue or `riffglass reference ArcL
 
 `at` moves each recipe's authored origin. `place` aligns its actual bounding box. Rotation, repetition, overall scale and turntable settings work for both primitives and recipes. A recipe occupies one of the 24 plan slots per copy. Its internal pieces count toward the 512-piece merge limit and your [project budget](formats.md). An open drawer also affects the measured center. Use `offset` for a deliberate overhang.
 
-The compiler copies just the needed declarations from the installed library, once each. No generated import or external texture is required. The resulting module can move to another project. Each argument becomes a typed `cfg_<id>_<argument>` control. Part names include the instance ID, such as `lamp/arm`. A row of two pencils shares controls and exposes individual keys such as `copy2/pencil/lead`.
+The compiler copies just the needed declarations from the installed library, once each. No generated import or external texture is required. The resulting module can move to another project. Each supplied argument becomes a typed `cfg_<id>_<argument>` control. Part names include the instance ID, such as `lamp/arm`. A row of two pencils shares controls and exposes individual keys such as `copy2/pencil/lead`.
 
 [Try five props on a desk](examples/desk.json) · [Watch the four-second turn](benchmarks/demos/desk/Desk.mp4) · [Reproduce the measurements](benchmarks/demos/desk/README.md)
 
