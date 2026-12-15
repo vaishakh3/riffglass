@@ -34,6 +34,49 @@ function rms(wav, end) {
   return Math.sqrt(total / 960);
 }
 
+test('duration fitting maps a precise source span onto captions, sound and the final beat', t => {
+  const film = setup(t, basis + `
+const span = 1000003ms / 1000
+const sourcePart = bed.trim(0s, span)
+const captions = subtitles([subtitleCue(span / 4, span / 2, "DOWNBEAT")])
+const scored = sourcePart.score(tone(330, 50ms), span / 4).withSubtitles(captions, burn = true)
+video Exact {
+    let timed = scored.fitDuration(seconds(24, rate(24000, 1001)))
+    let meter = audioLevels(timed)
+    let tail = card("", "", meter.duration() - timed.duration() / 2)
+    sequence [timed.shot("first"), tail.shot("last")]
+}
+video Inside {
+    let intro = scored.trim(0s, span / 4)
+    sequence [compose([intro, scored]).fitDuration(2s)]
+}
+video Zero { sequence [scored.fitDuration(0s)] }
+video Negative { sequence [scored.fitDuration(-1ms)] }
+video TooSlow { sequence [bed.retime(1, 2).fitDuration(40001ms)] }
+video TooFast { sequence [bed.fitDuration(99ms)] }
+video Limit { sequence [bed.fitDuration(100ms).fitDuration(40s)] }
+`);
+  const edit = film('Exact');
+  assert.equal(core.show(edit.duration), '3003/2000');
+  assert.equal(core.show(edit.shots[0].end), '1001/1000');
+  assert.equal(core.show(edit.audio[0].start), '1001/4000');
+  assert.equal(core.show(edit.audio[0].speed), '1000003/1001000');
+  assert.deepEqual(edit.subtitles.map(s => [core.show(s.start), core.show(s.end)]), [['1001/4000', '1001/2000']]);
+  const first = core.fraction(1001n, 4000n);
+  assert.equal(edit.sample(first).timedSubtitle.text, 'DOWNBEAT');
+  assert.equal(edit.sample(core.mul(first, core.fraction(2n))).timedSubtitle, undefined);
+  const pcm = mixWav(edit).subarray(44);
+  assert.equal(pcm.length, 72072 * 4);
+  assert.ok(pcm.subarray(0, 12012 * 4).every(x => !x));
+  assert.ok(pcm.subarray(12012 * 4, 12060 * 4).some(Boolean));
+  const inside = film('Inside');
+  assert.equal(core.show(inside.duration), '2');
+  assert.equal(core.show(inside.audio[0].start), '4/5');
+  assert.equal(core.show(inside.subtitles[0].start), '4/5');
+  for (const name of ['Negative', 'Zero', 'TooSlow', 'TooFast']) assert.throws(() => film(name), { code: 'RG307' });
+  assert.equal(core.show(film('Limit').duration), '40');
+});
+
 test('audio-driven motion follows the delivered stereo mix and stem through edits and random seeks', t => {
   const source = `
 const drums = audioBus("drums", gain = 0.9, pan = -0.2)

@@ -131,6 +131,58 @@ test('the two rail clicks in one tick land exactly on both filmed contacts, incl
   assert.equal(core.show(part[1].start), '47/800');
 });
 
+test('a recorded interval fits a film beat exactly with either order of retime and editorial keys', t => {
+  const { record, film } = fixture(t, shot + `
+fn between() -> Clip {
+    let one = run.events<Rail>().occurrence(0)
+    let two = run.events<Rail>().occurrence(1)
+    let tail = run.endTime() - run.duration()
+    let head = run.startTime() + run.duration() - run.endTime()
+    return run.window(one.timeAt(one.fraction) + tail, two.timeAt(two.fraction) + head).interpolated()
+}
+fn angle(c: Clip) -> Clip {
+    let end = perspective(point3(0m, 3m, 4m), center)
+    return c.withViews([viewKey(0s, view), viewKey(c.duration(), end, "linear")])
+        .withShutterTrack([shutterKey(0s, 36deg), shutterKey(c.duration(), 180deg, "linear")])
+}
+video Bars {
+    let full = between().retime(1, 2)
+    let shot = angle(full.fitDuration(1s)).shot("first")
+    let next = angle(full).fitDuration(500ms).retime(1, 2).shot("second")
+    sequence [shot, next]
+}
+video Cropped {
+    let part = run.window(run.startTime(), run.endTime()).interpolated().retime(2)
+    let sequenceCut = part.trim(31.25ms, 156.25ms).fitDuration(1s)
+    sequence [sequenceCut]
+}
+export Bars to "bars.mp4" at 24fps
+export Cropped to "crop.mp4" at 24fps
+`);
+  record('Shot');
+  const song = film('Bars');
+  assert.equal(core.show(song.duration), '2');
+  assert.deepEqual(song.shots.map(s => core.show(s.start)), ['0', '1']);
+  assert.deepEqual(song.segments.map(s => core.show(s.clip.speed)), ['1/8', '1/8']);
+  assert.deepEqual(song.audio.map(c => core.show(c.start)), ['0', '1']);
+  const pcm = mixWav(song).subarray(44);
+  assert.equal(pcm.length, 2 * 48_000 * 4);
+  assert.deepEqual(pcm.subarray(0, pcm.length / 2), pcm.subarray(pcm.length / 2));
+  for (const second of [0, 1]) {
+    for (const i of [0, 7, 3, 5, 1, 2]) {
+      const time = core.fraction(BigInt(second * 8 + i), 8n);
+      const scene = song.sample(time);
+      assert.ok(Math.abs(scene.objects[0].position[0] - (1 - i / 4)) < 1e-8);
+      assert.ok(Math.abs(scene.view.eye[1] - (1 + i / 4)) < 1e-8);
+      assert.equal(song.shutterAt(time), 36 + i * 18);
+    }
+  }
+  const cut = film('Cropped');
+  assert.equal(core.show(cut.duration), '1');
+  assert.deepEqual(cut.audio.map(c => core.show(c.start)), ['0', '1/2']);
+  assert.deepEqual(cut.audio.map(c => core.show(c.speed)), ['1/4', '1/4']);
+});
+
 test('out-of-order grid cues play in time with stable ties and both tick boundaries', t => {
   const { record } = fixture(t, beat);
   const take = record('Beat');

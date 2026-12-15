@@ -61,6 +61,20 @@ export Signal to "signal.mp4" at 30fps
 
 - Perspective cameras specify a vertical field of view in degrees. Orthographic cameras specify a vertical span in meters. Both aim from an eye to a target and use clipping planes at 0.05 m and 50,000 m from the eye. `view.rolled(angle)` sets the bank around the line of sight. A positive angle rotates the image clockwise. Recorded stage cameras retain this angle. Both straight and curved tracks and interpolated takes turn through the shorter arc, choosing the negative direction for a half-turn. `withView(view)` overrides the camera for a scene shot or a 3D take clip.
 
+### Fitting a shot
+
+Use `fitDuration` when the edit has a known length and the performance can vary. This move always lasts 36 frames at 24 fps. The ball reaches the rail at the cut. Start the following shot at the same impact time to include the sound there.
+
+```riffglass
+fn approach(run: Take, launch: Time, impact: Time, wide: View3D, close: View3D) -> Clip {
+    let flight = run.window(launch, impact).interpolated()
+    let edit = flight.fitDuration(seconds(36, 24fps))
+    return edit.withViews([viewKey(0s, wide), viewKey(edit.duration(), close)])
+}
+```
+
+Use `e.timeAt(e.fraction)` for an event carrying a contact fraction. The source window excludes the end instant. Audio, subtitles, camera keys and animation retain their relative timing, even on a fractional frame rate. `fitDuration` and `retime` share a speed range of 1/20× to 20× on the clip being edited. A zero or negative target, or a speed outside that range, raises `RG307`.
+
 A cut can have its own camera, lens, lights and object selection. Attach a track **after** a trim or speed change to start its clock at zero on the edited clip. Attach it **before** to cut or retime the track along with the picture. These rules also apply to follow cameras, focus pulls, rails and moving panels. Scores, subtitles and shot names can stay in place. Direct each layer separately before combining pictures with `overlay` or a transition.
 
 ```riffglass

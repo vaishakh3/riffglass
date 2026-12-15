@@ -579,6 +579,9 @@ export const methods = {
     withRig: { params: [parameter('rig', 'RigidRig')], result: 'Game' },
   },
   Take: {
+    startTime: { params: [], result: 'Time' },
+    endTime: { params: [], result: 'Time' },
+    duration: { params: [], result: 'Time' },
     hasObject: { params: [parameter('id', 'String')], result: 'Bool' },
     entity: { params: [parameter('name', 'String')], result: 'Entity' },
     object: { params: [parameter('id', 'String')], result: 'Entity' },
@@ -590,10 +593,13 @@ export const methods = {
     window: { params: [parameter('start', 'Time'), parameter('end', 'Time')], result: 'Clip' },
   },
   AudioLevels: {
+    duration: { params: [], result: 'Time' },
     at: { params: [parameter('time', 'Time')], result: 'Float' },
     db: { params: [parameter('time', 'Time')], result: 'Float' },
   },
   Clip: {
+    duration: { params: [], result: 'Time' },
+    fitDuration: { params: [parameter('duration', 'Time')], result: 'Clip' },
     withCamera: { params: [parameter('camera', 'Camera')], result: 'Clip' },
     onlyObjects: { params: [parameter('ids', 'List<String>')], result: 'Clip' },
     withoutObjects: { params: [parameter('ids', 'List<String>')], result: 'Clip' },

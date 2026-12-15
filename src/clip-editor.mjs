@@ -108,6 +108,10 @@ export function createClipEditor({
   }
 
   function method(node, target, values, clock) {
+    if (node.name === 'duration') {
+      return node.target.type === 'Take'
+        ? tickTime(target.endTick - target.startTick, target.tickRate) : target.duration;
+    }
     if (node.target.type === 'AudioLevels') {
       const time = values[0];
       const edge = compare(time, target.duration);
@@ -184,6 +188,8 @@ export function createClipEditor({
         if (a >= 0 && a < target.entries.length) return target.entries[a];
         fault('RG306', `${target.name} occurrence ${a} is outside the ${target.entries.length} matching events.`);
         break;
+      case 'startTime': return tickTime(target.startTick, target.tickRate);
+      case 'endTime': return tickTime(target.endTick, target.tickRate);
       case 'window': {
         const start = tickTime(target.startTick, target.tickRate);
         const end = tickTime(target.endTick, target.tickRate);
@@ -416,14 +422,23 @@ export function createClipEditor({
           fault('RG307', `Trim [${show(a)}s, ${show(b)}s) must fit inside [0s, ${show(target.duration)}s).`);
         }
         return { kind: 'trim', clip: target, start: a, duration: sub(b, a) };
+      case 'fitDuration':
       case 'retime': {
-        if (a < 1 || b < 1 || a > 100_000 || b > 100_000) {
-          fault('RG307', 'Retiming needs positive integer terms no larger than 100,000.');
+        // Event windows can include a fraction of a tick. Keep the
+        // ratio exact through edits, the sample clock and frame lookup.
+        let ratio;
+        if (node.name === 'fitDuration') {
+          if (compare(a, zero) <= 0) fault('RG307', 'Fit a clip to a positive duration.', node.loc);
+          ratio = div(target.duration, a);
+        } else {
+          if (a < 1 || b < 1 || a > 100_000 || b > 100_000) {
+            fault('RG307', 'Retiming needs positive integer terms no larger than 100,000.', node.loc);
+          }
+          ratio = fraction(BigInt(a), BigInt(b));
         }
-        const ratio = fraction(BigInt(a), BigInt(b));
         const speed = mul(target.speed ?? one, ratio);
         if (compare(speed, fraction(1n, 20n)) < 0 || compare(speed, fraction(20n)) > 0) {
-          fault('RG307', 'Combined clip speed must be between 1/20× and 20×.');
+          fault('RG307', 'Combined clip speed must be between 1/20× and 20×.', node.loc);
         }
         return { ...target, speed, duration: div(target.duration, ratio) };
       }
