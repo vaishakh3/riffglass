@@ -19,6 +19,7 @@ Usage: riffglass <command> [target] [options]
 
   draft <brief>          Print a model plan from a local .txt parts list or -
   repaint <plan>         Print a recolored plan from local JSON and --input edit.txt (one may be -)
+  propose <target>       Print a read-only control proposal from --input direction.txt or -
   compose <plan>         Print editable model and turntable source from local JSON or -
   reference [query]      Show a complete scene or look up function signatures
   init [directory]       Create a project from a template
@@ -64,7 +65,7 @@ Options:
   --ticks <number>       Limit a scripted capture
   --compact              Store a 3D game's take with shared poses and lossless asset compression
   --editable             Build model GLBs with one mesh node per named part
-  --input <path>         Local .txt or - for repaint, JSON script for capture or trace (optional for a rally game)
+  --input <path>         Local .txt or - for propose or repaint, JSON script for capture or trace (optional for a rally game)
   --first <number>       Set the first image number for ingest-sequence (default 0)
   --count <number>       Number of images to import or automatic inspection tiles (2–8)
   --frames <indices>     Inspect these absolute film frames in order, such as 0,12,24
@@ -144,6 +145,14 @@ async function readModelBrief(path, project) {
   return bytes.toString('utf8');
 }
 
+async function readControlRequest(path, root) {
+  const limit = 2048; // Up to four UTF-8 bytes per character. The SDK checks the 512-character limit.
+  if (path !== '-' && !path.endsWith('.txt')) throw new Diagnostic('RG429', 'Use a local .txt request or - for standard input.');
+  const bytes = path === '-' ? await standardInput(limit, 'RG429', 'A control request') : readProjectFile(root, path, limit);
+  if (!isUtf8(bytes)) throw new Diagnostic('RG429', 'Use valid UTF-8 for a control request.');
+  return bytes.toString('utf8');
+}
+
 async function readModelPlan(path, project) {
   const limit = 32 * 1024;
   if (path !== '-' && !path.endsWith('.json')) throw new Diagnostic('RG446', 'Use a local .json plan or - for standard input.');
@@ -183,7 +192,7 @@ try {
   });
   structured = values.json;
   const [command, name, path] = positionals;
-  const arity = { draft: [1, 1], repaint: [1, 1], compose: [1, 1], reference: [0, 1], init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], 'pack-take': [1, 1], 'unpack-take': [1, 1], replay: [2, 2], trace: [1, 1], migrate: [0, 0], 'migrate-save': [2, 2], render: [1, 1], inspect: [1, 1], framing: [1, 1], 'render-batch': [1, 1], 'verify-film': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], credits: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0], doctor: [0, 0] };
+  const arity = { draft: [1, 1], repaint: [1, 1], propose: [1, 1], compose: [1, 1], reference: [0, 1], init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], 'pack-take': [1, 1], 'unpack-take': [1, 1], replay: [2, 2], trace: [1, 1], migrate: [0, 0], 'migrate-save': [2, 2], render: [1, 1], inspect: [1, 1], framing: [1, 1], 'render-batch': [1, 1], 'verify-film': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], credits: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0], doctor: [0, 0] };
   const settings = {
     glb: values.glb, exr: values.exr, passes: values.passes, frame: values.frame, range: values.range, shot: values.shot, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
     chrome: values.chrome, audioOnly: values['audio-only'], stems: values.stems, renderer: values.renderer, preset: values.preset,
@@ -203,7 +212,7 @@ try {
     if (values.editable && command !== 'build') throw new Diagnostic('RG000', '--editable is only available for build.');
     for (const option of ['out', 'ticks', 'input', 'budget', 'frame', 'range', 'shot', 'portrait', 'size', 'preset', 'spatial', 'temporal', 'shutter', 'glb', 'exr', 'passes', 'png-only', 'audio-only', 'stems', 'loudness', 'renderer', 'chrome']) {
       if (values[option] === undefined) continue;
-      const supported = ['out', 'ticks', 'input'].includes(option) ? command === 'capture' || (['migrate-save', 'doctor', 'inspect', 'pack-take', 'unpack-take'].includes(command) && option === 'out') || (['trace', 'repaint'].includes(command) && option === 'input') :
+      const supported = ['out', 'ticks', 'input'].includes(option) ? command === 'capture' || (['migrate-save', 'doctor', 'inspect', 'pack-take', 'unpack-take'].includes(command) && option === 'out') || (['trace', 'repaint', 'propose'].includes(command) && option === 'input') :
         command === 'render' || (command === 'inspect' && ['shot', 'size'].includes(option)) || (command === 'framing' && ['frame', 'range', 'shot', 'portrait', 'size', 'preset'].includes(option)) ||
         (command === 'trace' && option === 'range') || (command === 'render-batch' && ['renderer', 'chrome'].includes(option)) ||
         (command === 'demo' && ['size', 'png-only'].includes(option)) || ((localHost || command === 'doctor') && option === 'chrome');
@@ -299,6 +308,15 @@ try {
       const plan = await readModelPlan(name, values.project);
       const edit = repaintModel(plan, request ?? await readModelBrief(values.input, values.project));
       report(edit, JSON.stringify(edit.plan, null, 2));
+    } else if (command === 'propose') {
+      if (!values.input || tokens.filter(t => t.kind === 'option' && t.name === 'input').length !== 1) {
+        throw new Diagnostic('RG000', 'Give one --input direction.txt or --input - for propose.');
+      }
+      if (values['dry-run']) throw new Diagnostic('RG000', 'Proposals are read-only. Omit --dry-run.');
+      const { openProject } = await import('../src/api.mjs');
+      const project = openProject(values.project ?? '.');
+      const proposal = project.proposeControl(name, await readControlRequest(values.input, project.root));
+      report(proposal, JSON.stringify(proposal, null, 2));
     } else if (command === 'compose') {
       const { composeModel } = await import('../src/model-plan.mjs');
       const source = composeModel(await readModelPlan(name, values.project));

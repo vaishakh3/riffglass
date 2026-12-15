@@ -39,6 +39,53 @@ Only what `riffglass` exports is supported, and it follows the package version. 
 
 The interface still omits rally games, a game's sound, saves and browser page, Studio panels and hooks that run inside a build. A tool runs your own code with your own permissions, outside the sandbox for `.rg` source.
 
+## Propose one control change
+
+Start with `riffglass init bridges --template asset`. The two bridge exports share one deck color. Changing the span of the creek bridge affects only that bridge.
+
+```js
+import { openProject } from 'riffglass';
+
+const project = openProject('bridges');
+const target = 'CreekCrossing';
+for (const control of project.controls(target)) {
+  console.log(control.id, control.label, control.value, control.unit);
+}
+const edit = project.proposeControl(target, 'Set deck finish to #233748');
+if (edit.status === 'proposed') {
+  console.log(edit.before, '→', edit.after, edit.affectedTargets);
+  // "#4da98d" → "#233748" [ 'CreekCrossing', 'CanalCrossing' ]
+} else {
+  console.log(edit.reason, edit.candidates);
+}
+```
+
+Both methods use the checked source at `openProject` time. They do no rendering or writing. Reopen after editing. Each control includes its location, module `path` and `sha256`. Look for `readOnly` on locked imports. Authors can add [aliases, presets and a color format](language.md#author-inspector-controls).
+
+Give a short, direct instruction in English. Use a control's label, alias, source name or module-qualified ID. The local parser accepts one absolute value. It uses no model or API key.
+
+| Request | Result |
+| --- | --- |
+| `Set creek span to 625cm` | Proposes `6.25m` in the source unit. |
+| `Creek posts per side: 7` | Proposes the integer `7`. |
+| `Set deck finish to #233748, leave CanalCrossing unchanged` | Declines because the deck finish is shared. |
+| `Make it a little darker` | Declines because both the control and the value are ambiguous. |
+
+In your own projects, try `Turn shadows off`, `Set title to "Sea and Sky"` or `Use Jade for pot color` when the author exposes those names. Quote literal text to preserve capitalization and spaces. Numeric quantities need units. Lengths accept m, cm or mm, time accepts s or ms, angles accept deg or ° and pixels accept px. A Float bounded by 0 and 1 also accepts percentages. Colors use six hex digits after `#` or a supplied preset. Unknown, unchanged, ambiguous or out-of-range requests can yield `declined`. Empty input or more than 512 UTF-16 code units raises `RG429`.
+
+A proposal is a candidate edit. Inspect its source fragment and picture before saving. `offset` is a zero-based UTF-16 index into the original file. `before` and `after` include any quotes or units. `expectedSha256` identifies that module, and `revision` binds the target, control and value to the manifest and all loaded source modules. `affectedTargets` follows source dependencies, including unused branches and frame-rate expressions. It cannot tell whether a change is visible, respects every preservation instruction or even renders successfully. Use a checked preview for that.
+
+### Try it at the command line
+
+```sh
+riffglass init bridges --template asset
+printf 'Set deck finish to #233748\n' > bridges/direction.txt
+riffglass propose CreekCrossing --project bridges --input direction.txt
+printf 'Set creek span to 625cm' | riffglass propose CreekCrossing --project bridges --input - --json
+```
+
+The CLI prints the SDK result, indented by default or one line with `--json`. It accepts a project-relative UTF-8 `.txt` file or stdin up to 2,048 bytes. Both `declined` and `proposed` exit successfully. Inspect `status`. A malformed request or project exits with code 1, an invalid invocation with code 2. To see a picture and save the checked change, use [MCP](mcp.md#preview-a-direction).
+
 ## Model GLB
 
 `project.modelGlb(name)` returns the model's GLB bytes in memory. The default matches the corresponding `project.build(name)` file. To move, rotate or replace parts in a 3D editor, pass `{ editable: true }`.
