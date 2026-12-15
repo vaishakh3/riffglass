@@ -20,6 +20,10 @@ The calls have three, four and five notes. Each right note earns 80 points. The 
 
 ## Film your performance
 
+[Watch Afterglow in 1080p](../../benchmarks/films/Afterglow.mp4) · [Frame and audio checks](../../benchmarks/films/Afterglow.json)
+
+The [rendered revision](https://github.com/vaishakh3/riffglass/tree/b5e8612d6ce84ba9017d062fa55de599a72f9b4d/docs/examples/carillon) used WebGL2 on Mesa llvmpipe. The 20.5 MB H.264 film contains 432 frames at 24 fps. Compared with the source pictures, mean SSIM was 0.993959 and the lowest frame scored 0.990340. The decoded stereo track measured −16.03 LUFS with a true peak of −3.13 dBTP.
+
 *Afterglow* cuts the same recording into twelve moving views. Look under the bronze on the first reply, then listen for the mandola. Each correct answer triggers a pluck 12 ms later and a softer response 256 ms later, even if you play between beats. The strings change harmony when you finish a phrase.
 
 From this directory, capture [the reference performance](melody.json) or use the JSON downloaded from a completed game built with this checkout. Keep your recording in the project and change the `--input` path.

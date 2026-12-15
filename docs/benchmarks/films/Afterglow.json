@@ -1,0 +1,87 @@
+{
+  "target": "Afterglow",
+  "manifest": "build/film/afterglow.1080p.aa1.t4-s108.webgl.video.manifest.json",
+  "output": "build/film/afterglow.1080p.aa1.t4-s108.webgl.mp4",
+  "sha256": "48ac96601bcae3d69d04ac83486c3f02ffc951356c536efe8e59861baa3387bb",
+  "files": 5,
+  "video": {
+    "frames": 432,
+    "range": [
+      0,
+      432
+    ],
+    "width": 1920,
+    "height": 1080,
+    "rate": "24",
+    "codec": "h264",
+    "pixelFormat": "yuv420p",
+    "color": "bt709",
+    "rangeMode": "limited"
+  },
+  "comparison": {
+    "frameDigest": "fb04ddc993ca758da2ad88196cfe9eb7a100f9287cb6553d96aa2ae45cdf7b80",
+    "digestInManifest": true,
+    "meanSSIM": 0.993959,
+    "minSSIM": 0.99034,
+    "worstSSIM": 305,
+    "psnrDb": 46.505065,
+    "minPsnrDb": 43.581986,
+    "worstPSNR": 305
+  },
+  "audio": {
+    "rate": 48000,
+    "channels": 2,
+    "samples": 864000,
+    "containerSamples": 864000,
+    "decodedSamples": 864256,
+    "comparedSamples": 864000,
+    "master": {
+      "samplePeak": [
+        0.694946289,
+        0.681152344
+      ],
+      "peakDbfs": [
+        -3.160975,
+        -3.335115
+      ],
+      "clippedSamples": [
+        0,
+        0
+      ],
+      "truePeak": [
+        0.695523515,
+        0.681152344
+      ],
+      "truePeakDbtp": [
+        -3.15,
+        -3.34
+      ],
+      "loudnessLufs": -16
+    },
+    "decoded": {
+      "samplePeak": [
+        0.696351588,
+        0.679317057
+      ],
+      "peakDbfs": [
+        -3.143429,
+        -3.35855
+      ],
+      "clippedSamples": [
+        0,
+        0
+      ],
+      "truePeak": [
+        0.69720493,
+        0.679509519
+      ],
+      "truePeakDbtp": [
+        -3.13,
+        -3.36
+      ],
+      "loudnessLufs": -16.03
+    },
+    "snrDb": 29.841258
+  },
+  "warnings": []
+}

@@ -1,3 +1,4 @@
 [
-  { "name": "Vesper", "revision": "a193f5a8d42137fc45d6410e5183eb7dc6034e5b", "path": "vesper", "frames": 192, "renderer": "webgl", "temporal": 4, "shutter": 108 }
+  { "name": "Vesper", "revision": "a193f5a8d42137fc45d6410e5183eb7dc6034e5b", "path": "vesper", "frames": 192, "renderer": "webgl", "temporal": 4, "shutter": 108 },
+  { "name": "Afterglow", "revision": "b5e8612d6ce84ba9017d062fa55de599a72f9b4d", "path": "carillon", "frames": 432, "renderer": "webgl", "temporal": 4, "shutter": 108 }
 ]
