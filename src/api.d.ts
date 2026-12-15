@@ -325,10 +325,12 @@ export interface Project {
   /** In-memory labelled contact sheet of a model or film. No file operations on output. */
   inspect(name: string, options?: InspectionOptions): Inspection;
   mesh(name: string): Mesh;
+  /** GLB bytes without writing files. Set editable to give each named part its own mesh node. */
+  modelGlb(name: string, options?: { editable?: boolean }): Uint8Array;
   film(name: string): Film;
   /** A game written with a step rule (a grid or stage game). A rally game throws RG404. */
   game(name: string): Game;
-  build(name: string): BuildResult;
+  build(name: string, options?: { editable?: boolean }): BuildResult;
 }
 
 type Vector3 = readonly [number, number, number];

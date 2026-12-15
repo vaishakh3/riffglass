@@ -8,6 +8,7 @@ const partTriangles = 4096;
 const shapeLimit = 8;
 const componentSize = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 };
 const partKey = /^[A-Za-z_][\w-]{0,59}(\/[A-Za-z_][\w-]{0,59})*$/;
+const nodePartKey = /^[A-Za-z_][\w-]{0,63}(\/[A-Za-z_][\w-]{0,63})*$/;
 
 function multiply(a, b) {
   const out = new Array(16).fill(0);
@@ -619,6 +620,12 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
   const shaped = new Map();
   const parts = [];
   const names = new Map();
+  // Reserve explicit IDs before choosing generated labels for unnamed surfaces.
+  const nodeKeys = new Set();
+  for (const node of nodes) if (Number.isInteger(node?.mesh)) {
+    const key = node.extras?.riffglassPart ?? meshes[node.mesh]?.extras?.riffglassMeshPart;
+    if (typeof key === 'string') nodeKeys.add(key);
+  }
   let triangles = 0;
   let visited = 0;
   function visit(nodeIndex, parent, path) {
@@ -631,6 +638,15 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
     const matrix = skinned ? identity : placed;
     if (node.mesh !== undefined) {
       const mesh = index(node.mesh, meshes, 'mesh');
+      // A part node can own several distinct materials. Only its own
+      // primitives can share its ID, even when reading an edited file.
+      const embedded = mesh?.extras?.riffglassMeshPart;
+      const part = node.extras?.riffglassPart === undefined ? embedded : node.extras.riffglassPart;
+      if (part !== undefined) {
+        if (typeof part !== 'string' || part.length > 128 || !nodePartKey.test(part)) fail('The GLB has an invalid part ID on a node.');
+        if (embedded !== undefined && embedded !== part) fail(`The GLB mesh and node disagree about part "${part}".`);
+        if (names.has(part)) fail(`The GLB has a repeated part node "${part}". Give each part a unique ID.`);
+      }
       for (const primitive of list(mesh?.primitives)) {
         if (!primitive || typeof primitive !== 'object' || !primitive.attributes) fail('The GLB has an invalid primitive.');
         if ((primitive.mode ?? 4) !== 4) fail('Only triangle lists are supported; points, lines, strips and fans are not.');
@@ -954,11 +970,22 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         // Where a mesh has several primitives, its materials tell them apart and the node's name does not. Blender
         // writes a Riffglass export back this way, with each part key as a material name.
         const several = mesh.primitives.length > 1;
-        const named = [primitive.extras?.riffglassPart, material.extras?.riffglassPart, ...(several ? [material.name] : []), node.name, mesh.name, material.name]
+        const tags = [primitive.extras?.riffglassPart, material.extras?.riffglassPart];
+        // A material is reusable across nodes. Swapping it in an editor
+        // must not rename an explicitly identified object.
+        if (part !== undefined && tags[0] !== undefined && tags[0] !== part) {
+          fail(`The GLB has conflicting part IDs on node "${part}" and its surfaces.`);
+        }
+        const named = part ?? [...tags, ...(several ? [material.name] : []), node.name, mesh.name, material.name]
           .find(name => typeof name === 'string' && name.length <= 100 && partKey.test(name));
-        let key = named ?? `part${parts.length + 1}`;
+        if (part === undefined && nodeKeys.has(named)) fail(`The GLB part name "${named}" conflicts with a part node.`);
+        let key = named;
+        for (let i = parts.length + 1; !key; i++) {
+          const fallback = `part${i}`;
+          if (!nodeKeys.has(fallback) && !names.has(fallback)) key = fallback;
+        }
         const same = names.get(key);
-        // Primitives that differ in surface cannot share a key; later ones get a numbered key.
+        // Legacy primitives with different surfaces get numbered keys.
         const texture = uvs && image(pbr.baseColorTexture);
         // The other images use the layouts Riffglass draws: green and blue for roughness and metallic, tangent-space
         // normals, a glow color, and red for sky light. A glow image under a black glow factor would show nothing.
@@ -986,7 +1013,10 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         }
         const filtering = sampling(material, references);
         const signature = JSON.stringify([hex(base), !!doubleSided, filtering, placements, plain ? undefined : surface, texture?.id, repeat, opacity, surfaceMap?.id, normalMap?.id, normalMap && normalScale, normalMap && normalRepeat, glowMap?.id, shadeMap?.id]);
-        if (same && same.signature !== signature) key = `${key}-${++same.next}`;
+        if (part === undefined && same && same.signature !== signature) {
+          const baseKey = key;
+          do key = `${baseKey}-${++same.next}`; while (nodeKeys.has(key) || names.has(key));
+        }
         if (!names.has(key)) names.set(key, { signature, next: 1 });
         for (let at = 0; at < polygons.length; at += partTriangles) {
           parts.push({ polygons: polygons.slice(at, at + partTriangles), color: hex(base), key, ...filtering, ...(doubleSided && { doubleSided }), ...(!plain && { material: surface }), ...(opacity && { opacity }),

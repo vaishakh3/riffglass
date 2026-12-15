@@ -36,7 +36,22 @@ Types are in `src/api.d.ts`. [`docs/examples/tools/to-obj.mjs`](examples/tools/t
 
 Only what `riffglass` exports is supported, and it follows the package version. Importing any other file of the package is refused by Node.js.
 
-Not offered yet: WebGL film delivery, a single frame or frame range written to disk, rally games, a game's sound, saves and browser page, Studio panels, and hooks that run inside a build. A tool runs your own code with your own permissions; it is not sandboxed the way `.rg` source is.
+The interface still omits rally games, a game's sound, saves and browser page, Studio panels and hooks that run inside a build. A tool runs your own code with your own permissions, outside the sandbox for `.rg` source.
+
+## Model GLB
+
+`project.modelGlb(name)` returns the model's GLB bytes in memory. The default matches the corresponding `project.build(name)` file. To move, rotate or replace parts in a 3D editor, pass `{ editable: true }`.
+
+```js
+import { openProject } from 'riffglass';
+import { writeFileSync } from 'node:fs';
+
+const project = openProject('path/to/project');
+const bytes = project.modelGlb('CreekCrossing', { editable: true });
+writeFileSync('bridge-for-blender.glb', bytes);
+```
+
+`project.build('CreekCrossing', { editable: true })` writes the same GLB to the declared build path with the regular atlas, collision data and a `glb-editable` manifest. Both methods require a model target for editable export. See [part IDs, pivots and animation](interchange.md).
 
 ## Start from a model plan
 

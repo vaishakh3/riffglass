@@ -1,6 +1,6 @@
 // PNG and GLB writing, free of Node modules so the browser playground writes the same files as the installed command.
 // `Buffer` is Node's, or the few of its functions used here; `deflate` returns a zlib stream of its bytes.
-export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTracks, version }) {
+export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTracks, version, editableModel }) {
   const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
     for (let bit = 0; bit < 8; bit++) value = value & 1 ? (value >>> 1) ^ 0xedb88320 : value >>> 1;
     return value;
@@ -66,8 +66,13 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       if (error > tolerance * tolerance) return;
       worst = Math.max(worst, error);
     }
-    // A user tolerance alone cannot protect small details in a large
-    // model. Fall back on any zero area or flipped triangle.
+    if (!sameWinding(positions, coordinates, 4, groups)) return;
+    return { center, scale, coordinates, low, high, error: Math.sqrt(worst) };
+  }
+
+  // A tolerance alone cannot protect small details in a large model.
+  // Both packing and moving a pivot can introduce rounding.
+  function sameWinding(positions, coordinates, stride, groups) {
     function area(values, step, a, b, c, out) {
       const x = values[b * step] - values[a * step], y = values[b * step + 1] - values[a * step + 1];
       const z = values[b * step + 2] - values[a * step + 2], u = values[c * step] - values[a * step];
@@ -80,10 +85,10 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     for (const { indices } of groups) for (let i = 0; i < indices.length; i += 3) {
       const a = indices[i], b = indices[i + 1], c = indices[i + 2];
       area(positions, 3, a, b, c, before);
-      area(coordinates, 4, a, b, c, after);
-      if (!(before[0] * after[0] + before[1] * after[1] + before[2] * after[2] > 0)) return;
+      area(coordinates, stride, a, b, c, after);
+      if (!(before[0] * after[0] + before[1] * after[1] + before[2] * after[2] > 0)) return false;
     }
-    return { center, scale, coordinates, low, high, error: Math.sqrt(worst) };
+    return true;
   }
 
   function quantize(data, settings) {
@@ -419,7 +424,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     const roots = [0];
     let skins;
     let animations;
-    if (skin) {
+    if (joints) {
       // A small influence can disappear when packed. glTF requires
       // the corresponding joint index to be zero in an unused slot.
       const shares = quantization ? packedWeights(weighting) : weighting;
@@ -428,6 +433,8 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       attributes.WEIGHTS_0 = quantization ?
         accessor(shares, 'VEC4', 4, 5123, 34962, { normalized: true }) :
         accessor(shares, 'VEC4', 4, 5126, 34962);
+    }
+    if (skin) {
       // Nodes: the mesh, a holder for the root joints, then one node per joint in declared order.
       const at = new Map(skin.joints.map((joint, index) => [joint.name, index]));
       const children = parent => skin.joints.flatMap((joint, index) => joint.parent === parent ? [index + 2] : []);
@@ -652,8 +659,12 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     return { nodes, roots, meshes: [mesh], skins, animations };
   }
 
-  function encodeGlb(data, name, copyright) {
+  function encodeGlb(data, name, copyright, { editable = false } = {}) {
     const file = fileWriter();
+    if (editable) {
+      const write = part => writeModel(file, part, name);
+      return finish(file, editableModel(data, name, write, sameWinding), copyright);
+    }
     return finish(file, writeModel(file, data, name), copyright);
   }
 

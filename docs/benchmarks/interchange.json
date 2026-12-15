@@ -1,0 +1,284 @@
+{
+  "riffglass": "0.1.0",
+  "node": "v24.22.3",
+  "three": "187",
+  "validator": "2.0.0-dev.3.10",
+  "cases": [
+    {
+      "name": "Model",
+      "keys": [
+        "bezel",
+        "body",
+        "dial",
+        "display",
+        "foot_left",
+        "foot_right",
+        "handle",
+        "hub",
+        "lug_left",
+        "lug_right",
+        "mark_0",
+        "mark_2",
+        "mark_4",
+        "mark_6",
+        "needle",
+        "pointer",
+        "port",
+        "socket",
+        "speaker",
+        "trim",
+        "vent_0",
+        "vent_1",
+        "vent_2",
+        "vent_3"
+      ],
+      "framesAt100Hz": [
+        0
+      ],
+      "standard": {
+        "bytes": 181760,
+        "sha256": "53b67b349d871b3912f9b7b3c72f920becd0de8fda7d003aba18176ebfa00371",
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 9096,
+        "draws": 24,
+        "partNodes": 0,
+        "tightPartBounds": 0,
+        "clips": []
+      },
+      "editable": {
+        "bytes": 195040,
+        "sha256": "ec7f20655ab9f8fbb462d729d5f2d8775bdbb70e32228ed7fd92256250333130",
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 9096,
+        "draws": 24,
+        "partNodes": 24,
+        "tightPartBounds": 24,
+        "clips": []
+      },
+      "three": {
+        "indexedCornerSamples": 27288,
+        "maxDistanceMetres": 7.957223565613414e-9,
+        "motionFromFirstMetres": 0
+      },
+      "blender": {
+        "standardMeshObjects": 1,
+        "editableMeshObjects": 24,
+        "indexedCornerSamples": 27288,
+        "maxDistanceMetres": 2.2351741790771484e-8,
+        "motionFromFirstMetres": 0
+      },
+      "reimport": {
+        "triangles": 9096,
+        "ids": 24,
+        "clips": [],
+        "joints": 0,
+        "shapes": [],
+        "paintMaps": 0,
+        "errors": 0,
+        "warnings": 0,
+        "warningCodes": [],
+        "dialShiftMetres": 0.04999999701976776,
+        "maxExpectedBoundsErrorMetres": 1.666000468656264e-8
+      }
+    },
+    {
+      "name": "CreekCrossing",
+      "keys": [
+        "deck",
+        "east/posts",
+        "east/rail",
+        "west/posts",
+        "west/rail"
+      ],
+      "framesAt100Hz": [
+        0
+      ],
+      "standard": {
+        "bytes": 12624,
+        "sha256": "8af60a45754c94ceca047dbb52785329760953ba7c77550bae21ff3a321c74c8",
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 180,
+        "draws": 5,
+        "partNodes": 0,
+        "tightPartBounds": 0,
+        "clips": []
+      },
+      "editable": {
+        "bytes": 15024,
+        "sha256": "469f6ce98eddf7db88b26646f8bf036f5a7ed92665187db4f7796c50e52921f0",
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 180,
+        "draws": 5,
+        "partNodes": 5,
+        "tightPartBounds": 5,
+        "clips": []
+      },
+      "three": {
+        "indexedCornerSamples": 540,
+        "maxDistanceMetres": 5.587935447692871e-9,
+        "motionFromFirstMetres": 0
+      },
+      "blender": {
+        "standardMeshObjects": 1,
+        "editableMeshObjects": 5,
+        "indexedCornerSamples": 540,
+        "maxDistanceMetres": 2.9802322387695312e-8,
+        "motionFromFirstMetres": 0
+      },
+      "reimport": {
+        "triangles": 180,
+        "ids": 5,
+        "clips": [],
+        "joints": 0,
+        "shapes": [],
+        "paintMaps": 0,
+        "errors": 0,
+        "warnings": 0,
+        "warningCodes": [],
+        "maxExpectedBoundsErrorMetres": 2.9802322387695312e-8
+      }
+    },
+    {
+      "name": "Chime",
+      "keys": [
+        "chime/east",
+        "chime/west"
+      ],
+      "framesAt100Hz": [
+        0,
+        18,
+        50,
+        74,
+        99
+      ],
+      "standard": {
+        "bytes": 14112,
+        "sha256": "296b0c15703eba813e60fcd95736bc2ff3810d71555b28638b6e1b849343204f",
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 72,
+        "draws": 3,
+        "partNodes": 0,
+        "clips": [
+          "ring"
+        ]
+      },
+      "editable": {
+        "bytes": 15544,
+        "sha256": "f8b0d33755462dff4fd437ea44ea4cd1de85b639b1df3e93fc2d77a1fe4623f1",
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 72,
+        "draws": 3,
+        "partNodes": 2,
+        "clips": [
+          "ring"
+        ]
+      },
+      "three": {
+        "indexedCornerSamples": 1080,
+        "maxDistanceMetres": 0,
+        "motionFromFirstMetres": 0.2602893492934967
+      },
+      "blender": {
+        "standardMeshObjects": 1,
+        "editableMeshObjects": 2,
+        "indexedCornerSamples": 1080,
+        "maxDistanceMetres": 0,
+        "motionFromFirstMetres": 0.2602894077232619
+      },
+      "reimport": {
+        "triangles": 72,
+        "ids": 2,
+        "clips": [
+          "ring"
+        ],
+        "joints": 2,
+        "shapes": [
+          "open"
+        ],
+        "paintMaps": 0,
+        "errors": 0,
+        "warnings": 2,
+        "warningCodes": [
+          "NODE_SKINNED_MESH_NON_ROOT"
+        ],
+        "maxExpectedBoundsErrorMetres": 0
+      }
+    },
+    {
+      "name": "Jewel",
+      "keys": [
+        "face",
+        "left",
+        "right",
+        "tail",
+        "torso"
+      ],
+      "framesAt100Hz": [
+        0,
+        3,
+        8,
+        15,
+        26
+      ],
+      "standard": {
+        "bytes": 2731244,
+        "sha256": "a51980140ba93688489d8d51733b46ad789a4c02391b43c2bf841668414414d0",
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 54248,
+        "draws": 37,
+        "partNodes": 0,
+        "clips": [
+          "hover"
+        ]
+      },
+      "editable": {
+        "bytes": 2735284,
+        "sha256": "e9f7022a97ef7abbcc33a578fa6667beb383a04b742f1fa86e18f79fb932cc14",
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 54248,
+        "draws": 37,
+        "partNodes": 5,
+        "clips": [
+          "hover"
+        ]
+      },
+      "three": {
+        "indexedCornerSamples": 813720,
+        "maxDistanceMetres": 0,
+        "motionFromFirstMetres": 1.2055987608426548
+      },
+      "blender": {
+        "standardMeshObjects": 1,
+        "editableMeshObjects": 5,
+        "indexedCornerSamples": 813720,
+        "maxDistanceMetres": 0,
+        "motionFromFirstMetres": 1.2055988963808097
+      },
+      "reimport": {
+        "triangles": 54248,
+        "ids": 5,
+        "clips": [
+          "hover"
+        ],
+        "joints": 7,
+        "shapes": [],
+        "paintMaps": 2,
+        "errors": 0,
+        "warnings": 5,
+        "warningCodes": [
+          "NODE_SKINNED_MESH_NON_ROOT"
+        ],
+        "maxExpectedBoundsErrorMetres": 0
+      }
+    }
+  ],
+  "blender": "4.3.2"
+}

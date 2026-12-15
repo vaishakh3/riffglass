@@ -23,10 +23,14 @@ import { frameExposure, pictureQuality, pictureSize, sampledPng, viewsPerPose, f
 
 const sameLegal = (previous, plan) => JSON.stringify(previous?.legal) === JSON.stringify(plan.legal);
 
-export function build(project, item) {
+export function build(project, item, { editable = false } = {}) {
+  if (typeof editable !== 'boolean') throw new Diagnostic('RG405', 'Choose true or false for editable.');
+  if (editable && item.type !== 'Mesh') throw new Diagnostic('RG405', 'Editable GLB export needs a model target.');
   if (item.type === 'Video') throw new Diagnostic('RG404', 'Use render for a video target.');
   const game = item.type === 'Game';
-  const plan = game ? project.game(item.name) : project.plan(item);
+  const profile = game ? 'standalone-web' : editable ? 'glb-editable' : 'glb-static';
+  const source = game ? project.game(item.name) : project.plan(item);
+  const plan = editable ? { ...source, fingerprint: hash(source.fingerprint + '/' + profile) } : source;
   const path = item.path;
   const base = path.slice(0, path.lastIndexOf('.'));
   const manifest = `build/${base}.${game ? 'web' : 'mesh'}.manifest.json`;
@@ -38,7 +42,8 @@ export function build(project, item) {
   };
   try {
     const previous = parseJson(project.read(manifest, game ? 64_000 : 2 * 1024 * 1024), manifest);
-    if (previous?.fingerprint === plan.fingerprint && previous.locales === plan.localeDigest && sameLegal(previous, plan) && paths.every(name => {
+    if (previous?.profile === profile && previous.fingerprint === plan.fingerprint &&
+        previous.locales === plan.localeDigest && sameLegal(previous, plan) && paths.every(name => {
       const expected = previous.outputs?.[name];
       if (!expected || !/^[\da-f]{64}$/.test(expected.sha256)) return false;
       const bytes = project.read(`build/${name}`, 64 * 1024 * 1024);
@@ -48,13 +53,13 @@ export function build(project, item) {
     if (!['RG401', 'RG402', 'RG403'].includes(error.code)) throw error;
   }
 
-  const asset = game ? undefined : assetFiles(plan.value, item.name, copyrightLine(plan.legal));
+  const asset = game ? undefined : assetFiles(plan.value, item.name, copyrightLine(plan.legal), { editable });
   if (plan.surfaceBake) asset.description.surfaceBake = plan.surfaceBake;
   const contents = game ? [webPackage(plan, copyrightLine(plan.legal))] : [asset.mesh, asset.collision, asset.atlas, asset.sprites];
   const outputs = paths.map((name, index) => [name, contents[index]]);
   for (const [name, bytes] of outputs) project.write(`build/${name}`, bytes);
   const metadata = outputs.map(([name, bytes]) => [name, { size: Buffer.byteLength(bytes), sha256: hash(bytes) }]);
-  project.write(manifest, provenance(plan, metadata, game ? 'standalone-web' : 'glb-static', asset?.description));
+  project.write(manifest, provenance(plan, metadata, profile, asset?.description));
   return { ...result, cached: false };
 }
 

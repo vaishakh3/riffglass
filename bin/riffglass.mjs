@@ -58,6 +58,7 @@ Options:
   --out <path>           Capture alias, new .rgsave, build/_inspection/name.png or doctor report
   --ticks <number>       Limit a scripted capture
   --compact              Store a 3D game's take with shared poses and lossless asset compression
+  --editable             Build model GLBs with one mesh node per named part
   --input <path>         Use a project-relative JSON input script for capture or trace (optional for a rally game)
   --first <number>       Set the first image number for ingest-sequence (default 0)
   --count <number>       Number of images to import or automatic inspection tiles (2–8)
@@ -139,7 +140,7 @@ try {
       version: { type: 'boolean', short: 'v' }, out: { type: 'string' }, ticks: { type: 'string' }, compact: { type: 'boolean' },
       frame: { type: 'string' }, range: { type: 'string' }, shot: { type: 'string' }, portrait: { type: 'boolean' },
       size: { type: 'string' }, preset: { type: 'string' }, spatial: { type: 'string' }, temporal: { type: 'string' }, shutter: { type: 'string' },
-      glb: { type: 'boolean' }, exr: { type: 'boolean' }, passes: { type: 'boolean' },
+      glb: { type: 'boolean' }, exr: { type: 'boolean' }, passes: { type: 'boolean' }, editable: { type: 'boolean' },
       'png-only': { type: 'boolean' }, renderer: { type: 'string' }, chrome: { type: 'string' },
       'audio-only': { type: 'boolean' }, stems: { type: 'boolean' }, loudness: { type: 'string' },
       profile: { type: 'string' }, runtime: { type: 'string' }, offline: { type: 'boolean' },
@@ -172,6 +173,7 @@ try {
       throw new Diagnostic('RG000', '--offset takes a result index from 0 to 1000 after a reference query.');
     }
     if (values.compact && command !== 'capture') throw new Diagnostic('RG000', '--compact is only available for capture.');
+    if (values.editable && command !== 'build') throw new Diagnostic('RG000', '--editable is only available for build.');
     for (const option of ['out', 'ticks', 'input', 'frame', 'range', 'shot', 'portrait', 'size', 'preset', 'spatial', 'temporal', 'shutter', 'glb', 'exr', 'passes', 'png-only', 'audio-only', 'stems', 'loudness', 'renderer', 'chrome']) {
       if (values[option] === undefined) continue;
       const supported = ['out', 'ticks', 'input'].includes(option) ? command === 'capture' || (['migrate-save', 'doctor', 'inspect'].includes(command) && option === 'out') || (command === 'trace' && option === 'input') :
@@ -370,7 +372,11 @@ try {
           break;
         }
         case 'build': {
-          const result = (name ? [project.target(name)] : buildables).map(item => build(project, item));
+          const targets = name ? [project.target(name)] : buildables;
+          if (values.editable && !targets.some(item => item.type === 'Mesh')) {
+            throw new Diagnostic('RG405', '--editable needs a model target.');
+          }
+          const result = targets.map(item => build(project, item, { editable: values.editable && item.type === 'Mesh' }));
           report(result, result.map(item => `${item.target} → ${item.output}`).join('\n'));
           break;
         }

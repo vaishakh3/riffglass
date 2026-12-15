@@ -1,6 +1,6 @@
 // The supported JavaScript interface for tools built on Riffglass: exporters to other formats, build scripts and
 // checks in CI. What this module exports follows the package version; every other file in src/ may change without notice.
-import { framePng, graphics, meshBuffers, mixWav, png } from './artifacts.mjs';
+import { encodeGlb, framePng, graphics, meshBuffers, mixWav, png } from './artifacts.mjs';
 import { motionForGlb, stageForGlb } from './scene-glb.mjs';
 import { copyrightLine } from './credits.mjs';
 import { plateExr } from './film-plate.mjs';
@@ -40,6 +40,13 @@ export function openProject(directory) {
     name: project.manifest.name ?? null,
     targets: () => [...project.program.exports.values()].map(({ name, type, path }) => ({ name, kind: kinds[type] ?? type, path })),
     inspect(name, options) { return inspectTarget(project, item(name), options); },
+    modelGlb(name, { editable = false } = {}) {
+      const target = item(name);
+      if (target.type !== 'Mesh') throw new Diagnostic('RG404', `${name} is not a model target.`);
+      if (typeof editable !== 'boolean') throw new Diagnostic('RG405', 'Choose true or false for editable.');
+      const plan = project.plan(target);
+      return encodeGlb(meshBuffers(plan.value), name, copyrightLine(plan.legal), { editable });
+    },
     // The finished model of a model target, as triangles grouped by surface, in meters with +y up.
     mesh(name) {
       const target = item(name);
@@ -201,7 +208,7 @@ export function openProject(directory) {
         },
       };
     },
-    build: name => buildTarget(project, item(name)),
+    build: (name, options) => buildTarget(project, item(name), options),
   };
 }
 

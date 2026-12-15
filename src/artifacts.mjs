@@ -12,10 +12,13 @@ import { filmText } from './typography.mjs';
 import { core, json, version } from './project.mjs';
 import { rotationTracks, weights } from './skeleton.mjs';
 import { createGlb } from './glb.mjs';
+import { editableModel } from './glb-parts.mjs';
 
 export { sampleBoundary };
 export const graphics = createGraphics(filmText, undefined, traceFilm, core.fieldTools, createUnderwater(), panelTools, thinFilm, createMist(), createAnisotropy(), createSphereShadows());
-export const { png, meshBuffers, linearColor, encodeGlb, encodeGlbScene } = createGlb({ Buffer, deflate: deflateSync, graphics, core, weights, rotationTracks, version });
+export const { png, meshBuffers, linearColor, encodeGlb, encodeGlbScene } = createGlb({
+  Buffer, deflate: deflateSync, graphics, core, weights, rotationTracks, version, editableModel,
+});
 
 export function describeAsset(mesh, bounds = graphics.bounds(mesh)) {
   const parts = new Map();
@@ -39,12 +42,12 @@ export function describeAsset(mesh, bounds = graphics.bounds(mesh)) {
   };
 }
 
-export function assetFiles(mesh, name, copyright) {
+export function assetFiles(mesh, name, copyright, options) {
   const buffers = meshBuffers(mesh);
   const bounds = buffers.min.map((min, axis) => [min, buffers.max[axis]]);
   const { sheet, frames, scale } = graphics.atlas(mesh);
   return {
-    mesh: encodeGlb(buffers, name, copyright),
+    mesh: encodeGlb(buffers, name, copyright, options),
     collision: json({ format: 'riffglass.collision/1', units: 'meters', bounds, shapes: mesh.map(part => ({
       type: 'box', center: part.center, size: part.size, ...(part.key && { part: part.key }),
     })) }),
