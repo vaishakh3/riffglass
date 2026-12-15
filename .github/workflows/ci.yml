@@ -24,7 +24,14 @@ jobs:
       - run: npm ci --ignore-scripts
       - name: Rebuild and verify the ray intersection kernel
         run: node scripts/build-ray-kernel.mjs --check
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Use only Ubuntu repositories for FFmpeg and Playwright
+        run: |
+          # Playwright runs its own apt-get update through sudo on this disposable runner.
+          test -s /etc/apt/sources.list.d/ubuntu.sources
+          printf '%s\n' 'Dir::Etc::sourcelist "/etc/apt/sources.list.d/ubuntu.sources";' 'Dir::Etc::sourceparts "-";' |
+            sudo tee /etc/apt/apt.conf.d/99-riffglass >/dev/null
+          sudo apt-get update --error-on=any
+          sudo apt-get install -y ffmpeg
       - name: Install Chromium for browser conformance
         if: matrix.node == 24
         run: |
