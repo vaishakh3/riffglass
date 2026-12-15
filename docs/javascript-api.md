@@ -77,6 +77,8 @@ In your own projects, try `Turn shadows off`, `Set title to "Sea and Sky"` or `U
 
 The editor checks the source for `Change title from "Here" to "There"`. If the value has moved on, the proposal is declined. You can also say `Set title to "Tea". Actually, use "Coffee".` A correction can change the value of one named control. Give a separate instruction for a second control.
 
+A preservation condition can include a value, as in `Keep creek width at 2m and set creek span to 625cm`. Riffglass checks the current literal. If the width differs or the control is ambiguous the proposal is declined. An excluded alternative such as `Set creek span to 6m, not 7m` must be a distinct value for that control. If a preset also names an export, say `the Summer preset`. Shorthand such as `leave width alone` can still be ambiguous. Prefer the complete label.
+
 You can put the subject first (`For the lamp enamel, try #b04820`) or lead with a named preset (`Use Ocean for the finish on the body`). These work when the project exposes those controls. Short color names require a unique object. A separate `Frame width` means you need to name `Frame color` in full. A project can expose a `Duration` control of type `Time` for requests like `Can the film run for 6s?`
 
 Put an exclusive scope first, as in `Only in CreekCrossing, set creek width to 230cm`. The same request for a shared deck finish will be declined. Use `to` before a signed absolute value. The parser declines bare `+2mm`, `-2mm` and `−2mm` because each could mean a relative movement. The parser also checks dimension words like `wide` against the named property.

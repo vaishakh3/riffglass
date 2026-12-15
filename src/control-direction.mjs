@@ -164,7 +164,7 @@ const asIs = / (?:exactly )?(?:unchanged|the same|as (?:it is|they are|is)|where
 
 // Only discard a clause after validating it against the project. In
 // particular, never ignore everything after a word such as "preserve".
-function guarded(text) {
+function guarded(text, vocab) {
   const keep = /^(.+?) (?:looks|is) (?:good|fine),? so (?:keep|leave) it[.;] (.+)$/u.exec(text);
   if (keep) return [keep[2], ['preserve', keep[1]]];
   const both = /^(.+) (?:for|on|in) both (?:the )?(\p{L}+)$/u.exec(text);
@@ -180,7 +180,13 @@ function guarded(text) {
     }
     const permission = /^it is (?:fine|ok|okay) if (.+) changes?(?: too| as well)?$/u.exec(match[2]);
     if (permission) return [match[1], ['allow', permission[1]]];
+    if (preserve.test(match[2])) return [match[1], preserve.exec(match[2]).slice(1)];
   }
+  // A declared name such as "Hold time" can start with a preservation
+  // verb. Keep it intact after an explicit assignment verb.
+  const assignment = /^(?:set|change|adjust|update) (.+?) (?:to|=|:) /u.exec(text);
+  if (assignment && /^hold /u.test(withoutArticle(assignment[1])) &&
+    vocab.some(row => row.names.has(withoutArticle(assignment[1])))) return [text];
   match = /(?:[,.;?] ?| )(?:and |while )?((?:keep|leave|preserve|hold|keeping|leaving|preserving|without) .+)$/u.exec(text);
   if (match && preserve.test(match[1])) return [text.slice(0, match.index), preserve.exec(match[1]).slice(1)];
   return [text];
@@ -190,7 +196,7 @@ function endsIn(name, phrase) {
   return name === phrase || name.endsWith(' ' + phrase);
 }
 
-function protectedEdit(guard, vocab, outputs, control, affects, target, subject) {
+function protectedEdit(guard, vocab, outputs, control, affects, target, subject, quotes) {
   const [verb, phrase] = guard;
   const named = (entries, key) => {
     const bare = withoutArticle(key);
@@ -248,6 +254,23 @@ function protectedEdit(guard, vocab, outputs, control, affects, target, subject)
   }
   let bare = false, stated = false;
   for (const item of parts) {
+    const fixed = explicitState && / at (.+)$/u.exec(item);
+    if (fixed) {
+      // Never shorten a complete name, merge two readings of "at" or
+      // allow a claim about an export's value to stand in for a control.
+      const key = item.slice(0, fixed.index);
+      const controls = named(vocab, key);
+      const noun = withoutArticle(key);
+      if (known(item) || known(verb + ' ' + key) || fixed[1].includes(' at ') ||
+          endsIn(subject, noun) || subject.startsWith(noun + ' ') ||
+          named(outputs, key).length || controls.length !== 1) return true;
+      const other = controls[0].control;
+      if (other.id === control.id) return true;
+      const expected = readValue(other, fixed[1], quotes);
+      if (expected.size !== 1 || !same(other.value, expected.values().next().value)) return true;
+      stated = true;
+      continue;
+    }
     const state = explicitState && / (on|off|disabled|enabled|true|false)$/u.exec(item);
     if (state && known(item)) return true;
     const key = state ? item.slice(0, state.index) : item;
@@ -320,7 +343,7 @@ function direction(request, names, vocab) {
   const unsigned = parsed.text.replace(/(?:^| )(?:to|=|:) [−+\-](?=[\d.])/gu, ' ')
     .replace(/(?:^| )from [−\-](?=[\d.])/gu, ' ');
   if (/\+(?=[\d.])|(?:^|[^\p{L}\p{N}_.])[−\-](?=[\d.])/u.test(unsigned)) return;
-  let [body, guard] = guarded(raw);
+  let [body, guard] = guarded(raw, vocab);
   if (body.endsWith(' only') && trailingScope(body.slice(0, -5), names)) {
     // The qualifier can be part of an authored name, e.g. "Title in
     // Trailer only". Removing it would redirect the edit to "Title".
@@ -349,7 +372,12 @@ function direction(request, names, vocab) {
     }
   }
   if (sample) return { body: sample[1], swatch: sample[2], guard, quotes, exclusive };
-  let before, correction;
+  let before, correction, excluded;
+  const alternative = /^(.+), not (.+)$/u.exec(body);
+  if (alternative) {
+    body = alternative[1];
+    excluded = alternative[2];
+  }
   const swap = /^(?:swap|replace|change) («value») (?:with|for|to) («second») (?:in|on|for|as) (.+)$/u.exec(body);
   const replace = /^(?:set|change|switch|rename|update) (.+?) from (.+?) to (.+)$/u.exec(body);
   if (replace) {
@@ -361,7 +389,7 @@ function direction(request, names, vocab) {
   } else {
     // A correction must name exactly one original edit. Both values
     // must be meaningful for that same control.
-    const fix = /^(.+?)[.,;] (?:sorry,? )?(?:i meant|i mean|make that|actually,?(?: use)?) (.+)$/u.exec(body);
+    const fix = /^(.+?)[.,;] (?:sorry,? )?(?:i meant|i mean|make that|actually,?(?: use| make that)?) (.+)$/u.exec(body);
     const rethink = /^i had (.+) in mind for (.+), but use (.+) instead$/u.exec(body);
     if (fix) {
       body = fix[1].replace(/^i said /u, 'use ');
@@ -372,7 +400,8 @@ function direction(request, names, vocab) {
     }
   }
   if (/[,;!?]/u.test(body) || /\b(?:unless|except|never|then|instead|not|but|if|or)\b/u.test(body)) return;
-  return { body: body.replace(lead, ''), guard, correction, before, quotes, exclusive };
+  if (excluded && (correction || before)) return;
+  return { body: body.replace(lead, ''), guard, correction, before, quotes, exclusive, excluded };
 }
 
 // Preserve the identity of the matched subject even if a supplied
@@ -555,6 +584,18 @@ export function resolveDirection(controls, request, consumers = () => [], target
       return refuse('Overlapping names match different controls. Use a unique label or the source ID.');
     }
   }
+  if (parsed.excluded) {
+    // "Not Teal" might protect an output or a control called Teal.
+    // A qualified "not the Teal preset" can still name a choice.
+    const term = withoutArticle(parsed.excluded);
+    if (targets.some(t => namesOf(t).has(term)) || vocab.some(row => row.names.has(term))) {
+      return refuse('The excluded value also names a control or export. Name the exact preset or literal.');
+    }
+    const other = readValue(control, parsed.excluded, quotes);
+    if (other.size !== 1 || same(value, other.values().next().value)) {
+      return refuse('Use a single destination and a different, explicit value for the excluded alternative.');
+    }
+  }
   if (same(control.value, value)) return refuse('The value is already set.');
   if (sign && (typeof value !== 'number' || Math.sign(value - control.value) !== sign)) {
     return refuse('That value conflicts with the requested direction.');
@@ -564,7 +605,7 @@ export function resolveDirection(controls, request, consumers = () => [], target
   }
   if (guard) {
     const outputs = targets.map(name => ({ name, names: namesOf(name) }));
-    if (protectedEdit(guard, vocab, outputs, control, consumers(control.id), target, name)) {
+    if (protectedEdit(guard, vocab, outputs, control, consumers(control.id), target, name, quotes)) {
       return refuse('The preservation request is unclear or conflicts with this edit. Check the shared controls and exports.');
     }
   }

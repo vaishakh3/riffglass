@@ -111,3 +111,65 @@ test('a short protection needs the same qualifier and cannot shadow part of the 
   assert.equal(read('Set page heading width to 28cm, keep height unchanged', more).control, undefined);
   assert.equal(read('Set page heading width to 28cm, keep page height unchanged', more).control.name, 'head');
 });
+
+test('a stated preservation condition must match one exact current value', () => {
+  for (const [request, name] of [
+    ['Keep page height at 30cm and set page width to 19cm', 'x'],
+    ['Set page height to 36cm but keep page width at 210mm', 'y'],
+    ['Keep opening heading at "Warm up" and set closing heading to "Done"', 'end'],
+    ['Set opening heading to "Warm up " and keep closing heading at "Finale"', 'lead'],
+    ['Keep border color at #132A43, set page width to 22cm', 'x'],
+  ]) assert.equal(read(request).control?.name, name, request);
+  for (const request of [
+    'Keep page height at 31cm and set page width to 19cm',
+    'Set page height to 36cm but keep page width at 210',
+    'Keep opening heading at "Warm up " and set closing heading to "Done"',
+    'Keep opening heading at "warm up" and set closing heading to "Done"',
+    'Keep opening heading at "Warm up" and set opening heading to "Done"',
+    'Keep border color at #222222, set page width to 22cm',
+    'Set page height to 36cm but keep page width at 210mm at 21cm',
+    'Set page height to 36cm but keep CelloGuide at 21cm',
+  ]) assert.equal(read(request).control, undefined, request);
+  const shadow = control('copy', 'Page width at 21cm', 'Int', 3);
+  assert.equal(read('Keep page width at 21cm, set page height to 45cm', [...score, shadow]).control, undefined);
+});
+
+test('bind a negative alternative or self-correction to the same literal and subject', () => {
+  assert.equal(read('Set page height to 36cm. Actually, make that 40cm').value, 0.4);
+  assert.equal(read('Set page width to 19cm, not 20cm').value, 0.19);
+  assert.equal(read('Set closing heading to "A", not "B"').value, 'A');
+  for (const request of [
+    'Set page width to 19cm, not 190mm',
+    'Set page width to 19cm, not page height',
+    'Set page height to 36cm. Actually, make that page width 40cm',
+    'Set closing heading to "A", not "A"',
+    'Set closing heading to "A", not B',
+    'Set page width to 19cm, not 20cm, not 21cm',
+  ]) assert.equal(read(request).control, undefined, request);
+  const length = { ...control('span', 'Freeze duration', 'Time', 3, 's'), aliases: ['Hold time'] };
+  const all = [...score, length];
+  assert.equal(read('Set hold time to 4000ms', all).value, 4);
+  assert.equal(read('Change hold time to 4s, keep the page height unchanged', all).value, 4);
+  assert.equal(read('Change hold time to 4s, keep freeze duration unchanged', all).control, undefined);
+});
+
+test('explicit values cannot turn a conflicting name into a safe guard or excluded preset', () => {
+  const width = control('banner', 'Width', 'Length', 0.21, 'm');
+  const heading = control('news', 'Heading', 'String', 'Warm up');
+  const clock = control('time', 'Time', 'Time', 2, 's');
+  const hold = control('hold', 'Hold time', 'Time', 3, 's');
+  const all = [...score, width, heading, clock, hold];
+  for (const prompt of [
+    'Widen page to 28cm, leave the width at 21cm',
+    'Set opening heading to "Arrival", keep heading at "Warm up"',
+    'Set page width to 28cm, hold time at 2s',
+    'Hold time at 2s, set page width to 28cm',
+  ]) assert.equal(read(prompt, all).control, undefined, prompt);
+  const border = { ...score.at(-1), choices: [
+    { label: 'Coral', value: '#ff0077' }, { label: 'Teal', value: '#12aaaa' }, { label: 'Page', value: '#333333' },
+  ] };
+  const palette = [border, { ...width, aliases: ['Page'] }];
+  const ask = option => read('Set border color to Coral, not ' + option, palette, [target, 'Teal']);
+  for (const option of ['Teal', 'the Teal', 'Page', 'the page']) assert.equal(ask(option).control, undefined);
+  assert.equal(ask('the Teal preset').value, '#ff0077');
+});
