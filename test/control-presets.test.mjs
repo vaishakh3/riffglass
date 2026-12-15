@@ -7,7 +7,7 @@ import { compile } from '../src/compiler.mjs';
 import { controlPresets } from '../src/studio/control-presets.mjs';
 import { launchPlayground } from './playground-browser.mjs';
 
-const long = '脚'.repeat(64);
+const long = 'L' + '脚'.repeat(63);
 const source = [
   `const coat: String = control("#321132", format = "hex6", label = "Shell", aliases = ["<b>Paint</b>", "لون", "${long}"],`,
   `    choices = [choice("Blackberry", "#321132"), choice("${long}", "#2ec5c1")])`,
@@ -59,6 +59,12 @@ test('preset selection keeps exact types, open values and inert alias text', () 
 
 const wait = process.env.CI ? 90_000 : 30_000;
 const skip = !process.env.RIFFGLASS_CHROME || (process.env.RIFFGLASS_PLAYGROUND_BROWSER ?? 'chromium') !== 'chromium';
+// ArrowDown opens the native popup on macOS. Type-ahead selects the
+// same long option by its initial on all three Chromium hosts.
+async function chooseLong(preset) {
+  await preset.press('l');
+  assert.equal(await index(preset), 2);
+}
 const picker = page => page.getByRole('combobox', { name: 'Preset for Shell' });
 const index = field => field.evaluate(el => el.selectedIndex);
 async function fits(page, selector) {
@@ -82,7 +88,7 @@ test('Playground presets follow keyboard edits, custom values, undo and new sour
   await preset.waitFor();
   assert.equal(await page.locator('#fields select').count(), 3);
   await fits(page, '.setting');
-  await preset.press('ArrowDown');
+  await chooseLong(preset);
   assert.equal(await page.inputValue('#source'), source.replace('#321132', '#2ec5c1'));
   await page.fill('#setting-0', '#ab9282');
   await page.press('#setting-0', 'Enter');
@@ -118,12 +124,12 @@ test('Studio presets update drafts and use the existing review and undo workflow
   const preset = picker(page);
   await preset.waitFor();
   await fits(page, '.control-form');
-  await preset.press('ArrowDown');
+  await chooseLong(preset);
   const value = page.getByRole('textbox', { name: 'Shell', exact: true });
   assert.equal(await value.inputValue(), '#2ec5c1');
   await page.getByRole('button', { name: 'Reset Shell to the source value' }).click();
   assert.equal(await index(preset), 1);
-  await preset.press('ArrowDown');
+  await chooseLong(preset);
   await page.locator('.control-form').filter({ has: preset }).getByRole('button', { name: 'Preview change' }).click();
   await page.locator('#control-review').waitFor();
   assert.equal(readFileSync(file, 'utf8'), source);
