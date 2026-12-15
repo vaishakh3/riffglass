@@ -1,0 +1,211 @@
+{
+  "reader": "47a18861ec4805afc299b6f0dd5b6f874158f980a960e62a8b599ee496c0566f",
+  "rows": {
+    "n": 8,
+    "exact": 0,
+    "results": [
+      {
+        "text": "A tall #225599 box mast. three small #ffba12 boxes rungs in a vertical row on the right face of the mast. Overall height 50 cm.",
+        "exact": false,
+        "source": "e852b66f81b77d593f62b5fbe918684678b1aa2abe599278dd13865ad2e690ee",
+        "counts": {
+          "touch": 1,
+          "gap": 5
+        },
+        "unchecked": 0
+      },
+      {
+        "text": "A tall #225599 box mast. A vertical row of three small #ffba12 boxes rungs on its right face. Overall height 50 cm.",
+        "exact": false,
+        "source": "e852b66f81b77d593f62b5fbe918684678b1aa2abe599278dd13865ad2e690ee",
+        "counts": {
+          "touch": 1,
+          "gap": 5
+        },
+        "unchecked": 0
+      },
+      {
+        "text": "A tall #225599 box mast. On the right face of the mast, put three small #ffba12 boxes rungs in a vertical row. Overall height 50 cm.",
+        "exact": false,
+        "source": "e852b66f81b77d593f62b5fbe918684678b1aa2abe599278dd13865ad2e690ee",
+        "counts": {
+          "touch": 1,
+          "gap": 5
+        },
+        "unchecked": 0
+      },
+      {
+        "text": "A tall #225599 box mast. three small #ffba12 boxes rungs on the right face of the mast. Overall height 50 cm.",
+        "exact": false,
+        "source": "e852b66f81b77d593f62b5fbe918684678b1aa2abe599278dd13865ad2e690ee",
+        "counts": {
+          "touch": 1,
+          "gap": 5
+        },
+        "unchecked": 0
+      },
+      {
+        "text": "A tall #225599 cylinder column. three small #ffba12 boxes rungs in a vertical row on the back of the column. Overall height 50 cm.",
+        "exact": false,
+        "source": "f0d747581be1a9edca1117ab322ed59daae763c3035d7c9a3d89097fba5fe97a",
+        "counts": {
+          "touch": 1,
+          "gap": 5
+        },
+        "unchecked": 0
+      },
+      {
+        "text": "A tall #225599 cylinder column. three small #ffba12 boxes rungs on the front of the column. Overall height 50 cm.",
+        "exact": false,
+        "source": "f88c8c47a446f580f167da1a0914a25c27b2241cc5eb29ac985c73faa11b13ba",
+        "counts": {
+          "touch": 1,
+          "gap": 5
+        },
+        "unchecked": 0
+      },
+      {
+        "text": "A deep #225599 box case. three small #ffba12 boxes rungs in a horizontal row on the left face of the case. Overall height 50 cm.",
+        "exact": false,
+        "source": "8dc6a4fb69583b9e9d17baa630cb63a4e3b08c65acee8797d6eecd93970cb767",
+        "counts": {
+          "touch": 1,
+          "gap": 5
+        },
+        "unchecked": 0
+      },
+      {
+        "text": "A broad #225599 box base. three small #ffba12 boxes rungs in a horizontal row on the front face of the base. Overall height 50 cm.",
+        "exact": false,
+        "source": "b47b1048117edb0a68086ace0207b87f4bdd1302246f99c533a9912521874dc9",
+        "counts": {
+          "touch": 3,
+          "gap": 3
+        },
+        "unchecked": 0
+      }
+    ]
+  },
+  "siblings": {
+    "n": 4,
+    "exact": 0,
+    "results": [
+      {
+        "text": "A broad #225599 box base. A small #ffba12 box pin above the base, shifted left. A small #31ab56 box stud above the base, shifted right. Overall height 50 cm.",
+        "exact": false,
+        "source": "780cbb60e10163727df8cadbacdd1c75608d2efbe4bef04030e8cf70cbdfc10a",
+        "counts": {
+          "touch": 2,
+          "coincident": 1
+        },
+        "unchecked": 0
+      },
+      {
+        "text": "A broad #225599 box base. A small #ffba12 box pin below the base, shifted left. A small #31ab56 box stud below the base, shifted right. Overall height 50 cm.",
+        "exact": false,
+        "source": "83519ab7220879ddea6e4771c6f451d43772a3f41aab70ce304f122736f9eb52",
+        "counts": {
+          "touch": 2,
+          "coincident": 1
+        },
+        "unchecked": 0
+      },
+      {
+        "text": "A broad #225599 box base. A small #ffba12 box pin on the front of the base, shifted left. A small #31ab56 box stud on the front of the base, shifted right. Overall height 50 cm.",
+        "exact": false,
+        "source": "5aa821102615041a32ee1092a5c8b653da19db56590e97c2d7d60c29fbfeef9e",
+        "counts": {
+          "touch": 2,
+          "coincident": 1
+        },
+        "unchecked": 0
+      },
+      {
+        "text": "A broad #225599 box base. A small #ffba12 box pin on the back of the base, shifted left. A small #31ab56 box stud on the back of the base, shifted right. Overall height 50 cm.",
+        "exact": false,
+        "source": "89d3b4710ecff1fe7f7d5a25ef34ef98116d6b77b58331713b0157086993e961",
+        "counts": {
+          "touch": 2,
+          "coincident": 1
+        },
+        "unchecked": 0
+      }
+    ]
+  },
+  "controls": {
+    "n": 5,
+    "exact": 5,
+    "results": [
+      {
+        "text": "three small #ffba12 boxes rungs. Overall height 50 cm.",
+        "exact": true,
+        "source": "465b856e5551f653a9ce32d21d19fd1228702a252b41fb625b1331a897822b8b",
+        "counts": {
+          "gap": 3
+        },
+        "unchecked": 0
+      },
+      {
+        "text": "A tall #225599 box mast. three small #ffba12 boxes rungs to the right of the mast. Overall height 50 cm.",
+        "exact": true,
+        "source": "e852b66f81b77d593f62b5fbe918684678b1aa2abe599278dd13865ad2e690ee",
+        "counts": {
+          "touch": 1,
+          "gap": 5
+        },
+        "unchecked": 0
+      },
+      {
+        "text": "A broad #225599 box base. three small #ffba12 boxes rungs below the base. Overall height 50 cm.",
+        "exact": true,
+        "source": "1e6e59ac4f5864e1bfe1d6c930ae4bf488f3c145006183611153343831245ee2",
+        "counts": {
+          "touch": 3,
+          "gap": 3
+        },
+        "unchecked": 0
+      },
+      {
+        "text": "A broad #225599 box base. A small #ffba12 box pin above the base, shifted left. Overall height 50 cm.",
+        "exact": true,
+        "source": "98a980961f20b16dfc5613f3d5da6a7daa7755e9bbd35725ba56066f324034ec",
+        "counts": {
+          "touch": 1
+        },
+        "unchecked": 0
+      },
+      {
+        "text": "A broad #225599 box base. A small #ffba12 box pin on the front of the base. A small #31ab56 box stud on the front of the base. Overall height 50 cm.",
+        "exact": true,
+        "source": "5aa821102615041a32ee1092a5c8b653da19db56590e97c2d7d60c29fbfeef9e",
+        "counts": {
+          "touch": 2,
+          "coincident": 1
+        },
+        "unchecked": 0
+      }
+    ]
+  },
+  "ambiguous": {
+    "n": 4,
+    "refused": 4,
+    "results": [
+      {
+        "text": "A tall #225599 box mast. three small #ffba12 boxes rungs on the missing box",
+        "refusal": "Use the declared name or color for this primitive."
+      },
+      {
+        "text": "A broad #225599 box base. three small #ffba12 boxes rungs on its left and right",
+        "refusal": "Specify a pair for opposite faces."
+      },
+      {
+        "text": "A broad #225599 box base. three small #ffba12 boxes rungs support it from above",
+        "refusal": "A support needs one clear face. Specify above, below, left, right, front or back."
+      },
+      {
+        "text": "A broad #225599 box base. three small #ffba12 boxes rungs on its underside and left",
+        "refusal": "A support needs one clear face. Specify above, below, left, right, front or back."
+      }
+    ]
+  }
+}

@@ -52,6 +52,20 @@ The report is capped at 4,800 compact JSON bytes. One inspection indexes up to 6
 
 Measurements use the same triangle fans as the preview. Tolerance is the largest of 10⁻¹⁴ m, 10⁻⁷ times the smaller group’s bounding-box diagonal and 64 machine epsilons times the largest absolute coordinate of either group. Strict crossings and shared patches use the smaller numerical guard without the diagonal term. Very thin or distant geometry can lose precision. Coincident boundaries, inconsistent winding, open meshes and non-manifold seams can make classifications ambiguous. Winding is tested only at a closest pair. Grouped pieces may hide separate interior parts. Only the exported model pose is measured. For motion, inspect additional poses or [video frames](inspection.md#find-a-moment).
 
+## Check a mounted row
+
+Try a read-only draft with `riffglass draft - --json` in a checkout. Supply the two sentences on stdin.
+
+> A tall #225599 box mast. Three small #ffba12 boxes rungs in a vertical row on the right face of the mast. Overall height 50 cm.
+
+In the plan, `row.axis` is `y` and `place.side` is `right`. At 50 cm, each rung touches the mast along X. Adjacent rungs have 95 mm of clearance. An X row on the same wall leaves the second and third copies about 167 mm and 333 mm away from the mast. When inspecting the model, check all three pairs, starting with `mast,copy1/rungs`. A single contact for the whole group would miss both gaps.
+
+The [offline comparison](../benchmarks/authoring/face-rows.mjs) checks meshes against hand-specified plans, including names, colors, sizes and spacing. [Before](release/agent-proof/face-rows-before.json), none of eight row descriptions matched exactly. Seven had just one touching copy. Each of four pairs shifted left and right had coincident patches. [After](release/agent-proof/face-rows-after.json), all eight rows matched, with three touches per row. All four pairs matched, with a gap between the two pieces. Five control sources and four ambiguity diagnostics stayed identical. These are development cases with repeated wording and no model calls.
+
+The reader only proposes a layout. It uses bounding boxes and does not run contact tests. A free row to the right of a support can extend away from it. Two parts on one face with no explicit ordering can still coincide. Inspect before saving, especially with curved surfaces, additional neighbors or a resized support. Existing plans and saved source retain their authored placement.
+
+To repeat the comparison, run `node benchmarks/authoring/face-rows.mjs`. For the earlier reader, append the path of a checkout at `0ad626bbf547fcdb494f896a56546b530f9d00b6`. Both runs use the same compiler and evaluator.
+
 ## Repair a floating bench
 
 The [first pilot](release/agent-proof/pilot-1.json) asked for a low yellow bench with two blue supports. All three keys appeared in the six views of the final seed 17 plan. Both supports were 75 mm away from the yellow block. The side view also reveals how thin the entire assembly is.

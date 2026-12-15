@@ -460,14 +460,29 @@ function relation(row, i, rows, tokens) {
     row.proportion ?? (has(suffix, ['wider', 'broader']) ? 'wide' :
     has(suffix, ['taller', 'higher']) ? 'tall' : undefined);
   const hint = { target, side, sides, size };
-  if (side === 'above' || side === 'below') {
+  // A row mounted on a wall runs across it. A row merely described
+  // as "to the right of" another part can still extend along X.
+  if (row.count > 1 && !sides && ['left', 'right', 'front', 'back'].includes(side)) {
+    const words = [...row.before, ...leading, ...suffix];
+    const describesRow = word => words.some((w, i) => w === word &&
+      (words[i + 1] === 'row' || (words[i + 1] === 'and' && words[i + 3] === 'row')));
+    const vertical = describesRow('vertical'), horizontal = describesRow('horizontal');
+    if (vertical || horizontal) {
+      if (vertical && horizontal) refuse('Choose one orientation for this row.', pos);
+      hint.axis = vertical ? 'y' : ['left', 'right'].includes(side) ? 'z' : 'x';
+    } else if (has(local, ['face', 'against', 'on'])) hint.axis = 'face';
+  }
+  if (['above', 'below', 'front', 'back'].includes(side)) {
     const relative = after.slice(0, 22);
     const offset = relative.findIndex(w => shiftWords.includes(w));
     if (offset >= 0) {
       const end = relative.indexOf(',', offset);
       const tail = relative.slice(offset + 1, end < 0 ? offset + 7 : Math.min(end, offset + 7));
       const bias = tail.find(w => w === 'left' || w === 'right');
-      if (bias && !prefixOfAnchor(tail, rows, row)) hint.bias = bias;
+      if (bias && !prefixOfAnchor(tail, rows, row)) {
+        if (tail.includes(opposite[bias])) refuse('Choose one direction for the shift.', pos);
+        hint.bias = bias;
+      }
     }
   }
   return hint;
@@ -535,7 +550,7 @@ function attachments(rows, tokens) {
       ordered.push(copy);
       const hint = parent === undefined ? {} : { target: parent, side: face ?? 'above' };
       if (parent !== undefined && !face) hint.assumed = true;
-      if (parent !== undefined && bias) hint.bias = bias;
+      if (parent !== undefined && bias && ['above', 'below'].includes(face)) hint.bias = bias;
       // Favor clearance on the side of the supporting object. Boxes keep
       // their depth when they serve as a shelf for a repeated row.
       const shelf = rows.some(r => r.relation.target === row && r.count > 1 && !r.relation.sides);
@@ -559,43 +574,104 @@ function dims(shape, [w, h, d]) {
   return [w / 2, h];
 }
 
-function sizeOf(shape, amount, count, target) {
+// For round solids a horizontal span is a diameter. Spheres use it
+// on every axis. The torus tube diameter is one fifth of its width.
+function sizeOf(shape, amount, count, target, axis = 'x') {
   const size = [...extents[amount]];
-  // Center a row under or over its anchor. Reserve space between repeated
-  // pieces and inset the first and last centers equally.
   let gap = 0;
   if (count > 1) {
-    const span = target ? target * 0.88 : size[0] * (2 * count - 1);
-    const width = Math.min(size[0], span / (1.5 * count - 0.5));
-    gap = Math.min(100, (span - width * count) / (count - 1));
-    size[0] = width;
+    const dim = shape === 'box' ? 'xyz'.indexOf(axis) :
+      axis === 'y' && ['cylinder', 'cone'].includes(shape) ? 1 : 0;
+    const ratio = axis === 'y' && shape === 'torus' ? 0.2 : 1;
+    const natural = size[dim] * ratio;
+    const span = target ? target * 0.88 : natural * (2 * count - 1);
+    const length = Math.min(natural, span / (1.5 * count - 0.5));
+    gap = Math.min(100, (span - length * count) / (count - 1));
+    size[dim] = length / ratio;
   }
-  return { dims: dims(shape, size), width: size[0], span: count * size[0] + (count - 1) * gap, gap };
+  const width = size[0];
+  return { dims: dims(shape, size), width, span: axis === 'x' ? count * width + (count - 1) * gap : width, gap };
 }
 
-function arrange(rows, hints, height) {
-  const widths = [];
+function faceRow(anchor, side, axis, freeWidth) {
+  if (!axis) return;
+  if (!anchor) refuse('Name a support for a mounted row.');
+  // The side wall of a cylinder has just one straight contact line.
+  if (anchor.row || !['box', 'cylinder'].includes(anchor.shape) ||
+      (anchor.shape === 'cylinder' && !['face', 'y'].includes(axis))) {
+    if (axis !== 'face') refuse('Mount this row on one box or use a vertical row on one cylinder.');
+    return;
+  }
+  if (axis !== 'face') return axis;
+  if (anchor.shape === 'cylinder') return 'y';
+  const [width, height, depth] = anchor.size;
+  if (side === 'left' || side === 'right') return height >= depth ? 'y' : 'z';
+  // Keep a free X row when it already fits across the front or back.
+  if (freeWidth > width) return height > width ? 'y' : 'x';
+}
+
+// Only distribute two opposite, explicit shifts on one rectangular face.
+// Unqualified siblings have no reliable order. Keep their original layout.
+function separate(parts, shifts) {
+  for (const [i, shift] of shifts.entries()) {
+    if (!shift) continue;
+    const { part, side } = parts[i].place;
+    const anchor = parts.find(p => p.id === part);
+    if (anchor.shape !== 'box' || anchor.row) continue;
+    const pair = parts.filter(p => p.place?.part === part && p.place.side === side);
+    if (pair.length !== 2 || pair[0] !== parts[i] || pair.some(p => p.row) ||
+        shifts[parts.indexOf(pair[1])] !== opposite[shift]) continue;
+    const width = anchor.size[0];
+    const widths = pair.map(p => p.shape === 'box' ? p.size[0] :
+      p.shape === 'torus' ? 2 * (p.size[0] + p.size[1]) : 2 * p.size[0]);
+    const total = widths[0] + widths[1];
+    if (total >= width) refuse('Choose narrower pieces or a wider box for two lateral shifts.');
+    // Use the row inset where possible, otherwise share the available
+    // clearance equally between the internal gap and the outer margins.
+    const span = Math.max(0.88 * width, (width + total) / 2);
+    for (const [j, p] of pair.entries()) {
+      const sign = shifts[parts.indexOf(p)] === 'left' ? -1 : 1;
+      p.place = { part, side, align: [rounded(sign * (span - widths[j]) / (width - widths[j])), 0, 0] };
+    }
+  }
+}
+
+function arrange(rows, hints, height, original = []) {
+  const widths = [], shifts = [];
   const parts = [];
   for (const [i, row] of rows.entries()) {
     const { id, shape, color, count } = row;
     const { target, side, bias } = hints[i];
-    const targetWidth = side === 'above' || side === 'below' ? widths[target] : undefined;
-    const { dims: size, width, span, gap } = sizeOf(shape, hints[i].proportion, count, targetWidth);
+    const anchor = parts[target];
+    // Keep a draft's face layout when an adapter replays that attachment.
+    // Changing the face or the anchor invalidates its particular axis.
+    const old = anchor && original[i]?.place?.part === anchor.id && original[i].place.side === side ? original[i] : undefined;
+    const freeWidth = extents[hints[i].proportion][0] * (2 * count - 1);
+    const axis = faceRow(anchor, side, row.relation?.axis ?? old?.row?.axis, freeWidth);
+    const targetSize = axis ? anchor.size['xyz'.indexOf(axis)] :
+      side === 'above' || side === 'below' ? widths[target] : undefined;
+    const { dims: size, width, span, gap } = sizeOf(shape, hints[i].proportion, count, targetSize, axis);
     widths.push(span);
     const part = { id, shape, color, size: size.map(rounded) };
-    if (count > 1) part.row = { count, gap: rounded(gap) };
+    if (count > 1) part.row = { count, gap: rounded(gap), ...(axis ? { axis } : {}) };
     if (i === 0) part.at = [0, 0, 0];
     else {
-      part.place = { part: rows[target].id, side };
+      part.place = { part: anchor.id, side };
       if (bias) part.place.offset = [rounded((bias === 'right' ? 0.3 : -0.3) * width), 0, 0];
+      const align = old?.place.align?.[0];
+      shifts[i] = ['front', 'back'].includes(side) ?
+        row.relation?.bias ?? (align && (align < 0 ? 'left' : 'right')) : bias;
     }
     parts.push(part);
   }
+  separate(parts, shifts);
   // In very small objects (e.g. a 2 mm bead) the default shared units
   // could force fitSize below its minimum scale. Reduce all authored
   // dimensions together, using an upper bound on the Y span.
-  const maxHeight = parts.reduce((sum, { shape, size }) => sum +
-    (shape === 'torus' ? size[1] * 2 : shape === 'sphere' ? size[0] * 2 : size[1]), 0);
+  const maxHeight = parts.reduce((sum, { shape, size, row }) => {
+    const height = shape === 'torus' ? size[1] * 2 : shape === 'sphere' ? size[0] * 2 : size[1];
+    return sum + (row?.axis === 'y' ? row.count * height + (row.count - 1) * row.gap : height);
+  }, 0);
   const scale = Math.min(1, height * 990 / maxHeight);
   const resize = x => rounded(x * scale);
   for (const part of parts) {
@@ -651,5 +727,5 @@ export function arrangeBrief({ inventory, plan }, choices) {
     }
     hints.push({ proportion, side, target, bias });
   }
-  return arrange(inventory, hints, plan.height);
+  return arrange(inventory, hints, plan.height, plan.parts);
 }
