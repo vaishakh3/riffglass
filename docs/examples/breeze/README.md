@@ -26,7 +26,7 @@ node bin/riffglass.mjs render Still --project showroom --frame 0 --size 1280x720
 node bin/riffglass.mjs render Breeze --project showroom --glb --size 1280x720
 ```
 
-The two static GLBs have 16,204 and 5,728 triangles. Select the fan motor or the pot by name. The animated GLB includes the room. Its motion test plays the simultaneous rotations in Three.js, checking all 97 keys (including the held endpoint), the 96 midpoints, and individual blades and guard at selected poses. The Node test substitutes blank textures to isolate geometry. glTF interpolates between keys, so intermediate poses can differ slightly from the source. Lighting and the final grade belong to the Riffglass scene.
+The two static GLBs have 16,204 and 5,728 triangles. Select the fan motor or the pot by name. The animated GLB includes the room. Its motion test plays the simultaneous rotations in Three.js, checking all 97 keys (including the held endpoint), the 96 midpoints, and individual blades and guard at selected poses. The Node test substitutes blank textures to isolate geometry. glTF interpolates between keys, so intermediate poses can differ slightly from the source. For a closer track, add `--glb-subdivisions 4` to the last command. In [Three.js and Blender](../../release/agent-proof/glb-subframes/), this brought the largest sampled rotor error from about 0.245 mm to 0.0154 mm or less, for 2.35% more bytes. Lighting and the final grade belong to the Riffglass scene.
 
 ## Render and check the original
 

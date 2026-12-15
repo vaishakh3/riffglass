@@ -81,6 +81,10 @@ blender --factory-startup --background --threads 1 --python-exit-code 1 \
 
 The last two numbers set image width and maximum samples per pixel. For a quick layout check use `640 3`.
 
+## Keep two rotations in sync
+
+If a blade or lever drifts between keys while its parent rotates, try `--glb-subdivisions 4`. This samples the source at the quarter points between displayed poses, retaining the hold on the last frame. [Breeze](examples/breeze/) shows how to export the film and both static props. Its [measured rotation error](release/agent-proof/glb-subframes/) fell by a factor of 16 in both Blender and Three.js with 2.35% more bytes. A four-second film with 96 frames used 381 scene evaluations instead of 96. The `subframes` budget counts these evaluations.
+
 ## Play zoom and light cues in Three.js
 
 ![Daybreak at frame 83. The stock loader crops the upper and lower petals at left. All petals fit at right.](benchmarks/demos/crown/zoom.jpg)
