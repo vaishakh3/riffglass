@@ -245,8 +245,14 @@ export function inspectTarget(project, item, options = {}, checkedPlan) {
   const { first, last, timeline, fps } = prepared;
   if (options.frames?.some(frame => frame < first || frame >= last)) fail(`Select frames in [${first}, ${last}).`);
   const at = index => previewScene(timeline.sample(core.frameTime(index, fps)), 'layout');
-  const { selection, ...notes } = selectFrames(prepared, options,
-    index => draw(probeScene(at(index), data), Math.max(16, Math.round(width / 4)), Math.max(16, Math.round(height / 4))).pixels);
+  const { selection, ...notes } = selectFrames(prepared, options, index => {
+    const scene = at(index);
+    const base = scene.kind === 'layered' ? scene.base : scene;
+    const position = options.subject && base.kind === 'scene3d'
+      ? base.objects.find(o => o.id === options.subject)?.position : undefined;
+    const { pixels } = draw(probeScene(scene, data), Math.max(16, Math.round(width / 4)), Math.max(16, Math.round(height / 4)));
+    return { pixels, position };
+  });
   Object.assign(data, notes, { quality: 'layout', grid: width >= height ? [65, 37] : [37, 65],
     fps: core.show(fps), frames: Number(core.ceil(core.mul(timeline.duration, fps))), duration: core.show(timeline.duration) });
   if (options.subject) {

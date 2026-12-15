@@ -13,10 +13,54 @@ function spread(list, count) {
   return Array.from({ length: count }, (_, i) => list[Math.round(i * (list.length - 1) / (count - 1))]);
 }
 
-function landmarks({ timeline, first, last, fps }, eventFraction) {
+// A bend past 90° is a useful frame even if its subject covers only a
+// handful of pixels. Do not bridge a missing sample or a base-layer cut.
+function travel(samples, boundaries = []) {
+  let previous, middle, turn, metres, cut = 0;
+  const length = (a, b) => Math.hypot(...a.position.map((v, i) => v - b.position[i]));
+  for (const sample of samples) {
+    if (!sample.position || boundaries[cut] <= sample.frame) {
+      while (boundaries[cut] <= sample.frame) cut++;
+      previous = middle = undefined;
+    }
+    if (!sample.position) continue;
+    if (middle) {
+      const step = length(middle, sample);
+      metres = (metres ?? 0) + step;
+      if (step === 0) continue; // Hold the first sample of a stationary run.
+      if (previous) {
+        const dot = middle.position.reduce((sum, v, i) =>
+          sum + (v - previous.position[i]) * (sample.position[i] - v), 0);
+        const score = length(previous, middle) + step - length(previous, sample);
+        if (dot < 0 && score > (turn?.score ?? 1e-6)) {
+          turn = { score, frame: middle.frame };
+        }
+      }
+    }
+    previous = middle;
+    middle = sample;
+  }
+  return { metres, turn };
+}
+
+// The scene graph is topologically ordered. A moving parent can carry
+// an otherwise static subject through the entire action.
+function subjectTracks(clip, id) {
+  if (clip.selection?.hidden?.has(id) || clip.selection?.only && !clip.selection.only.has(id)) return;
+  const { nodes } = clip.scene;
+  const tracks = new Set();
+  for (let i = nodes.findIndex(n => n.id === id && n.mesh); i >= 0 && id; i--) {
+    if (nodes[i].id !== id) continue;
+    if (nodes[i].keys) tracks.add(nodes[i].keys);
+    id = nodes[i].parent;
+  }
+  return tracks;
+}
+
+function landmarks({ timeline, first, last, fps }, eventFraction, subject) {
   const frame = t => Number(ceil(mul(t, fps)));
   const marks = new Map();
-  let spent = 0, truncated = false;
+  let spent = 0, truncated = false, candidate;
   function mark(index, kind, event) {
     if (index < first || index >= last) return;
     if (!marks.has(index)) marks.set(index, { frame: index, reasons: [] });
@@ -27,10 +71,11 @@ function landmarks({ timeline, first, last, fps }, eventFraction) {
   mark(first, 'start');
   mark(last - 1, 'end');
   const shots = timeline.shots.map(({ name, start, end }) => ({ name, start: frame(start), end: frame(end) }));
-  const segmentStarts = new Set();
+  const segmentStarts = new Set(), authored = [];
   for (const { start, end, clip } of timeline.segments) {
     const begin = frame(start), until = frame(end);
     if (begin >= last || until <= first || until <= begin) continue;
+    if (subject && clip.kind === 'scene3d') authored.push([begin, until]);
     if (begin > first) {
       mark(begin - 1, 'before-cut');
       mark(begin, 'cut');
@@ -63,8 +108,10 @@ function landmarks({ timeline, first, last, fps }, eventFraction) {
       const tracks = clip.kind === 'take'
         ? [[clip.viewKeys, clip.viewOrigin], [clip.cameraKeys, clip.cameraOrigin]]
         : [[clip.viewKeys], ...clip.scene.nodes.map(node => [node.keys])];
+      const subjects = subject && clip.kind === 'scene3d' && subjectTracks(clip, subject);
       for (const [track, origin] of tracks) {
         if (spent > markerLimit) break;
+        const samples = subjects && subjects.has(track) ? [] : undefined;
         for (const key of track ?? []) {
           if (++spent > markerLimit) { truncated = true; break; }
           const at = origin ? add(origin, key.time) : key.time;
@@ -72,6 +119,18 @@ function landmarks({ timeline, first, last, fps }, eventFraction) {
           const index = projectFrame(at);
           if (index >= until) break;
           mark(index, 'key');
+          if (samples && index >= first && index < last) {
+            samples.push({ frame: index, position: key.pose.position });
+          }
+        }
+        if (samples) {
+          const { turn } = travel(samples);
+          if (turn && turn.score > (candidate?.score ?? 0)) {
+            // Retiming can put adjacent keys on one output frame. Check
+            // the adjacent pictures rather than trusting the key values.
+            const from = Math.max(first, begin), to = Math.min(last, until);
+            candidate = { ...turn, frames: [turn.frame, turn.frame - 1, turn.frame + 1].filter(i => i >= from && i < to) };
+          }
         }
       }
     }
@@ -83,7 +142,7 @@ function landmarks({ timeline, first, last, fps }, eventFraction) {
     return { ...(marks.get(index) ?? { frame: index, reasons: [] }),
       time: show(frameTime(index, fps)), ...(shot && { shot: shot.name }) };
   };
-  return { entries, boundaries, label, truncated };
+  return { entries, boundaries, label, truncated, candidate, authored };
 }
 
 function distance(a, b) {
@@ -92,9 +151,9 @@ function distance(a, b) {
   return total / (a.length * 255);
 }
 
-export function selectFrames(prepared, { frames, count = 6, eventFraction }, thumbnail) {
+export function selectFrames(prepared, { frames, count = 6, eventFraction, subject }, thumbnail) {
   const { first, last } = prepared;
-  const { entries, boundaries, label, truncated } = landmarks(prepared, eventFraction);
+  const { entries, boundaries, label, truncated, candidate, authored } = landmarks(prepared, eventFraction, !frames && subject);
   const events = entries.filter(r => r.event).map(r => r.frame);
   const keys = entries.filter(r => r.reasons.includes('key')).map(r => r.frame);
   const notes = { range: [first, last], cuts: boundaries.length, eventFrames: events.length, keyFrames: keys.length,
@@ -120,6 +179,7 @@ export function selectFrames(prepared, { frames, count = 6, eventFraction }, thu
     const probe = list => {
       for (const index of list) if (probes.size < probeLimit) probes.add(index);
     };
+    if (candidate) probe(candidate.frames);
     probe(spread([...new Set([...events, ...keys, ...boundaries])].sort((a, b) => a - b), 4));
     const available = Math.min(last - first, probeLimit - probes.size + 2);
     const evenly = n => Array.from({ length: n }, (_, i) => Math.round(first + (last - first - 1) * i / (n - 1)));
@@ -128,7 +188,20 @@ export function selectFrames(prepared, { frames, count = 6, eventFraction }, thu
   }
   const explored = selected.size < limit;
   const images = new Map();
-  if (explored) for (const index of [...probes].sort((a, b) => a - b)) images.set(index, thumbnail(index));
+  const samples = [];
+  if (explored) for (const index of [...probes].sort((a, b) => a - b)) {
+    const probe = thumbnail(index);
+    images.set(index, probe.pixels ?? probe);
+    // A recording can reuse an ID or teleport between probes.
+    if (probe.position && authored.some(([from, to]) => index >= from && index < to)) {
+      samples.push({ frame: index, position: probe.position });
+    } else if (subject) samples.push({ frame: index });
+  }
+  // Local keys nominate probes. Only sampled world positions establish
+  // an actual reversal. Preserve event and cut reservations above.
+  const { metres, turn } = travel(samples, boundaries);
+  if (metres !== undefined) notes.subjectTravel = Number(metres.toFixed(6));
+  if (turn && selected.size < limit) selected.add(turn.frame);
   // Greedy farthest-first by mean absolute RGBA difference. Resolve equal
   // pictures by distance in time, then the lower frame number.
   const extra = new Map();
@@ -151,6 +224,7 @@ export function selectFrames(prepared, { frames, count = 6, eventFraction }, thu
   }
   const selection = [...selected].sort((a, b) => a - b).map(index => {
     const info = label(index);
+    if (turn?.frame === index) info.reasons = [...info.reasons, 'subject-turn'];
     if (extra.has(index)) {
       const change = extra.get(index);
       info.reasons = [...info.reasons, change > 0 ? 'change' : 'spacing'];

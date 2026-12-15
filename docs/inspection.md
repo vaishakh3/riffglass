@@ -48,9 +48,22 @@ The last ball contact is frame 264. The tick's end lands at 271 because of slow 
 
 - Video defaults to six 256×144 tiles. Specify 2–8 via `--count` or request 1–8 distinct absolute zero-based indices in any order via `--frames`. `--shot` restricts either form to that shot. The reported range excludes its end.
 - Automatic selection starts with both ends. When space allows, it includes event, transition and animation landmarks and reserves space for visual change. Up to 16 thumbnails guide the remaining choices by mean absolute RGBA difference from the closest selection. Ties prefer the largest time gap. `reasons` lists the landmarks at each picture. `markerLimit` means a scan stopped after 4,096 entries. A sample can miss a cut, a brief flash or an entire action. Check important frames explicitly.
+- With `--subject`, automatic selection also checks the subject’s world position on the same thumbnails. A sharp change of direction in a position track on the subject or its parent can nominate extra candidates within the 16-probe limit. A `subject-turn` tile marks a sampled bend beyond 90°. Among such bends, selection favors the biggest difference between the path through a bend and a straight line between its neighbors. Events, cuts and endpoints keep their reserved slots.
+- `subjectTravel` sums the distances in metres between successive automatic probes of the subject origin. It considers authored 3D base shots only. A cut or missing subject breaks the measurement. Recorded takes may reuse object IDs between samples, so they retain the existing event and image selection. It is absent without a comparable pair, including on explicit frame requests. A camera pan or light sweep can change every image while travel stays zero. A spin in place, deformation or motion between probes can also read as zero. Inspect the pose and visibility on either side of a suspected failure.
 - The displayed pictures match individual software `layout` previews at the tile size. The change detector alone caps directional shadow maps at 256 pixels per side and reports `probeShadowLimit` if used. Exact selections render zero probes. Layout omits lens sampling and path tracing and can substitute work lighting. Use an authored preview to judge the final materials and light.
 - Supply `--subject product` with the actual scene object ID to track pose, coverage, blockers, margin and named part sightings. `--margin 0.05` asks for a five percent inset. `cameraStates` and `subjectPoses` count sampled camera and rigid transform states rounded to six decimals. `distinctImages` counts different unlabelled RGBA pictures. None alone proves motion, timing, articulation or continuity.
 - A pinhole ray grid tests the nearest triangle as opaque, including glass. Assets use 89×89 rays. Films use 65×37 or its portrait transpose. Composite pictures include the layers, but geometry facts apply only to the base. Cards and other non-3D frames report `no-camera`. Check the [full framing report](render-quality.md#check-the-framing) and decode the [delivered film](javascript-api.md#render-and-verify-a-film) before accepting the edit.
+
+### A one-frame reversal
+
+The orange actor moves one metre to the right at frame 17 and returns at 18. The blue panel moves throughout the shot. Looking only at full-frame pixel differences missed the reversal. Selecting with `--subject actor` found it on the existing budget of 16 probes.
+
+| Earlier selection | With subject travel |
+| --- | --- |
+| ![Frames 0, 20 and 99 show the same orange pose](benchmarks/authoring/turn-before.png) | ![Frame 17 now catches the actor to the right](benchmarks/authoring/turn-after.png) |
+| One pose in three different pictures | Two poses and 2 m of sampled travel |
+
+It also catches the turn when only the parent moves. With a moving light, a camera pan or three static placements separated by cuts, travel remains zero. The [reproduction](../test/inspect-subject.test.mjs) includes trimming, retiming, counter-motion and a recorded take. A sampled distance is a clue. It can miss a short move with no key near the chosen probes.
 
 ## Use with a model
 

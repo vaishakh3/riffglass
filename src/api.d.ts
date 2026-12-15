@@ -408,6 +408,8 @@ export interface InspectionReport {
   visibleKeys?: string[]; visibleKeysTotal?: number; unsampledKeys?: string[]; unsampledKeysTotal?: number;
   /** Number of distinct base camera and rigid subject transforms across sampled tiles. */
   cameraStates?: number; subjectPoses?: number;
+  /** Sum of distances in metres between successive automatic probes of the subject origin within authored 3D base shots. */
+  subjectTravel?: number;
 }
 export interface Inspection { png: Uint8Array; report: InspectionReport }
 
