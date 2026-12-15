@@ -29,3 +29,9 @@ node benchmarks/authoring/verify-waymark.mjs \
 ```
 
 Without private files, `node --test test/waymark-direction.test.mjs` runs the public synthetic scoring, refusal, tampering and replay tests. The [example](../../../../examples/waymark/) and its [clock tests](../../../../../test/waymark.test.mjs) are independent of the private data.
+
+## Later replay
+
+After the first result was visible, we checked [a later parser](https://github.com/vaishakh3/riffglass/tree/ff341888f7effc6f1e05b906b059523cd1ef53b6) against the same original project, wording and keys. It handled 13/14 direct requests and 6/14 conversational requests, up from 11 and 1 on the frozen candidate. It still missed every contextual request. Seven edits improved and none regressed. All 18 refusals passed. There were no wrong proposals.
+
+These 19/42 edits are a development result. The initial registered failure stands. Only the aggregates are published for the private requests. The [public replays](../REPLAY.md#a-later-check-of-signed-measurements) cover three other sets.

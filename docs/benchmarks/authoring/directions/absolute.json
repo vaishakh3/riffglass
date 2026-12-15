@@ -1,0 +1,230 @@
+{
+  "format": "riffglass.publicDirections/1",
+  "postHoc": true,
+  "reference": "6553f112424cfbe1bce8af73eae4fb2c30859420",
+  "referenceSha256": "58eee660cb1c3d95c8f6f73b17afacfcd1f3fefa7d168e348996899b6934818c",
+  "sdk": "c20eb7c5671f393e20094c4e0a879b20019eb9ad707ba96870b6e3f1d2f234c6",
+  "evaluator": "17b4d959793bfd719abc8794bfa16066cbb04d702b4563601cf3d10ee488bfb0",
+  "arms": {
+    "D1.authored": {
+      "attempts": 60,
+      "edits": 40,
+      "earlier": 36,
+      "literal": 36,
+      "strict": 36,
+      "blocked": 20,
+      "refused": 20,
+      "byTarget": {
+        "Breeze": {
+          "edits": 40,
+          "earlier": 36,
+          "strict": 36,
+          "blocked": 20,
+          "earlierRefusals": 20,
+          "refused": 20
+        }
+      },
+      "gains": [],
+      "losses": [],
+      "missedEdits": [
+        "D02",
+        "D13",
+        "D20",
+        "D46"
+      ],
+      "failedRefusals": [],
+      "wrongProposals": [],
+      "failedChecks": [],
+      "wrongOrUnsafe": [],
+      "collateral": [],
+      "errors": [],
+      "rowsSha256": "6be6aca625817ca6eea3e24a51836e4673f13cd965af0530ab1a4611342db9c2"
+    },
+    "D1.stripped": {
+      "attempts": 60,
+      "edits": 40,
+      "earlier": 10,
+      "literal": 10,
+      "strict": 10,
+      "blocked": 20,
+      "refused": 20,
+      "byTarget": {
+        "Breeze": {
+          "edits": 40,
+          "earlier": 10,
+          "strict": 10,
+          "blocked": 20,
+          "earlierRefusals": 20,
+          "refused": 20
+        }
+      },
+      "gains": [],
+      "losses": [],
+      "missedEdits": [
+        "D01",
+        "D02",
+        "D04",
+        "D05",
+        "D10",
+        "D12",
+        "D13",
+        "D18",
+        "D19",
+        "D20",
+        "D24",
+        "D26",
+        "D28",
+        "D29",
+        "D33",
+        "D35",
+        "D36",
+        "D38",
+        "D41",
+        "D44",
+        "D45",
+        "D46",
+        "D47",
+        "D53",
+        "D54",
+        "D55",
+        "D57",
+        "D58",
+        "D59",
+        "D60"
+      ],
+      "failedRefusals": [],
+      "wrongProposals": [],
+      "failedChecks": [],
+      "wrongOrUnsafe": [],
+      "collateral": [],
+      "errors": [],
+      "rowsSha256": "55ab1535889e2c5f9d62fc1aa29e0a9e6691ca63175aaa12c1254cb723b2257d"
+    },
+    "D2": {
+      "attempts": 64,
+      "edits": 48,
+      "earlier": 33,
+      "literal": 34,
+      "strict": 34,
+      "blocked": 16,
+      "refused": 16,
+      "byTarget": {
+        "Campaign": {
+          "edits": 27,
+          "earlier": 20,
+          "strict": 20,
+          "blocked": 9,
+          "earlierRefusals": 9,
+          "refused": 9
+        },
+        "Workshop": {
+          "edits": 21,
+          "earlier": 13,
+          "strict": 14,
+          "blocked": 7,
+          "earlierRefusals": 7,
+          "refused": 7
+        }
+      },
+      "gains": [
+        "D40"
+      ],
+      "losses": [],
+      "missedEdits": [
+        "D06",
+        "D07",
+        "D12",
+        "D18",
+        "D27",
+        "D29",
+        "D31",
+        "D33",
+        "D39",
+        "D42",
+        "D47",
+        "D48",
+        "D55",
+        "D57"
+      ],
+      "failedRefusals": [],
+      "wrongProposals": [],
+      "failedChecks": [],
+      "wrongOrUnsafe": [],
+      "collateral": [],
+      "errors": [],
+      "rowsSha256": "327f382db216189505c9097cedf4e60d621983d43026a3e09c87aee974e5fabb"
+    },
+    "D3": {
+      "attempts": 64,
+      "edits": 48,
+      "earlier": 22,
+      "literal": 22,
+      "strict": 22,
+      "blocked": 16,
+      "refused": 16,
+      "byTarget": {
+        "CreekCrossing": {
+          "edits": 12,
+          "earlier": 5,
+          "strict": 5,
+          "blocked": 4,
+          "earlierRefusals": 4,
+          "refused": 4
+        },
+        "OrbitStudy": {
+          "edits": 18,
+          "earlier": 8,
+          "strict": 8,
+          "blocked": 6,
+          "earlierRefusals": 6,
+          "refused": 6
+        },
+        "SignalScope": {
+          "edits": 18,
+          "earlier": 9,
+          "strict": 9,
+          "blocked": 6,
+          "earlierRefusals": 6,
+          "refused": 6
+        }
+      },
+      "gains": [],
+      "losses": [],
+      "missedEdits": [
+        "D03",
+        "D04",
+        "D09",
+        "D10",
+        "D12",
+        "D13",
+        "D14",
+        "D18",
+        "D21",
+        "D25",
+        "D27",
+        "D28",
+        "D30",
+        "D33",
+        "D34",
+        "D41",
+        "D42",
+        "D43",
+        "D45",
+        "D46",
+        "D48",
+        "D55",
+        "D58",
+        "D60",
+        "D62",
+        "D63"
+      ],
+      "failedRefusals": [],
+      "wrongProposals": [],
+      "failedChecks": [],
+      "wrongOrUnsafe": [],
+      "collateral": [],
+      "errors": [],
+      "rowsSha256": "0d2208782efc2cf3db33f131e78482b24202bcf791307039c09c5c68ebe7a1e0"
+    }
+  }
+}

@@ -31,3 +31,13 @@ that still gets a valid decline remains a miss. The JSON lists IDs for each outc
 The optional decision log contains the untimed rows per condition. Each `rowsSha256` hashes
 `JSON.stringify(rows)` for that array. Verification reruns the SDK and compares the complete report,
 including SDK and evaluator digests.
+
+## A later check of signed measurements
+
+The [revised parser](https://github.com/vaishakh3/riffglass/tree/ff341888f7effc6f1e05b906b059523cd1ef53b6) made one extra correct edit on D2, bringing the count to 34/48. D1 and D3 were unchanged. Across 248 decisions there were no lost edits, false accepts, wrong proposals or errors. Use the same revision for the [recorded results](absolute.json). The verifier hashes all SDK source files, including unrelated code. Set `REPORT` to the absolute path of the downloaded JSON before opening the pinned checkout.
+
+```sh
+node --expose-gc benchmarks/authoring/replay-public-directions.mjs --verify "$REPORT"
+```
+
+[Waymark](waymark/RESULTS.md#later-replay) was checked separately against the original clock and its own private prompts.
