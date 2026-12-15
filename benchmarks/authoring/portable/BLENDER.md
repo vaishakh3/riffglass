@@ -1,0 +1,7 @@
+# Secondary Blender readback check
+
+This diagnostic follows the [shared-viewer study](PROTOCOL.md). It has no effect on those scores. Its question is whether exports that passed the Three.js importer also play as specified in Blender. Use the **first block of the corrected run**. Keep all 18 original and edited cases, including failures.
+
+- Validate the input hashes against the recorded report. Use only the trusted, locally produced binaries from this experiment with no external resources. Import each static and animated GLB into a fresh empty scene with Blender 4.3.2's glTF importer, automatic script execution disabled, 24 fps, sampling from frame 0.
+- Require exactly the source material IDs on mesh faces, correct sRGB color, matching per-part bounds to 0.1 mm and triangle totals equal to the validated GLBs. Sample frames 0 through 47 in the Blender dependency graph. For every mesh vertex referenced by a face, compare world position to the imported frame-zero point analytically rotated by frame × 7.5° around +Z. A clip passes when every error is at most 0.1 mm. Publish all maximum errors and their frame numbers.
+- If sparse keyframe interpolation produces discrepancies, test one controlled change for that adapter only. Bake the same rotational trajectory at all 49 sample times, change nothing else, revalidate the six clips through Three.js and report Blender readback separately. Keep original exports unchanged. This diagnostic concerns the two import paths on these exact versions. It does not establish viewer fidelity in general.
