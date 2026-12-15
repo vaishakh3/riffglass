@@ -224,7 +224,8 @@ test('decode the complete two-second video and nominal PCM interval for every di
       const decode = args => execFileSync('ffmpeg', ['-nostdin','-v','error','-xerror','-threads','1','-filter_threads','1',
         '-i',path,...args,'-threads','1','pipe:1'], { maxBuffer: 12 * 1024 * 1024 });
       const samples = decode(['-map','0:a:0','-af','atrim=end_sample=96000','-f','s16le']);
-      const film = decode(['-map','0:v:0','-fps_mode','passthrough','-pix_fmt','rgb24','-c:v','rawvideo',
+      // FFmpeg 4.4 uses the global spelling. There is just one output stream.
+      const film = decode(['-map','0:v:0','-vsync','passthrough','-pix_fmt','rgb24','-c:v','rawvideo',
         '-f','framehash','-hash','sha256']).toString('utf8').trim().split('\n').filter(s => s && !s.startsWith('#'));
       assert.equal(film.length, 48);
       const angles = [];
