@@ -16,6 +16,7 @@ import { core, language, loadProject, version } from './project.mjs';
 
 export { Diagnostic, language, version };
 export { composeModel } from './model-plan.mjs';
+export { draftModel } from './brief.mjs';
 export { verifyFilm } from './verify-film.mjs';
 export { packTakeStorage, unpackTakeStorage } from './take-storage.mjs';
 

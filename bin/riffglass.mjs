@@ -16,6 +16,7 @@ const help = `Riffglass ${version}
 
 Usage: riffglass <command> [target] [options]
 
+  draft <brief>          Print a model plan from a local .txt parts list or -
   compose <plan>         Print editable model and turntable source from local JSON or -
   reference [query]      Show a complete scene or look up function signatures
   init [directory]       Create a project from a template
@@ -162,7 +163,7 @@ try {
   });
   structured = values.json;
   const [command, name, path] = positionals;
-  const arity = { compose: [1, 1], reference: [0, 1], init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], 'pack-take': [1, 1], 'unpack-take': [1, 1], replay: [2, 2], trace: [1, 1], migrate: [0, 0], 'migrate-save': [2, 2], render: [1, 1], inspect: [1, 1], framing: [1, 1], 'render-batch': [1, 1], 'verify-film': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], credits: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0], doctor: [0, 0] };
+  const arity = { draft: [1, 1], compose: [1, 1], reference: [0, 1], init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], 'pack-take': [1, 1], 'unpack-take': [1, 1], replay: [2, 2], trace: [1, 1], migrate: [0, 0], 'migrate-save': [2, 2], render: [1, 1], inspect: [1, 1], framing: [1, 1], 'render-batch': [1, 1], 'verify-film': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], credits: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0], doctor: [0, 0] };
   const settings = {
     glb: values.glb, exr: values.exr, passes: values.passes, frame: values.frame, range: values.range, shot: values.shot, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
     chrome: values.chrome, audioOnly: values['audio-only'], stems: values.stems, renderer: values.renderer, preset: values.preset,
@@ -263,7 +264,17 @@ try {
       throw new Diagnostic('RG000', 'Use --chrome with --renderer webgl or --renderer webgpu.');
     }
     if (values.compare && command !== 'verify-film') throw new Diagnostic('RG000', '--compare is only available for verify-film.');
-    if (command === 'compose') {
+    if (command === 'draft') {
+      const { isUtf8 } = await import('node:buffer');
+      const { draftModel } = await import('../src/brief.mjs');
+      const { readProjectFile } = await import('../src/project.mjs');
+      if (name !== '-' && !name.endsWith('.txt')) throw new Diagnostic('RG448', 'Use a local .txt brief or - for standard input.');
+      const bytes = name === '-' ? await standardInput(8192, 'RG448', 'A model brief') :
+        readProjectFile(realpathSync(values.project ?? '.'), name, 8192);
+      if (!isUtf8(bytes)) throw new Diagnostic('RG448', 'Use valid UTF-8 for a model brief.');
+      const draft = draftModel(bytes.toString('utf8'));
+      report(draft, JSON.stringify(draft.plan, null, 2));
+    } else if (command === 'compose') {
       const { composeModel } = await import('../src/model-plan.mjs');
       const { readProjectFile, parseJson } = await import('../src/project.mjs');
       const limit = 32 * 1024;

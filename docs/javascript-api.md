@@ -54,6 +54,27 @@ writeFileSync('bridge-for-blender.glb', bytes);
 
 `project.build('CreekCrossing', { editable: true })` writes the same GLB to the declared build path with the regular atlas, collision data and a `glb-editable` manifest. Both methods require a model target for editable export. See [part IDs, pivots and animation](interchange.md).
 
+## Sketch a prop from words
+
+For a first pass, give each piece a primitive and a six-digit color. A line like `two small ivory spheres above the deck` creates a row and makes its position depend on the deck. Ivory must already have a swatch. No account, inference, file access or random seed is involved in `draftModel`.
+
+```js
+import { draftModel, composeModel } from 'riffglass';
+
+const brief = 'A flat teal box deck (#137a80), two small ivory spheres (#f6d691) above it ' +
+  'and a pair of dark cylinders (#2d3445) below the deck. Overall height 80 cm.';
+const { inventory, plan } = draftModel(brief);
+console.log(inventory.map(p => [brief.slice(p.start, p.end), p.count, p.color]));
+console.log(composeModel(plan));
+```
+
+This yields five pieces, three color controls, a model and a two-second turntable. To edit a group before generating any source, change `plan.parts[1].color` or replace its `place`. Use `riffglass draft parts.txt --json` for the inventory and plan, `riffglass draft parts.txt` for the plan alone. Pipe it through `riffglass compose -` for source. Both commands accept stdin as `-`. A brief file must be project-relative UTF-8 with a `.txt` extension. Neither command writes to the project.
+
+- Specify one to 24 pieces in English with `box`, `cylinder`, `cone`, `sphere` or `torus`. Put counts before the shape and a single-word name after it. Give repeated pieces a count in digits, in words through twenty or as a pair. Each group uses one color and a row along X.
+- Provide a `#RRGGBB` before or just after each shape. When a color name uniquely identifies a swatch, later parts can reuse it. `inventory` gives half-open UTF-16 offsets for each phrase. `swatch` points to the original `#`. `reused` flags inferred colors. A reused color still has its own editable control.
+- Use size hints such as `small`, `wide`, `flat` or `tall`. `above`, `below`, `left`, `right`, `in front of` and `behind` can refer to earlier parts by name. The first group starts at the origin. Unspecified placement stacks above the preceding group and sets `defaultSide`. The optional `height` range is in metres. The plan fits to its midpoint, or 1 m when absent. Write `overall height 75 cm` or `height between 1 and 2 m`. Use m, cm or mm from 1 mm to 100 m.
+- This is a bounded draft of a parts list. It can miss modifiers, material instructions and references. Repeated groups can overlap other geometry. Inspect the plan, [check the surfaces](part-contacts.md) and view the turntable before saving. Use an explicit plan for exact dimensions or other layouts. Ambiguity, unsupported forms and input over 8192 UTF-8 bytes or 1024 lexical tokens can raise `RG448`. When available, `context.start` and `context.end` give offsets as decimal strings.
+
 ## Start from a model plan
 
 A client can describe a prop as JSON, then use `composeModel(plan)` or `riffglass compose` to get a single editable module. [Try a pocket radio](examples/radio.json) from the repository root in a new directory.

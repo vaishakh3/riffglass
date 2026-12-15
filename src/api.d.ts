@@ -16,6 +16,9 @@ export interface DiagnosticContext {
   declaration?: string;
   line?: string;
   excerpt?: string;
+  /** Half-open UTF-16 offsets in a model brief, when known. */
+  start?: string;
+  end?: string;
 }
 export interface DiagnosticJSON { code: string; message: string; location?: Location; notes: string[]; context?: DiagnosticContext }
 export declare class Diagnostic extends Error {
@@ -497,6 +500,27 @@ export interface ModelPlan {
   aspect?: number;
   padding?: number;
 }
+export interface ModelDraft {
+  /** Offsets are zero-based UTF-16 code units, as in brief.slice(start, end).
+   * swatch points to the #, including when a name reuses an earlier color. */
+  inventory: {
+    id: string;
+    shape: Exclude<ModelPart['shape'], 'roundedBox'>;
+    count: number;
+    color: string;
+    start: number;
+    end: number;
+    swatch: number;
+    reused?: true;
+    proportion?: 'tiny' | 'small' | 'medium' | 'large' | 'narrow' | 'thin' | 'short' | 'deep' | 'broad' | 'flat' | 'tall' | 'wide';
+    defaultSide?: true;
+  }[];
+  /** Explicit overall height limits in metres. Omitted if no height was parsed. */
+  height?: [min: number, max: number];
+  plan: ModelPlan & { height: number; parts: ModelPart[] };
+}
+/** Suggest an editable plan for a short English list of colored primitives. No network or model. */
+export declare function draftModel(brief: string): ModelDraft;
 /** Generate a self-contained model and turntable clip. Recipes read bundled modules. No project writes. */
 export declare function composeModel(plan: ModelPlan): string;
 /** Archive the exact UTF-8 bytes of a Riffglass stage capture (/1, /2 or /3) as RGTA/1. */
