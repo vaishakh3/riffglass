@@ -74,6 +74,8 @@ For comparative timings use the same browser, adapter, DPR, resolution, precisio
 
 ## Evidence since the audit
 
+- [Named layouts](agent-proof/layout/) use 14 numeric inputs across eight hand-authored designs, down from 96 in numeric plans. Both passed all eight geometry, repaint and shot edits. [Fresh model trials](../../benchmarks/authoring/layout-trials/PROTOCOL.md) compare first attempts and refusals separately. Test whether the same benefit survives independent authoring.
+
 - [Software shadows](../benchmarks/shadow-spans.json) take a median **91.3% less process CPU time** to build on eight frames of Eclipse. Small foreground triangles and long bevels cast into the same maps. Limiting work to the potential span on each row skips empty cells. Run `node benchmarks/shadow-spans.mjs` for the [paired comparison](../../benchmarks/shadow-spans.mjs) against the previous scalar loop. The same process warms up on frame 54, alternates order by frame, and hashes every depth and transparency buffer outside the timer. All hashes match. Median paired CPU ratio 0.0867, range 0.058–0.278 on Linux x64 Node 24, with other renders in progress. The [separate triangle test](../../test/shadow-spans.test.mjs) also checks perspective depths, grazing triangles, ties and partial transparency. The timing covers directional shadow construction for this game recording only. It excludes film encoding, final shading and GPU rendering.
 
 - [Saffron Court](../benchmarks/README.md#a-moving-camera-in-saffron-court) passed the picture gate and the two 0.90 timing gates on a Linux software WebGL profile. The median ratio started at 1.554 and reached 0.685 after shader changes. Hardware frame pacing and input latency remain open.

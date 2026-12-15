@@ -1,0 +1,296 @@
+{
+  "sha256": "651f1c02dfddc7ab64978f48907b4885e1bd95903fea5c9933ddd7740e10ab1b",
+  "node": "v24.22.3",
+  "mode": "baseline",
+  "plan": {
+    "scheduled": 8,
+    "cumulative": {
+      "plan": 8,
+      "geometry": 8,
+      "contacts": 8,
+      "repaint": 8,
+      "shots": 8
+    },
+    "bytes": 2396,
+    "numbers": 96,
+    "rows": [
+      {
+        "id": "marquee",
+        "bytes": 235,
+        "numbers": 10,
+        "passed": 5,
+        "pairs": {
+          "touches": 4,
+          "gaps": 6
+        },
+        "glb": {
+          "standard": "5c43baa1cc4e51bc8fea79fee64eeb2e92c98bca02b62abb1bc774667e604988",
+          "editable": "3ab4ad122e2261d429ebb63692d69dc00393423b118953b64f63a59087d8679d"
+        }
+      },
+      {
+        "id": "comb",
+        "bytes": 243,
+        "numbers": 12,
+        "passed": 5,
+        "pairs": {
+          "touches": 3,
+          "gaps": 3
+        },
+        "glb": {
+          "standard": "68d5229a3b6ac01fc198134966c3e6b317ccce7339926acada6cdb9b67aaa1c7",
+          "editable": "19adce3d56c9dd2ae3d4109bcb781a3ed0a50a24845b86b6373d03f04231eedd"
+        }
+      },
+      {
+        "id": "roller",
+        "bytes": 243,
+        "numbers": 11,
+        "passed": 5,
+        "pairs": {
+          "touches": 2,
+          "gaps": 1
+        },
+        "glb": {
+          "standard": "7c7b90b3ee3a9960069aa695e608953e5993cd1c8f4e7a84ad5e6888e83bf522",
+          "editable": "a4e231e6544be9dba333ab9aa1c4c533695c3db1d5b17e5dd08f94590801e6a0"
+        }
+      },
+      {
+        "id": "seal",
+        "bytes": 307,
+        "numbers": 9,
+        "passed": 5,
+        "pairs": {
+          "touches": 2,
+          "gaps": 1
+        },
+        "glb": {
+          "standard": "418220923ec55bfe36896de0fee76d9012db845fdbd54e2862faceba7dcf3e19",
+          "editable": "d886ebff0db2d119322a2e9ec20c387a0248ebd1b8d6b3b6fbc2bcde4f850240"
+        }
+      },
+      {
+        "id": "plumb",
+        "bytes": 310,
+        "numbers": 11,
+        "passed": 5,
+        "pairs": {
+          "touches": 2,
+          "gaps": 1
+        },
+        "glb": {
+          "standard": "cce80178496a1a2d47e6f1a1fc8b63e27231a36df1409214f0f9b4f31abc706c",
+          "editable": "0f39e8399909dbe461170fc0a1169541ae94ab679b5afb667b1ff9b53120fed8"
+        }
+      },
+      {
+        "id": "junction",
+        "bytes": 379,
+        "numbers": 17,
+        "passed": 5,
+        "pairs": {
+          "touches": 7,
+          "gaps": 21
+        },
+        "glb": {
+          "standard": "61232806af7b8fcdca435d041ffcfa475196d31a1491c7018a2a1b54c3dd2981",
+          "editable": "6bb41b9c198c7f59631685fb14c617fead3b2c9cff9896568809e327d9b6cfaa"
+        }
+      },
+      {
+        "id": "finial",
+        "bytes": 437,
+        "numbers": 14,
+        "passed": 5,
+        "pairs": {
+          "touches": 3,
+          "gaps": 3
+        },
+        "glb": {
+          "standard": "b9804856f710e36a51bedcbe3a242222b6cdd5e48d2fbb7050512b043c3d334e",
+          "editable": "9a19f706f4afa131f1077eb8e34c2805a3bff4474e472f778d07ccf49a3b4d28"
+        }
+      },
+      {
+        "id": "parapet",
+        "bytes": 242,
+        "numbers": 12,
+        "passed": 5,
+        "pairs": {
+          "touches": 23,
+          "gaps": 253
+        },
+        "glb": {
+          "standard": "8f9e12bcf85f83426a4c16fb5c02512bed01d0e83c6586edc9ceedcc16928c3f",
+          "editable": "76d76712636649b93debac5fd7f81aee6d6db5d3f1bf3a560d9801e63e2a9805"
+        }
+      }
+    ]
+  },
+  "brief": {
+    "scheduled": 8,
+    "cumulative": {
+      "plan": 8,
+      "geometry": 8,
+      "contacts": 8,
+      "repaint": 8,
+      "shots": 8
+    },
+    "bytes": 1110,
+    "rows": [
+      {
+        "id": "marquee",
+        "bytes": 131,
+        "passed": 5,
+        "pairs": {
+          "touches": 4,
+          "gaps": 6
+        },
+        "glb": {
+          "standard": "5c43baa1cc4e51bc8fea79fee64eeb2e92c98bca02b62abb1bc774667e604988",
+          "editable": "3ab4ad122e2261d429ebb63692d69dc00393423b118953b64f63a59087d8679d"
+        }
+      },
+      {
+        "id": "comb",
+        "bytes": 129,
+        "passed": 5,
+        "pairs": {
+          "touches": 3,
+          "gaps": 3
+        },
+        "glb": {
+          "standard": "68d5229a3b6ac01fc198134966c3e6b317ccce7339926acada6cdb9b67aaa1c7",
+          "editable": "19adce3d56c9dd2ae3d4109bcb781a3ed0a50a24845b86b6373d03f04231eedd"
+        }
+      },
+      {
+        "id": "roller",
+        "bytes": 116,
+        "passed": 5,
+        "pairs": {
+          "touches": 2,
+          "gaps": 1
+        },
+        "glb": {
+          "standard": "7c7b90b3ee3a9960069aa695e608953e5993cd1c8f4e7a84ad5e6888e83bf522",
+          "editable": "a4e231e6544be9dba333ab9aa1c4c533695c3db1d5b17e5dd08f94590801e6a0"
+        }
+      },
+      {
+        "id": "seal",
+        "bytes": 124,
+        "passed": 5,
+        "pairs": {
+          "touches": 2,
+          "gaps": 1
+        },
+        "glb": {
+          "standard": "418220923ec55bfe36896de0fee76d9012db845fdbd54e2862faceba7dcf3e19",
+          "editable": "d886ebff0db2d119322a2e9ec20c387a0248ebd1b8d6b3b6fbc2bcde4f850240"
+        }
+      },
+      {
+        "id": "plumb",
+        "bytes": 124,
+        "passed": 5,
+        "pairs": {
+          "touches": 2,
+          "gaps": 1
+        },
+        "glb": {
+          "standard": "cce80178496a1a2d47e6f1a1fc8b63e27231a36df1409214f0f9b4f31abc706c",
+          "editable": "0f39e8399909dbe461170fc0a1169541ae94ab679b5afb667b1ff9b53120fed8"
+        }
+      },
+      {
+        "id": "junction",
+        "bytes": 201,
+        "passed": 5,
+        "pairs": {
+          "touches": 7,
+          "gaps": 21
+        },
+        "glb": {
+          "standard": "61232806af7b8fcdca435d041ffcfa475196d31a1491c7018a2a1b54c3dd2981",
+          "editable": "6bb41b9c198c7f59631685fb14c617fead3b2c9cff9896568809e327d9b6cfaa"
+        }
+      },
+      {
+        "id": "finial",
+        "bytes": 176,
+        "passed": 5,
+        "pairs": {
+          "touches": 3,
+          "gaps": 3
+        },
+        "glb": {
+          "standard": "15a92e0ba8e69974f608f575f5f1191f01be737e4af450d40b64c722533cd9e6",
+          "editable": "ce3f0683e87a1beed464d27a73fe0421d3f9dc5d0166f89dba2eb06d5d517432"
+        }
+      },
+      {
+        "id": "parapet",
+        "bytes": 109,
+        "passed": 5,
+        "pairs": {
+          "touches": 23,
+          "gaps": 253
+        },
+        "glb": {
+          "standard": "8f9e12bcf85f83426a4c16fb5c02512bed01d0e83c6586edc9ceedcc16928c3f",
+          "editable": "76d76712636649b93debac5fd7f81aee6d6db5d3f1bf3a560d9801e63e2a9805"
+        }
+      }
+    ]
+  },
+  "layout": null,
+  "layoutInputs": {
+    "bytes": 2125,
+    "numbers": 14,
+    "rows": [
+      {
+        "id": "marquee",
+        "bytes": 213,
+        "numbers": 2
+      },
+      {
+        "id": "comb",
+        "bytes": 208,
+        "numbers": 2
+      },
+      {
+        "id": "roller",
+        "bytes": 213,
+        "numbers": 2
+      },
+      {
+        "id": "seal",
+        "bytes": 293,
+        "numbers": 1
+      },
+      {
+        "id": "plumb",
+        "bytes": 287,
+        "numbers": 1
+      },
+      {
+        "id": "junction",
+        "bytes": 317,
+        "numbers": 3
+      },
+      {
+        "id": "finial",
+        "bytes": 386,
+        "numbers": 1
+      },
+      {
+        "id": "parapet",
+        "bytes": 208,
+        "numbers": 2
+      }
+    ]
+  },
+  "invalid": null
+}

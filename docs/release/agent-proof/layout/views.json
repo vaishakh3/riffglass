@@ -1,0 +1,241 @@
+{
+  "sha256": "e50342757379e49fe7546142a6cc50b2e0235e2066420869f80b22e1e440bb59",
+  "grid": [
+    107,
+    61
+  ],
+  "rows": [
+    {
+      "id": "marquee",
+      "views": [
+        {
+          "rect": [
+            0.05,
+            0.303125,
+            0.95,
+            0.696875
+          ],
+          "seen": 5
+        },
+        {
+          "rect": [
+            0.05,
+            0.068498,
+            0.95,
+            0.931502
+          ],
+          "seen": 5
+        }
+      ],
+      "seen": 5,
+      "missing": [],
+      "glb": {
+        "standard": "5c43baa1cc4e51bc8fea79fee64eeb2e92c98bca02b62abb1bc774667e604988",
+        "editable": "3ab4ad122e2261d429ebb63692d69dc00393423b118953b64f63a59087d8679d"
+      }
+    },
+    {
+      "id": "comb",
+      "views": [
+        {
+          "rect": [
+            0.435714,
+            0.05,
+            0.564286,
+            0.95
+          ],
+          "seen": 4
+        },
+        {
+          "rect": [
+            0.439895,
+            0.05,
+            0.560105,
+            0.95
+          ],
+          "seen": 4
+        }
+      ],
+      "seen": 4,
+      "missing": [],
+      "glb": {
+        "standard": "68d5229a3b6ac01fc198134966c3e6b317ccce7339926acada6cdb9b67aaa1c7",
+        "editable": "19adce3d56c9dd2ae3d4109bcb781a3ed0a50a24845b86b6373d03f04231eedd"
+      }
+    },
+    {
+      "id": "roller",
+      "views": [
+        {
+          "rect": [
+            0.214286,
+            0.05,
+            0.785714,
+            0.95
+          ],
+          "seen": 3
+        },
+        {
+          "rect": [
+            0.262523,
+            0.05,
+            0.737477,
+            0.95
+          ],
+          "seen": 3
+        }
+      ],
+      "seen": 3,
+      "missing": [],
+      "glb": {
+        "standard": "7c7b90b3ee3a9960069aa695e608953e5993cd1c8f4e7a84ad5e6888e83bf522",
+        "editable": "a4e231e6544be9dba333ab9aa1c4c533695c3db1d5b17e5dd08f94590801e6a0"
+      }
+    },
+    {
+      "id": "seal",
+      "views": [
+        {
+          "rect": [
+            0.371429,
+            0.05,
+            0.628571,
+            0.95
+          ],
+          "seen": 3
+        },
+        {
+          "rect": [
+            0.365065,
+            0.05,
+            0.634935,
+            0.95
+          ],
+          "seen": 3
+        }
+      ],
+      "seen": 3,
+      "missing": [],
+      "glb": {
+        "standard": "418220923ec55bfe36896de0fee76d9012db845fdbd54e2862faceba7dcf3e19",
+        "editable": "d886ebff0db2d119322a2e9ec20c387a0248ebd1b8d6b3b6fbc2bcde4f850240"
+      }
+    },
+    {
+      "id": "plumb",
+      "views": [
+        {
+          "rect": [
+            0.098214,
+            0.05,
+            0.901786,
+            0.95
+          ],
+          "seen": 3
+        },
+        {
+          "rect": [
+            0.169545,
+            0.05,
+            0.830455,
+            0.95
+          ],
+          "seen": 2
+        }
+      ],
+      "seen": 3,
+      "missing": [],
+      "glb": {
+        "standard": "cce80178496a1a2d47e6f1a1fc8b63e27231a36df1409214f0f9b4f31abc706c",
+        "editable": "0f39e8399909dbe461170fc0a1169541ae94ab679b5afb667b1ff9b53120fed8"
+      }
+    },
+    {
+      "id": "junction",
+      "views": [
+        {
+          "rect": [
+            0.217143,
+            0.05,
+            0.782857,
+            0.95
+          ],
+          "seen": 8
+        },
+        {
+          "rect": [
+            0.16084,
+            0.05,
+            0.83916,
+            0.95
+          ],
+          "seen": 8
+        }
+      ],
+      "seen": 8,
+      "missing": [],
+      "glb": {
+        "standard": "61232806af7b8fcdca435d041ffcfa475196d31a1491c7018a2a1b54c3dd2981",
+        "editable": "6bb41b9c198c7f59631685fb14c617fead3b2c9cff9896568809e327d9b6cfaa"
+      }
+    },
+    {
+      "id": "finial",
+      "views": [
+        {
+          "rect": [
+            0.191429,
+            0.05,
+            0.808571,
+            0.95
+          ],
+          "seen": 4
+        },
+        {
+          "rect": [
+            0.205564,
+            0.05,
+            0.794436,
+            0.95
+          ],
+          "seen": 4
+        }
+      ],
+      "seen": 4,
+      "missing": [],
+      "glb": {
+        "standard": "15a92e0ba8e69974f608f575f5f1191f01be737e4af450d40b64c722533cd9e6",
+        "editable": "ce3f0683e87a1beed464d27a73fe0421d3f9dc5d0166f89dba2eb06d5d517432"
+      }
+    },
+    {
+      "id": "parapet",
+      "views": [
+        {
+          "rect": [
+            0.071429,
+            0.05,
+            0.928571,
+            0.95
+          ],
+          "seen": 24
+        },
+        {
+          "rect": [
+            0.15964,
+            0.05,
+            0.84036,
+            0.95
+          ],
+          "seen": 24
+        }
+      ],
+      "seen": 24,
+      "missing": [],
+      "glb": {
+        "standard": "8f9e12bcf85f83426a4c16fb5c02512bed01d0e83c6586edc9ceedcc16928c3f",
+        "editable": "76d76712636649b93debac5fd7f81aee6d6db5d3f1bf3a560d9801e63e2a9805"
+      }
+    }
+  ]
+}
