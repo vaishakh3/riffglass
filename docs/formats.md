@@ -74,7 +74,7 @@ Check `asset.quantization` in the model’s `.mesh.manifest.json`. `positionBits
 
 Use `riffglass render Meridian --glb` for a whole single-shot film, `riffglass render Solstice --glb --shot blossom` for a named shot or `riffglass render Meridian --glb --range 12:36` for frames 12 to 35. A range starts its local clock at zero. The last pose holds for one frame. A static selection writes no animation tracks.
 
-For a rotating part on a moving parent, try `riffglass render Breeze --glb --glb-subdivisions 4`. The writer evaluates three extra poses between each pair of displayed frames. This can reduce interpolation error in another viewer. The [Breeze replay](release/agent-proof/glb-subframes/README.md) measured 0.0154 mm or less at four subdivisions in both Three.js and Blender, down from about 0.245 mm at one.
+For a rotating part on a moving parent, try `riffglass render Breeze --glb --glb-subdivisions 4`. The writer evaluates three extra poses between each pair of displayed frames. This can reduce interpolation error in another viewer. The [Breeze replay](https://github.com/vaishakh3/riffglass/blob/main/docs/release/agent-proof/glb-subframes/README.md) measured 0.0154 mm or less at four subdivisions in both Three.js and Blender, down from about 0.245 mm at one.
 
 Choose an integer from 1 to 8. Omit the flag or use 1 for the original output. Higher values add a suffix such as `.sub4.glb` and record `scene.animation.subdivisions` in the JSON report. The frame rate and final hold stay the same. Use the option with a whole clip, `--shot` or `--range`. A single `--frame` freezes the scene. Picture controls such as `--temporal` are separate.
 

@@ -55,11 +55,30 @@ node node_modules/riffglass/docs/examples/tools/to-obj.mjs bridge CreekCrossing 
 
 Most guides give paths relative to a source checkout. The installed examples live under `node_modules/riffglass/docs/examples/`. Copy a complete project directory, including its `.rg` modules and both `riffglass*.json` files, to a writable location before building. Benchmark scripts, test fixtures and full-resolution comparison media live in the [source repository](https://github.com/vaishakh3/riffglass).
 
+## Try a glider or a turntable
+
+Run these commands in `first-game` after the minimal install. Each generator copies the shared Workshop modules it needs into a new directory. Pick unused project names.
+
+```sh
+node node_modules/riffglass/docs/examples/zephyr/create.mjs post
+npx --no-install riffglass build Zephyr --project post
+```
+
+Open `post/build/play/zephyr.html`. Hold Space to lift the paper glider and release to dip. The [Zephyr guide](examples/zephyr/README.md) shows how to turn your flight into a film.
+
+```sh
+node node_modules/riffglass/docs/examples/breeze/create.mjs showroom
+npx --no-install riffglass render Breeze --project showroom --glb --glb-subdivisions 4
+```
+
+The [South Wind turntable](examples/breeze/README.md) writes an animated GLB. For the same motion from JavaScript, use `openProject('showroom').film('Breeze').animationGlb({ subdivisions: 4 })`. Neither example above needs an encoder or a browser automation tool. Commands in the example guides that use `scripts/`, `test/` or `benchmarks/` require a source checkout with its development dependencies.
+
 ## Try the films in the README
 
 The archive includes the projects and artwork. The film links below open MP4 files hosted on GitHub.
 
 - [*Evening Service*](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/benchmarks/demos/tidelands/Evening.mp4) follows a ferry along the inlet in [Tidelands](examples/tidelands/README.md). Copy `node_modules/riffglass/docs/examples/tidelands` to `harbor` in `first-game`. Run `npx --no-install riffglass build Tidelands --project harbor` and open `harbor/build/play/tidelands.html`.
+- [*Solstice*](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/benchmarks/films/Solstice.mp4) follows the light through two layers of glass. Run `npx --no-install riffglass init citrus --template stage`. Copy `node_modules/riffglass/docs/examples/solstice.rg` over `citrus/main.rg` in this new project, then run `npx --no-install riffglass build SolsticeBottle --project citrus`. See the [path tracing guide](path-tracing.md#solstice) for a one-frame preview.
 - [*Golden Hour*](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/benchmarks/demos/solstice-campaign/golden-hour-720p.mp4) is one of three [Les Heures editions](solstice-campaign.md). Run `node node_modules/riffglass/docs/examples/solstice-campaign/create.mjs hours` to create the project. Replace `NÉROLI` in `hours/brief.rg` with five to twelve capitals, then run `npx --no-install riffglass check Campaign --project hours`.
 
 WebGL film delivery also needs Playwright, Chromium, FFmpeg and FFprobe. The minimal install above skips Playwright. To add it from `first-game`, run `npm install --omit=optional playwright@1.65.1` and `npx --no-install playwright install chromium`. Follow the film guides for FFmpeg requirements. Where a guide runs `node bin/riffglass.mjs` from a source checkout, use `npx --no-install riffglass` in your project.

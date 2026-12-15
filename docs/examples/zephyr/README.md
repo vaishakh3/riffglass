@@ -6,7 +6,7 @@ A paper glider, a desk fan and three brass hoops. Fly the afternoon post over th
 
 ## Play with one button
 
-From the repository root with Node.js 22 or newer and the development dependencies installed, create a new project.
+For an installed package, start with the [archive instructions](../../install.md#try-a-glider-or-a-turntable). From the repository root with Node.js 22 or newer and the development dependencies installed, create a new project.
 
 ```sh
 node docs/examples/zephyr/create.mjs MyZephyr
@@ -76,7 +76,9 @@ Both export modes loaded in Three.js r187 and Blender 4.3.2 with all 7,385 trian
 
 ## Repeat the checks
 
-The [flight tests](../../../test/zephyr.test.mjs) cover lift, scoring, saves, retries, clearance and the three desk contacts. The [film tests](../../../test/zephyr-film.test.mjs) check both the 1,484-point example and a higher arrival after a miss. Across 240 frames the sample flight kept at least 11.74% of the picture clear to the nearest edge. None of the glider’s sampled rays were blocked on a 57 × 31 grid. This checks the posed geometry at frame starts. Tiny obstructions, defocus and shutter blur need visual review.
+Use the source checkout and development dependencies for these commands.
+
+The [flight tests](https://github.com/vaishakh3/riffglass/blob/main/test/zephyr.test.mjs) cover lift, scoring, saves, retries, clearance and the three desk contacts. The [film tests](https://github.com/vaishakh3/riffglass/blob/main/test/zephyr-film.test.mjs) check both the 1,484-point example and a higher arrival after a miss. Across 240 frames the sample flight kept at least 11.74% of the picture clear to the nearest edge. None of the glider’s sampled rays were blocked on a 57 × 31 grid. This checks the posed geometry at frame starts. Tiny obstructions, defocus and shutter blur need visual review.
 
 ```sh
 node --test test/zephyr.test.mjs test/zephyr-film.test.mjs
@@ -86,4 +88,4 @@ node scripts/check-zephyr-player.mjs --mode webgpu --out build/zephyr-checks
 
 The 2,110,700-byte standalone HTML reached 1,484 points and five sound starts on both WebGL2 runs. WebGPU reached 491 points and two sounds at tick 54. These results used Chromium 159 on Linux.
 
-The [browser check](../../../scripts/check-zephyr-player.mjs) uses Playwright and Chromium with SwiftShader, offline and on a controlled clock. It tests keyboard and emulated portrait touch input through all 224 ticks on WebGL2, then the first bell on WebGPU. Use `--mode touch` or `--mode keyboard` for one flight. The check covers score, sound starts, HUD visibility, pause, release and downloaded inputs. It does not measure physical device speed.
+The [browser check](https://github.com/vaishakh3/riffglass/blob/main/scripts/check-zephyr-player.mjs) uses Playwright and Chromium with SwiftShader, offline and on a controlled clock. It tests keyboard and emulated portrait touch input through all 224 ticks on WebGL2, then the first bell on WebGPU. Use `--mode touch` or `--mode keyboard` for one flight. The check covers score, sound starts, HUD visibility, pause, release and downloaded inputs. It does not measure physical device speed.

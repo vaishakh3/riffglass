@@ -2,7 +2,7 @@
 // from the registry, and uses the installed command. Needs the network, so it runs only when asked.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -10,33 +10,35 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-const shell = process.platform === 'win32';
 
 test('the packed archive installs into an empty directory and builds a new project', { skip: !process.env.RIFFGLASS_INSTALL_TEST, timeout: 600_000 }, t => {
-  const work = mkdtempSync(join(tmpdir(), 'riffglass-install-'));
+  const work = mkdtempSync(join(tmpdir(), 'riffglass install '));
   t.after(() => rmSync(work, { recursive: true, force: true }));
-  const run = (command, args, cwd) => execFileSync(command, args, { cwd, encoding: 'utf8', shell, stdio: ['ignore', 'pipe', 'pipe'] });
-
-  run(npm, ['pack', '--pack-destination', work], root);
+  // Keep machine-specific paths out of cmd.exe arguments, including a
+  // temporary directory or Node installation with spaces in its name.
+  const run = (command, args, cwd, env) => execFileSync(command, args, {
+    cwd, env, encoding: 'utf8', shell: command.endsWith('.cmd'), stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  run(npm, ['pack', '--offline', '--ignore-scripts'], root, { ...process.env, npm_config_pack_destination: work });
   const [archive] = readdirSync(work).filter(name => name.endsWith('.tgz'));
   assert.ok(archive);
   const site = join(work, 'site');
   mkdirSync(site);
   writeFileSync(join(site, 'package.json'), '{"name":"site","private":true}\n');
   // Optional packages (Playwright, the desktop packager) are left out: a first install must work without them.
-  run(npm, ['install', '--omit=optional', '--no-audit', '--no-fund', join(work, archive)], site);
+  run(npm, ['install', '--ignore-scripts', '--omit=optional', '--no-audit', '--no-fund', '../' + archive], site);
 
   const installed = join(site, 'node_modules', 'riffglass');
   assert.ok(!existsSync(join(installed, 'test')) && !existsSync(join(installed, 'docs', 'benchmarks')) && !existsSync(join(installed, 'docs', 'release')));
-  const command = join(site, 'node_modules', '.bin', process.platform === 'win32' ? 'riffglass.cmd' : 'riffglass');
+  const command = join('node_modules', '.bin', process.platform === 'win32' ? 'riffglass.cmd' : 'riffglass');
   assert.match(run(command, ['--help'], site), /^Riffglass \d+\.\d+\.\d+/);
 
   assert.match(run(command, ['reference'], site), /rotation = "unwrapped"/);
   assert.match(run(command, ['reference', 'object3d'], site), /at:Point3/);
   const project = join(site, 'yard');
-  run(command, ['init', project, '--template', 'game'], site);
-  run(command, ['check'], project);
-  run(command, ['build'], project);
+  run(command, ['init', 'yard', '--template', 'game'], site);
+  run(command, ['check', '--project', 'yard'], site);
+  run(command, ['build', '--project', 'yard'], site);
   const built = readdirSync(join(project, 'build'), { recursive: true }).map(String);
   assert.ok(built.some(name => name.endsWith('.html')), built.join(', '));
 
@@ -44,4 +46,29 @@ test('the packed archive installs into an empty directory and builds a new proje
   writeFileSync(join(site, 'targets.mjs'), "import { openProject } from 'riffglass';\nconsole.log(JSON.stringify(openProject(process.argv[2]).targets()));\n");
   const targets = JSON.parse(run(process.execPath, [join(site, 'targets.mjs'), project], site));
   assert.ok(targets.some(target => target.kind === 'game'), JSON.stringify(targets));
+
+  // Exercise the installed examples without the repository, dev tools,
+  // optional Playwright or a video encoder.
+  run(process.execPath, [join(installed, 'docs/examples/zephyr/create.mjs'), 'post'], site);
+  run(command, ['build', 'Zephyr', '--project', 'post'], site);
+  assert.ok(existsSync(join(site, 'post/build/play/zephyr.html')));
+  run(process.execPath, [join(installed, 'docs/examples/breeze/create.mjs'), 'showroom'], site);
+  run(command, ['init', 'citrus', '--template', 'stage'], site);
+  copyFileSync(join(installed, 'docs/examples/solstice.rg'), join(site, 'citrus/main.rg'));
+  run(command, ['build', 'SolsticeBottle', '--project', 'citrus'], site);
+  assert.ok(existsSync(join(site, 'citrus/build/bottle.glb')));
+
+  const clip = JSON.parse(run(command, ['render', 'Breeze', '--project', 'showroom', '--glb',
+    '--glb-subdivisions', '4', '--json'], site));
+  assert.equal(clip.scene.animation.subdivisions, 4);
+  writeFileSync(join(site, 'compare.mjs'), `import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { openProject } from 'riffglass';
+
+const project = openProject('showroom');
+assert.equal(project.controlSheet('Breeze').rows.length, 10);
+const bytes = project.film('Breeze').animationGlb({ subdivisions: 4 });
+assert.deepEqual(Buffer.from(bytes), readFileSync(process.argv[2]));
+`);
+  run(process.execPath, ['compare.mjs', join('showroom', clip.output)], site);
 });
