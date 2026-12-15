@@ -88,6 +88,27 @@ test('typed height, tracking, a pinned face and baked mesh all survive glTF expo
   assert.deepEqual(encodeGlb(meshBuffers(plan(name + ')').value), 'Stamp'), exported);
 });
 
+test('fitWithin preserves short baked lettering and shrinks longer text against a sign face', t => {
+  const { plan } = workspace(t);
+  for (const word of ['I', 'NIGHT EXPRESS']) {
+    const text = `textMesh("${word}", 0.22m, 0.02m)`;
+    const raw = meshBuffers(plan(text).value);
+    const fitted = plan('letters.fitWithin(1.2m, 0.24m).namedPart("ink").place(board, "front")', `
+input letters: Mesh = ${text}
+const board = box(1.3m, 0.3m, 0.04m)`);
+    const mesh = meshBuffers(fitted.value);
+    const width = raw.max[0] - raw.min[0];
+    const scale = Math.min(1, 1.2 / width);
+    assert.equal(scale === 1, word === 'I');
+    assert.ok(mesh.groups.every(group => group.key === 'ink'));
+    assert.ok(Math.abs(mesh.min[2] - 0.02) < 1e-6);
+    for (let i = 0; i < 3; i++) {
+      const expected = scale * (raw.max[i] - raw.min[i]);
+      assert.ok(Math.abs(mesh.max[i] - mesh.min[i] - expected) < 1e-6);
+    }
+  }
+});
+
 test('invalid lettering, sizes, unsupported glyphs and unbaked calls produce diagnostics', t => {
   const { plan } = workspace(t);
   for (const [arguments_, code] of [['" ", 0.3m', 'RG438'], ['"A\\nB", 0.3m', 'RG438'],

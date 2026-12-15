@@ -43,11 +43,13 @@ Use a mesh when the text should cast shadows, appear in a reflection or belong t
 input word: Mesh = textMesh("CAFÉ", 0.26m, 0.025m, tracking = 0.028m)
 asset Sign() -> Mesh {
     let board = box(1.5m, 0.54m, 0.06m).paint("#14393e")
-    let letters = word.paint("#e6ac59").material(0.9, 0.22)
-    return merge([board, letters.at(0m, 0m, 0.0425m)])
+    let letters = word.fitWithin(1.38m, 0.26m).paint("#e6ac59").material(0.9, 0.22)
+    return merge([board, letters.place(board, "front")])
 }
 export Sign to "sign.glb"
 ```
+
+The [fitWithin](language.md#standard-functions-at-a-glance) call keeps short names at the authored height and shrinks longer names to fit the board. The depth shrinks in proportion. Placing the letters after sizing keeps their backs against the board. Review long names at the final camera distance for legibility.
 
 The bounds center lies at the origin. One unit of height measures the span from lowest to highest visible point, including accents. A space between letters advances the next cluster. Leading and trailing whitespace does not expand the bounds. The result has planar caps, side walls and holes. A curve uses four straight segments by default. For a close-up try `steps = 8`. Use `.unwrap()` before applying a texture.
 

@@ -7,8 +7,8 @@ import { Diagnostic } from './diagnostic.mjs';
 import { recipeGuide } from './recipes.mjs';
 
 const topics = {
-  arrays: 'Mesh.row Mesh.radial Mesh.place Mesh.fitSize Mesh.namespaceParts Mesh.namedPart Mesh.paintPart merge',
-  geometry: 'box roundedBox sphere cylinder cone torus wheel merge Mesh.at Mesh.place Mesh.fitSize Mesh.rotate Mesh.scale Mesh.namedPart revolve extrude loft',
+  arrays: 'Mesh.row Mesh.radial Mesh.place Mesh.fitSize Mesh.fitWithin Mesh.namespaceParts Mesh.namedPart Mesh.paintPart merge',
+  geometry: 'box roundedBox sphere cylinder cone torus wheel merge Mesh.at Mesh.place Mesh.fitSize Mesh.fitWithin Mesh.rotate Mesh.scale Mesh.namedPart revolve extrude loft',
   materials: 'Mesh.paint Mesh.material Mesh.brushed Mesh.clearcoat Mesh.glass Mesh.iridescence Mesh.withTexture Mesh.paintPart Mesh.withSurface Mesh.smooth',
   motion: 'point3 object3d group3d poseKey Node3D.motion Node3D.playing Node3D.shaping Clip.moveView viewKey Clip.withViews',
   camera: 'perspective orthographic Mesh.orbit viewKey Clip.withView Clip.moveView Clip.withViews Clip.onRail Clip.travelingWith Clip.aimedAt Clip.focusedOn Clip.withLens focusKey Clip.withFocus',

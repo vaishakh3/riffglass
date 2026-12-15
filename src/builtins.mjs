@@ -292,6 +292,7 @@ export const meshMethods = {
   row: { params: [parameter('count', 'Int'), parameter('gap', 'Length', 0), parameter('axis', 'String', 'x')], result: 'Mesh' },
   radial: { params: [parameter('count', 'Int'), parameter('radius', 'Length'), parameter('axis', 'String', 'y')], result: 'Mesh' },
   fitSize: { params: [parameter('size', 'Length'), parameter('axis', 'String', 'height')], result: 'Mesh' },
+  fitWithin: { params: [parameter('width', 'Length'), parameter('height', 'Length')], result: 'Mesh' },
   place: { params: [
     parameter('anchor', 'Mesh'), parameter('side', 'String', 'above'), parameter('gap', 'Length', 0),
     parameter('alignX', 'Float', 0), parameter('alignY', 'Float', 0), parameter('alignZ', 'Float', 0),

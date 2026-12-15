@@ -2710,7 +2710,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
             return { variant: 'Ok', values: [target.with(a, b)] };
         }
       }
-      if (['at', 'place', 'row', 'radial', 'rotate', 'scale', 'fitSize', 'subtract', 'intersect', 'union', 'posed', 'skinned', 'simplify'].includes(node.name) &&
+      if (['at', 'place', 'row', 'radial', 'rotate', 'scale', 'fitSize', 'fitWithin', 'subtract', 'intersect', 'union', 'posed', 'skinned', 'simplify'].includes(node.name) &&
         Array.isArray(target) && target.some(part => part.skin)) {
         fault('RG302', `${node.name}() would move a skinned mesh away from its joints; apply it before skinned().`, node.loc);
       }
@@ -3147,15 +3147,26 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           if (!Number.isFinite(a) || a <= 0 || a > 180) fault('RG302', 'The crease angle must be above 0° and at most 180°.', node.loc);
           return transformed(target, point => point).map(part => ({ ...part, smooth: a }));
         case 'fitSize':
+        case 'fitWithin':
         case 'scale': {
           let factors = [a, b, c];
-          if (node.name === 'fitSize') {
-            const axis = ['width', 'height', 'depth'].indexOf(b);
+          if (node.name !== 'scale') {
+            const within = node.name === 'fitWithin';
+            const axis = within ? 0 : ['width', 'height', 'depth'].indexOf(b);
             if (axis < 0) fault('RG302', 'Use width, height or depth in fitSize().', node.loc);
-            if (!(a >= 0.001 && a <= 1000)) fault('RG302', 'Choose a fitted size from 0.001m to 1000m.', node.loc);
-            const [lo, hi] = (coordinateTools ??= tools.createGraphics()).bounds(target)[axis];
-            if (!(hi > lo)) fault('RG302', 'Choose an axis with nonzero extent in fitSize().', node.loc);
-            factors = Array(3).fill(a / (hi - lo));
+            if (!(a >= 0.001 && a <= 1000) || within && !(b >= 0.001 && b <= 1000)) {
+              fault('RG302', 'Choose a fitted size from 0.001m to 1000m.', node.loc);
+            }
+            const bounds = (coordinateTools ??= tools.createGraphics()).bounds(target);
+            const ratio = (index, size) => {
+              const [lo, hi] = bounds[index];
+              if (!(hi > lo)) fault('RG302', within ? 'fitWithin() needs a mesh with nonzero width and height.' :
+                'Choose an axis with nonzero extent in fitSize().', node.loc);
+              return size / (hi - lo);
+            };
+            const factor = within ? Math.min(ratio(0, a), ratio(1, b)) : ratio(axis, a);
+            if (within && factor >= 1) return target;
+            factors = Array(3).fill(factor);
           }
           if (factors.some(factor => !Number.isFinite(factor) || factor < 0.001 || factor > 1000)) {
             fault('RG302', 'Scale factors must be between 0.001 and 1000.', node.loc);

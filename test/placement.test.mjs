@@ -132,6 +132,47 @@ function arrayModel(expression) {
 export Model to "model.glb"`);
 }
 
+test('fitWithin limits both measured spans without enlarging an already fitting mesh', () => {
+  assert.deepEqual(arrayModel('Knob.fitWithin(10m, 1000m)'), evaluate(setup, 'Knob'));
+  assert.deepEqual(arrayModel('box(1m, 1m, 2m).fitWithin(1m, 1m)'), arrayModel('box(1m, 1m, 2m)'));
+  const bounds = graphics.bounds(evaluate(setup, 'Panel'));
+  for (const [width, height] of [[1.5, 10], [10, 0.3], [0.9, 0.4]]) {
+    const mesh = arrayModel(`Panel.fitWithin(width = ${width}m, height = ${height}m)`);
+    const [[left, right], [bottom, top]] = bounds;
+    const factor = Math.min(1, width / (right - left), height / (top - bottom));
+    graphics.bounds(mesh).forEach((span, axis) => {
+      span.forEach((value, i) => close(value, bounds[axis][i] * factor));
+    });
+    assert.deepEqual(mesh.map(p => p.key), ['shell', 'lip']);
+  }
+  const shape = 'box(2m, 1m, 0.1m).withShape("lift", box(2m, 1m, 0.1m).at(0m, 1m, 0m)).at(2m, 0m, -3m)';
+  assert.deepEqual(arrayModel(shape + '.fitWithin(1m, 1m)'), arrayModel(shape + '.scale(0.5, 0.5, 0.5)'));
+  const [small] = arrayModel('box(1m, 1m, 1m).fitWithin(0.001m, 1m)');
+  close(small.size[0], 0.001);
+});
+
+test('fitWithin checks units, size and scale limits, degenerate projections and skins', () => {
+  assert.throws(() => arrayModel('Panel.fitWithin(1m)'), { code: 'RG206', message: /height/ });
+  for (const args of ['1, 1m', '1m, 1s']) assert.throws(() => arrayModel(`Panel.fitWithin(${args})`), /Length/);
+  for (const args of ['0m, 1m', '1m, -1m', '1001m, 1m', '1m, 1001m', '0.001m, 1m', '1m, 0.001m']) {
+    assert.throws(() => arrayModel(`Panel.fitWithin(${args})`), e => e.code === 'RG302' && !!e.location?.line, args);
+  }
+  assert.throws(() => arrayModel('sheet(1m, 1m, 1, 1).fitWithin(2m, 2m)'), /nonzero width and height/);
+  const program = compile('main.rg', () => `input item: Mesh = meshFile("item.glb")
+const Model = item.fitWithin(1m, 1m)
+export Model to "model.glb"`);
+  const { id } = program.exports.get('Model');
+  const face = [[0, 0, 0], [0, 1, 0], [0, 0, 1]];
+  for (const mesh of [[], [{ polygons: [face] }]]) {
+    const evaluator = core.createEvaluator([...reachable(program, id)], { readMesh: () => mesh });
+    assert.throws(() => evaluator.evaluate(id), { code: 'RG302', message: /nonzero width and height/ });
+  }
+  const arm = readFileSync(new URL('../docs/examples/arm.rg', import.meta.url), 'utf8').replace(/^export .*$/gm, '');
+  assert.throws(() => evaluate(arm + `
+const Model = sleeve.skinned(armBones, 0.6m).fitWithin(10m, 10m)
+export Model to "model.glb"`), /skinned mesh/);
+});
+
 test('row spaces measured groups around their current midpoint, preserving local origins, keys and paint', () => {
   for (const [axis, name] of ['x', 'y', 'z'].entries()) {
     for (const [count, gap] of [[1, 0], [3, -0.05], [4, 0.117]]) {
