@@ -1,0 +1,75 @@
+{
+  "schema": "riffglass.holdout/1",
+  "simple": [
+    {
+      "id": "h1a",
+      "design": "h1",
+      "variant": "primary",
+      "brief": "Build a candy pickup from exactly three solid parts. The mint box (#34bf98) is wider than it is tall. Center a raspberry sphere (#d73662) against its left face (-X) and a lemon sphere (#ffd24b) against its right face (+X). Both spheres touch the box, have equal diameters, and are shorter than the box. Keep all box faces axis-aligned. Overall height between 0.2 and 0.4 metres."
+    },
+    {
+      "id": "h1b",
+      "design": "h1",
+      "variant": "alternate",
+      "brief": "A lemon yellow sphere (#ffd24b) on the right (+X) and a raspberry pink sphere (#d73662) on the left (-X) cap a mint green box (#34bf98) to make a candy collectible. Each touches the center of its end face. Make the spheres the same size. The box height exceeds their diameter but is less than the box width. Use only these three solids. Keep all box faces axis-aligned. Overall height between 0.2 and 0.4 metres."
+    },
+    {
+      "id": "h2a",
+      "design": "h2",
+      "variant": "primary",
+      "brief": "Make a toy scanner with exactly four solids. Start with a plum box body (#582f74). Two identical coral spheres (#ff7555) serve as lenses. Center one against the front (+Z) and the other against the back (-Z) of the body. Center an ivory box grip (#ffeac7) against its right side (+X). Both spheres touch the body. The grip's left face touches the body with both face centers aligned. Keep all box faces axis-aligned. Overall height between 0.8 and 1.2 metres."
+    },
+    {
+      "id": "h2b",
+      "design": "h2",
+      "variant": "alternate",
+      "brief": "The ivory box handle (#ffeac7) of a toy scanner touches the right (+X) face of a plum box (#582f74), face center to face center. Add a coral sphere (#ff7555) touching the middle of the rear face (-Z) of that plum box. Put an equally large coral sphere (#ff7555) in the matching position, touching the center of its front face (+Z). Exactly four solids in all. Keep all box faces axis-aligned. Overall height between 0.8 and 1.2 metres."
+    },
+    {
+      "id": "h3a",
+      "design": "h3",
+      "variant": "primary",
+      "brief": "Build a rhythm pad using exactly four solids. The blue box deck (#2259a3) is wider and deeper than it is tall. Stand three identical ivory cylinders (#fff0c5) upright on it, touching the top face. Place them in a single evenly spaced row along X with clear gaps. Center the middle cylinder over the deck center. All three cylinder axes must lie over the deck. Keep all box faces axis-aligned. Overall height between 0.3 and 0.6 metres."
+    },
+    {
+      "id": "h3b",
+      "design": "h3",
+      "variant": "alternate",
+      "brief": "Arrange three equal upright ivory cylinders (#fff0c5) left to right along X as drum buttons. Give consecutive buttons equal positive gaps. The bottoms touch the top of a blue box (#2259a3). Align the central button exactly above the box center and keep all three button centers over the box footprint. The blue box is shorter in Y than in both X and Z. Use only those four solid parts for this rhythm controller. Keep all box faces axis-aligned. Overall height between 0.3 and 0.6 metres."
+    },
+    {
+      "id": "h4a",
+      "design": "h4",
+      "variant": "primary",
+      "brief": "Create a satellite from exactly five solids. Use a midnight box hub (#19284d). Attach two identical silver box panels (#a6b9d4), wider than tall, one on the left (-X) face of the hub and one on its right (+X) face. Each panel touches its hub face, face center to face center. Center an upright turquoise cylinder (#15adab) directly on the hub top, in contact. Rest an orange sphere (#ff872d) on the center of the cylinder top, touching it. Keep all box faces axis-aligned. Overall height between 1.5 and 2.5 metres."
+    },
+    {
+      "id": "h4b",
+      "design": "h4",
+      "variant": "alternate",
+      "brief": "Crown a toy satellite with an orange sphere (#ff872d) touching the top center of a vertical turquoise cylinder (#15adab). Center this cylinder directly on the top face of a midnight box (#19284d), in contact. A silver box (#a6b9d4) touches the right (+X) side of the midnight box, face center to face center. Attach an identical silver box the same way on the midnight box's left side (-X). Both silver boxes are wider than tall. Exactly five solid parts. Keep all box faces axis-aligned. Overall height between 1.5 and 2.5 metres."
+    }
+  ],
+  "revisions": [
+    {
+      "id": "h2e",
+      "parent": "h2a",
+      "brief": "Repaint only the front lens (+Z) sky blue (#4ebcff). Keep the rear lens coral (#ff7555). Preserve all geometry, surface finishes, other colors, lighting, camera, backdrop and motion."
+    },
+    {
+      "id": "h3e",
+      "parent": "h3a",
+      "brief": "Repaint all three drum buttons violet (#a165e8). Preserve all geometry, surface finishes, other colors, lighting, camera, backdrop and motion."
+    }
+  ],
+  "open": [
+    {
+      "id": "x1",
+      "brief": "Design a tiny roadside fruit stall for a summer game. It should read as a stall from both sides, with a striped shade, a fruit display and an open space for a vendor. Choose the shapes, proportions and palette. Overall height between 1.8 and 2.6 metres."
+    },
+    {
+      "id": "x2",
+      "brief": "Invent a friendly clockwork companion for a puzzle game. Give it a recognizable face, a wind-up key and an asymmetrical silhouette. Make it feel curious. Choose the solids, scale of the features and colors. Overall height between 0.3 and 0.7 metres."
+    }
+  ]
+}
