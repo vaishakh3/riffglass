@@ -1,8 +1,37 @@
-# Riffglass action plan for games and films
+# Riffglass engineering plan
 
 A creator should be able to change a prop, play the game, pick an event from that run, move the camera and deliver a film from the same typed project. The game has a frame budget. The film can spend additional time on each frame. Both need dependable tools, expressive materials and an accurate account of what survives export.
 
 Use [release evidence](evidence.md) for the R1–R6 conformance gates, [support](support.md) for platforms and [benchmarks](../benchmarks/README.md) for raw measurements. The targets here are proposed engineering goals. A row can stay open even when its feature ships.
+
+## Current priorities at 59aa53c
+
+**First make it easy for an unfamiliar model to create and revise a real project.** The unit of success is a brief turned into an attractive, editable world with verified deliverables. Keep `.rg` authoritative, including when another tool plans the scene. Source, preview, simulation and final delivery must agree. A compile, a pretty thumbnail or a claim of completion alone cannot pass.
+
+The [historical experiment](agent-proof/README.md) left a stronger signal about authoring friction than about drawing speed. Across 38 trials there were 275 reference calls and 58 failed reads out of 113. In the last round only three of nine trials passed a single brief. Even those three accumulated 194,915–361,960 reported tokens. The old host sent every tool and the entire conversation on every turn. It discarded pictures and checked two unequal frames. The reports do not preserve enough detail to attribute the bill to individual messages or distinguish all repair attempts. The rendering results [below](#evidence-since-the-audit) already support testing a more useful workflow.
+
+| Priority | Next work and dependencies | Exit test or remaining decision |
+| --- | --- | --- |
+| 0 · Measure | Audit the saved runs. Pin a scripted creation, edit and export before changing the compiler or server. Record host, commit, inputs, settings and raw results. | Separate model usage, inference time, tools, compile/evaluate, geometry, shader readiness, preview, encoding, storage, CPU and peak memory. Mark unavailable counters explicitly. |
+| 1 · Language | Use the observed mistakes to choose a tiny first example, searchable signatures from the checker and links to deeper recipes. Add expected vs actual types and checked repairs where unambiguous. | Compile every example. Count tokens with a pinned tokenizer. Check failures for wrong units, order, names, imports and exports. Preserve existing source, codes and locations. |
+| 2 · Generation | Use the existing typed controls and declaration identities. Compare brief → direct source with an optional structured plan for reusable objects. Bound calls, repairs, input, output, geometry, frames, resolution, samples and time. | Change one material, shot and duration independently. Check unrelated source bytes, geometry hashes, film samples, work avoided and refusal at each budget boundary. |
+| 3 · MCP | Measure tool descriptions, argument and result sizes. Provide focused discovery and short revision-safe edits alongside full access. Share checks with CLI and Studio. | Run a blank project through to actual artifacts over stdio. Exercise stale edits, concurrent writers, missing permissions and cancellation. Local and API hosts must work without embedding secrets. |
+| 4 · See and verify | Return turnarounds and sampled film sheets to a vision client. Inspect cuts, events, transforms, bounds, occlusion and exposure. | Reject a static prop under a moving light or camera. Validate the GLB, decode the movie, count frames and PCM, measure sync. Keep visual review and prompt adherence separate. |
+| 5 · Recipes | Extract a small set of original parameterized assets, surfaces and camera setups from real briefs. | Include defaults, dimensions, customization examples, deterministic variations, budgets and pictures. Compile in two unrelated scenes. |
+| 6 · Interchange | Use those scenes to choose specific gaps in topology, UVs, LOD, material slots and animation. Reuse the [existing pipeline](../formats.md). | Validate with Khronos, Three.js and Blender. Record named components, dimensional error and feature losses per file. |
+| 7 · Blind briefs | Freeze easy, intermediate and complex briefs, budgets and independent checks **before** live trials. Keep the original task as a control. | Publish every outcome by model and attempt. Give Three.js and Blender equivalent docs, time and deliverables. Leave inference price and subjective ratings open until measured. |
+| 8 · Rendering | Profile the slowest measured work in previews and final shots. Retain the renderer scorecard below. | Preserve deterministic pixels and sound, test resume and cancellation. Rerun on real adapters before making hardware claims. |
+| 9 · Examples | Build an editable campaign from Solstice, an explorable environment, alternate event cuts of Aphelion, a coherent asset set and a sequence of localized revisions. | Each needs source, repeatable commands, output, cost, checks and limitations. Distinguish hand-authored examples from measured generative trials. |
+| 10 · Studio | Expose fast inspection and revision in the existing editor and playground, starting with real authoring bottlenecks. | Exercise preview, scrub, undo, redo and export. Keep source and control values in sync. |
+| 11 · Safety and release | Enforce project isolation, bounded execution, memory and cancellation throughout. Test packed installs, migration and adversarial inputs. | [Support matrix](support.md) and [release evidence](evidence.md) must agree. Hosting needs independent tenant isolation. License, signing, accounts, paid services and publication require owner decisions. |
+| 12 · Boundaries | Keep planning and model transport outside language, evaluator and render backends. Add an extension boundary when a second real client needs it. | Test alternate clients against the same checked scene, exact clock, error and artifact contracts. |
+
+### How to judge an improvement
+
+- Keep the same brief, template outputs, model version and settings across arms. Report first valid scene, first attempt passing all checks, passes after repair and wall time to artifacts. Count failed and abandoned runs in the denominator. Track human interventions. Require the same visual checks on each side.
+- Target **80% less cumulative input plus output** for the original task against a matched control, including repeated context. Report cached input separately. Target **≥90%** end-to-end success for capable models over a preregistered simple set and report confidence intervals and smaller-model results separately. A scripted transcript measures protocol overhead only.
+- Target **p95 below 1 s** for a loaded small-scene edit through decoded preview. Compare a localized revision with full-file submission from the same starting revision. Count source and tool bytes, tokens, invalidations and elapsed time. Never trade away compare-and-swap safety or finish quality.
+- Run checks without model credentials in CI. Use a separate opt-in experiment for model inference. No external service, hosted project or release is needed for local verification.
 
 ## Starting point at 8140a4d
 
@@ -82,7 +111,9 @@ For comparative timings use the same browser, adapter, DPR, resolution, precisio
 - [Soft contact shadows](../scenes.md#soft-contact-shadows) follow up to eight moving subjects in games and shots. [Tests](../../test/sphere-shadows.test.mjs) compare single-sphere panel visibility with 1,536² independent segment tests per case. Live reflections still use the diffuse shadow fraction and multiple shadows can overlap.
 - [Shutter tracks](../render-quality.md#shutter-angle-by-shot) move with trims and speed changes in both scene shots and captured games. [Tests](../../test/render-quality.test.mjs) cover cut timing, layered edits, cache invalidation and multi-worker parity. JavaScript RGBA and PNG calls can use the same sample schedule as EXR and video.
 
-## Build order and exit tests
+## Original games and films milestones
+
+These are the original acceptance tests from 8140a4d. Follow the current priorities above for sequencing. The evidence log records which parts have passed.
 
 1. **Reference and measurement.** Pin inputs for a reproducible terrain comparison, lit moving-world and film cases. Include a real authored project in addition to synthetic fixtures. Gate geometry, camera, frame count, dimensions, color range and image differences before timing. Archive runnable commands and the raw results.
 2. **Cameras and film.** Add typed lens controls, a focus pull and subject focus on scene and take cameras. Use sub-aperture views with a common focal plane, deterministic sampling and a cut-safe shutter in both delivery paths. Check focus width, foreground occlusion, bokeh, seek order, trim, captions, motion and cache identity. Deliver an original multi-shot film with a reproducible source and inspect the encoded frames.

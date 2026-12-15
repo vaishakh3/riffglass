@@ -1,0 +1,983 @@
+{
+  "schema": "riffglass.agent-history/1",
+  "reports": 38,
+  "digest": "b68a9c2daa9f7e63d33c1ba5ab051434761af614678eaf4bdbe051d37f0c98ed",
+  "taskSha256": "718f06599abb3c27fefc356f7cd8b0f28f41c292f0f0bf63dc077ec85c617729",
+  "toolchain": "0.1.0",
+  "commit": null,
+  "hardware": null,
+  "os": null,
+  "browser": null,
+  "inferenceCost": null,
+  "cachedTokens": null,
+  "firstValidSceneMs": null,
+  "firstAttemptPasses": null,
+  "repairs": null,
+  "secondsIncludeVerification": true,
+  "checks": [
+    "the model said it was done within the step limit",
+    "the project compiles",
+    "Beacon exports to models/beacon.glb",
+    "BeaconFilm exports to films/beacon.mp4",
+    "the template’s outputs still check (DockReview needs a take, so it is only required to be exported)",
+    "Beacon has at least three pieces",
+    "Beacon is 1 m to 4 m tall",
+    "BeaconFilm is 60 frames at 30 fps",
+    "BeaconFilm reaches another declaration with beacon in its name",
+    "frames 0 and 30 of BeaconFilm differ",
+    "the build left build/models/beacon.glb",
+    "the built GLB has at least two colors"
+  ],
+  "total": {
+    "trials": 38,
+    "passes": 14,
+    "doneWithFailedChecks": 15,
+    "failedChecksByNumber": {
+      "1": 9,
+      "3": 20,
+      "4": 10,
+      "5": 1,
+      "6": 20,
+      "7": 20,
+      "8": 13,
+      "9": 13,
+      "10": 17,
+      "11": 19,
+      "12": 19
+    },
+    "steps": 822,
+    "calls": 913,
+    "failedCalls": 190,
+    "references": 275,
+    "editCallsAfterFirstFailure": 101,
+    "inputTokens": 23435299,
+    "outputTokens": 792976,
+    "successTokens": [
+      238096,
+      430408,
+      615513,
+      334199,
+      969808,
+      380393,
+      392768,
+      159522,
+      376145,
+      220380,
+      686261,
+      194915,
+      313097,
+      361960
+    ],
+    "seconds": 5503,
+    "failures": {
+      "RG100": 4,
+      "RG101": 17,
+      "RG202": 2,
+      "RG203": 10,
+      "RG204": 5,
+      "RG205": 11,
+      "RG206": 13,
+      "RG207": 2,
+      "RG208": 1,
+      "RG401": 33,
+      "RG402": 43,
+      "RG404": 15,
+      "RG411": 18,
+      "host": 16
+    }
+  },
+  "tools": {
+    "host_read_resource": {
+      "calls": 2,
+      "failed": 0
+    },
+    "riffglass_check": {
+      "calls": 92,
+      "failed": 23
+    },
+    "riffglass_edit_apply": {
+      "calls": 60,
+      "failed": 17
+    },
+    "riffglass_edit_preview": {
+      "calls": 118,
+      "failed": 68
+    },
+    "riffglass_fixes": {
+      "calls": 1,
+      "failed": 0
+    },
+    "riffglass_initialize": {
+      "calls": 38,
+      "failed": 0
+    },
+    "riffglass_job_resume": {
+      "calls": 1,
+      "failed": 0
+    },
+    "riffglass_job_start": {
+      "calls": 69,
+      "failed": 7
+    },
+    "riffglass_job_wait": {
+      "calls": 59,
+      "failed": 0
+    },
+    "riffglass_preview_frame": {
+      "calls": 18,
+      "failed": 0
+    },
+    "riffglass_project": {
+      "calls": 58,
+      "failed": 14
+    },
+    "riffglass_reference": {
+      "calls": 275,
+      "failed": 1
+    },
+    "riffglass_render_estimate": {
+      "calls": 9,
+      "failed": 2
+    },
+    "riffglass_source_read": {
+      "calls": 113,
+      "failed": 58
+    }
+  },
+  "rounds": {
+    "1-original": {
+      "gpt-5.4-mini": {
+        "trials": 1,
+        "passes": 0,
+        "doneWithFailedChecks": 0,
+        "failedChecksByNumber": {
+          "1": 1,
+          "3": 1,
+          "4": 1,
+          "6": 1,
+          "7": 1,
+          "8": 1,
+          "9": 1,
+          "10": 1,
+          "11": 1,
+          "12": 1
+        },
+        "steps": 11,
+        "calls": 11,
+        "failedCalls": 6,
+        "references": 0,
+        "editCallsAfterFirstFailure": 3,
+        "inputTokens": 141902,
+        "outputTokens": 13193,
+        "successTokens": [],
+        "seconds": 59,
+        "failures": {
+          "RG206": 3,
+          "RG402": 1,
+          "RG404": 1,
+          "host": 1
+        }
+      },
+      "gpt-5.5": {
+        "trials": 1,
+        "passes": 1,
+        "doneWithFailedChecks": 0,
+        "failedChecksByNumber": {},
+        "steps": 11,
+        "calls": 18,
+        "failedCalls": 1,
+        "references": 0,
+        "editCallsAfterFirstFailure": 0,
+        "inputTokens": 225816,
+        "outputTokens": 12280,
+        "successTokens": [
+          238096
+        ],
+        "seconds": 111,
+        "failures": {
+          "RG402": 1
+        }
+      }
+    },
+    "2-reference-tool": {
+      "gpt-4.1": {
+        "trials": 3,
+        "passes": 0,
+        "doneWithFailedChecks": 1,
+        "failedChecksByNumber": {
+          "1": 2,
+          "3": 3,
+          "4": 2,
+          "6": 3,
+          "7": 3,
+          "8": 3,
+          "9": 3,
+          "10": 3,
+          "11": 3,
+          "12": 3
+        },
+        "steps": 119,
+        "calls": 121,
+        "failedCalls": 40,
+        "references": 45,
+        "editCallsAfterFirstFailure": 24,
+        "inputTokens": 4564119,
+        "outputTokens": 113736,
+        "successTokens": [],
+        "seconds": 929,
+        "failures": {
+          "RG100": 2,
+          "RG101": 11,
+          "RG202": 1,
+          "RG203": 5,
+          "RG204": 2,
+          "RG205": 1,
+          "RG401": 6,
+          "RG402": 10,
+          "host": 2
+        }
+      },
+      "gpt-5.4-mini": {
+        "trials": 3,
+        "passes": 0,
+        "doneWithFailedChecks": 3,
+        "failedChecksByNumber": {
+          "3": 3,
+          "6": 3,
+          "7": 3,
+          "10": 1,
+          "11": 3,
+          "12": 3
+        },
+        "steps": 48,
+        "calls": 51,
+        "failedCalls": 5,
+        "references": 10,
+        "editCallsAfterFirstFailure": 0,
+        "inputTokens": 851046,
+        "outputTokens": 29515,
+        "successTokens": [],
+        "seconds": 152,
+        "failures": {
+          "RG402": 3,
+          "RG404": 1,
+          "host": 1
+        }
+      },
+      "gpt-5.5": {
+        "trials": 3,
+        "passes": 3,
+        "doneWithFailedChecks": 0,
+        "failedChecksByNumber": {},
+        "steps": 54,
+        "calls": 71,
+        "failedCalls": 1,
+        "references": 27,
+        "editCallsAfterFirstFailure": 4,
+        "inputTokens": 1325663,
+        "outputTokens": 54457,
+        "successTokens": [
+          430408,
+          615513,
+          334199
+        ],
+        "seconds": 468,
+        "failures": {
+          "RG203": 1
+        }
+      }
+    },
+    "3-export-note": {
+      "gpt-4.1": {
+        "trials": 3,
+        "passes": 0,
+        "doneWithFailedChecks": 0,
+        "failedChecksByNumber": {
+          "1": 3,
+          "3": 3,
+          "4": 1,
+          "6": 3,
+          "7": 3,
+          "8": 2,
+          "9": 2,
+          "10": 2,
+          "11": 2,
+          "12": 2
+        },
+        "steps": 120,
+        "calls": 121,
+        "failedCalls": 38,
+        "references": 55,
+        "editCallsAfterFirstFailure": 34,
+        "inputTokens": 4943414,
+        "outputTokens": 154052,
+        "successTokens": [],
+        "seconds": 1006,
+        "failures": {
+          "RG101": 1,
+          "RG203": 2,
+          "RG204": 3,
+          "RG205": 5,
+          "RG206": 9,
+          "RG207": 2,
+          "RG401": 5,
+          "RG402": 3,
+          "RG411": 6,
+          "host": 2
+        }
+      },
+      "gpt-5.4-mini": {
+        "trials": 3,
+        "passes": 0,
+        "doneWithFailedChecks": 3,
+        "failedChecksByNumber": {
+          "3": 3,
+          "6": 3,
+          "7": 3,
+          "11": 3,
+          "12": 3
+        },
+        "steps": 51,
+        "calls": 54,
+        "failedCalls": 9,
+        "references": 12,
+        "editCallsAfterFirstFailure": 0,
+        "inputTokens": 1069949,
+        "outputTokens": 38303,
+        "successTokens": [],
+        "seconds": 186,
+        "failures": {
+          "RG402": 2,
+          "RG404": 4,
+          "host": 3
+        }
+      },
+      "gpt-5.5": {
+        "trials": 3,
+        "passes": 3,
+        "doneWithFailedChecks": 0,
+        "failedChecksByNumber": {},
+        "steps": 59,
+        "calls": 77,
+        "failedCalls": 3,
+        "references": 30,
+        "editCallsAfterFirstFailure": 6,
+        "inputTokens": 1691657,
+        "outputTokens": 51312,
+        "successTokens": [
+          969808,
+          380393,
+          392768
+        ],
+        "seconds": 491,
+        "failures": {
+          "RG203": 2,
+          "RG402": 1
+        }
+      }
+    },
+    "4-export-recipe": {
+      "gpt-4.1": {
+        "trials": 3,
+        "passes": 0,
+        "doneWithFailedChecks": 2,
+        "failedChecksByNumber": {
+          "1": 1,
+          "3": 1,
+          "4": 2,
+          "6": 1,
+          "7": 1,
+          "8": 2,
+          "9": 2,
+          "10": 3,
+          "11": 1,
+          "12": 1
+        },
+        "steps": 80,
+        "calls": 78,
+        "failedCalls": 28,
+        "references": 22,
+        "editCallsAfterFirstFailure": 15,
+        "inputTokens": 2364215,
+        "outputTokens": 103548,
+        "successTokens": [],
+        "seconds": 577,
+        "failures": {
+          "RG100": 1,
+          "RG205": 1,
+          "RG206": 1,
+          "RG208": 1,
+          "RG401": 10,
+          "RG402": 5,
+          "RG411": 8,
+          "host": 1
+        }
+      },
+      "gpt-5.4-mini": {
+        "trials": 3,
+        "passes": 1,
+        "doneWithFailedChecks": 2,
+        "failedChecksByNumber": {
+          "3": 2,
+          "6": 2,
+          "7": 2,
+          "10": 1,
+          "11": 2,
+          "12": 2
+        },
+        "steps": 50,
+        "calls": 52,
+        "failedCalls": 7,
+        "references": 13,
+        "editCallsAfterFirstFailure": 0,
+        "inputTokens": 985024,
+        "outputTokens": 39273,
+        "successTokens": [
+          159522
+        ],
+        "seconds": 192,
+        "failures": {
+          "RG401": 1,
+          "RG402": 3,
+          "RG404": 3
+        }
+      },
+      "gpt-5.5": {
+        "trials": 3,
+        "passes": 3,
+        "doneWithFailedChecks": 0,
+        "failedChecksByNumber": {},
+        "steps": 47,
+        "calls": 72,
+        "failedCalls": 5,
+        "references": 19,
+        "editCallsAfterFirstFailure": 0,
+        "inputTokens": 1244798,
+        "outputTokens": 37988,
+        "successTokens": [
+          376145,
+          220380,
+          686261
+        ],
+        "seconds": 357,
+        "failures": {
+          "RG401": 1,
+          "RG402": 2,
+          "RG411": 2
+        }
+      }
+    },
+    "5-examples-and-names": {
+      "gpt-4.1": {
+        "trials": 3,
+        "passes": 0,
+        "doneWithFailedChecks": 3,
+        "failedChecksByNumber": {
+          "3": 1,
+          "4": 2,
+          "5": 1,
+          "6": 1,
+          "7": 1,
+          "8": 2,
+          "9": 2,
+          "10": 3,
+          "11": 1,
+          "12": 1
+        },
+        "steps": 82,
+        "calls": 86,
+        "failedCalls": 38,
+        "references": 19,
+        "editCallsAfterFirstFailure": 15,
+        "inputTokens": 2263533,
+        "outputTokens": 64644,
+        "successTokens": [],
+        "seconds": 440,
+        "failures": {
+          "RG100": 1,
+          "RG101": 5,
+          "RG202": 1,
+          "RG205": 4,
+          "RG401": 10,
+          "RG402": 8,
+          "RG404": 2,
+          "RG411": 2,
+          "host": 5
+        }
+      },
+      "gpt-5.4-mini": {
+        "trials": 3,
+        "passes": 0,
+        "doneWithFailedChecks": 1,
+        "failedChecksByNumber": {
+          "1": 2,
+          "3": 3,
+          "4": 2,
+          "6": 3,
+          "7": 3,
+          "8": 3,
+          "9": 3,
+          "10": 3,
+          "11": 3,
+          "12": 3
+        },
+        "steps": 49,
+        "calls": 49,
+        "failedCalls": 8,
+        "references": 8,
+        "editCallsAfterFirstFailure": 0,
+        "inputTokens": 931217,
+        "outputTokens": 43649,
+        "successTokens": [],
+        "seconds": 213,
+        "failures": {
+          "RG402": 3,
+          "RG404": 4,
+          "host": 1
+        }
+      },
+      "gpt-5.5": {
+        "trials": 3,
+        "passes": 3,
+        "doneWithFailedChecks": 0,
+        "failedChecksByNumber": {},
+        "steps": 41,
+        "calls": 52,
+        "failedCalls": 1,
+        "references": 15,
+        "editCallsAfterFirstFailure": 0,
+        "inputTokens": 832946,
+        "outputTokens": 37026,
+        "successTokens": [
+          194915,
+          313097,
+          361960
+        ],
+        "seconds": 322,
+        "failures": {
+          "RG402": 1
+        }
+      }
+    }
+  },
+  "trials": [
+    {
+      "path": "1-original/gpt-5.4-mini.1.json",
+      "pass": false,
+      "steps": 11,
+      "seconds": 59,
+      "input": 141902,
+      "output": 13193,
+      "calls": 11,
+      "failed": 6,
+      "finalMainBytes": 9972
+    },
+    {
+      "path": "1-original/gpt-5.5.1.json",
+      "pass": true,
+      "steps": 11,
+      "seconds": 111,
+      "input": 225816,
+      "output": 12280,
+      "calls": 18,
+      "failed": 1,
+      "finalMainBytes": 11487
+    },
+    {
+      "path": "2-reference-tool/gpt-4.1.1.json",
+      "pass": false,
+      "steps": 40,
+      "seconds": 141,
+      "input": 1265281,
+      "output": 8419,
+      "calls": 40,
+      "failed": 11,
+      "finalMainBytes": 9972
+    },
+    {
+      "path": "2-reference-tool/gpt-4.1.2.json",
+      "pass": false,
+      "steps": 39,
+      "seconds": 562,
+      "input": 2097935,
+      "output": 75059,
+      "calls": 39,
+      "failed": 15,
+      "finalMainBytes": 9972
+    },
+    {
+      "path": "2-reference-tool/gpt-4.1.3.json",
+      "pass": false,
+      "steps": 40,
+      "seconds": 226,
+      "input": 1200903,
+      "output": 30258,
+      "calls": 42,
+      "failed": 14,
+      "finalMainBytes": 11041
+    },
+    {
+      "path": "2-reference-tool/gpt-5.4-mini.1.json",
+      "pass": false,
+      "steps": 15,
+      "seconds": 48,
+      "input": 259281,
+      "output": 9664,
+      "calls": 16,
+      "failed": 2,
+      "finalMainBytes": 10561
+    },
+    {
+      "path": "2-reference-tool/gpt-5.4-mini.2.json",
+      "pass": false,
+      "steps": 15,
+      "seconds": 50,
+      "input": 262524,
+      "output": 9665,
+      "calls": 16,
+      "failed": 2,
+      "finalMainBytes": 10555
+    },
+    {
+      "path": "2-reference-tool/gpt-5.4-mini.3.json",
+      "pass": false,
+      "steps": 18,
+      "seconds": 54,
+      "input": 329241,
+      "output": 10186,
+      "calls": 19,
+      "failed": 1,
+      "finalMainBytes": 10974
+    },
+    {
+      "path": "2-reference-tool/gpt-5.5.1.json",
+      "pass": true,
+      "steps": 19,
+      "seconds": 132,
+      "input": 417278,
+      "output": 13130,
+      "calls": 23,
+      "failed": 0,
+      "finalMainBytes": 11390
+    },
+    {
+      "path": "2-reference-tool/gpt-5.5.2.json",
+      "pass": true,
+      "steps": 19,
+      "seconds": 218,
+      "input": 587106,
+      "output": 28407,
+      "calls": 27,
+      "failed": 1,
+      "finalMainBytes": 11675
+    },
+    {
+      "path": "2-reference-tool/gpt-5.5.3.json",
+      "pass": true,
+      "steps": 16,
+      "seconds": 118,
+      "input": 321279,
+      "output": 12920,
+      "calls": 21,
+      "failed": 0,
+      "finalMainBytes": 11969
+    },
+    {
+      "path": "3-export-note/gpt-4.1.1.json",
+      "pass": false,
+      "steps": 40,
+      "seconds": 269,
+      "input": 1519799,
+      "output": 42122,
+      "calls": 40,
+      "failed": 7,
+      "finalMainBytes": 11036
+    },
+    {
+      "path": "3-export-note/gpt-4.1.2.json",
+      "pass": false,
+      "steps": 40,
+      "seconds": 321,
+      "input": 1838786,
+      "output": 50777,
+      "calls": 40,
+      "failed": 15,
+      "finalMainBytes": 10598
+    },
+    {
+      "path": "3-export-note/gpt-4.1.3.json",
+      "pass": false,
+      "steps": 40,
+      "seconds": 416,
+      "input": 1584829,
+      "output": 61153,
+      "calls": 41,
+      "failed": 16,
+      "finalMainBytes": 14974
+    },
+    {
+      "path": "3-export-note/gpt-5.4-mini.1.json",
+      "pass": false,
+      "steps": 17,
+      "seconds": 86,
+      "input": 392147,
+      "output": 18917,
+      "calls": 18,
+      "failed": 2,
+      "finalMainBytes": 10533
+    },
+    {
+      "path": "3-export-note/gpt-5.4-mini.2.json",
+      "pass": false,
+      "steps": 19,
+      "seconds": 52,
+      "input": 422541,
+      "output": 9816,
+      "calls": 22,
+      "failed": 5,
+      "finalMainBytes": 10554
+    },
+    {
+      "path": "3-export-note/gpt-5.4-mini.3.json",
+      "pass": false,
+      "steps": 15,
+      "seconds": 48,
+      "input": 255261,
+      "output": 9570,
+      "calls": 14,
+      "failed": 2,
+      "finalMainBytes": 10536
+    },
+    {
+      "path": "3-export-note/gpt-5.5.1.json",
+      "pass": true,
+      "steps": 28,
+      "seconds": 216,
+      "input": 949055,
+      "output": 20753,
+      "calls": 36,
+      "failed": 2,
+      "finalMainBytes": 10076
+    },
+    {
+      "path": "3-export-note/gpt-5.5.2.json",
+      "pass": true,
+      "steps": 16,
+      "seconds": 114,
+      "input": 368162,
+      "output": 12231,
+      "calls": 20,
+      "failed": 0,
+      "finalMainBytes": 11520
+    },
+    {
+      "path": "3-export-note/gpt-5.5.3.json",
+      "pass": true,
+      "steps": 15,
+      "seconds": 161,
+      "input": 374440,
+      "output": 18328,
+      "calls": 21,
+      "failed": 1,
+      "finalMainBytes": 11755
+    },
+    {
+      "path": "4-export-recipe/gpt-4.1.1.json",
+      "pass": false,
+      "steps": 26,
+      "seconds": 168,
+      "input": 716076,
+      "output": 29230,
+      "calls": 25,
+      "failed": 10,
+      "finalMainBytes": 10997
+    },
+    {
+      "path": "4-export-recipe/gpt-4.1.2.json",
+      "pass": false,
+      "steps": 31,
+      "seconds": 196,
+      "input": 926078,
+      "output": 34889,
+      "calls": 31,
+      "failed": 13,
+      "finalMainBytes": 10745
+    },
+    {
+      "path": "4-export-recipe/gpt-4.1.3.json",
+      "pass": false,
+      "steps": 23,
+      "seconds": 213,
+      "input": 722061,
+      "output": 39429,
+      "calls": 22,
+      "failed": 5,
+      "finalMainBytes": 9972
+    },
+    {
+      "path": "4-export-recipe/gpt-5.4-mini.1.json",
+      "pass": false,
+      "steps": 18,
+      "seconds": 59,
+      "input": 311789,
+      "output": 9959,
+      "calls": 18,
+      "failed": 3,
+      "finalMainBytes": 10905
+    },
+    {
+      "path": "4-export-recipe/gpt-5.4-mini.2.json",
+      "pass": false,
+      "steps": 21,
+      "seconds": 91,
+      "input": 523330,
+      "output": 19697,
+      "calls": 22,
+      "failed": 3,
+      "finalMainBytes": 10962
+    },
+    {
+      "path": "4-export-recipe/gpt-5.4-mini.3.json",
+      "pass": true,
+      "steps": 11,
+      "seconds": 42,
+      "input": 149905,
+      "output": 9617,
+      "calls": 12,
+      "failed": 1,
+      "finalMainBytes": 10662
+    },
+    {
+      "path": "4-export-recipe/gpt-5.5.1.json",
+      "pass": true,
+      "steps": 15,
+      "seconds": 127,
+      "input": 362883,
+      "output": 13262,
+      "calls": 21,
+      "failed": 3,
+      "finalMainBytes": 11888
+    },
+    {
+      "path": "4-export-recipe/gpt-5.5.2.json",
+      "pass": true,
+      "steps": 12,
+      "seconds": 95,
+      "input": 209262,
+      "output": 11118,
+      "calls": 16,
+      "failed": 0,
+      "finalMainBytes": 11411
+    },
+    {
+      "path": "4-export-recipe/gpt-5.5.3.json",
+      "pass": true,
+      "steps": 20,
+      "seconds": 135,
+      "input": 672653,
+      "output": 13608,
+      "calls": 35,
+      "failed": 2,
+      "finalMainBytes": 11868
+    },
+    {
+      "path": "5-examples-and-names/gpt-4.1.1.json",
+      "pass": false,
+      "steps": 20,
+      "seconds": 91,
+      "input": 406952,
+      "output": 10021,
+      "calls": 22,
+      "failed": 7,
+      "finalMainBytes": 10378
+    },
+    {
+      "path": "5-examples-and-names/gpt-4.1.2.json",
+      "pass": false,
+      "steps": 22,
+      "seconds": 56,
+      "input": 421162,
+      "output": 7300,
+      "calls": 21,
+      "failed": 7,
+      "finalMainBytes": 2728
+    },
+    {
+      "path": "5-examples-and-names/gpt-4.1.3.json",
+      "pass": false,
+      "steps": 40,
+      "seconds": 293,
+      "input": 1435419,
+      "output": 47323,
+      "calls": 43,
+      "failed": 24,
+      "finalMainBytes": 9972
+    },
+    {
+      "path": "5-examples-and-names/gpt-5.4-mini.1.json",
+      "pass": false,
+      "steps": 14,
+      "seconds": 48,
+      "input": 229333,
+      "output": 9338,
+      "calls": 14,
+      "failed": 3,
+      "finalMainBytes": 10331
+    },
+    {
+      "path": "5-examples-and-names/gpt-5.4-mini.2.json",
+      "pass": false,
+      "steps": 23,
+      "seconds": 117,
+      "input": 552577,
+      "output": 25000,
+      "calls": 23,
+      "failed": 2,
+      "finalMainBytes": 11162
+    },
+    {
+      "path": "5-examples-and-names/gpt-5.4-mini.3.json",
+      "pass": false,
+      "steps": 12,
+      "seconds": 48,
+      "input": 149307,
+      "output": 9311,
+      "calls": 12,
+      "failed": 3,
+      "finalMainBytes": 10331
+    },
+    {
+      "path": "5-examples-and-names/gpt-5.5.1.json",
+      "pass": true,
+      "steps": 11,
+      "seconds": 111,
+      "input": 182207,
+      "output": 12708,
+      "calls": 18,
+      "failed": 1,
+      "finalMainBytes": 11825
+    },
+    {
+      "path": "5-examples-and-names/gpt-5.5.2.json",
+      "pass": true,
+      "steps": 14,
+      "seconds": 97,
+      "input": 301795,
+      "output": 11302,
+      "calls": 16,
+      "failed": 0,
+      "finalMainBytes": 11553
+    },
+    {
+      "path": "5-examples-and-names/gpt-5.5.3.json",
+      "pass": true,
+      "steps": 16,
+      "seconds": 114,
+      "input": 348944,
+      "output": 13016,
+      "calls": 18,
+      "failed": 0,
+      "finalMainBytes": 12582
+    }
+  ]
+}
