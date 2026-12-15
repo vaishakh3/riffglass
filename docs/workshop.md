@@ -4,7 +4,7 @@
 
 [Watch After Hours with sound](benchmarks/demos/workshop/AfterHours.mp4) · [Explore the source](examples/workshop/main.rg) · [Browse the recipes](examples/workshop/lib/) · [See the numbers](#measurements)
 
-[Animate the desk fan](#animate-a-desk-fan) or explore a lamp, a flat file, a sketchbook, a pencil cup and a cedar pencil. Those five recipes make this path-traced still, a four-second film and an interactive gallery. Each object also exports as its own GLB. Riffglass builds the geometry, finishes, lighting and sound from source.
+Start with the gallery of five objects, [animate the desk fan](#animate-a-desk-fan) or [turn a desk plant](#turn-a-desk-plant). The lamp, flat file, sketchbook, pencil cup and cedar pencil appear in this path-traced still and a four-second film. Each object also exports as its own GLB.
 
 ## Start with the gallery
 
@@ -75,7 +75,7 @@ For an individual repaint use `Cup.paintPart("pencil1/body", "#503489")`. Before
 
 <img src="examples/workshop/sunny.jpg" alt="A jade enamel fan with brass ribs beside a vermilion notebook in late sunlight" width="560">
 
-[DeskFan](examples/workshop/lib/fan.rg) is a sixth recipe. The original five-object gallery stays the same. To build the fan on its own, run these commands in a checkout. Choose an unused directory for `fan-study`.
+To build [DeskFan](examples/workshop/lib/fan.rg) on its own, run these commands in a checkout. Choose an unused directory for `fan-study`.
 
 ```sh
 mkdir fan-study
@@ -103,6 +103,37 @@ const wheel = fanNodes("fan", Stand, Head, Rotor, spin = 360deg)
 Pass the same `height` to `FanStand` and `fanNodes`. The head pitches at the hinge and the wheel turns around its axle 81 mm in front of that hinge. `spin` sets degrees per second for a film. For a game, leave `spin` at zero and set `phase` from simulation time. A scene GLB bakes the parent transforms into world-space nodes. In the one-second clip the final key holds frame 23 through 1 s. Use continuous phase for a seamless loop.
 
 [The playback test](../test/workshop-fan.test.mjs) imports the models and animation in Three.js, checks all 1,215,300 indexed triangle corners at 24 frames and the final key, and verifies clearance through a full rotation. The parts describe the visible assembly. They do not model mechanical loads or airflow.
+
+## Turn a desk plant
+
+<img src="examples/workshop/botanical.jpg" alt="A jade succulent with coral tips in a blue pot beside a smaller plant in ochre glaze" width="448">
+
+[DeskPlant](examples/workshop/lib/plant.rg) stands 269 mm tall. A flat clay foot rests at Y = 0. Allow a 130 mm radius for the leaves as the plant turns. The [scene](examples/workshop/botanical.rg) uses the same recipe twice and scales the ochre plant to 64% of its original size.
+
+```riffglass excerpt=examples/workshop/botanical.rg
+use "lib/plant.rg"
+input Plant: Mesh = DeskPlant()
+input Sprout: Mesh = DeskPlant(fine = false)
+input Ochre: Mesh = DeskPlant(fine = false, pot = "#e88820")
+```
+
+Omit `pot` for indigo glaze with a terracotta foot and lip. A hex color covers the whole pot with a lightly mottled finish. The ivory rings stay separate. Six names select the `pot`, `rings`, `soil` and three layers of leaves (`rosette`, `crown`, `bud`). The leaves use vertex colors and a clear coat. No image files are needed.
+
+To export both detail levels, turn the plant and render the still, use a fresh directory from the repository root.
+
+```sh
+mkdir plant-study
+cp -R docs/examples/workshop/lib plant-study/
+cp docs/examples/workshop/riffglass*.json plant-study/
+cp docs/examples/workshop/botanical.rg plant-study/main.rg
+node bin/riffglass.mjs build --project plant-study
+node bin/riffglass.mjs render Turntable --project plant-study --size 448x448 --glb
+node bin/riffglass.mjs render Botanical --project plant-study --size 448x384 --frame 0
+```
+
+The two models in `plant-study/build/` have six glTF primitives each. `plant.glb` uses 5,728 triangles and `sprout.glb` uses 2,336. Open `turntable.scene/448x448/clip-000000-000096.glb` in a glTF viewer to play the four-second turn. The plant rotates 3.75° per frame and holds its last displayed pose through the final key. The GLB includes the camera and sun. The environment, panel lights and display grading are specific to the Riffglass render.
+
+The [tests](../test/workshop-plant.test.mjs) check playback and colors in Three.js, contact between each leaf and the soil, and clearance between all 66 pairs of leaves.
 
 ## Render the desk
 
