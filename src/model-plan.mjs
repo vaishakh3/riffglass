@@ -33,16 +33,46 @@ function color(value, path) {
 
 const counts = Object.freeze({ box: 3, roundedBox: 4, sphere: 1, cylinder: 2, cone: 2, torus: 2 });
 const optional = (o, key, fallback) => Object.hasOwn(o, key) ? o[key] : fallback;
+const sides = ['left', 'right', 'below', 'above', 'back', 'front', 'center'];
+
+// Keep the relationship in the source. Editing a primitive dimension later
+// should also move any parts that were placed against it.
+function placement(part, path, names) {
+  if (Object.hasOwn(part, 'at') === Object.hasOwn(part, 'place')) issue(path, 'needs exactly one of at or place.');
+  if (Object.hasOwn(part, 'at')) return `.at(${tuple(part.at, path + '.at', 3, -100, 100, 'm')})`;
+  path += '.place';
+  const place = part.place;
+  record(place, path, ['part', 'side', 'align', 'gap', 'offset']);
+  const { part: anchor, side } = place;
+  if (!Object.hasOwn(place, 'part') || !names.has(anchor)) issue(path + '.part', 'must name an earlier part.');
+  if (!Object.hasOwn(place, 'side') || !sides.includes(side)) issue(path + '.side', `must be one of ${sides.join(', ')}.`);
+  const args = [`part_${anchor}`, JSON.stringify(side)];
+  const gap = number(optional(place, 'gap', 0), path + '.gap', -100, 100);
+  if (gap !== '0' && side === 'center') issue(path + '.gap', 'must be zero for center.');
+  if (gap !== '0') args.push(`${gap}m`);
+  if (Object.hasOwn(place, 'align')) {
+    const align = place.align;
+    tuple(align, path + '.align', 3, -1, 1, '');
+    for (let i = 0; i < 3; i++) {
+      if (!align[i]) continue;
+      if (i === Math.floor(sides.indexOf(side) / 2)) issue(`${path}.align[${i}]`, 'must be zero on the gap axis.');
+      args.push(`align${'XYZ'[i]} = ${align[i]}`);
+    }
+  }
+  const offset = Object.hasOwn(place, 'offset') ? `.at(${tuple(place.offset, path + '.offset', 3, -100, 100, 'm')})` : '';
+  return `.place(${args.join(', ')})${offset}`;
+}
+
 export function composeModel(plan) {
-  record(plan, 'plan', ['parts', 'background', 'duration', 'fps', 'yaw', 'elevation', 'aspect', 'padding']);
+  record(plan, 'plan', ['parts', 'height', 'background', 'duration', 'fps', 'yaw', 'elevation', 'aspect', 'padding']);
   if (!Object.hasOwn(plan, 'parts') || !Array.isArray(plan.parts) || !plan.parts.length || plan.parts.length > 24) {
     issue('parts', 'needs 1 to 24 parts.');
   }
   const names = new Set(), source = [];
   for (let i = 0; i < plan.parts.length; i++) {
     const part = plan.parts[i], path = `parts[${i}]`;
-    record(part, path, ['id', 'shape', 'size', 'at', 'color', 'metallic', 'roughness', 'rotate']);
-    for (const field of ['id', 'shape', 'size', 'at', 'color']) {
+    record(part, path, ['id', 'shape', 'size', 'at', 'place', 'color', 'metallic', 'roughness', 'rotate']);
+    for (const field of ['id', 'shape', 'size', 'color']) {
       if (!Object.hasOwn(part, field)) issue(`${path}.${field}`, 'is required.');
     }
     const { id, shape, size } = part;
@@ -50,7 +80,6 @@ export function composeModel(plan) {
       issue(path + '.id', 'needs a lowercase letter followed by up to 39 lowercase letters, digits or underscores.');
     }
     if (names.has(id)) issue(path + '.id', 'must be unique.');
-    names.add(id);
     if (typeof shape !== 'string' || !Object.hasOwn(counts, shape)) {
       issue(path + '.shape', `must be one of ${Object.keys(counts).join(', ')}.`);
     }
@@ -65,7 +94,8 @@ export function composeModel(plan) {
     let mesh = `${shape}(${dims})`;
     if (!['box', 'roundedBox'].includes(shape)) mesh += '.smooth()';
     if (Object.hasOwn(part, 'rotate')) mesh += `.rotate(${tuple(part.rotate, path + '.rotate', 3, -360, 360, 'deg')})`;
-    mesh += `.at(${tuple(part.at, path + '.at', 3, -100, 100, 'm')})`;
+    mesh += placement(part, path, names);
+    names.add(id);
     const metal = number(optional(part, 'metallic', 0), path + '.metallic', 0, 1);
     const rough = number(optional(part, 'roughness', 0.36), path + '.roughness', 0, 1);
     source.push(`const color_${id}: String = control(${color(part.color, path + '.color')})`,
@@ -81,7 +111,8 @@ export function composeModel(plan) {
   if (!Number.isInteger(Number(fps))) issue('fps', 'must be a whole number.');
   const aspect = Object.hasOwn(plan, 'aspect') ? `, aspect = ${value('aspect', 1, 0.1, 10)}` : '';
   const backdrop = color(optional(plan, 'background', '#182339'), 'background');
-  source.push(`const Model = merge([${Array.from(names, id => 'part_' + id).join(', ')}])`,
+  const fit = Object.hasOwn(plan, 'height') ? `.fitSize(${value('height', 1, 0.001, 100)}m)` : '';
+  source.push(`const Model = merge([${Array.from(names, id => 'part_' + id).join(', ')}])${fit}`,
     'export Model to "model.glb"', '',
     `const backdrop: String = control(${backdrop})`,
     `const duration: Time = control(${duration}s, min = 0.1s, max = 60s, step = 0.01s)`,

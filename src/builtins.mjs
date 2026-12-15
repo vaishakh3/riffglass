@@ -283,6 +283,11 @@ export const soundStatements = {
 };
 
 export const meshMethods = {
+  fitSize: { params: [parameter('size', 'Length'), parameter('axis', 'String', 'height')], result: 'Mesh' },
+  place: { params: [
+    parameter('anchor', 'Mesh'), parameter('side', 'String', 'above'), parameter('gap', 'Length', 0),
+    parameter('alignX', 'Float', 0), parameter('alignY', 'Float', 0), parameter('alignZ', 'Float', 0),
+  ], result: 'Mesh' },
   turntable: { params: [
     parameter('duration', 'Time'), parameter('yaw', 'Angle', 360), parameter('elevation', 'Angle', 12),
     parameter('aspect', 'Float', 16 / 9), parameter('padding', 'Float', 0.1), parameter('id', 'String', 'product'),

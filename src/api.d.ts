@@ -287,10 +287,20 @@ export interface Project {
 }
 
 type Vector3 = readonly [number, number, number];
+export interface ModelPlacement {
+  /** A previously declared part ID. */
+  part: string;
+  /** Front is +Z and above is +Y. */
+  side: 'above' | 'below' | 'left' | 'right' | 'front' | 'back' | 'center';
+  /** Separation in metres. Negative values overlap. */
+  gap?: number;
+  /** Match bounding-box edges (-1, +1) or centers (0). Use zero on the gap axis. */
+  align?: Vector3;
+  /** Add a final XYZ translation in metres. */
+  offset?: Vector3;
+}
 export type ModelPart = {
   id: string;
-  /** Position of the primitive center in metres. */
-  at: Vector3;
   /** Base sRGB color, #RRGGBB. */
   color: string;
   metallic?: number;
@@ -298,6 +308,9 @@ export type ModelPart = {
   /** Rotation about X, Y, Z in degrees before translation. */
   rotate?: Vector3;
 } & (
+  | { at: Vector3; place?: never }
+  | { place: ModelPlacement; at?: never }
+) & (
   | { shape: 'box'; size: Vector3 }
   | { shape: 'roundedBox'; size: readonly [width: number, height: number, depth: number, radius: number] }
   | { shape: 'sphere'; size: readonly [radius: number] }
@@ -306,6 +319,8 @@ export type ModelPart = {
 );
 export interface ModelPlan {
   parts: readonly ModelPart[];
+  /** Scale the assembled mesh uniformly to this height in metres. */
+  height?: number;
   background?: string;
   /** Duration in seconds. Defaults to 2. */
   duration?: number;

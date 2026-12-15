@@ -6,7 +6,7 @@ import { nearby } from './quick-fixes.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 
 const topics = {
-  geometry: 'box roundedBox sphere cylinder cone torus wheel merge Mesh.at Mesh.rotate Mesh.scale Mesh.namedPart revolve extrude loft',
+  geometry: 'box roundedBox sphere cylinder cone torus wheel merge Mesh.at Mesh.place Mesh.fitSize Mesh.rotate Mesh.scale Mesh.namedPart revolve extrude loft',
   materials: 'Mesh.paint Mesh.material Mesh.brushed Mesh.clearcoat Mesh.glass Mesh.iridescence Mesh.withTexture Mesh.paintPart Mesh.withSurface Mesh.smooth',
   motion: 'point3 object3d group3d poseKey Node3D.motion Node3D.playing Node3D.shaping viewKey Clip.withViews',
   camera: 'perspective orthographic viewKey Clip.withView Clip.withViews Clip.onRail Clip.aimedAt Clip.focusedOn Clip.withLens focusKey Clip.withFocus',
@@ -50,8 +50,9 @@ export function compactReference(query = '', offset = 0) {
     'Convert JSON to editable .rg with riffglass compose or MCP patch mode "plan" (JSON text replaces a whole module).',
     '{"parts":[{"id":"cap","shape":"cylinder","size":[0.3,0.1],"at":[0,0,0],"color":"#bc7232"}]}',
     'Exports Model to model.glb and Film to film.mp4. Give 1–24 parts unique lowercase ids. Centers [x,y,z] in meters, Y up.',
+    'Instead of at use "place":{"part":"previous_id","side":"above"} with an earlier part. Sides above, below, left, right, front (+Z), back, center. Optional gap in metres, align [x,y,z] from -1 to 1 (zero on gap axis), offset [x,y,z] metres.',
     'size: box [width,height,depth], roundedBox adds corner radius, cylinder/cone [radius,height], sphere [radius], torus [ringRadius,tubeRadius].',
-    'Optional per part rotate [x,y,z] degrees, metallic and roughness 0–1. Optional top-level duration seconds (2), fps (24), yaw degrees (360), elevation (12), padding (0.1), aspect and background (#RRGGBB).',
+    'Optional per part rotate [x,y,z] degrees, metallic and roughness 0–1. Optional top-level height (scale everything uniformly to metres), duration seconds (2), fps (24), yaw degrees (360), elevation (12), padding (0.1), aspect and background (#RRGGBB).',
   ].join('\n') };
   const exact = words.flatMap(token => {
     // Exact case disambiguates Scene3D (receiver) from scene3d (constructor).

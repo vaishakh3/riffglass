@@ -2667,7 +2667,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
             return { variant: 'Ok', values: [target.with(a, b)] };
         }
       }
-      if (['at', 'rotate', 'scale', 'subtract', 'intersect', 'union', 'posed', 'skinned', 'simplify'].includes(node.name) &&
+      if (['at', 'place', 'rotate', 'scale', 'fitSize', 'subtract', 'intersect', 'union', 'posed', 'skinned', 'simplify'].includes(node.name) &&
         Array.isArray(target) && target.some(part => part.skin)) {
         fault('RG302', `${node.name}() would move a skinned mesh away from its joints; apply it before skinned().`, node.loc);
       }
@@ -2896,6 +2896,37 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           const next = { ...skin, clips: [...skin.clips, { name: a, ...b, ...(c === 'compact' && { gltf: c }) }] };
           return target.map(part => ({ ...part, skin: next }));
         }
+        case 'place': {
+          // Measure real vertices, including rotations, composite shapes and
+          // odd-sided wheels. The reference mesh is never moved or copied.
+          const side = ['left', 'right', 'below', 'above', 'back', 'front', 'center'].indexOf(b);
+          if (side < 0) fault('RG302', 'Use above, below, left, right, front, back or center in place().', node.loc);
+          const axis = Math.floor(side / 2), outward = side % 2 ? 1 : -1;
+          const align = [d, e, f];
+          if (align.some(value => !(value >= -1 && value <= 1))) {
+            fault('RG302', 'Use alignment from -1 to 1 in place().', node.loc);
+          }
+          if (axis < 3 && align[axis] !== 0) {
+            fault('RG302', 'Use gap along the chosen side and alignment on the other axes.', node.loc);
+          }
+          if (axis === 3 && c !== 0) fault('RG302', 'Use zero gap when centering a mesh.', node.loc);
+          meshCharge(a, node.loc);
+          const { bounds } = coordinateTools ??= tools.createGraphics();
+          const anchor = bounds(a);
+          const offset = bounds(target).map(([low, high], i) => {
+            const [min, max] = anchor[i];
+            // Move the nearest extent to the selected face, then separate
+            // them by the signed gap. Other axes interpolate matching edges.
+            if (axis === i) return outward > 0 ? max + c - low : min - c - high;
+            const weight = (1 + align[i]) / 2;
+            return (1 - weight) * (min - low) + weight * (max - high);
+          });
+          if (!offset.every(value => Math.abs(value) <= 10000) || target.some(part =>
+            part.center.some((value, i) => Math.abs(value + offset[i]) > 10000))) {
+            fault('RG302', 'Mesh placement exceeds 10,000m.', node.loc);
+          }
+          return target.map(part => ({ ...part, center: part.center.map((value, i) => value + offset[i]) }));
+        }
         case 'at':
           if ([a, b, c].some(coordinate => Math.abs(coordinate) > 10000)) fault('RG302', 'Mesh translation exceeds 10,000m.');
           return target.map(part => ({ ...part, center: part.center.map((coordinate, index) => coordinate + [a, b, c][index]) }));
@@ -3034,11 +3065,23 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         case 'smooth':
           if (!Number.isFinite(a) || a <= 0 || a > 180) fault('RG302', 'The crease angle must be above 0° and at most 180°.', node.loc);
           return transformed(target, point => point).map(part => ({ ...part, smooth: a }));
-        case 'scale':
-          if ([a, b, c].some(factor => !Number.isFinite(factor) || factor < 0.001 || factor > 1000)) {
+        case 'fitSize':
+        case 'scale': {
+          let factors = [a, b, c];
+          if (node.name === 'fitSize') {
+            const axis = ['width', 'height', 'depth'].indexOf(b);
+            if (axis < 0) fault('RG302', 'Use width, height or depth in fitSize().', node.loc);
+            if (!(a >= 0.001 && a <= 1000)) fault('RG302', 'Choose a fitted size from 0.001m to 1000m.', node.loc);
+            const [lo, hi] = (coordinateTools ??= tools.createGraphics()).bounds(target)[axis];
+            if (!(hi > lo)) fault('RG302', 'Choose an axis with nonzero extent in fitSize().', node.loc);
+            factors = Array(3).fill(a / (hi - lo));
+          }
+          if (factors.some(factor => !Number.isFinite(factor) || factor < 0.001 || factor > 1000)) {
             fault('RG302', 'Scale factors must be between 0.001 and 1000.', node.loc);
           }
-          return transformed(target, point => point.map((value, axis) => value * [a, b, c][axis]), true, normal => normal.map((value, axis) => value / [a, b, c][axis]));
+          return transformed(target, point => point.map((value, axis) => value * factors[axis]), true,
+            normal => normal.map((value, axis) => value / factors[axis]));
+        }
         case 'quantized': {
           if (!(a > 0 && a <= 1)) fault('RG302', 'The GLB position tolerance must be above 0m and at most 1m.', node.loc);
           if (b !== 8 && b !== 16) fault('RG302', 'Quantized normals need either 8 or 16 bits.', node.loc);

@@ -69,6 +69,8 @@ console.log(checkSource(source));
 
 Give each of 1–24 parts a unique `id` of up to 40 lowercase letters, digits or underscores, starting with a letter. `color` is a six-digit sRGB hex string. `at` locates the primitive center in metres, XYZ within ±100, Y up. Optional `rotate` angles in degrees from −360 to 360 apply in XYZ order before translation. `metallic` and `roughness` run from 0 to 1 and default to 0 and 0.36. Round solids use smooth normals.
 
+For relative positioning, replace a part's `at` with e.g. `"place":{"part":"shell","side":"above","align":[0.8,0,0],"gap":-0.01}`. Name an earlier part. This keeps the relationship in the generated source, so resizing `part_shell` also moves the button. Optional `offset` adds an XYZ translation after alignment. Use ±100 m for each offset or gap. See [mesh placement](language.md) for all seven sides and edge alignment. An optional top-level `height` from 0.001 to 100 m scales the **whole assembled model** uniformly. The individual declarations keep their original dimensions.
+
 | `shape` | `size` in metres |
 | --- | --- |
 | `box` | width, height, depth |
