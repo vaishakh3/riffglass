@@ -3,6 +3,7 @@ import { Diagnostic } from './diagnostic.mjs';
 import { synthesizeSound } from './web-audio.mjs';
 
 const profile = 'riffglass.game-audio/1';
+const timed = 'riffglass.game-audio/2';
 const importedBytes = 4 * 1024 * 1024;
 const soundBytes = 16 * 1024 * 1024;
 const maxSounds = 64;
@@ -42,11 +43,14 @@ export function bakeGameSounds(declarations, evaluator, core, recipes) {
 }
 
 export function capturedGameAudio(sounds, cues, music) {
-  return { format: profile, sounds, cues, ...(music.length && { music }) };
+  // Older players cannot recover within-tick timing. Keep the original
+  // profile when every cue sits exactly on a tick boundary.
+  const format = cues.some(c => c.fraction !== undefined) ? timed : profile;
+  return { format, sounds, cues, ...(music.length && { music }) };
 }
 
 export function decodeGameAudio(audio, endTick, invalid) {
-  if (!audio || audio.format !== profile || !Array.isArray(audio.sounds) || !audio.sounds.length ||
+  if (!audio || ![profile, timed].includes(audio.format) || !Array.isArray(audio.sounds) || !audio.sounds.length ||
       audio.sounds.length > maxSounds || !Array.isArray(audio.cues) || audio.cues.length > maxRecordedCues) {
     invalid('invalid game audio tracks.');
   }
@@ -70,14 +74,20 @@ export function decodeGameAudio(audio, endTick, invalid) {
     });
   }
   let tick = 1;
-  let perTick = 0;
+  let perTick = 0, previous = 0;
   for (const cue of audio.cues) {
     if (!Number.isSafeInteger(cue?.tick) || cue.tick < tick || cue.tick > endTick || !sounds.has(cue.id) ||
         !Number.isFinite(cue.gain) || cue.gain < 0 || cue.gain > 4 || !Number.isFinite(cue.pan) || Math.abs(cue.pan) > 1 ||
         (cue.channel !== undefined && cue.channel !== 'music' && cue.channel !== 'voice')) {
       invalid('invalid game sound cue.');
     }
+    const phase = cue.fraction === undefined ? 1 : cue.fraction;
+    if (!Number.isFinite(phase) || phase < 0 || phase > 1 || phase !== Math.round(phase * 1e9) / 1e9 ||
+        audio.format === profile && cue.fraction !== undefined || cue.tick === tick && phase < previous) {
+      invalid('invalid game sound cue timing.');
+    }
     if (cue.tick !== tick) perTick = 0;
+    previous = phase;
     tick = cue.tick;
     if (++perTick > 32) invalid('too many game sound cues in a tick.');
   }

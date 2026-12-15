@@ -567,6 +567,9 @@ export function compile(entry, read, semantic, resolvePackage) {
       node.binding = event.id;
       return bind(node, { params: [], result: `Events<${event.id}>` }, ctx);
     }
+    if (inside(target, 'Event') && node.name === 'timeAt') {
+      return bind(node, { params: [param('fraction', 'Float')], result: 'Time' }, ctx);
+    }
     const event = inside(target, 'Events');
     if (event && node.name === 'where') {
       return bind(node, { params: [param('predicate', `Predicate<${event}>`)], result: target }, ctx);

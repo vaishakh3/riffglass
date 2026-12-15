@@ -201,7 +201,10 @@ export function createGameAudio(sounds, reportUnavailable, synthesize) {
     },
     play(cues, rate) {
       if (failed || muted || !cues.length || context?.state !== 'running') return;
-      const tick = cues[0].tick;
+      // We learn about a collision after the simulation step. Start
+      // the first cue as soon as possible and preserve the spacing.
+      const instant = cue => cue.fraction === undefined ? cue.tick : cue.tick - 1 + cue.fraction;
+      const tick = instant(cues[0]);
       const earliest = context.currentTime + 0.008;
       const when = Math.max(earliest, anchor ? anchor.when + (tick - anchor.tick) / rate : 0);
       anchor = { tick, when };
@@ -232,7 +235,7 @@ export function createGameAudio(sounds, reportUnavailable, synthesize) {
             active.delete(node);
             for (const part of [node, split, left, right, output]) part.disconnect();
           };
-          node.start(when + (cue.tick - tick) / rate);
+          node.start(when + (instant(cue) - tick) / rate);
           active.add(node);
         }
       } catch { unavailable(); }

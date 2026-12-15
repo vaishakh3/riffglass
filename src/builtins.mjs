@@ -272,10 +272,13 @@ export const builtins = {
 };
 
 export const soundStatements = {
-  playSound: { params: [parameter('sound', 'Sound'), parameter('gain', 'Float', 1), parameter('pan', 'Float', 0), parameter('channel', 'String', 'effects')] },
+  playSound: { params: [
+    parameter('sound', 'Sound'), parameter('gain', 'Float', 1), parameter('pan', 'Float', 0),
+    parameter('channel', 'String', 'effects'), parameter('fraction', 'Float', 1),
+  ] },
   playSoundAt: { params: [
     parameter('sound', 'Sound'), parameter('position', 'Point3'), parameter('radius', 'Length', 20), parameter('gain', 'Float', 1),
-    parameter('channel', 'String', 'effects'),
+    parameter('channel', 'String', 'effects'), parameter('fraction', 'Float', 1),
   ] },
 };
 

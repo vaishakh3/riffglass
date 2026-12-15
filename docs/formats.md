@@ -176,6 +176,12 @@ Each segment stores `[endFraction, x, y, z, rx, ry, rz]`. Fractions increase str
 
 For a character, apply shape weights before joint transforms. Then apply spin, lean, tilt, yaw, scale and translation. The extended reader accepts old seven- and eight-field rows. Old readers may reject the extended rows. Existing takes which omitted a spin or lean need a fresh capture to show it.
 
+### Game sound timing
+
+Game recordings use `riffglass.game-audio/1` when all sounds play at tick boundaries. A cue inside a tick selects `riffglass.game-audio/2`, so older readers can reject unsupported timing. Both formats keep integer ticks and the same 48 kHz stereo PCM. Music layers still start on tick boundaries.
+
+Version 2 adds an optional `fraction` to each sound cue. Its default is 1. Cues are ordered by tick, then fraction. Seconds from the beginning of the recording are `(tick − 1 + fraction) / tickRate`. Capture rounds fractions to the nearest billionth of a tick before converting to rational time. Events retain their authored order and time. `e.timeAt(e.fraction)` uses the same conversion for an authored `fraction` field. [Timing tests](../test/impact-audio.test.mjs) check the PCM and a real Web Audio schedule.
+
 ## Through Blender and back
 
 A [test](../test/blender.test.mjs) builds three GLBs, opens each in Blender 4.2 and saves it again with Blender's default settings, then reads the result with `meshFile`. The Linux CI job installs Blender's Python module to run it.

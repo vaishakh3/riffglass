@@ -1,7 +1,7 @@
 // The evaluator owns the weak maps for recorded appearances and object names.
 // Standalone games that never edit a clip or take can omit this whole module.
 export function createClipEditor({
-  fault, charge, plans, schema, payload, zero, one, fraction, add, sub, mul, div, compare, show, tickTime,
+  fault, charge, plans, schema, payload, zero, one, fraction, add, sub, mul, div, compare, show, tickTime, timeAt,
   rigChannels, sameRigidRig, reflectionProblem, validSceneMeshes, visibleObject, pathWake, lighting,
   cameraKeys, easings, curvedView, blendView, focusDistance, shutterAngle, validId, validAudioLevels, fullFrame, gainClip,
 }) {
@@ -16,6 +16,7 @@ export function createClipEditor({
   const shotLayers = new Set(['trim', 'shot', 'score', 'narration', 'subtitled',
     'audio-route', 'audio-gain', 'audio-automation']);
   const appearances = new WeakMap();
+  const eventClocks = new WeakMap();
   const objectNames = new WeakMap();
   function namesIn(clip) {
     const source = clip.take ?? clip.scene;
@@ -153,11 +154,20 @@ export function createClipEditor({
         if (!recorded || JSON.stringify(recorded.fields) !== JSON.stringify(schema(id))) {
           fault('RG305', `Take event schema for ${name} is missing or incompatible.`);
         }
-        const entries = target.events.filter(event => event.id === id).map(event => Object.fromEntries([
-          ...recorded.fields.map(({ name, type }) => [name, payload(event.fields[name], type, false)]),
-          ['time', tickTime(event.tick, target.tickRate)],
-        ]));
+        const entries = target.events.filter(event => event.id === id).map(event => {
+          const entry = Object.fromEntries([
+            ...recorded.fields.map(({ name, type }) => [name, payload(event.fields[name], type, false)]),
+            ['time', tickTime(event.tick, target.tickRate)],
+          ]);
+          eventClocks.set(entry, { tick: event.tick, rate: target.tickRate });
+          return entry;
+        });
         return { name, entries, candidates: entries };
+      }
+      case 'timeAt': {
+        if (!(a >= 0 && a <= 1)) fault('RG306', 'An event fraction runs from 0 to 1 within its tick.', node.loc);
+        const { tick, rate } = eventClocks.get(target);
+        return timeAt(tick, rate, a);
       }
       case 'length': return target.entries.length;
       case 'where':

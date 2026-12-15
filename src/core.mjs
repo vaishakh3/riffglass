@@ -88,6 +88,12 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
   const ceil = ({ n, d }) => n / d + (n % d > 0n ? 1n : 0n);
   const frameTime = (frame, fps) => div(fraction(BigInt(frame)), fps);
   const tickTime = (tick, rate) => fraction(BigInt(tick), BigInt(rate));
+  // Events and gameplay sounds share the same rational clock. One unit
+  // of rounding is at most one nanosecond at the slowest game tick rate.
+  const tickParts = 1_000_000_000;
+  const tickPhase = x => Math.round(x * tickParts) / tickParts;
+  const timeAt = (tick, rate, phase = 1) => phase === 1 || tick === 0 ? tickTime(tick, rate) :
+    add(tickTime(tick - 1, rate), tickTime(Math.round(phase * tickParts), rate * tickParts));
   const maxSubtitleCues = 4096;
   function subtitleCue(start, end, text, location) {
     const lines = text.split('\n');
@@ -2500,9 +2506,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       const [a, b, c, d, e, f, g, h, i] = values;
       if (node.name !== 'withSkyImage' && values.some(value => value?.rgbe !== undefined)) fault('RG435', 'A sky file holds light for withSkyImage(); it cannot be painted on a mesh.', node.loc);
       const type = node.target.type;
-      if (type === 'Clip' || type === 'Take' || type === 'AudioLevels' || type.startsWith('Events<')) {
+      if (type === 'Clip' || type === 'Take' || type === 'AudioLevels' || type.startsWith('Events<') || type.startsWith('Event<')) {
         editClip ??= tools.createClipEditor({
-          fault, charge, plans, schema, payload, zero, one, fraction, add, sub, mul, div, compare, show, tickTime,
+          fault, charge, plans, schema, payload, zero, one, fraction, add, sub, mul, div, compare, show, tickTime, timeAt,
           rigChannels, sameRigidRig, reflectionProblem, validSceneMeshes, visibleObject, pathWake, lighting,
           cameraKeys, easings, curvedView, blendView, focusDistance, shutterAngle, validId, validAudioLevels, fullFrame, gainClip,
         });
@@ -3518,7 +3524,12 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       const nextLayout = { ...draw(next, nextTime), ...score(next, controls.tick) };
       const nextCues = requestedCues.map(({ id, values, sound, loc }) => {
         let [, gain, pan] = values;
-        const channel = values[sound === 'playSoundAt' ? 4 : 3];
+        const index = sound === 'playSoundAt' ? 4 : 3;
+        const channel = values[index];
+        const at = values[index + 1] ?? 1;
+        if (!(at >= 0 && at <= 1)) fault('RG425', 'A sound fraction runs from 0 to 1 within the current tick.', loc);
+        // Round away floating-point contact noise before converting to the rational film clock.
+        const fraction = tickPhase(at);
         if (!['effects', 'music', 'voice'].includes(channel)) fault('RG425', 'A sound plays on the effects, music or voice channel.', loc);
         if (sound === 'playSoundAt') {
           const [, { x, y, z }, radius, volume] = values;
@@ -3529,8 +3540,11 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         if (!Number.isFinite(gain) || gain < 0 || gain > 4 || !Number.isFinite(pan) || pan < -1 || pan > 1) {
           fault('RG425', 'Sound gain must be between 0 and 4 and pan between -1 and 1.', loc);
         }
-        return { id, tick: controls.tick, gain, pan, ...(channel !== 'effects' && { channel }) };
+        return { id, tick: controls.tick, gain, pan, ...(channel !== 'effects' && { channel }),
+          ...(fraction !== 1 && { fraction }) };
       });
+      // Iterate over any number of balls in any order. Ties retain source order.
+      if (nextCues.length > 1) nextCues.sort((a, b) => (a.fraction ?? 1) - (b.fraction ?? 1));
       state = next;
       layout = nextLayout;
       tick = controls.tick;
@@ -3665,7 +3679,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
 
   // A game plays its own simulation. Only film hosts need the timeline.
   const timeline = tools.createTimeline?.({
-    fraction, zero, one, add, sub, mul, div, ceil, compare, asNumber, show, tickTime, firstAfter, fault,
+    fraction, zero, one, add, sub, mul, div, ceil, compare, asNumber, show, tickTime, timeAt, firstAfter, fault,
     actorAt, blendCamera, blendView, fieldClock, meshFields, mixTilt, normalizedYaw, playbackPose, posedObject, rotated, rotation, rolledView, visualSpin,
     allShapes, recordedAction, sampleKeys, samplePanel, sampleScene, sampleViews, visibleObject, shapeFrame, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
     cameraBasis: view => (coordinateTools ??= tools.createGraphics()).cameraBasis(view),
@@ -3677,7 +3691,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
 }
 
 function createTimeline({
-  fraction, zero, one, add, sub, mul, div, ceil, compare, asNumber, show, tickTime, firstAfter, fault,
+  fraction, zero, one, add, sub, mul, div, ceil, compare, asNumber, show, tickTime, timeAt, firstAfter, fault,
   actorAt, blendCamera, blendView, fieldClock, meshFields, mixTilt, normalizedYaw, playbackPose, posedObject, rotated, rotation, rolledView, visualSpin,
   allShapes, recordedAction, sampleKeys, samplePanel, sampleScene, sampleViews, visibleObject, shapeFrame, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
   curveTools, easings, cameraBasis, soundAt, synthesizeSound, sampleSphere,
@@ -3890,10 +3904,11 @@ function createTimeline({
           });
           const tickRate = clip.take.tickRate;
           const cutoff = sub(leaf.start, tickTime(longest, 48_000));
-          const first = firstAfter(cues, cue => compare(tickTime(cue.tick, tickRate), cutoff) <= 0);
+          const cueTime = cue => timeAt(cue.tick, tickRate, cue.fraction);
+          const first = firstAfter(cues, cue => compare(cueTime(cue), cutoff) <= 0);
           for (let index = first; index < cues.length; index++) {
             const cue = cues[index];
-            const at = tickTime(cue.tick, tickRate);
+            const at = cueTime(cue);
             if (compare(at, leaf.end) >= 0) break;
             addAudio(output, sounds.get(cue.id), at,
               leaf.start, leaf.end, effectiveSpeed, mix, cue.gain, cue.pan);
