@@ -72,11 +72,11 @@ Check `asset.quantization` in the model’s `.mesh.manifest.json`. `positionBits
 
 #### Animated scenes
 
-Use `riffglass render Meridian --glb` for a whole single-shot film, `riffglass render Solstice --glb --shot blossom` for a named shot or `riffglass render Meridian --glb --range 12:36` for frames 12 to 35. A range starts its local clock at zero. The last pose holds for one frame. A static selection writes no animation tracks.
+Use `riffglass render Meridian --glb` for a whole single-shot film, `riffglass render Solstice --glb --shot blossom` for a named shot or `riffglass render Meridian --glb --range 12:36` for frames 12 to 35. A range starts its local clock at zero. By default the last pose holds for one frame. A static selection writes no animation tracks.
 
 For a rotating part on a moving parent, try `riffglass render Breeze --glb --glb-subdivisions 4`. The writer evaluates three extra poses between each pair of displayed frames. This can reduce interpolation error in another viewer. The [Breeze replay](https://github.com/vaishakh3/riffglass/blob/main/docs/release/agent-proof/glb-subframes/README.md) measured 0.0154 mm or less at four subdivisions in both Three.js and Blender, down from about 0.245 mm at one.
 
-Choose an integer from 1 to 8. Omit the flag or use 1 for the original output. Higher values add a suffix such as `.sub4.glb` and record `scene.animation.subdivisions` in the JSON report. The frame rate and final hold stay the same. Use the option with a whole clip, `--shot` or `--range`. A single `--frame` freezes the scene. Picture controls such as `--temporal` are separate.
+Choose an integer from 1 to 8. Omit the flag or use 1 for the original output. Higher values add a suffix such as `.sub4.glb` and record `scene.animation.subdivisions` in the JSON report. Subdivisions alone leave the frame rate and final hold unchanged. Use the option with a whole clip, `--shot` or `--range`. A single `--frame` freezes the scene. Picture controls such as `--temporal` are separate.
 
 ```sh
 riffglass render Breeze --glb --range 0:24 --glb-subdivisions 4 --budget subframes=93 --check --json
@@ -85,6 +85,14 @@ riffglass render Breeze --glb --range 0:24 --glb-subdivisions 4 --budget subfram
 - By default the writer samples object and camera transforms, light poses, morph weights and local joint channels at the export frame rate. glTF interpolates between samples. A skeleton keeps its joints, fixed parents and bind matrices. Instances can share the buffers and play different motions. New recordings preserve joint channels. Older captures made of separate posed meshes cannot recover the original joints.
 - A changing lens, light color, intensity, range or cone uses `KHR_animation_pointer`. Check `scene.animation.pointers` in the JSON report for the exact properties. Viewers without support, including Three.js r187's stock GLTFLoader, hold those values at the start. Core transform, joint and weight animation works without the extension. [Play the extra tracks in Three.js](interchange.md#play-zoom-and-light-cues-in-threejs)
 - A cut, projection switch, changing object order, mesh change such as a level-of-detail swap, a change of light type or a simulated water grid requires a shorter selection or a static frame. The complete grid of candidate animation values is limited to 64 MiB of float32 samples. Riffglass stores only changing channels and one time accessor in the GLB.
+
+#### Repeating a 3D shot
+
+Use `riffglass render Breeze --glb --glb-loop --glb-subdivisions 4` for a turntable or another repeating action. Enable repeat in the viewer. Choose at least two complete frames inside one 3D shot without picture layers. A cut partway through the last frame requires a shorter range.
+
+The writer samples through the final frame and closes every changing track on its first pose at the duration key. No frame at or after the end of the range is read. The loop uses `frames × subdivisions` scene evaluations, charged to `subframes`. It has a separate `.loop.glb` filename, `scene.animation.loop` in the report and `extras.riffglassLoop` on the glTF animation.
+
+Match the beginning and end poses and speeds before export. The last step blends back to the start in `1 / (fps × subdivisions)` seconds. Increasing subdivisions shortens this blend, so a mismatch can look like a snap. Keep the default hold for a one-way move. See the [Breeze comparison](examples/breeze/README.md#repeat-the-turntable).
 
 ### Collision JSON
 

@@ -28,6 +28,19 @@ node bin/riffglass.mjs render Breeze --project showroom --glb --size 1280x720
 
 The two static GLBs have 16,204 and 5,728 triangles. Select the fan motor or the pot by name. The animated GLB includes the room. Its motion test plays the simultaneous rotations in Three.js, checking all 97 keys (including the held endpoint), the 96 midpoints, and individual blades and guard at selected poses. The Node test substitutes blank textures to isolate geometry. glTF interpolates between keys, so intermediate poses can differ slightly from the source. For a closer track, add `--glb-subdivisions 4` to the last command. In [Three.js and Blender](https://github.com/vaishakh3/riffglass/tree/main/docs/release/agent-proof/glb-subframes), this brought the largest sampled rotor error from about 0.245 mm to 0.0154 mm or less, for 2.35% more bytes. Lighting and the final grade belong to the Riffglass scene.
 
+## Repeat the turntable
+
+At the default 45 rpm, the fan makes three complete turns in four seconds. The stand turns once. For continuous playback in a 3D viewer, export the loop and enable repeat in the player.
+
+```sh
+node bin/riffglass.mjs render Breeze --project showroom --glb --glb-loop --glb-subdivisions 4
+node benchmarks/glb-loop.mjs 4
+```
+
+The [Three.js and Blender comparison](https://github.com/vaishakh3/riffglass/tree/main/docs/release/agent-proof/glb-loop) follows the tip of each blade at sixteenth-frame intervals and just before the animation repeats. At four subdivisions, the largest sampled error in the last frame fell from 29.57 mm with the final hold to 0.0152 mm with the loop. Closing the loop added 284 bytes and three scene evaluations. All 96 displayed poses stayed within 0.00009 mm of the authored motion.
+
+Choose a whole number of turns. Run `node benchmarks/glb-loop.mjs 4 65` to see why. At 65 rpm the rotor makes 4⅓ turns and the closing blend moves a blade tip about 214 mm in 10.4 ms. The [loop option](../../formats.md#repeating-a-3d-shot) leaves the authored speed unchanged.
+
 ## Render and check the original
 
 Use an unchanged showroom, a WebGL2 browser and FFmpeg with ffprobe. Replace the Chrome path with your local executable.

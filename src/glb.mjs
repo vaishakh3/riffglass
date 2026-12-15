@@ -739,6 +739,10 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
         samplers.push({ input, output, interpolation: 'LINEAR' });
       }
       animations = [{ name: summary.name, channels, samplers }];
+      if (summary.loop) {
+        animations[0].extras = { riffglassLoop: true,
+          ...(times.at(-1) !== summary.seconds && { riffglassPeriod: summary.seconds }) };
+      }
       file.pointers = summary.pointers;
     }
     return finish(file, { nodes, roots, meshes, cameras, lights, extras, animations, ...(skins.length && { skins }) }, copyright);

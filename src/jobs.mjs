@@ -188,6 +188,9 @@ function renderLimits(project, request) {
 // edit preview or framing check for every frame of the source film.
 export function prepareTimeline(project, item, options = {}, checkedPlan) {
   if (item.type !== 'Video') throw new Diagnostic('RG404', `${item.name} is not a video target.`);
+  if (options.glbLoop !== undefined && (!options.glb || options.frame !== undefined)) {
+    throw new Diagnostic('RG405', 'Use --glb-loop with animated --glb only. Omit --frame.');
+  }
   if (options.glbSubdivisions !== undefined && (!options.glb || options.frame !== undefined)) {
     throw new Diagnostic('RG405', 'Use --glb-subdivisions with animated --glb only. Omit --frame.');
   }
@@ -267,7 +270,7 @@ export function prepareTimeline(project, item, options = {}, checkedPlan) {
     details.plate = { channels: exrChannels(options.passes), passes: Boolean(options.passes), color: 'linear-srgb', alpha: 'associated' };
   }
   return { plan, timeline, fps, layout, first, last, width, height, details,
-    ...(options.glb && options.frame === undefined && { glbSamples: glbSamples(last - first, options.glbSubdivisions) }),
+    ...(options.glb && options.frame === undefined && { glbSamples: glbSamples(last - first, options.glbSubdivisions, options.glbLoop) }),
     ...(shot && { shot: shot.name }), options: { ...options } };
 }
 
@@ -291,7 +294,7 @@ export function prepareRender(project, item, options = {}, checkedPlan) {
   }
   if (options.glb) {
     prepared.stage = options.frame !== undefined ? stageForGlb(timeline.sample(core.frameTime(first, fps)), width, height)
-      : motionForGlb(timeline, fps, first, last, width, height, item.name, options.glbSubdivisions);
+      : motionForGlb(timeline, fps, first, last, width, height, item.name, options.glbSubdivisions, options.glbLoop);
     if (prepared.estimate) prepared.estimate.scene = prepared.stage.description;
   } else if (!options.exr && timeline.subtitles.length && options.frame === undefined && options.range === undefined && !shot && !options.audioOnly) {
     prepared.subtitleStreams = encodeSubtitleSidecars(timeline.subtitles);
@@ -859,7 +862,8 @@ function writeScene(project, { stage, plan, width, height, first, last, fps, det
     { frame: first, time: core.show(core.frameTime(first, fps)) };
   const suffix = animated ? `clip-${stamp(first)}-${stamp(last)}` : 'frame-' + stamp(first);
   const steps = stage.description.animation?.subdivisions;
-  const base = `${plan.item.path.slice(0, -4)}.scene/${width}x${height}/${suffix}${steps ? '.sub' + steps : ''}`;
+  const loop = stage.description.animation?.loop;
+  const base = `${plan.item.path.slice(0, -4)}.scene/${width}x${height}/${suffix}${steps ? '.sub' + steps : ''}${loop ? '.loop' : ''}`;
   const name = base + '.glb';
   const manifest = `build/${base}.manifest.json`;
   const bytes = stage.encode(copyrightLine(plan.legal));
