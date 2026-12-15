@@ -1,0 +1,128 @@
+{
+  "valid": [
+    {
+      "id": "marquee",
+      "brief": "A wide #243551 box fascia. Four small #f29f40 spheres bulbs in a row along X on the front face of the fascia. Overall height 30 cm.",
+      "repaint": "bulbs",
+      "layout": {"height": 0.3, "parts": [
+        {"id":"bulbs","shape":"sphere","proportion":"small","color":"#f29f40","count":4,"axis":"x","on":"fascia","side":"front"},
+        {"id":"fascia","shape":"box","proportion":"wide","color":"#243551"}
+      ]},
+      "plan": {"height": 0.3, "parts": [
+        {"id":"fascia","shape":"box","size":[12,3,5],"at":[0,0,0],"color":"#243551"},
+        {"id":"bulbs","shape":"sphere","size":[0.96],"row":{"count":4,"gap":0.96},"place":{"part":"fascia","side":"front"},"color":"#f29f40"}
+      ]}
+    },
+    {
+      "id": "comb",
+      "brief": "A tall #256263 box spine. A vertical row of three tiny #cceacc boxes teeth on the right face of the spine. Overall height 0.18 m.",
+      "repaint": "teeth",
+      "layout": {"height": 0.18, "parts": [
+        {"id":"spine","shape":"box","color":"#256263","proportion":"tall"},
+        {"id":"teeth","shape":"box","color":"#cceacc","proportion":"tiny","on":"spine","side":"right","count":3,"axis":"y"}
+      ]},
+      "plan": {"height": 0.18, "parts": [
+        {"id":"spine","shape":"box","size":[2,12,2],"at":[0,0,0],"color":"#256263"},
+        {"id":"teeth","shape":"box","size":[1,1,1],"row":{"count":3,"gap":3.78,"axis":"y"},"place":{"part":"spine","side":"right"},"color":"#cceacc"}
+      ]}
+    },
+    {
+      "id": "roller",
+      "brief": "Two narrow #e27051 cylinders drums in a line from back to front below a deep #302c4d box rail. Overall height 45 cm.",
+      "repaint": "drums",
+      "layout": {"height": 0.45, "parts": [
+        {"id":"drums","shape":"cylinder","color":"#e27051","proportion":"narrow","count":2,"on":"rail","side":"below","axis":"z"},
+        {"id":"rail","shape":"box","color":"#302c4d","proportion":"deep"}
+      ]},
+      "plan": {"height": 0.45, "parts": [
+        {"id":"rail","shape":"box","size":[3,4,10],"at":[0,0,0],"color":"#302c4d"},
+        {"id":"drums","shape":"cylinder","size":[1,5],"row":{"count":2,"gap":4.8,"axis":"z"},"place":{"part":"rail","side":"below"},"color":"#e27051"}
+      ]}
+    },
+    {
+      "id": "seal",
+      "brief": "A short #645397 cylinder stamp. A tiny #a3d1f8 sphere jewel above the stamp. A narrow #433756 cylinder grip below the stamp.",
+      "repaint": "grip",
+      "layout": {"parts": [
+        {"id":"stamp","shape":"cylinder","color":"#645397","proportion":"short"},
+        {"id":"jewel","shape":"sphere","color":"#a3d1f8","proportion":"tiny","count":1,"on":"stamp","side":"above"},
+        {"id":"grip","shape":"cylinder","color":"#433756","proportion":"narrow","on":"stamp","side":"below"}
+      ]},
+      "plan": {"height": 1, "parts": [
+        {"id":"stamp","shape":"cylinder","size":[2,2],"at":[0,0,0],"color":"#645397"},
+        {"id":"jewel","shape":"sphere","size":[0.5],"place":{"part":"stamp","side":"above"},"color":"#a3d1f8"},
+        {"id":"grip","shape":"cylinder","size":[1,5],"place":{"part":"stamp","side":"below"},"color":"#433756"}
+      ]}
+    },
+    {
+      "id": "plumb",
+      "brief": "A small #d6812f torus loop above a broad #304c6f box weight. A tiny #b7dfdb cone tip below the weight. Overall height 24 cm.",
+      "repaint": "loop",
+      "layout": {"height": 0.24, "parts": [
+        {"id":"loop","shape":"torus","color":"#d6812f","proportion":"small","on":"weight","side":"above"},
+        {"id":"tip","shape":"cone","color":"#b7dfdb","proportion":"tiny","on":"weight","side":"below"},
+        {"id":"weight","shape":"box","color":"#304c6f","proportion":"broad"}
+      ]},
+      "plan": {"height": 0.24, "parts": [
+        {"id":"weight","shape":"box","size":[10,5,8],"at":[0,0,0],"color":"#304c6f"},
+        {"id":"loop","shape":"torus","size":[0.8,0.2],"place":{"part":"weight","side":"above"},"color":"#d6812f"},
+        {"id":"tip","shape":"cone","size":[0.5,1],"place":{"part":"weight","side":"below"},"color":"#b7dfdb"}
+      ]}
+    },
+    {
+      "id": "junction",
+      "brief": "A large #655879 box hub. Three medium #d85b61 boxes plugs in a row along Z on the left face of the hub. Four thin #ffc84a boxes fins in a vertical row on the back face of the hub. Overall height 2.5 m.",
+      "repaint": "fins",
+      "layout": {"height": 2.5, "parts": [
+        {"id":"plugs","shape":"box","color":"#d85b61","proportion":"medium","count":3,"on":"hub","side":"left","axis":"z"},
+        {"id":"hub","shape":"box","color":"#655879","proportion":"large"},
+        {"id":"fins","shape":"box","color":"#ffc84a","proportion":"thin","count":4,"on":"hub","side":"back","axis":"y"}
+      ]},
+      "plan": {"height": 2.5, "parts": [
+        {"id":"hub","shape":"box","size":[10,10,10],"at":[0,0,0],"color":"#655879"},
+        {"id":"plugs","shape":"box","size":[6,4,2.2],"row":{"count":3,"gap":1.1,"axis":"z"},"place":{"part":"hub","side":"left"},"color":"#d85b61"},
+        {"id":"fins","shape":"box","size":[1,1.6,1],"row":{"count":4,"gap":0.8,"axis":"y"},"place":{"part":"hub","side":"back"},"color":"#ffc84a"}
+      ]}
+    },
+    {
+      "id": "finial",
+      "brief": "A small #c64335 cone crown above a short #eea750 box collar. The collar rests on a narrow #334869 cylinder neck. The neck rests on a flat #57a889 box foot. Overall height 1 mm.",
+      "repaint": "collar",
+      "layout": {"height": 0.001, "parts": [
+        {"id":"crown","shape":"cone","color":"#c64335","proportion":"small","on":"collar","side":"above"},
+        {"id":"collar","shape":"box","color":"#eea750","proportion":"short","on":"neck","side":"above"},
+        {"id":"neck","shape":"cylinder","color":"#334869","proportion":"narrow","on":"foot","side":"above"},
+        {"id":"foot","shape":"box","color":"#57a889","proportion":"flat"}
+      ]},
+      "plan": {"height": 0.001, "parts": [
+        {"id":"foot","shape":"box","size":[0.12,0.01,0.05],"at":[0,0,0],"color":"#57a889"},
+        {"id":"neck","shape":"cylinder","size":[0.01,0.05],"place":{"part":"foot","side":"above"},"color":"#334869"},
+        {"id":"collar","shape":"box","size":[0.04,0.02,0.04],"place":{"part":"neck","side":"above"},"color":"#eea750"},
+        {"id":"crown","shape":"cone","size":[0.01,0.02],"place":{"part":"collar","side":"above"},"color":"#c64335"}
+      ]}
+    },
+    {
+      "id": "parapet",
+      "brief": "A broad #2b5388 box wall. A row of 23 tiny #9fc1bd boxes ridges along X above the wall. Overall height 100 m.",
+      "repaint": "ridges",
+      "layout": {"height": 100, "parts": [
+        {"id":"wall","shape":"box","color":"#2b5388","proportion":"broad"},
+        {"id":"ridges","shape":"box","color":"#9fc1bd","proportion":"tiny","count":23,"on":"wall","side":"above","axis":"x"}
+      ]},
+      "plan": {"height": 100, "parts": [
+        {"id":"wall","shape":"box","size":[10,5,8],"at":[0,0,0],"color":"#2b5388"},
+        {"id":"ridges","shape":"box","size":[0.258824,1,1],"row":{"count":23,"gap":0.129412},"place":{"part":"wall","side":"above"},"color":"#9fc1bd"}
+      ]}
+    }
+  ],
+  "invalid": [
+    {"id":"unknown-support","from":"comb","part":"teeth","set":{"on":"socket"}},
+    {"id":"cycle-with-root","from":"seal","part":"jewel","set":{"on":"grip"},"also":{"part":"grip","set":{"on":"jewel"}}},
+    {"id":"missing-row-axis","from":"roller","part":"drums","omit":"axis"},
+    {"id":"axis-on-single","from":"seal","part":"jewel","set":{"axis":"x"}},
+    {"id":"normal-row-axis","from":"junction","part":"plugs","set":{"axis":"x"}},
+    {"id":"round-row-support","from":"comb","part":"spine","set":{"shape":"cylinder"}},
+    {"id":"repeated-support","from":"junction","part":"fins","set":{"count":1,"on":"plugs"},"omit":"axis"},
+    {"id":"too-many-copies","from":"parapet","part":"ridges","set":{"count":24}}
+  ]
+}
