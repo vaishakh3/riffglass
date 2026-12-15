@@ -2,7 +2,7 @@
 
 [Courtyard](../examples/court.rg) · [Mantas](../examples/pelagic/) · [Moon moths](../examples/vesper/) · [Full benchmark index](README.md)
 
-Three.js r187 and [Riffglass `9479cc3`](https://github.com/vaishakh3/riffglass/tree/9479cc383823cfd1395d2201720b47d36847e67d) rendered the same camera move, a school of 72 skinned mantas and 72 moths with animated shape weights. Each comparison passed five picture checks in each of six fresh Chromium processes. Both Riffglass renderers used [shared vertices and narrower indices](README.md#vertex-and-index-memory).
+Three.js r187 and [Riffglass `ef960a3`](https://github.com/vaishakh3/riffglass/tree/ef960a3954a4b370d2222bdae0aeb6cb2d978099) rendered the same camera move, a school of 72 skinned mantas and 72 moths with animated shape weights. Each comparison passed five picture checks in each of six fresh Chromium processes. Both Riffglass renderers used [shared vertices and narrower indices](README.md#vertex-and-index-memory).
 
 ![Three.js on the left and Riffglass on the right, each showing the same 72 moon moths at different points in their wingbeats](stage-moth-gpu.png)
 
@@ -12,14 +12,16 @@ Each pair is **Riffglass / Three.js in milliseconds**. A ratio below 1 favors Ri
 
 | Workload | Median ms | Median ratio | p95 ms | p95 ratio |
 | --- | ---: | ---: | ---: | ---: |
-| [Courtyard · WebGL2](stage-court-gl.json) | 108.15 / 154.65 | 0.699 (0.659–0.741) | 144.63 / 196.17 | 0.737 (0.711–0.766) |
-| [Courtyard · WebGPU](stage-court-gpu.json) | 234.93 / 289.09 | 0.813 (0.796–0.830) | 347.62 / 420.55 | 0.827 (0.744–0.902) |
-| [72 mantas · WebGL2](stage-school-gl.json) | 169.53 / 175.02 | 0.969 (0.899–1.037) | 269.64 / 251.40 | 1.073 (0.899–1.281) |
-| [72 mantas · WebGPU](stage-school-gpu.json) | 212.48 / 271.28 | 0.783 (0.740–0.832) | 326.56 / 387.55 | 0.843 (0.771–0.917) |
-| [72 moths · WebGL2](stage-moth-gl.json) | 178.69 / 197.29 | 0.906 (0.862–0.952) | 256.96 / 265.85 | 0.967 (0.795–1.178) |
-| [72 moths · WebGPU](stage-moth-gpu.json) | 200.31 / 257.71 | 0.777 (0.736–0.832) | 282.22 / 355.86 | 0.793 (0.723–0.859) |
+| [Courtyard · WebGL2](stage-court-gl.json) | 140.64 / 210.09 | 0.669 (0.639–0.700) | 216.30 / 270.38 | 0.800 (0.667–0.936) |
+| [Courtyard · WebGPU](stage-court-gpu.json) | 322.13 / 389.01 | 0.828 (0.791–0.868) | 488.53 / 540.22 | 0.904 (0.832–0.990) |
+| [72 mantas · WebGL2](stage-school-gl.json) | 189.25 / 211.84 | 0.893 (0.860–0.925) | 272.58 / 314.20 | 0.868 (0.793–0.933) |
+| [72 mantas · WebGPU](stage-school-gpu.json) | 261.00 / 325.02 | 0.803 (0.767–0.843) | 411.38 / 520.34 | 0.791 (0.701–0.872) |
+| [72 moths · WebGL2](stage-moth-gl.json) | 189.12 / 234.28 | 0.807 (0.788–0.835) | 307.10 / 339.63 | 0.904 (0.825–1.013) |
+| [72 moths · WebGPU](stage-moth-gpu.json) | 243.15 / 297.69 | 0.817 (0.789–0.849) | 336.18 / 413.53 | 0.813 (0.773–0.852) |
 
-The [target](../release/plan.md#scorecard) is 0.90 or lower at both the median and p95. WebGL2 Courtyard and WebGPU moths clear it even at the upper ends of both intervals. WebGPU Courtyard and mantas meet it on point estimates. Both WebGL2 character rows miss the target. For mantas on WebGL2, both intervals include a tie and Three.js has a lower p95 point estimate.
+The [target](../release/plan.md#scorecard) is 0.90 or lower at both the median and p95. All six median estimates met it. WebGPU mantas and moths cleared it even at the upper ends of both intervals. WebGL2 Courtyard and mantas met it on point estimates. WebGPU Courtyard and WebGL2 moths narrowly missed it at p95. Only the WebGL2 moth p95 interval includes a tie.
+
+[The previous build and timings](https://github.com/vaishakh3/riffglass/blob/81bc570/docs/benchmarks/stages.md) used the same scenes. The five picture pairs for every row reproduced their earlier hashes. The new tests also had higher median frame times for both engines. Compare paired ratios within each run. Changes in load and host scheduling preclude attributing the difference between runs to a single optimization.
 
 ## CPU submission
 
@@ -27,14 +29,14 @@ This includes advancing the animation, preparing poses and issuing the draw. A f
 
 | Workload | Median ms | Median ratio | p95 ms | p95 ratio |
 | --- | ---: | ---: | ---: | ---: |
-| [Courtyard · WebGL2](stage-court-gl.json) | 0.406 / 0.509 | 0.797 (0.767–0.825) | 1.046 / 1.000 | 1.045 (0.859–1.313) |
-| [Courtyard · WebGPU](stage-court-gpu.json) | 0.539 / 1.271 | 0.424 (0.408–0.435) | 2.284 / 5.564 | 0.410 (0.217–0.668) |
-| [72 mantas · WebGL2](stage-school-gl.json) | 0.720 / 1.305 | 0.552 (0.504–0.593) | 2.051 / 2.959 | 0.693 (0.393–1.214) |
-| [72 mantas · WebGPU](stage-school-gpu.json) | 0.960 / 2.267 | 0.424 (0.390–0.456) | 4.847 / 7.038 | 0.689 (0.521–0.914) |
-| [72 moths · WebGL2](stage-moth-gl.json) | 0.552 / 0.304 | 1.817 (1.677–2.001) | 1.553 / 0.915 | 1.698 (0.757–3.584) |
-| [72 moths · WebGPU](stage-moth-gpu.json) | 0.733 / 0.963 | 0.761 (0.689–0.817) | 2.219 / 4.385 | 0.506 (0.316–0.855) |
+| [Courtyard · WebGL2](stage-court-gl.json) | 0.435 / 0.535 | 0.813 (0.763–0.871) | 1.094 / 1.404 | 0.779 (0.588–1.021) |
+| [Courtyard · WebGPU](stage-court-gpu.json) | 0.664 / 1.754 | 0.379 (0.350–0.411) | 2.830 / 6.206 | 0.456 (0.308–0.702) |
+| [72 mantas · WebGL2](stage-school-gl.json) | 0.650 / 1.443 | 0.450 (0.407–0.497) | 1.891 / 5.295 | 0.357 (0.302–0.429) |
+| [72 mantas · WebGPU](stage-school-gpu.json) | 0.954 / 2.767 | 0.345 (0.321–0.369) | 3.981 / 15.296 | 0.260 (0.143–0.486) |
+| [72 moths · WebGL2](stage-moth-gl.json) | 0.601 / 0.334 | 1.803 (1.709–1.935) | 1.868 / 0.854 | 2.187 (1.370–3.648) |
+| [72 moths · WebGPU](stage-moth-gpu.json) | 0.760 / 1.143 | 0.664 (0.606–0.711) | 2.777 / 4.293 | 0.647 (0.506–0.915) |
 
-Three.js submitted the moths faster on WebGL2 at the median. Its p95 advantage there is inconclusive. Riffglass submitted them faster on WebGPU at both percentiles. Three.js uses the GLB loader’s cubic interpolant. Riffglass samples four keyed curves, groups identical poses, computes conservative bounds and packs the weights. Both keep the target offsets resident after the first draw. See [CPU sampling](#sampling-shapes-and-skeletons) for the cost of preparing the same characters without a browser.
+Three.js submitted the moths faster on WebGL2 at both the median and p95. Riffglass submitted them faster on WebGPU at both percentiles. Three.js uses the GLB loader’s cubic interpolant. Riffglass samples four keyed curves, groups identical poses, computes conservative bounds and packs the weights. Both keep the target offsets resident after the first draw. See [CPU sampling](#sampling-shapes-and-skeletons) for the cost of preparing the same characters without a browser.
 
 The asset sizes differ too. With gzip the default Riffglass program and texture use **479,132 bytes** for the manta and **651,946 bytes** for the moth. The corresponding GLBs use **402,756** and **608,921** bytes. These counts exclude both engines. [Packaged game startup](README.md#opening-a-packaged-game) is a separate workload.
 
@@ -135,7 +137,7 @@ To repeat, use `ef960a3` and `a1f5102` in the four commands above in place of `c
 
 ## Reproduce
 
-Use [`9479cc3`](https://github.com/vaishakh3/riffglass/tree/9479cc383823cfd1395d2201720b47d36847e67d) for all six comparisons. Check out that revision in a fresh directory. Set `RIFFGLASS_CHROME` to the Chromium executable. All commands run from the repository root.
+Use [`ef960a3`](https://github.com/vaishakh3/riffglass/tree/ef960a3954a4b370d2222bdae0aeb6cb2d978099) for all six comparisons. Check out that revision in a fresh directory. Set `RIFFGLASS_CHROME` to the Chromium executable. All commands run from the repository root.
 
 ```sh
 npm ci --ignore-scripts

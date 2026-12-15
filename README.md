@@ -42,17 +42,17 @@ Keep the performance. Change the [camera and focus](docs/render-quality.md), [tr
 
 | Matched workload | Riffglass | Three.js r187 | Time saved |
 | :--- | ---: | ---: | ---: |
-| [Courtyard · WebGL2](docs/benchmarks/stages.md#completed-frames) | **108.15 ms** | 154.65 ms | 30.1% |
-| [Courtyard · WebGPU](docs/benchmarks/stages.md#completed-frames) | **234.93 ms** | 289.09 ms | 18.7% |
-| [72 mantas · WebGL2](docs/benchmarks/stages.md#completed-frames) | 169.53 ms | 175.02 ms | 3.1% |
-| [72 mantas · WebGPU](docs/benchmarks/stages.md#completed-frames) | **212.48 ms** | 271.28 ms | 21.7% |
-| [72 moths · WebGL2](docs/benchmarks/stages.md#completed-frames) | **178.69 ms** | 197.29 ms | 9.4% |
-| [72 moths · WebGPU](docs/benchmarks/stages.md#completed-frames) | **200.31 ms** | 257.71 ms | 22.3% |
+| [Courtyard · WebGL2](docs/benchmarks/stages.md#completed-frames) | **140.64 ms** | 210.09 ms | 33.1% |
+| [Courtyard · WebGPU](docs/benchmarks/stages.md#completed-frames) | **322.13 ms** | 389.01 ms | 17.2% |
+| [72 mantas · WebGL2](docs/benchmarks/stages.md#completed-frames) | **189.25 ms** | 211.84 ms | 10.7% |
+| [72 mantas · WebGPU](docs/benchmarks/stages.md#completed-frames) | **261.00 ms** | 325.02 ms | 19.7% |
+| [72 moths · WebGL2](docs/benchmarks/stages.md#completed-frames) | **189.12 ms** | 234.28 ms | 19.3% |
+| [72 moths · WebGPU](docs/benchmarks/stages.md#completed-frames) | **243.15 ms** | 297.69 ms | 18.3% |
 | [240 frames to MP4 with sound](docs/benchmarks/README.md#delivering-saffron-court-with-sound) | **21.77 s** | 30.52 s | 28.7% |
 
 Chromium 159 · **SwiftShader software rendering** · 640 × 360 · 4× MSAA. The first six rows measure median completed frame time across six fresh browsers each. The last measures a separate warm export. Hardware results can differ.
 
-Five frame-time comparisons favored Riffglass. WebGL2 mantas were [too close to call](docs/benchmarks/stages.md#completed-frames). Three.js submitted the moths faster on WebGL2. [Pictures, CPU costs and p95 times](docs/benchmarks/stages.md#cpu-submission)
+Riffglass had lower median frame times in all six comparisons. Three.js submitted the WebGL2 moths faster on the CPU, and the [p95 frame times](docs/benchmarks/stages.md#completed-frames) there were too close to call. [Pictures and CPU costs](docs/benchmarks/stages.md#cpu-submission)
 
 [Turn the grain of a brushed plate](docs/benchmarks/README.md#brushed-surfaces-under-rectangular-lights) under a strip light. Across 36 panel scenes, mean RGB error against numerical integration was **1.25/255** for Riffglass and **7.99/255** for Three.js. [See the 18 unbrushed cases](docs/benchmarks/README.md#rectangular-studio-lights) · [Watch study](docs/sidereal.md)
 

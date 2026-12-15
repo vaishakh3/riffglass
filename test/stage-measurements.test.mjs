@@ -30,6 +30,31 @@ for (const scene of ['court', 'school', 'moth']) for (const api of ['gl', 'gpu']
     assert.deepEqual(data.profile.riffglass, data.profile.three);
     assert.deepEqual(order, ['riffglass', 'three', 'three', 'riffglass']);
     assert.equal(pictures.length, 5);
+    assert.equal(blocks.length, 6);
+    assert.equal(checks.length, blocks.length);
+    // Reported savings come from full precision paired ratios. The displayed
+    // times are rounded only after taking that ratio.
+    const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+    const report = readFileSync(new URL('../docs/benchmarks/stages.md', import.meta.url), 'utf8');
+    const label = { court: 'Courtyard', school: '72 mantas', moth: '72 moths' }[scene]
+      + ' · ' + (api === 'gpu' ? 'WebGPU' : 'WebGL2');
+    const m = summaries.completeP50;
+    const title = 'Check README numbers for ' + label;
+    const value = m.riffglass.toFixed(2) + ' ms';
+    const emphasis = m.interval[1] < 1 ? '**' : '';
+    const savings = ((1 - m.ratio) * 100).toFixed(1);
+    assert.ok(readme.includes(`| [${label}](docs/benchmarks/stages.md#completed-frames) | ${emphasis}${value}${emphasis} | ${m.three.toFixed(2)} ms | ${savings}% |`), title);
+    function columns(row, n) {
+      const pair = row.riffglass.toFixed(n) + ' / ' + row.three.toFixed(n);
+      const interval = row.interval.map(x => x.toFixed(3)).join('–');
+      return `${pair} | ${row.ratio.toFixed(3)} (${interval})`;
+    }
+    for (const [prefix, digits] of [['complete', 2], ['submit', 3]]) {
+      const median = columns(summaries[prefix + 'P50'], digits);
+      const p95 = columns(summaries[prefix + 'P95'], digits);
+      const line = `| [${label}](${name}.json) | ${median} | ${p95} |`;
+      assert.ok(report.includes(line), line);
+    }
     // Each published image is Three.js at left, Riffglass at right.
     if (process.env.RIFFGLASS_MEDIA_TEST) {
       const png = readFileSync(new URL(`../docs/benchmarks/${name}.png`, import.meta.url));
