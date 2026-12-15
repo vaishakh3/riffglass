@@ -1,0 +1,1358 @@
+{
+  "revisions": {
+    "before": {
+      "revision": "d3bd329ad3567723ce1896094533ab3919747448",
+      "tree": "76c878378ce8c6cf957fdd96a4300eb8c5723e5f"
+    },
+    "draft": {
+      "revision": "3f6bb1274ce91e247e03673cbab3a1ee378ba195",
+      "tree": "ce88b3f3cf44e2082e06664e40fc273c291a7a42"
+    }
+  },
+  "host": {
+    "platform": "linux",
+    "release": "6.18.64",
+    "arch": "x64",
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "node": "v24.22.3"
+  },
+  "playwright": "1.65.1",
+  "chromium": "159.0.8154.6",
+  "args": [
+    "--disable-background-networking",
+    "--disable-webgl",
+    "--disable-webgl2",
+    "--disable-3d-apis",
+    "--disable-gpu",
+    "--disable-software-rasterizer"
+  ],
+  "date": "2026-12-15T11:35:19.319Z",
+  "driver": "software",
+  "viewport": {
+    "width": 1280,
+    "height": 760
+  },
+  "widths": [
+    0.4,
+    0.42,
+    0.44,
+    0.46,
+    0.48,
+    0.5,
+    0.52,
+    0.54,
+    0.56,
+    0.58,
+    0.6,
+    0.62,
+    0.64,
+    0.66,
+    0.68,
+    0.7,
+    0.72,
+    0.74,
+    0.76,
+    0.78,
+    0.8,
+    0.82,
+    0.84,
+    0.86,
+    0.88,
+    0.9,
+    0.92,
+    0.94,
+    0.96,
+    0.98,
+    1,
+    1.02,
+    1.04,
+    1.06,
+    1.08,
+    1.1
+  ],
+  "interval": 70,
+  "source": "const width: Length = control(0.72m, min = 0.35m, max = 1.15m, step = 0.01m)\nconst Block = box(width, 1m, 1m).paint(\"#ff8030\")\nexport Block to \"block.glb\"\n",
+  "order": [
+    "before",
+    "draft",
+    "draft",
+    "before",
+    "draft",
+    "before",
+    "before",
+    "draft"
+  ],
+  "runs": [
+    {
+      "name": "before",
+      "model": "lantern",
+      "frames": [],
+      "events": [
+        1,
+        71,
+        162,
+        345,
+        372,
+        402,
+        445,
+        491,
+        562,
+        631,
+        703,
+        772,
+        843,
+        944,
+        987,
+        1056,
+        1132,
+        1200,
+        1261,
+        1346,
+        1405,
+        1480,
+        1546,
+        1632,
+        1681,
+        1756,
+        1834,
+        1899,
+        1966,
+        2035,
+        2101,
+        2171,
+        2240,
+        2338,
+        2444,
+        2478
+      ],
+      "released": 2594,
+      "releaseMs": 1845,
+      "final": "cac4564594b0f7fbfcdcd44ff4d7a4fc565f095326a564a123c6af22830fd373",
+      "width": "1.1",
+      "artifact": "cac4564594b0f7fbfcdcd44ff4d7a4fc565f095326a564a123c6af22830fd373",
+      "sourceSha256": "5043b823fefc5134da0d7163efe4f0b164ce9150a047ec8d297b892cd56178c2"
+    },
+    {
+      "name": "before",
+      "model": "box",
+      "frames": [],
+      "events": [
+        0,
+        70,
+        140,
+        210,
+        283,
+        350,
+        434,
+        494,
+        561,
+        642,
+        701,
+        770,
+        853,
+        915,
+        1048,
+        1073,
+        1138,
+        1193,
+        1407,
+        1439,
+        1448,
+        1474,
+        1540,
+        1639,
+        1683,
+        1752,
+        1838,
+        1893,
+        1960,
+        2038,
+        2106,
+        2171,
+        2243,
+        2310,
+        2434,
+        2454
+      ],
+      "released": 2538,
+      "releaseMs": 116,
+      "final": "fcc5a5ed3a03b63669e53d5d2156098f1eaf840f90c63f701dc60788eeb62c8a",
+      "width": "1.1",
+      "artifact": "1becdbbbac54c393f5482764d14ca20a4afe73180a4d1ecd0f50356b17ca557b",
+      "sourceSha256": "605a3727e6a8fc43e9c59953f10d75f1404e7df0fb47bfcaf991aedc85726f9d"
+    },
+    {
+      "name": "draft",
+      "model": "lantern",
+      "frames": [
+        {
+          "at": 1111,
+          "draft": true,
+          "digest": 4131451789
+        },
+        {
+          "at": 1753,
+          "draft": true,
+          "digest": 220007784
+        },
+        {
+          "at": 2236,
+          "draft": true,
+          "digest": 3022324438
+        }
+      ],
+      "events": [
+        1,
+        70,
+        151,
+        247,
+        284,
+        350,
+        432,
+        493,
+        568,
+        636,
+        747,
+        874,
+        942,
+        960,
+        1034,
+        1069,
+        1170,
+        1238,
+        1355,
+        1469,
+        1539,
+        1566,
+        1590,
+        1632,
+        1682,
+        1761,
+        1841,
+        1891,
+        1960,
+        2039,
+        2100,
+        2193,
+        2269,
+        2310,
+        2380,
+        2453
+      ],
+      "released": 2541,
+      "releaseMs": 1058,
+      "final": "cac4564594b0f7fbfcdcd44ff4d7a4fc565f095326a564a123c6af22830fd373",
+      "width": "1.1",
+      "artifact": "cac4564594b0f7fbfcdcd44ff4d7a4fc565f095326a564a123c6af22830fd373",
+      "sourceSha256": "5043b823fefc5134da0d7163efe4f0b164ce9150a047ec8d297b892cd56178c2"
+    },
+    {
+      "name": "draft",
+      "model": "box",
+      "frames": [
+        {
+          "at": 201,
+          "draft": true,
+          "digest": 875580653
+        },
+        {
+          "at": 283,
+          "draft": true,
+          "digest": 1079283841
+        },
+        {
+          "at": 443,
+          "draft": true,
+          "digest": 3924715167
+        },
+        {
+          "at": 559,
+          "draft": true,
+          "digest": 2919670570
+        },
+        {
+          "at": 674,
+          "draft": true,
+          "digest": 1046764473
+        },
+        {
+          "at": 833,
+          "draft": true,
+          "digest": 3809213491
+        },
+        {
+          "at": 971,
+          "draft": true,
+          "digest": 2460390412
+        },
+        {
+          "at": 1095,
+          "draft": true,
+          "digest": 3751407181
+        },
+        {
+          "at": 1251,
+          "draft": true,
+          "digest": 3563424370
+        },
+        {
+          "at": 1377,
+          "draft": true,
+          "digest": 4058649107
+        },
+        {
+          "at": 1503,
+          "draft": true,
+          "digest": 3408195349
+        },
+        {
+          "at": 1679,
+          "draft": true,
+          "digest": 2237078011
+        },
+        {
+          "at": 1803,
+          "draft": true,
+          "digest": 2715189896
+        },
+        {
+          "at": 1959,
+          "draft": true,
+          "digest": 2133675066
+        },
+        {
+          "at": 2071,
+          "draft": true,
+          "digest": 4272065867
+        },
+        {
+          "at": 2234,
+          "draft": true,
+          "digest": 3216339314
+        },
+        {
+          "at": 2353,
+          "draft": true,
+          "digest": 551015638
+        }
+      ],
+      "events": [
+        0,
+        77,
+        142,
+        233,
+        291,
+        354,
+        445,
+        490,
+        566,
+        638,
+        700,
+        770,
+        843,
+        911,
+        980,
+        1050,
+        1133,
+        1190,
+        1260,
+        1333,
+        1400,
+        1470,
+        1541,
+        1633,
+        1680,
+        1754,
+        1833,
+        1890,
+        1960,
+        2033,
+        2100,
+        2170,
+        2242,
+        2310,
+        2380,
+        2488
+      ],
+      "released": 2533,
+      "releaseMs": 121,
+      "final": "fcc5a5ed3a03b63669e53d5d2156098f1eaf840f90c63f701dc60788eeb62c8a",
+      "width": "1.1",
+      "artifact": "1becdbbbac54c393f5482764d14ca20a4afe73180a4d1ecd0f50356b17ca557b",
+      "sourceSha256": "605a3727e6a8fc43e9c59953f10d75f1404e7df0fb47bfcaf991aedc85726f9d"
+    },
+    {
+      "name": "draft",
+      "model": "lantern",
+      "frames": [
+        {
+          "at": 953,
+          "draft": true,
+          "digest": 4131451789
+        },
+        {
+          "at": 1811,
+          "draft": true,
+          "digest": 4085199937
+        }
+      ],
+      "events": [
+        0,
+        88,
+        145,
+        220,
+        302,
+        351,
+        421,
+        490,
+        561,
+        632,
+        706,
+        793,
+        845,
+        913,
+        1002,
+        1052,
+        1121,
+        1190,
+        1289,
+        1332,
+        1400,
+        1484,
+        1552,
+        1612,
+        1827,
+        1851,
+        1911,
+        1924,
+        1983,
+        2030,
+        2103,
+        2193,
+        2244,
+        2311,
+        2397,
+        2453
+      ],
+      "released": 2521,
+      "releaseMs": 1331,
+      "final": "cac4564594b0f7fbfcdcd44ff4d7a4fc565f095326a564a123c6af22830fd373",
+      "width": "1.1",
+      "artifact": "cac4564594b0f7fbfcdcd44ff4d7a4fc565f095326a564a123c6af22830fd373",
+      "sourceSha256": "5043b823fefc5134da0d7163efe4f0b164ce9150a047ec8d297b892cd56178c2"
+    },
+    {
+      "name": "draft",
+      "model": "box",
+      "frames": [
+        {
+          "at": 300,
+          "draft": true,
+          "digest": 875580653
+        },
+        {
+          "at": 474,
+          "draft": true,
+          "digest": 3924715167
+        },
+        {
+          "at": 606,
+          "draft": true,
+          "digest": 2919670570
+        },
+        {
+          "at": 674,
+          "draft": true,
+          "digest": 1046764473
+        },
+        {
+          "at": 826,
+          "draft": true,
+          "digest": 3809213491
+        },
+        {
+          "at": 958,
+          "draft": true,
+          "digest": 2460390412
+        },
+        {
+          "at": 1350,
+          "draft": true,
+          "digest": 3751407181
+        },
+        {
+          "at": 1502,
+          "draft": true,
+          "digest": 3563424370
+        },
+        {
+          "at": 1546,
+          "draft": true,
+          "digest": 3408195349
+        },
+        {
+          "at": 1675,
+          "draft": true,
+          "digest": 2237078011
+        },
+        {
+          "at": 1821,
+          "draft": true,
+          "digest": 2715189896
+        },
+        {
+          "at": 1933,
+          "draft": true,
+          "digest": 2133675066
+        },
+        {
+          "at": 2074,
+          "draft": true,
+          "digest": 4272065867
+        },
+        {
+          "at": 2226,
+          "draft": true,
+          "digest": 3216339314
+        },
+        {
+          "at": 2354,
+          "draft": true,
+          "digest": 551015638
+        },
+        {
+          "at": 2521,
+          "draft": true,
+          "digest": 4209905249
+        }
+      ],
+      "events": [
+        0,
+        70,
+        252,
+        313,
+        334,
+        370,
+        449,
+        510,
+        565,
+        630,
+        701,
+        770,
+        842,
+        910,
+        1006,
+        1057,
+        1145,
+        1425,
+        1435,
+        1466,
+        1499,
+        1521,
+        1552,
+        1610,
+        1709,
+        1750,
+        1822,
+        1899,
+        1960,
+        2030,
+        2101,
+        2170,
+        2240,
+        2311,
+        2399,
+        2450
+      ],
+      "released": 2522,
+      "releaseMs": 94,
+      "final": "fcc5a5ed3a03b63669e53d5d2156098f1eaf840f90c63f701dc60788eeb62c8a",
+      "width": "1.1",
+      "artifact": "1becdbbbac54c393f5482764d14ca20a4afe73180a4d1ecd0f50356b17ca557b",
+      "sourceSha256": "605a3727e6a8fc43e9c59953f10d75f1404e7df0fb47bfcaf991aedc85726f9d"
+    },
+    {
+      "name": "before",
+      "model": "lantern",
+      "frames": [],
+      "events": [
+        0,
+        70,
+        140,
+        212,
+        302,
+        354,
+        420,
+        502,
+        563,
+        633,
+        706,
+        1360,
+        1603,
+        1655,
+        1739,
+        1802,
+        1819,
+        1912,
+        2039,
+        2103,
+        2121,
+        2207,
+        2246,
+        2319,
+        2366,
+        2439,
+        2512,
+        2546,
+        2621,
+        2666,
+        2755,
+        2822,
+        2871,
+        2931,
+        2961,
+        3051
+      ],
+      "released": 3073,
+      "releaseMs": 1893,
+      "final": "cac4564594b0f7fbfcdcd44ff4d7a4fc565f095326a564a123c6af22830fd373",
+      "width": "1.1",
+      "artifact": "cac4564594b0f7fbfcdcd44ff4d7a4fc565f095326a564a123c6af22830fd373",
+      "sourceSha256": "5043b823fefc5134da0d7163efe4f0b164ce9150a047ec8d297b892cd56178c2"
+    },
+    {
+      "name": "before",
+      "model": "box",
+      "frames": [
+        {
+          "at": 1467,
+          "draft": false,
+          "digest": 696954362
+        }
+      ],
+      "events": [
+        0,
+        70,
+        142,
+        227,
+        473,
+        544,
+        546,
+        584,
+        595,
+        655,
+        731,
+        770,
+        859,
+        920,
+        984,
+        1055,
+        1122,
+        1191,
+        1260,
+        1330,
+        1401,
+        1470,
+        1540,
+        1619,
+        1680,
+        1751,
+        1823,
+        1890,
+        1961,
+        2030,
+        2117,
+        2170,
+        2240,
+        2325,
+        2380,
+        2491
+      ],
+      "released": 2524,
+      "releaseMs": 194,
+      "final": "fcc5a5ed3a03b63669e53d5d2156098f1eaf840f90c63f701dc60788eeb62c8a",
+      "width": "1.1",
+      "artifact": "1becdbbbac54c393f5482764d14ca20a4afe73180a4d1ecd0f50356b17ca557b",
+      "sourceSha256": "605a3727e6a8fc43e9c59953f10d75f1404e7df0fb47bfcaf991aedc85726f9d"
+    },
+    {
+      "name": "draft",
+      "model": "lantern",
+      "frames": [
+        {
+          "at": 873,
+          "draft": true,
+          "digest": 4131451789
+        },
+        {
+          "at": 1626,
+          "draft": true,
+          "digest": 4085199937
+        },
+        {
+          "at": 2479,
+          "draft": true,
+          "digest": 3753058820
+        }
+      ],
+      "events": [
+        1,
+        70,
+        140,
+        210,
+        295,
+        371,
+        423,
+        490,
+        584,
+        635,
+        707,
+        776,
+        887,
+        995,
+        1066,
+        1131,
+        1176,
+        1193,
+        1276,
+        1367,
+        1491,
+        1621,
+        1680,
+        1712,
+        1729,
+        1796,
+        1832,
+        1901,
+        1966,
+        2040,
+        2100,
+        2176,
+        2265,
+        2311,
+        2380,
+        2474
+      ],
+      "released": 2523,
+      "releaseMs": 1584,
+      "final": "cac4564594b0f7fbfcdcd44ff4d7a4fc565f095326a564a123c6af22830fd373",
+      "width": "1.1",
+      "artifact": "cac4564594b0f7fbfcdcd44ff4d7a4fc565f095326a564a123c6af22830fd373",
+      "sourceSha256": "5043b823fefc5134da0d7163efe4f0b164ce9150a047ec8d297b892cd56178c2"
+    },
+    {
+      "name": "draft",
+      "model": "box",
+      "frames": [
+        {
+          "at": 254,
+          "draft": true,
+          "digest": 875580653
+        },
+        {
+          "at": 352,
+          "draft": true,
+          "digest": 1079283841
+        },
+        {
+          "at": 413,
+          "draft": true,
+          "digest": 3924715167
+        },
+        {
+          "at": 606,
+          "draft": true,
+          "digest": 2919670570
+        },
+        {
+          "at": 925,
+          "draft": true,
+          "digest": 1046764473
+        },
+        {
+          "at": 1096,
+          "draft": true,
+          "digest": 1195426030
+        },
+        {
+          "at": 1214,
+          "draft": true,
+          "digest": 2723294687
+        },
+        {
+          "at": 1357,
+          "draft": true,
+          "digest": 2945622387
+        },
+        {
+          "at": 1508,
+          "draft": true,
+          "digest": 1785048145
+        },
+        {
+          "at": 1596,
+          "draft": true,
+          "digest": 1720259035
+        },
+        {
+          "at": 1772,
+          "draft": true,
+          "digest": 1807695985
+        },
+        {
+          "at": 1890,
+          "draft": true,
+          "digest": 2258655555
+        },
+        {
+          "at": 2057,
+          "draft": true,
+          "digest": 1569700638
+        },
+        {
+          "at": 2174,
+          "draft": true,
+          "digest": 1100001989
+        },
+        {
+          "at": 2310,
+          "draft": true,
+          "digest": 2240351016
+        },
+        {
+          "at": 2428,
+          "draft": true,
+          "digest": 2355893494
+        }
+      ],
+      "events": [
+        0,
+        72,
+        168,
+        255,
+        281,
+        353,
+        425,
+        492,
+        607,
+        631,
+        892,
+        964,
+        984,
+        996,
+        1007,
+        1060,
+        1122,
+        1198,
+        1264,
+        1331,
+        1401,
+        1473,
+        1557,
+        1611,
+        1681,
+        1773,
+        1821,
+        1891,
+        1966,
+        2058,
+        2100,
+        2174,
+        2251,
+        2311,
+        2380,
+        2452
+      ],
+      "released": 2521,
+      "releaseMs": 135,
+      "final": "fcc5a5ed3a03b63669e53d5d2156098f1eaf840f90c63f701dc60788eeb62c8a",
+      "width": "1.1",
+      "artifact": "1becdbbbac54c393f5482764d14ca20a4afe73180a4d1ecd0f50356b17ca557b",
+      "sourceSha256": "605a3727e6a8fc43e9c59953f10d75f1404e7df0fb47bfcaf991aedc85726f9d"
+    },
+    {
+      "name": "before",
+      "model": "lantern",
+      "frames": [],
+      "events": [
+        11,
+        119,
+        211,
+        263,
+        353,
+        395,
+        459,
+        505,
+        589,
+        635,
+        703,
+        800,
+        842,
+        910,
+        989,
+        1050,
+        1127,
+        1192,
+        1290,
+        1423,
+        1527,
+        1562,
+        1601,
+        1706,
+        1821,
+        2011,
+        2116,
+        2215,
+        2241,
+        2514,
+        2625,
+        2707,
+        2752,
+        2825,
+        2936,
+        3009
+      ],
+      "released": 3067,
+      "releaseMs": 1968,
+      "final": "cac4564594b0f7fbfcdcd44ff4d7a4fc565f095326a564a123c6af22830fd373",
+      "width": "1.1",
+      "artifact": "cac4564594b0f7fbfcdcd44ff4d7a4fc565f095326a564a123c6af22830fd373",
+      "sourceSha256": "5043b823fefc5134da0d7163efe4f0b164ce9150a047ec8d297b892cd56178c2"
+    },
+    {
+      "name": "before",
+      "model": "box",
+      "frames": [],
+      "events": [
+        0,
+        70,
+        154,
+        212,
+        285,
+        473,
+        501,
+        555,
+        576,
+        671,
+        707,
+        775,
+        868,
+        917,
+        1014,
+        1267,
+        1279,
+        1319,
+        1365,
+        1388,
+        1400,
+        1475,
+        1566,
+        1709,
+        1761,
+        1776,
+        1820,
+        1890,
+        1961,
+        2030,
+        2113,
+        2176,
+        2255,
+        2356,
+        2382,
+        2464
+      ],
+      "released": 2523,
+      "releaseMs": 204,
+      "final": "fcc5a5ed3a03b63669e53d5d2156098f1eaf840f90c63f701dc60788eeb62c8a",
+      "width": "1.1",
+      "artifact": "1becdbbbac54c393f5482764d14ca20a4afe73180a4d1ecd0f50356b17ca557b",
+      "sourceSha256": "605a3727e6a8fc43e9c59953f10d75f1404e7df0fb47bfcaf991aedc85726f9d"
+    },
+    {
+      "name": "before",
+      "model": "lantern",
+      "frames": [],
+      "events": [
+        0,
+        71,
+        140,
+        219,
+        280,
+        356,
+        421,
+        492,
+        560,
+        637,
+        725,
+        784,
+        861,
+        933,
+        980,
+        1056,
+        1125,
+        1192,
+        1284,
+        1370,
+        1470,
+        1561,
+        1645,
+        1679,
+        1756,
+        1786,
+        1860,
+        1939,
+        1982,
+        2067,
+        2167,
+        2242,
+        2292,
+        2355,
+        2415,
+        2465
+      ],
+      "released": 2537,
+      "releaseMs": 1928,
+      "final": "cac4564594b0f7fbfcdcd44ff4d7a4fc565f095326a564a123c6af22830fd373",
+      "width": "1.1",
+      "artifact": "cac4564594b0f7fbfcdcd44ff4d7a4fc565f095326a564a123c6af22830fd373",
+      "sourceSha256": "5043b823fefc5134da0d7163efe4f0b164ce9150a047ec8d297b892cd56178c2"
+    },
+    {
+      "name": "before",
+      "model": "box",
+      "frames": [],
+      "events": [
+        0,
+        70,
+        142,
+        460,
+        555,
+        587,
+        784,
+        847,
+        957,
+        998,
+        1041,
+        1069,
+        1087,
+        1099,
+        1150,
+        1187,
+        1258,
+        1281,
+        1291,
+        1336,
+        1400,
+        1470,
+        1540,
+        1614,
+        1681,
+        1750,
+        1841,
+        1890,
+        1960,
+        2036,
+        2100,
+        2170,
+        2242,
+        2310,
+        2381,
+        2450
+      ],
+      "released": 2544,
+      "releaseMs": 39,
+      "final": "fcc5a5ed3a03b63669e53d5d2156098f1eaf840f90c63f701dc60788eeb62c8a",
+      "width": "1.1",
+      "artifact": "1becdbbbac54c393f5482764d14ca20a4afe73180a4d1ecd0f50356b17ca557b",
+      "sourceSha256": "605a3727e6a8fc43e9c59953f10d75f1404e7df0fb47bfcaf991aedc85726f9d"
+    },
+    {
+      "name": "draft",
+      "model": "lantern",
+      "frames": [
+        {
+          "at": 785,
+          "draft": true,
+          "digest": 4131451789
+        },
+        {
+          "at": 1243,
+          "draft": true,
+          "digest": 183159865
+        },
+        {
+          "at": 1749,
+          "draft": true,
+          "digest": 1071218646
+        },
+        {
+          "at": 2047,
+          "draft": true,
+          "digest": 1337403009
+        }
+      ],
+      "events": [
+        1,
+        70,
+        145,
+        211,
+        280,
+        351,
+        443,
+        491,
+        667,
+        699,
+        752,
+        815,
+        885,
+        937,
+        987,
+        1050,
+        1144,
+        1202,
+        1262,
+        1340,
+        1401,
+        1471,
+        1540,
+        1612,
+        1680,
+        1754,
+        1844,
+        1890,
+        1964,
+        2053,
+        2100,
+        2172,
+        2241,
+        2335,
+        2381,
+        2452
+      ],
+      "released": 2539,
+      "releaseMs": 961,
+      "final": "cac4564594b0f7fbfcdcd44ff4d7a4fc565f095326a564a123c6af22830fd373",
+      "width": "1.1",
+      "artifact": "cac4564594b0f7fbfcdcd44ff4d7a4fc565f095326a564a123c6af22830fd373",
+      "sourceSha256": "5043b823fefc5134da0d7163efe4f0b164ce9150a047ec8d297b892cd56178c2"
+    },
+    {
+      "name": "draft",
+      "model": "box",
+      "frames": [
+        {
+          "at": 167,
+          "draft": true,
+          "digest": 875580653
+        },
+        {
+          "at": 275,
+          "draft": true,
+          "digest": 1079283841
+        },
+        {
+          "at": 411,
+          "draft": true,
+          "digest": 3924715167
+        },
+        {
+          "at": 571,
+          "draft": true,
+          "digest": 2919670570
+        },
+        {
+          "at": 687,
+          "draft": true,
+          "digest": 1046764473
+        },
+        {
+          "at": 823,
+          "draft": true,
+          "digest": 3809213491
+        },
+        {
+          "at": 988,
+          "draft": true,
+          "digest": 2460390412
+        },
+        {
+          "at": 1091,
+          "draft": true,
+          "digest": 3751407181
+        },
+        {
+          "at": 1258,
+          "draft": true,
+          "digest": 3563424370
+        },
+        {
+          "at": 1388,
+          "draft": true,
+          "digest": 4058649107
+        },
+        {
+          "at": 1518,
+          "draft": true,
+          "digest": 3408195349
+        },
+        {
+          "at": 1672,
+          "draft": true,
+          "digest": 2237078011
+        },
+        {
+          "at": 1789,
+          "draft": true,
+          "digest": 2715189896
+        },
+        {
+          "at": 1960,
+          "draft": true,
+          "digest": 2133675066
+        },
+        {
+          "at": 2083,
+          "draft": true,
+          "digest": 4272065867
+        },
+        {
+          "at": 2219,
+          "draft": true,
+          "digest": 3216339314
+        },
+        {
+          "at": 2378,
+          "draft": true,
+          "digest": 551015638
+        },
+        {
+          "at": 2499,
+          "draft": true,
+          "digest": 4209905249
+        }
+      ],
+      "events": [
+        0,
+        76,
+        154,
+        210,
+        280,
+        359,
+        420,
+        491,
+        562,
+        630,
+        700,
+        771,
+        863,
+        910,
+        981,
+        1059,
+        1120,
+        1191,
+        1260,
+        1330,
+        1403,
+        1470,
+        1553,
+        1611,
+        1680,
+        1753,
+        1820,
+        1890,
+        1961,
+        2030,
+        2100,
+        2171,
+        2253,
+        2314,
+        2386,
+        2459
+      ],
+      "released": 2520,
+      "releaseMs": 82,
+      "final": "fcc5a5ed3a03b63669e53d5d2156098f1eaf840f90c63f701dc60788eeb62c8a",
+      "width": "1.1",
+      "artifact": "1becdbbbac54c393f5482764d14ca20a4afe73180a4d1ecd0f50356b17ca557b",
+      "sourceSha256": "605a3727e6a8fc43e9c59953f10d75f1404e7df0fb47bfcaf991aedc85726f9d"
+    }
+  ],
+  "summary": [
+    {
+      "name": "before",
+      "model": "lantern",
+      "changes": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "medianChangesPerSecond": 0,
+      "release": [
+        1845,
+        1893,
+        1968,
+        1928
+      ],
+      "medianReleaseMs": 1910.5,
+      "worstReleaseMs": 1968
+    },
+    {
+      "name": "before",
+      "model": "box",
+      "changes": [
+        0,
+        1,
+        0,
+        0
+      ],
+      "medianChangesPerSecond": 0,
+      "release": [
+        116,
+        194,
+        204,
+        39
+      ],
+      "medianReleaseMs": 155,
+      "worstReleaseMs": 204
+    },
+    {
+      "name": "draft",
+      "model": "lantern",
+      "changes": [
+        3,
+        2,
+        3,
+        4
+      ],
+      "medianChangesPerSecond": 1.18,
+      "release": [
+        1058,
+        1331,
+        1584,
+        961
+      ],
+      "medianReleaseMs": 1194.5,
+      "worstReleaseMs": 1584
+    },
+    {
+      "name": "draft",
+      "model": "box",
+      "changes": [
+        17,
+        16,
+        16,
+        18
+      ],
+      "medianChangesPerSecond": 6.53,
+      "release": [
+        121,
+        94,
+        135,
+        82
+      ],
+      "medianReleaseMs": 107.5,
+      "worstReleaseMs": 135
+    }
+  ]
+}

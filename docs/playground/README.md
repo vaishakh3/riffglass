@@ -53,7 +53,7 @@ Separate traces add timestamps to temporary copies of the revised page and worke
 | Wait for a frame with changed pixels | 129.66 ms | 15.20 ms |
 | Pixel probe, including readback stalls | 370.26 ms | 0.28 ms |
 
-WebGL submits drawing asynchronously. Its worker drawing call covers submission only. Reading pixels can force outstanding work to finish and the measurement can itself delay the browser. The normal editor has no checksum or polling readback. A browser trace on a physical GPU would help distinguish rendering from compositor scheduling. The fallback spends most time rasterizing and scheduling. A useful next experiment would lower its draft resolution only during a drag and always render a full preview before download.
+WebGL submits drawing asynchronously. Its worker drawing call covers submission only. Reading pixels can force outstanding work to finish and the measurement can itself delay the browser. The normal editor has no checksum or polling readback. A browser trace on a physical GPU would help distinguish rendering from compositor scheduling. The fallback spends most time rasterizing and scheduling. The [slider experiment](drag.md) measures temporary drafts while a pointer is moving and checks every settled frame before download.
 
 ## Regression checks
 

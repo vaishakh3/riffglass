@@ -59,6 +59,6 @@ IndexedDB keeps the work on this browser when storage is available. **Copy link*
 
 Run `npm run playground` and serve `dist/playground` over HTTP. For example, use `python3 -m http.server 8080 --bind 127.0.0.1 --directory dist/playground` and open [localhost](http://127.0.0.1:8080/). The site contains static files. It needs module workers, import maps, compression streams and `OffscreenCanvas`.
 
-The browser uses the Riffglass compiler and evaluator in a worker. WebGL2 draws supported scenes at 960 × 540. Other shots and software fallback use 480 × 270, scaled up. Film text has no typography shaping. Use the CLI for MP4, production game packages, takes, media, fonts, subtitles and packages.
+The browser uses the Riffglass compiler and evaluator in a worker. WebGL2 draws supported scenes at 960 × 540. Other shots and software fallback use 480 × 270, scaled up. On the software fallback, a moving slider can show a labeled 160 × 90 draft. Pausing or releasing the slider restores a full 480 × 270 picture before the browser enables downloads. Keyboard edits always produce full previews. Film text has no typography shaping. Use the CLI for MP4, production game packages, takes, media, fonts, subtitles and packages.
 
 [Browser checks](../test/playground.test.mjs) · [Control and export checks](../test/playground-controls.test.mjs) · [Measured layouts](playground/README.md)
