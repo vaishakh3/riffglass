@@ -1,6 +1,6 @@
 # Single-control directions
 
-Can an offline editor pick one exact value for one export, or ask the author to be more specific? We will test the first published resolver on the Breeze project, built from a fan and a planter. This is a small, synthetic test of how a constrained editor interprets requests. A person still reviews the proposal before saving.
+Can an offline editor pick one exact value for one export, or ask the author to be more specific? We tested the first published resolver on the Breeze project, built from a fan and a planter. This is a small, synthetic test of how a constrained editor interprets requests. A person still reviews the proposal before saving.
 
 ## First result
 
@@ -34,6 +34,12 @@ node benchmarks/authoring/directions.mjs ../requests.json ../fresh.json --revisi
 ```
 
 Verification recompiles recorded overlays without calling the resolver. A new run must use a new path. Elapsed times will vary. The method below was committed [before opening the file](https://github.com/vaishakh3/riffglass/blob/4b6e1552a097c38fa916b8dc95bb63ed2e156a9c/docs/benchmarks/authoring/directions/README.md).
+
+## After seeing these requests
+
+A [newer editor](https://github.com/vaishakh3/riffglass/tree/897aa4bda738577ba3829f425430015a826ed131) recognized complete subjects in questions, some forms of correction and instructions to keep named controls or exports unchanged. A separate adversarial check exposed 24 incorrect proposals involving reversed names, cancellation, conflicting requests and numeric normalization. [All those cases](../../../../test/control-direction-guard.test.mjs) now pass.
+
+On [these same 60 development requests](regression.json), correct edits went from 15 to 32 with the vocabulary and six to nine without it. Both still declined every negative case. This is a regression check after the engineer saw the requests. On [64 fresh directions](transfer/), the gain was smaller, from 11 to 16 of 48 edits. Neither result evaluates an LLM or an open-ended assistant.
 
 ## Before seeing the requests
 

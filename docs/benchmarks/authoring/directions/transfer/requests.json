@@ -1,0 +1,594 @@
+[
+  {
+    "id": "D01",
+    "target": "Campaign",
+    "request": "Could you change just the rim color to #e8d0fa?",
+    "expect": {
+      "name": "rim",
+      "value": "#e8d0fa"
+    },
+    "category": "hex color"
+  },
+  {
+    "id": "D02",
+    "target": "Campaign",
+    "request": "Widen the aspect ratio a touch, please.",
+    "expect": null,
+    "category": "relative ratio"
+  },
+  {
+    "id": "D03",
+    "target": "Campaign",
+    "request": "Trim the film to a running time of 3 seconds.",
+    "expect": {
+      "name": "runtime",
+      "value": 3
+    },
+    "category": "seconds"
+  },
+  {
+    "id": "D04",
+    "target": "Workshop",
+    "request": "Cup glaze to #faf1de please",
+    "expect": {
+      "name": "glaze",
+      "value": "#faf1de"
+    },
+    "category": "hex color"
+  },
+  {
+    "id": "D05",
+    "target": "Workshop",
+    "request": "Use seed 2025 for the pencil set.",
+    "expect": null,
+    "category": "seed above limit"
+  },
+  {
+    "id": "D06",
+    "target": "Campaign",
+    "request": "I think plum would suit the bottle. Let's use that for the enamel.",
+    "expect": {
+      "name": "enamel",
+      "value": "#52213c"
+    },
+    "category": "color preset"
+  },
+  {
+    "id": "D07",
+    "target": "Campaign",
+    "request": "Make it square, with a frame ratio of 1.0.",
+    "expect": {
+      "name": "aspect",
+      "value": 1.0
+    },
+    "category": "decimal ratio"
+  },
+  {
+    "id": "D08",
+    "target": "Workshop",
+    "request": "Make the lamp enamel burnt orange.",
+    "expect": null,
+    "category": "unlisted color"
+  },
+  {
+    "id": "D09",
+    "target": "Workshop",
+    "request": "Let's set Fine curves to false and keep the rest as is.",
+    "expect": {
+      "name": "fine",
+      "value": false
+    },
+    "category": "boolean literal"
+  },
+  {
+    "id": "D10",
+    "target": "Campaign",
+    "request": "Ice for the rim light, please.",
+    "expect": {
+      "name": "rim",
+      "value": "#acddff"
+    },
+    "category": "color preset"
+  },
+  {
+    "id": "D11",
+    "target": "Campaign",
+    "request": "Turn on the eclipse backdrop.",
+    "expect": {
+      "name": "dusk",
+      "value": true
+    },
+    "category": "enable scene"
+  },
+  {
+    "id": "D12",
+    "target": "Workshop",
+    "request": "For the flat file, can you make the paint color #ab644e?",
+    "expect": {
+      "name": "cabinet",
+      "value": "#ab644e"
+    },
+    "category": "hex color"
+  },
+  {
+    "id": "D13",
+    "target": "Workshop",
+    "request": "Would you use #72ac96 for the glaze on the cup?",
+    "expect": {
+      "name": "glaze",
+      "value": "#72ac96"
+    },
+    "category": "hex color"
+  },
+  {
+    "id": "D14",
+    "target": "Campaign",
+    "request": "Bottle shape 2, please.",
+    "expect": {
+      "name": "profile",
+      "value": 2
+    },
+    "category": "numeric shape"
+  },
+  {
+    "id": "D15",
+    "target": "Campaign",
+    "request": "I'd like a different silhouette, but I'm torn between bell and hourglass. Can you pick one for me?",
+    "expect": null,
+    "category": "ambiguous shape"
+  },
+  {
+    "id": "D16",
+    "target": "Campaign",
+    "request": "Can you turn on the pearl finish?",
+    "expect": {
+      "name": "pearl",
+      "value": true
+    },
+    "category": "enable finish"
+  },
+  {
+    "id": "D17",
+    "target": "Campaign",
+    "request": "Enable Eclipse and cut the running time to 4 seconds.",
+    "expect": null,
+    "category": "compound edit"
+  },
+  {
+    "id": "D18",
+    "target": "Campaign",
+    "request": "I like the color we have. Just enable iridescence on the bottle.",
+    "expect": {
+      "name": "pearl",
+      "value": true
+    },
+    "category": "enable finish"
+  },
+  {
+    "id": "D19",
+    "target": "Campaign",
+    "request": "Can we leave Flacon exactly as it is and switch on the eclipse scene for the ad?",
+    "expect": {
+      "name": "dusk",
+      "value": true
+    },
+    "category": "enable scene"
+  },
+  {
+    "id": "D20",
+    "target": "Campaign",
+    "request": "Actually, can you make claret the backdrop color?",
+    "expect": {
+      "name": "wall",
+      "value": "#511426"
+    },
+    "category": "color preset"
+  },
+  {
+    "id": "D21",
+    "target": "Campaign",
+    "request": "Please switch Mother of pearl off.",
+    "expect": null,
+    "category": "unchanged finish"
+  },
+  {
+    "id": "D22",
+    "target": "Campaign",
+    "request": "Switch the body paint to lagoon, please.",
+    "expect": {
+      "name": "enamel",
+      "value": "#07505a"
+    },
+    "category": "color preset"
+  },
+  {
+    "id": "D23",
+    "target": "Campaign",
+    "request": "I need a duration of 6250 ms for this cut. Can you do that?",
+    "expect": {
+      "name": "runtime",
+      "value": 6.25
+    },
+    "category": "milliseconds"
+  },
+  {
+    "id": "D24",
+    "target": "Workshop",
+    "request": "Set the cup glaze to #9bc.",
+    "expect": null,
+    "category": "short hex color"
+  },
+  {
+    "id": "D25",
+    "target": "Campaign",
+    "request": "Use the interference preset for Mother of pearl.",
+    "expect": {
+      "name": "pearl",
+      "value": true
+    },
+    "category": "finish preset"
+  },
+  {
+    "id": "D26",
+    "target": "Campaign",
+    "request": "The new product name is AMBRE. Could you put that on the bottle?",
+    "expect": null,
+    "category": "unquoted name"
+  },
+  {
+    "id": "D27",
+    "target": "Campaign",
+    "request": "Rename the perfume \"NIGHTJAR\" on both the ad and the bottle model.",
+    "expect": {
+      "name": "perfume",
+      "value": "NIGHTJAR"
+    },
+    "category": "shared name"
+  },
+  {
+    "id": "D28",
+    "target": "Campaign",
+    "request": "How about a sage green studio wall?",
+    "expect": null,
+    "category": "unlisted color"
+  },
+  {
+    "id": "D29",
+    "target": "Campaign",
+    "request": "Let's go a little longer and set the film length to 7.5 seconds.",
+    "expect": {
+      "name": "runtime",
+      "value": 7.5
+    },
+    "category": "seconds"
+  },
+  {
+    "id": "D30",
+    "target": "Campaign",
+    "request": "Could we try the hourglass profile without changing the inscription?",
+    "expect": {
+      "name": "profile",
+      "value": 3
+    },
+    "category": "shape preset"
+  },
+  {
+    "id": "D31",
+    "target": "Workshop",
+    "request": "Could you reroll the pencil set using seed 1000? Leave the grouping alone.",
+    "expect": {
+      "name": "seed",
+      "value": 1000
+    },
+    "category": "maximum seed"
+  },
+  {
+    "id": "D32",
+    "target": "Campaign",
+    "request": "For Eclipse I'd like to use annular, please.",
+    "expect": {
+      "name": "dusk",
+      "value": true
+    },
+    "category": "scene preset"
+  },
+  {
+    "id": "D33",
+    "target": "Workshop",
+    "request": "Close the top drawer all the way by setting Open top drawer to 0.0.",
+    "expect": {
+      "name": "opening",
+      "value": 0.0
+    },
+    "category": "minimum opening"
+  },
+  {
+    "id": "D34",
+    "target": "Campaign",
+    "request": "Let's paint the studio wall ink.",
+    "expect": {
+      "name": "wall",
+      "value": "#101831"
+    },
+    "category": "color preset"
+  },
+  {
+    "id": "D35",
+    "target": "Workshop",
+    "request": "Set Pencil set to 408, please.",
+    "expect": {
+      "name": "seed",
+      "value": 408
+    },
+    "category": "integer seed"
+  },
+  {
+    "id": "D36",
+    "target": "Workshop",
+    "request": "Can we try changing the enamel on the lamp to #e5ba42?",
+    "expect": {
+      "name": "lacquer",
+      "value": "#e5ba42"
+    },
+    "category": "hex color"
+  },
+  {
+    "id": "D37",
+    "target": "Campaign",
+    "request": "I'd like the bottle color in Campaign to be plum, but Flacon has to keep the current color.",
+    "expect": null,
+    "category": "shared bottle color"
+  },
+  {
+    "id": "D38",
+    "target": "Workshop",
+    "request": "Group the pencils by material and turn off fine curves.",
+    "expect": null,
+    "category": "compound edit"
+  },
+  {
+    "id": "D39",
+    "target": "Workshop",
+    "request": "Can you set the top drawer opening to 0.94?",
+    "expect": {
+      "name": "opening",
+      "value": 0.94
+    },
+    "category": "maximum opening"
+  },
+  {
+    "id": "D40",
+    "target": "Workshop",
+    "request": "Let's try 1 as the seed for the pencil set.",
+    "expect": {
+      "name": "seed",
+      "value": 1
+    },
+    "category": "minimum seed"
+  },
+  {
+    "id": "D41",
+    "target": "Workshop",
+    "request": "Keep the same pencil set but change Group pencils by material to true.",
+    "expect": {
+      "name": "grouped",
+      "value": true
+    },
+    "category": "boolean literal"
+  },
+  {
+    "id": "D42",
+    "target": "Campaign",
+    "request": "For the portrait version, set the aspect ratio to 0.5625.",
+    "expect": {
+      "name": "aspect",
+      "value": 0.5625
+    },
+    "category": "decimal ratio"
+  },
+  {
+    "id": "D43",
+    "target": "Campaign",
+    "request": "Could you use #684235 for the lacquer color and leave the bottle shape alone?",
+    "expect": {
+      "name": "enamel",
+      "value": "#684235"
+    },
+    "category": "hex color"
+  },
+  {
+    "id": "D44",
+    "target": "Workshop",
+    "request": "Could you change the desk height to 75 cm?",
+    "expect": null,
+    "category": "unavailable control"
+  },
+  {
+    "id": "D45",
+    "target": "Campaign",
+    "request": "Could we fit the ad into an 8 second spot by setting the duration to 8 seconds?",
+    "expect": null,
+    "category": "time above limit"
+  },
+  {
+    "id": "D46",
+    "target": "Workshop",
+    "request": "Turn off Fine curves.",
+    "expect": {
+      "name": "fine",
+      "value": false
+    },
+    "category": "disable curves"
+  },
+  {
+    "id": "D47",
+    "target": "Workshop",
+    "request": "The cup looks a bit bright to me. Let's change its glaze to #302843.",
+    "expect": {
+      "name": "glaze",
+      "value": "#302843"
+    },
+    "category": "hex color"
+  },
+  {
+    "id": "D48",
+    "target": "Workshop",
+    "request": "I need a quick preview. Could you disable fine curves for me?",
+    "expect": {
+      "name": "fine",
+      "value": false
+    },
+    "category": "disable curves"
+  },
+  {
+    "id": "D49",
+    "target": "Workshop",
+    "request": "Can you turn on the option to group pencils by material?",
+    "expect": {
+      "name": "grouped",
+      "value": true
+    },
+    "category": "enable grouping"
+  },
+  {
+    "id": "D50",
+    "target": "Workshop",
+    "request": "Paint the flat file #223248.",
+    "expect": {
+      "name": "cabinet",
+      "value": "#223248"
+    },
+    "category": "hex color"
+  },
+  {
+    "id": "D51",
+    "target": "Workshop",
+    "request": "Group the pencils by material, please.",
+    "expect": {
+      "name": "grouped",
+      "value": true
+    },
+    "category": "enable grouping"
+  },
+  {
+    "id": "D52",
+    "target": "Workshop",
+    "request": "On second thought, let's use 0.375 for Open top drawer.",
+    "expect": {
+      "name": "opening",
+      "value": 0.375
+    },
+    "category": "decimal opening"
+  },
+  {
+    "id": "D53",
+    "target": "Workshop",
+    "request": "Pull the top drawer out a little farther.",
+    "expect": null,
+    "category": "relative opening"
+  },
+  {
+    "id": "D54",
+    "target": "Campaign",
+    "request": "Could you change the framing to 1.43 and keep the same duration?",
+    "expect": {
+      "name": "aspect",
+      "value": 1.43
+    },
+    "category": "decimal ratio"
+  },
+  {
+    "id": "D55",
+    "target": "Workshop",
+    "request": "Use #85898a on the flat file without moving the top drawer.",
+    "expect": {
+      "name": "cabinet",
+      "value": "#85898a"
+    },
+    "category": "hex color"
+  },
+  {
+    "id": "D56",
+    "target": "Campaign",
+    "request": "Set the wall color in the ad to #856d72. Keep the rim light as it is.",
+    "expect": {
+      "name": "wall",
+      "value": "#856d72"
+    },
+    "category": "hex color"
+  },
+  {
+    "id": "D57",
+    "target": "Campaign",
+    "request": "Give the bottle a bell silhouette.",
+    "expect": {
+      "name": "profile",
+      "value": 2
+    },
+    "category": "shape preset"
+  },
+  {
+    "id": "D58",
+    "target": "Campaign",
+    "request": "For the fragrance name, can we go with \"SOLEIL\" this time?",
+    "expect": {
+      "name": "perfume",
+      "value": "SOLEIL"
+    },
+    "category": "quoted name"
+  },
+  {
+    "id": "D59",
+    "target": "Workshop",
+    "request": "Make sure Fine curves is on, please.",
+    "expect": null,
+    "category": "unchanged curves"
+  },
+  {
+    "id": "D60",
+    "target": "Campaign",
+    "request": "I'd like to see the edge light in apricot.",
+    "expect": {
+      "name": "rim",
+      "value": "#ff9657"
+    },
+    "category": "color preset"
+  },
+  {
+    "id": "D61",
+    "target": "Workshop",
+    "request": "Keep the cup as it is. The lamp enamel should be #712639.",
+    "expect": {
+      "name": "lacquer",
+      "value": "#712639"
+    },
+    "category": "hex color"
+  },
+  {
+    "id": "D62",
+    "target": "Workshop",
+    "request": "I'd like #3f5548 for the lamp enamel.",
+    "expect": {
+      "name": "lacquer",
+      "value": "#3f5548"
+    },
+    "category": "hex color"
+  },
+  {
+    "id": "D63",
+    "target": "Campaign",
+    "request": "Please change the inscription to “BRUME”.",
+    "expect": {
+      "name": "perfume",
+      "value": "BRUME"
+    },
+    "category": "quoted name"
+  },
+  {
+    "id": "D64",
+    "target": "Campaign",
+    "request": "Can the edge light match the current color of the studio wall?",
+    "expect": null,
+    "category": "implicit comparison"
+  }
+]
