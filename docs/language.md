@@ -291,6 +291,31 @@ Distances compare 3,904 side samples across both poses at matching span distance
 
 With Blender on the path, `node benchmarks/interchange.mjs --crown` compares both GLB layouts at five times and returns the editable model through Blender. In Three.js r187 and Blender 4.3.2, each importer checked 461,340 indexed corners and the layouts differed by less than 0.000001 m. The return kept 29 part IDs, 30,756 triangles, one paint map, the `spread` shape and the `bloom` clip. The model carries the baked paint and animation. Recreate the shot’s sky, camera and lighting in the receiving application.
 
+### Film the flower at daybreak
+
+[![Four frames showing a close copper vein, pollen coming into focus, lifting grains and the whole flower](benchmarks/demos/crown/frames.jpg)](benchmarks/demos/crown/Daybreak.mp4)
+
+[Watch Daybreak with sound](benchmarks/demos/crown/Daybreak.mp4) · [Shot and score](examples/crown/daybreak.rg) · [Playback checks](benchmarks/demos/crown/verification.json)
+
+The camera starts on a vein. Within half a second the stamens come into focus. A moving panel warms from blue to amber as 61 grains of pollen rise. The shot opens the same `spread` shape between 250 ms and 2.88 s. Seven synthesized notes and a filtered rush of air make the stereo score.
+
+Combine both sources in a fresh asset project. The second file uses the geometry and sky from the first. Set `RIFFGLASS_CHROME` to your Chromium executable or omit `--chrome` and its value to use Playwright’s bundled Chromium. FFmpeg encodes the movie.
+
+```sh
+node bin/riffglass.mjs init sunrise --template asset
+cat docs/examples/crown.rg docs/examples/crown/daybreak.rg > sunrise/main.rg
+node bin/riffglass.mjs render Daybreak --project sunrise --size 960x540 \
+  --renderer webgl --chrome "$RIFFGLASS_CHROME" --temporal 2 --loudness=-16
+node bin/riffglass.mjs verify-film build/daybreak.960x540.aa1.t2-s180.webgl.video.manifest.json \
+  --project sunrise --compare
+```
+
+The [WebGL render](render-quality.md#choose-a-linux-webgl-driver) used Mesa llvmpipe (`RIFFGLASS_GPU=mesa` on Linux). The filename records the default shutter of 180°. The shot overrides it with 156° and shares four aperture samples across two shutter times per frame. The verification report compares all 84 decoded H.264 frames to their PNGs and checks 3.5 seconds of stereo AAC against the WAV master.
+
+To take the scene into another renderer, run `node bin/riffglass.mjs render Daybreak --project sunrise --glb --size 960x540`. `node benchmarks/sweep-daybreak.mjs sunrise` compares 84 camera poses, 5,124 pollen transforms and 2,268 petal weights with playback in Three.js. The maximum position error was below 0.000001 m.
+
+The stock Three.js r187 loader holds the initial field of view. The glTF validator reports incomplete support for [animated zoom](formats.md#animated-scenes), so the benchmark also checks all 84 fields of view directly in the file. Recreate the focus pull, panel lights, sky, shadows, display effects and sound in the destination.
+
 ## Name mesh parts and override materials
 
 Set asset budgets in `riffglass.json` with `"budgets": { "triangles": 2000, "parts": 64, "textures": 4 }`. Each limit is optional. `check`, `build`, Studio and MCP stop at the export with `RG442` and list every limit a mesh exceeds. The asset manifest records the `triangles` and `pieces` counts.

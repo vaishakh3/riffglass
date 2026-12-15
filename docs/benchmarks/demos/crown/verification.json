@@ -1,0 +1,209 @@
+{
+  "rendererRevision": "3f6bb1274ce91e247e03673cbab3a1ee378ba195",
+  "rendererTree": "ce88b3f3cf44e2082e06664e40fc273c291a7a42",
+  "host": {
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "os": "linux",
+    "release": "6.18.64",
+    "arch": "x64",
+    "node": "v24.22.3",
+    "ffmpeg": "ffmpeg version 7.1.5-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers",
+    "renderWorkers": 1,
+    "mesaThreads": 1
+  },
+  "sourceFiles": {
+    "crown.rg": "878a4fe5cfea97066ab4657aea366d6a00181935f5208cab2304a3a5b2a44be3",
+    "crown/daybreak.rg": "1b4fe6e58f1b469eccc28c3120a9cdaed98ed9bf3cf6c9fa48e486a3ce3e1fe8"
+  },
+  "mainSha256": "397d18d3bd90612d64d7df749e51fad55a85d505cc67174ade99b3178613e719",
+  "fingerprint": "9993e10d73933b265cf574ce428d42bc46366614e842befcdd9ee82828fd251a",
+  "renderer": {
+    "backend": "webgl2",
+    "chrome": "159.0.8154.6",
+    "canvas": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "device": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+    "samples": 4
+  },
+  "render": {
+    "spatial": 1,
+    "temporal": 2,
+    "shutterDegrees": 156,
+    "apertureMetres": 0.035,
+    "blades": 7,
+    "sampling": "joint",
+    "lensSamples": 4,
+    "loudnessLufs": -16,
+    "work": {
+      "frames": 84,
+      "subframes": 168,
+      "lensViews": 336,
+      "rasterPixels": 174182400,
+      "rgbaBytes": 174182400
+    }
+  },
+  "bytes": 1335274,
+  "strip": {
+    "file": "frames.jpg",
+    "frames": [
+      0,
+      18,
+      38,
+      61
+    ],
+    "sha256": "146e38a2f9fe143d93ca2ca93a6425d67233565091996a69e0a300bffe812ff2"
+  },
+  "playback": {
+    "distinctPngFrames": 84,
+    "distinctDecodedFrames": 84,
+    "adjacentIdenticalDecodedFrames": 0,
+    "firstPresentationTick": 0,
+    "lastPresentationTick": 83,
+    "timeBase": "1/24"
+  },
+  "verification": {
+    "target": "Daybreak",
+    "manifest": "build/daybreak.960x540.aa1.t2-s180.webgl.video.manifest.json",
+    "output": "build/daybreak.960x540.aa1.t2-s180.webgl.mp4",
+    "sha256": "0ac74956e7f0ac4de34c62f151c9537a5a9611a1785e9473b3fe31456d33eba3",
+    "files": 2,
+    "video": {
+      "frames": 84,
+      "range": [
+        0,
+        84
+      ],
+      "width": 960,
+      "height": 540,
+      "rate": "24",
+      "codec": "h264",
+      "pixelFormat": "yuv420p",
+      "color": "bt709",
+      "rangeMode": "limited"
+    },
+    "comparison": {
+      "frameDigest": "164df05163d676d67838c02646c012688b294713f0c6099413ea73bc41784856",
+      "digestInManifest": true,
+      "meanSSIM": 0.991802,
+      "minSSIM": 0.985511,
+      "worstSSIM": 33,
+      "psnrDb": 46.462443,
+      "minPsnrDb": 43.743972,
+      "worstPSNR": 39
+    },
+    "audio": {
+      "rate": 48000,
+      "channels": 2,
+      "samples": 168000,
+      "containerSamples": 168000,
+      "decodedSamples": 168960,
+      "comparedSamples": 168000,
+      "master": {
+        "samplePeak": [
+          0.431304932,
+          0.413330078
+        ],
+        "peakDbfs": [
+          -7.304312,
+          -7.67406
+        ],
+        "clippedSamples": [
+          0,
+          0
+        ],
+        "truePeak": [
+          0.431351746,
+          0.413588983
+        ],
+        "truePeakDbtp": [
+          -7.3,
+          -7.67
+        ],
+        "loudnessLufs": -16
+      },
+      "decoded": {
+        "samplePeak": [
+          0.428864002,
+          0.412519664
+        ],
+        "peakDbfs": [
+          -7.353608,
+          -7.691107
+        ],
+        "clippedSamples": [
+          0,
+          0
+        ],
+        "truePeak": [
+          0.429089116,
+          0.412610427
+        ],
+        "truePeakDbtp": [
+          -7.35,
+          -7.69
+        ],
+        "loudnessLufs": -16.01
+      },
+      "snrDb": 33.012435
+    },
+    "warnings": []
+  },
+  "glb": {
+    "three": "187",
+    "validator": "2.0.0-dev.3.10",
+    "errors": 0,
+    "warnings": 0,
+    "infos": 1,
+    "infoCodes": [
+      "INCOMPLETE_EXTENSION_SUPPORT"
+    ],
+    "fovPlayback": "initial",
+    "bytes": 1668484,
+    "sha256": "16cb374df8c38d536288a770c0fbf8990e94672d8d06d86f1fbb09ec43301588",
+    "scene": {
+      "units": "meters",
+      "coordinates": "right-handed-y-up",
+      "objects": 62,
+      "meshes": 2,
+      "triangles": 32220,
+      "storedTriangles": 30780,
+      "camera": "Camera",
+      "lights": 1,
+      "omitted": [
+        "background",
+        "sound",
+        "environment lighting",
+        "rectangular lights",
+        "shadow settings",
+        "display effects",
+        "depth of field"
+      ],
+      "animation": {
+        "name": "Daybreak",
+        "range": [
+          0,
+          84
+        ],
+        "fps": "24",
+        "seconds": 3.5,
+        "channels": 126,
+        "skeletons": 0,
+        "pointers": [
+          "/cameras/0/perspective/yfov"
+        ]
+      }
+    },
+    "cameraSamples": 84,
+    "pollenSamples": 5124,
+    "weightSamples": 2268,
+    "maxError": {
+      "eyeMetres": 1.8495326580933097e-7,
+      "forwardDirection": 6.31757995045153e-8,
+      "upDirection": 6.208876512928861e-8,
+      "timeSeconds": 7.947285984855057e-8,
+      "storedFovRadians": 2.9531750378453125e-8,
+      "grainMetres": 1.3106261388698525e-7,
+      "grainScale": 1.9324644728868634e-7,
+      "spread": 4.5942450621616615e-8
+    }
+  }
+}
