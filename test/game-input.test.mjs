@@ -532,12 +532,13 @@ test('remaps controls in the packaged grid game and cuts a film from the playerâ
   await dialog.getByText('Standard controller connected').waitFor();
   const up = dialog.getByRole('button', { name: /^Up key 1/ });
   await up.click();
-  await page.keyboard.press('ArrowDown');
+  await up.press('ArrowDown');
   await dialog.getByText(/Down arrow is already assigned/).waitFor();
-  await page.keyboard.press('Escape');
-  assert.equal(await dialog.isVisible(), true);
+  await up.press('Escape');
+  await dialog.getByText('Binding cancelled.', { exact: true }).waitFor();
   await up.click();
-  await page.keyboard.press('KeyI');
+  await up.press('KeyI');
+  assert.equal(await up.getAttribute('aria-label'), 'Up key 1 Â· I');
   await dialog.getByRole('combobox', { name: 'Action controller button' }).selectOption('2');
   await dialog.getByLabel('Pause when the window loses focus').uncheck();
   await dialog.getByRole('slider', { name: 'Left stick dead zone' }).press('End');
@@ -547,10 +548,16 @@ test('remaps controls in the packaged grid game and cuts a film from the playerâ
   await dialog.getByRole('button', { name: 'Save controls' }).click();
   assert.ok(await settings.evaluate(button => document.activeElement === button));
 
+  const saved = await page.evaluate(() => {
+    const key = Object.keys(localStorage).find(name => name.startsWith('riffglass.controls.v1:'));
+    return JSON.parse(localStorage.getItem(key));
+  });
+  assert.deepEqual(saved?.keys.up, ['KeyI', 'KeyW']);
   await page.reload();
   await page.waitForFunction(() => window.pad.polls > 2);
   await settings.click();
-  await dialog.getByRole('button', { name: /Up key 1.*I$/ }).waitFor();
+  await dialog.getByText('Standard controller connected').waitFor();
+  assert.equal(await up.getAttribute('aria-label'), 'Up key 1 Â· I');
   assert.equal(await dialog.getByRole('combobox', { name: 'Action controller button' }).inputValue(), '2');
   await dialog.getByRole('button', { name: 'Reset defaults' }).click();
   await dialog.getByRole('button', { name: /Up key 1.*Up arrow$/ }).waitFor();
