@@ -68,6 +68,21 @@ To try this comparison, [compose the radio example](inspection.md#six-angles-in-
 
 Studio checks the saved fingerprint or the draft’s source revision before inspection, and pins the proposed fingerprint for updates. In write-enabled sessions, **Apply reviewed draft** rechecks both the file and the reviewed output before saving. This catches edits to imported dependencies that would change the output. Close the sheet to cancel. If the file changed on disk, keep a copy of the draft before reopening the source. The [inspection guide](inspection.md) explains the base-scene geometry measurements, layout preview, part-list limits and worker budgets.
 
+### Describe one change
+
+Create [South Wind](examples/breeze/) from a checkout. Use a fresh directory.
+
+```sh
+node docs/examples/breeze/create.mjs showroom
+node bin/riffglass.mjs studio --project showroom --allow-write
+```
+
+Select **Breeze → Controls**. In **Describe one change**, enter `Set Housing color to persimmon` and press **Enter**. The review lists **Breeze**, **Fan** and **Still**. They share that finish. **Planter** keeps its own pot color. Compare the proposed frame and the highlighted source before choosing **Apply edit**. **Undo** restores the old color.
+
+![The proposed persimmon fan, affected exports and source diff in Studio](benchmarks/demos/breeze/review.jpg)
+
+The editor matches one explicit value or authored preset against controls in the selected output. It runs offline. Try a project suggestion, type up to 512 characters, or use a slider directly. A request like `Set rotor speed to 300` leaves the file alone and shows the allowed range. You can open a contact sheet or close the proposal without applying it. If another editor changes the file, review again. Omit `--allow-write` to try proposals in read-only mode.
+
 ### Edit a control
 
 String controls whose saved value is a six-digit hex color include a swatch beside the editable text. Incomplete colors hide the picker and preserve what you typed.

@@ -68,7 +68,8 @@ if (workerData?.kind === 'riffglass.monitor') {
       return { ...details, ...draft, png: bytes.toString('base64') };
     }],
     ['controlPreview', options => {
-      const { details, bytes } = project.editControl({ ...options, apply: false });
+      const { details, bytes } = options.request === undefined ?
+        project.editControl({ ...options, apply: false }) : project.previewDirection(options);
       return { ...details, ...(bytes ? { png: bytes.toString('base64') } : {}) };
     }],
   ]);

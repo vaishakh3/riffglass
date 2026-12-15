@@ -202,6 +202,7 @@ function durationLabel(value) {
 }
 
 function useTab(name, focus = false) {
+  if (directionRead) resetDirection();
   activeTab = name;
   const combined = name === 'split';
   for (const [id, heading] of editorPanels) {
@@ -248,6 +249,7 @@ function resizeSplit(width) {
 }
 
 function useInspector(name, focus = false) {
+  if (name !== 'controls' && directionRead) resetDirection();
   for (const id of inspectorTabs) {
     const active = id === name;
     const tab = get('inspect-' + id);
@@ -414,12 +416,14 @@ async function showLibrary() {
 }
 function openLibrary() {
   if (!project || library.open) return;
+  if (directionRead) resetDirection();
   library.showModal();
   void showLibrary();
 }
 
 function openSwitcher() {
   if (!project || switcher.open) return;
+  if (directionRead) resetDirection();
   switcherInput.value = '';
   findMatches();
   switcher.showModal();
@@ -1055,9 +1059,159 @@ async function recoverControlDrafts() {
   } catch { /* Controls then show their source values. */ }
 }
 
+// Only the explicit preview button (or Enter) sends a direction. Keep
+// the typed request separate from persisted source and manual controls.
+const direction = get('direction-text');
+const directionButton = get('direction-review');
+let directionRead;
+
+function directionStatus(message = '', failed = false) {
+  const status = get('direction-status');
+  status.textContent = message;
+  status.classList.toggle('error', failed);
+  direction.setAttribute('aria-invalid', String(failed));
+  if (failed) status.scrollIntoView({ block: 'nearest' });
+}
+
+function resetDirection(clear = false) {
+  directionRead?.abort();
+  directionRead = undefined;
+  if (clear) direction.value = '';
+  get('direction-count').textContent = direction.value.length + '/512';
+  directionButton.disabled = !direction.value.trim() || direction.value.length > 512;
+  directionStatus();
+}
+
+function directionExample(control) {
+  const { kind, value, unit, min, max, step, choices } = control;
+  const option = choices?.find(item => item.value !== value);
+  if (option && !/[\r\n"'!?;,]/.test(option.label)) return option.label;
+  if (kind === 'boolean') return value ? 'off' : 'on';
+  if (kind === 'number') {
+    const next = value + step <= max ? value + step : value - step >= min ? value - step : min;
+    const literal = Number(next.toPrecision(12));
+    if (value === literal || literal < min || literal > max || /e/i.test(String(literal))) return;
+    return literal + unit;
+  }
+  if (control.format === 'hex6' || /^#[\da-f]{6}$/i.test(value)) {
+    return value.toLowerCase() === '#157566' ? '#aa5536' : '#157566';
+  }
+  return value === 'Summer' ? '"Winter"' : '"Summer"';
+}
+
+function showDirections(controls) {
+  resetDirection(true);
+  get('direction').hidden = !controls.length;
+  const examples = get('direction-examples');
+  examples.replaceChildren();
+  const available = controls.filter(item => !item.readOnly);
+  const presets = available.filter(item => item.choices?.some(choice => choice.value !== item.value));
+  const preset = presets.find(item => item.format === 'hex6') ?? presets[0];
+  const second = available.find(item => item !== preset && item.kind === 'number' && item.unit) ??
+    available.find(item => item !== preset && item.kind === 'number');
+  for (const control of new Set([preset, second, ...available])) {
+    if (examples.childElementCount === 2) break;
+    if (!control) continue;
+    const value = directionExample(control);
+    const name = [control.label, ...(control.aliases ?? []), control.id.split('#').at(-1)]
+      .find(label => label.length <= 28 && /^[\p{L}\p{M}\d_ -]+$/u.test(label));
+    if (!value || !name || name.length + value.length > 40) continue;
+    const text = 'Set ' + name + ' to ' + value;
+    const button = make('button', text);
+    button.type = 'button';
+    button.addEventListener('click', () => {
+      direction.value = text;
+      resetDirection();
+      direction.focus();
+    });
+    examples.append(button);
+  }
+  direction.placeholder = examples.childElementCount ? 'Type a change or pick an example' : 'Set a control to a value';
+}
+
+function controlConflict(input, path) {
+  if (readDraft(path)) return 'Apply or discard the open source draft for this file first.';
+  if (input.revision && [...controlDrafts.keys()].some(key => key.endsWith('\n' + input.id))) {
+    return 'Apply or reset the pending value for this control before saving a direction.';
+  }
+}
+
+async function previewDirection() {
+  if (directionButton.disabled || !targetInfo || controlWriting) return;
+  stop();
+  const info = targetInfo;
+  const text = direction.value;
+  const index = ++controlRequest;
+  const controller = directionRead = new AbortController();
+  directionButton.disabled = true;
+  const busy = 'Checking the saved control and drawing a preview…';
+  directionStatus(busy);
+  const current = () => directionRead === controller && text === direction.value &&
+    index === controlRequest && info === targetInfo && !get('controls-panel').hidden;
+  try {
+    const answer = await api('direction_preview', {
+      target: info.target, fingerprint: info.fingerprint, request: text,
+      frame: info.frames ? Number(frame.value) : 0, ...sampleOptions(),
+    }, controller.signal);
+    if (!current() || document.querySelector('dialog[open]')) return;
+    if (answer.status === 'declined') {
+      const hints = new Set(answer.candidates.map(id => info.controls.find(control => control.id === id)?.label)
+        .filter(label => label && !answer.reason.includes(label)));
+      directionStatus(answer.reason + (hints.size ? ' Check ' + [...hints].join(', ') + '.' : ''), true);
+      return;
+    }
+    const { apply, png, ...details } = answer;
+    const control = info.controls.find(item => item.id === apply?.id);
+    if (details.status !== 'proposed' || !control || apply.target !== info.target || apply.fingerprint !== info.fingerprint ||
+        apply.expectedSha256 !== control.sha256 || details.previousSha256 !== control.sha256 ||
+        apply.previewFingerprint !== details.fingerprint || details.id !== apply.id ||
+        details.value !== apply.value || details.path !== control.path || details.target !== info.target ||
+        !apply.revision || apply.revision !== details.revision || !details.affectedTargets?.includes(info.target) || !png) {
+      directionStatus('The project changed. Reload it and review the edit again.', true);
+      return;
+    }
+    directionStatus();
+    showControlReview({ input: apply, details, request: text }, control, png);
+  } catch (problem) {
+    if (current()) directionStatus([problem.code, problem.message].filter(Boolean).join(' · '), true);
+  } finally {
+    if (directionRead === controller) {
+      directionRead = undefined;
+      directionButton.disabled = false;
+      if (get('direction-status').textContent === busy) directionStatus();
+    }
+  }
+}
+
+// Never let native maxlength silently accept a truncated paste as an edit.
+direction.addEventListener('paste', event => {
+  const pasted = event.clipboardData?.getData('text/plain');
+  if (!pasted || direction.value.length - (direction.selectionEnd - direction.selectionStart) + pasted.length <= 512) return;
+  event.preventDefault();
+  resetDirection();
+  directionButton.disabled = true;
+  directionStatus('Use at most 512 characters. The pasted text was left out.', true);
+});
+direction.addEventListener('input', () => {
+  if (controlProposal?.request && controlReview.open && !controlWriting) controlReview.close();
+  resetDirection();
+});
+direction.addEventListener('keydown', event => {
+  if (event.isComposing) return;
+  if (event.key === 'Escape' && directionRead) resetDirection();
+  if (event.key !== 'Enter') return;
+  event.preventDefault();
+  if (!event.repeat) void previewDirection();
+});
+get('direction').addEventListener('submit', event => {
+  event.preventDefault();
+  void previewDirection();
+});
+
 function showControls() {
   const container = get('control-fields');
   const controls = targetInfo?.controls ?? [];
+  showDirections(controls);
   if (selected && targetInfo) dropControlDrafts((target, id) => target === selected.name && !controls.some(control => control.id === id));
   const fields = controls.map((control, index) => {
     const form = make('form', undefined, 'control-form');
@@ -1221,6 +1375,7 @@ const openModelDraft = modelDraft({
 });
 
 get('open-model-draft').addEventListener('click', () => {
+  if (directionRead) resetDirection();
   stop();
   const path = project.entry;
   const expectedSha256 = project.files.find(file => file.path === path)?.sha256 ?? (currentFile?.path === path && currentFile.sha256);
@@ -1248,6 +1403,7 @@ function sheetButtons() {
 }
 
 function reviewTarget(mode) {
+  if (directionRead) resetDirection();
   if (!targetInfo || get('open-sheet').hidden) return;
   stop();
   controlRequest++;
@@ -1286,6 +1442,7 @@ function reviewTarget(mode) {
 }
 
 async function previewControl(control, value, button) {
+  if (directionRead) resetDirection();
   if (typeof value === 'number' && !Number.isFinite(value)) {
     announce('Enter a number before previewing.', { code: 'RG429', location: control.location });
     return;
@@ -1297,33 +1454,56 @@ async function previewControl(control, value, button) {
   try {
     const { png, ...details } = await api('control_preview', { ...input, ...sampleOptions(), frame: targetInfo.frames ? Number(frame.value) : 0 });
     if (get('model-draft').open || request !== controlRequest || selected?.name !== input.target || targetInfo?.fingerprint !== input.fingerprint) return;
-    controlProposal = { input, details };
-    get('control-review-title').textContent = control.label;
-    get('control-review-location').textContent = `${details.path}:${details.location.line}`;
-    const column = details.location.column - 1;
-    for (const [id, sign, text, literal] of [
-      ['control-before', '−', details.patch.previousLine, details.patch.before],
-      ['control-after', '+', details.patch.nextLine, details.patch.after],
-    ]) get(id).replaceChildren(`${sign} ${text.slice(0, column)}`,
-      make('mark', literal), text.slice(column + literal.length));
-    get('control-review-figure').hidden = !png;
-    if (png) {
-      const image = get('control-review-picture');
-      const bytes = Uint8Array.from(atob(png), character => character.charCodeAt(0));
-      controlPicture = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
-      image.src = controlPicture;
-      image.alt = `Proposed ${title(input.target)} preview`;
-      get('control-review-caption').textContent = targetInfo.frames ? `Frame ${details.picture.frame} · ${formatTimecode(details.picture.time)}` : 'Initial view';
-    }
-    reviewStatus(details.patch.before === details.patch.after ? 'Value is unchanged.' :
-      project.capabilities.applySource ? 'Ready to apply' : 'Read-only preview');
-    get('control-apply').hidden = !project.capabilities.applySource;
-    get('control-apply').disabled = details.patch.before === details.patch.after;
-    controlReview.showModal();
+    showControlReview({ input, details }, control, png);
   } catch (problem) {
     if (request === controlRequest) error(problem);
   } finally {
     button.disabled = false;
+  }
+}
+
+function showControlReview(proposal, control, png) {
+  const { input, details, request } = proposal;
+  controlProposal = proposal;
+  get('direction-proposal').hidden = !request;
+  get('direction-request').textContent = request ?? '';
+  get('direction-targets').replaceChildren(...(request ? details.affectedTargets.map(name => make('li', name)) : []));
+  if (request) controlReview.setAttribute('aria-describedby', 'direction-proposal');
+  else controlReview.removeAttribute('aria-describedby');
+  get('control-review-title').textContent = control.label;
+  get('control-review-location').textContent = `${details.path}:${details.location.line}`;
+  const column = details.location.column - 1;
+  for (const [id, sign, text, literal] of [
+    ['control-before', '−', details.patch.previousLine, details.patch.before],
+    ['control-after', '+', details.patch.nextLine, details.patch.after],
+  ]) get(id).replaceChildren(`${sign} ${text.slice(0, column)}`,
+    make('mark', literal), text.slice(column + literal.length));
+  get('control-review-figure').hidden = !png;
+  if (png) {
+    const image = get('control-review-picture');
+    const bytes = Uint8Array.from(atob(png), character => character.charCodeAt(0));
+    controlPicture = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
+    image.src = controlPicture;
+    image.alt = `Proposed ${title(input.target)} preview`;
+    const caption = targetInfo.frames ? `Frame ${details.picture.frame} · ${formatTimecode(details.picture.time)}` : 'Initial view';
+    get('control-review-caption').textContent = request ? input.target + ' · ' + caption : caption;
+  }
+  const conflict = request && project.capabilities.applySource && controlConflict(input, details.path);
+  const unchanged = details.patch.before === details.patch.after;
+  const apply = get('control-apply');
+  const canSave = project.capabilities.applySource && !conflict && !unchanged;
+  reviewStatus(conflict || (unchanged ? 'Value is unchanged.' :
+    project.capabilities.applySource ? 'Ready to apply' : 'Read-only preview'), Boolean(conflict));
+  apply.hidden = !project.capabilities.applySource;
+  apply.disabled = !canSave || Boolean(request);
+  controlReview.showModal();
+  controlReview.scrollTop = 0;
+  if (request) {
+    get('control-review-picture').decode().then(() => {
+      if (proposal === controlProposal && controlReview.open) apply.disabled = !canSave;
+    }, () => {
+      if (proposal === controlProposal) reviewStatus('Could not show the preview. Close it and try again.', true);
+    });
   }
 }
 
@@ -1353,10 +1533,13 @@ function updateSourceAfterControl(change, reverse = false) {
 }
 
 async function applyControl() {
-  if (!controlProposal || controlWriting) return;
-  const { input, details } = controlProposal;
-  if (readDraft(details.path)) {
-    reviewStatus('Apply or discard the open source draft for this file first.', true);
+  if (!controlProposal || controlWriting || !controlReview.open || get('control-apply').disabled) return;
+  const { input, details, request } = controlProposal;
+  const conflict = controlConflict(input, details.path);
+  if (conflict || (request && (direction.value !== request || input.target !== selected?.name ||
+      input.fingerprint !== targetInfo?.fingerprint))) {
+    reviewStatus(conflict || 'The direction changed. Review the current edit again.', true);
+    if (request) get('control-apply').disabled = true;
     return;
   }
   controlWriting = true;
@@ -1377,8 +1560,8 @@ async function applyControl() {
     await refresh(false);
     announce('Control edit applied');
   } catch (problem) {
-    reviewStatus(problem.message, true);
-    get('control-apply').disabled = false;
+    reviewStatus([problem.code, problem.message].filter(Boolean).join(' · '), true);
+    get('control-apply').disabled = Boolean(request);
   } finally {
     get('control-close').disabled = false;
     controlWriting = false;
@@ -1390,6 +1573,7 @@ async function controlHistory(reverse) {
   const history = reverse ? undoControls : redoControls;
   const change = history.at(-1);
   if (!change || controlWriting) return;
+  resetDirection();
   controlWriting = true;
   syncControlHistory();
   try {
@@ -1670,6 +1854,7 @@ function previewError(problem, quiet) {
 }
 
 async function showFrame(requested, quiet = false) {
+  if (directionRead) resetDirection();
   const checking = statusVersion;
   if (!targetInfo?.frames) return;
   const index = Math.min(targetInfo.frames - 1, Math.max(0, Math.trunc(Number(requested) || 0)));
@@ -2109,6 +2294,7 @@ async function showTrace(first = 1, shown) {
 }
 
 async function refresh(first = false, modelFrame) {
+  if (directionRead) resetDirection();
   try {
     project = await api('project');
     get('open-switcher').disabled = false;
@@ -2202,12 +2388,16 @@ divider.addEventListener('keydown', event => {
 get('open-sheet').addEventListener('click', () => reviewTarget('saved'));
 get('draft-sheet').addEventListener('click', () => reviewTarget('draft'));
 get('control-sheet').addEventListener('click', () => reviewTarget('control'));
+get('control-fields').addEventListener('input', () => { if (directionRead) resetDirection(); });
+get('control-fields').addEventListener('click', () => { if (directionRead) resetDirection(); });
 get('control-undo').addEventListener('click', () => void controlHistory(true));
 get('control-redo').addEventListener('click', () => void controlHistory(false));
 get('control-apply').addEventListener('click', () => void applyControl());
 get('control-close').addEventListener('click', () => controlReview.close());
 controlReview.addEventListener('cancel', event => { if (controlWriting) event.preventDefault(); });
 controlReview.addEventListener('close', () => {
+  if (controlReview.open) return;
+  if (controlProposal?.request && !controlWriting) direction.focus({ preventScroll: true });
   if (controlPicture) URL.revokeObjectURL(controlPicture);
   controlPicture = undefined;
   get('control-review-picture').removeAttribute('src');
@@ -2215,6 +2405,7 @@ controlReview.addEventListener('close', () => {
 });
 
 editor.addEventListener('input', () => {
+  if (directionRead) resetDirection();
   if (!currentFile) return;
   const value = editor.value;
   writeDraft(currentFile.path, editorMatchesSource() && !currentFile.stale ? null : { text: value, base: currentFile.base });

@@ -282,6 +282,47 @@ kbd {padding:2px 5px; border:1px solid var(--edge); border-radius:3px; color:var
 .render-estimate {overflow-wrap:anywhere; display:flex; flex-wrap:wrap; justify-content:space-between; gap:3px 8px; color:var(--muted); min-height:14px; margin:8px 0 9px; font:10px/1.4 var(--mono); overflow-wrap:anywhere}
 .action-buttons {display:flex; gap:6px}
 .action-buttons .primary {flex:1}
+#direction {display:grid; gap:7px; margin:14px 16px 0; padding-bottom:14px; border-bottom:1px solid var(--edge)}
+#direction .control-label {gap:4px}
+#direction-hint,#direction-status,.direction-actions {font-size:12px; color:var(--muted)}
+#direction-hint {margin-top:-3px}
+#direction-count {white-space:nowrap}
+#direction-text {width:100%; min-width:0; display:block; resize:vertical; max-height:180px; min-height:57px; padding:7px 9px; border:1px solid var(--edge); border-radius:4px; background:var(--base); font-size:13px}
+#direction-text[aria-invalid="true"] {border-color:var(--warn)}
+#direction-examples {display:flex; flex-wrap:wrap; gap:5px}
+#direction-examples button {font-size:11px; padding:4px 7px; min-height:27px; text-align:left; color:var(--accent); overflow-wrap:anywhere; border-color:var(--hair)}
+#direction-examples:empty,#direction-status:empty {display:none}
+#direction-status {overflow-wrap:anywhere; scroll-margin-bottom:12px}
+#direction-status.error {color:var(--warn)}
+.direction-actions {display:flex; align-items:center; justify-content:space-between; gap:6px}
+.direction-actions kbd {font-size:10px}
+#direction-review {flex:none; color:var(--signal)}
+#direction-proposal {display:grid; gap:7px; margin:12px 14px; font-size:13px}
+#direction-request {overflow-wrap:anywhere; white-space:pre-wrap}
+#control-review .review-heading {position:sticky; top:0; background:var(--panel); z-index:1}
+#direction-targets {min-width:0; max-width:100%}
+#direction-proposal>div,#direction-targets {display:flex; gap:5px; align-items:center; flex-wrap:wrap; font-size:12px; color:var(--muted)}
+#direction-targets li {font:11px/1.4 var(--mono); color:var(--accent); padding:3px 6px; border-radius:3px; background:var(--raised); overflow-wrap:anywhere}
+#control-review .review-heading>div,#control-review-status {min-width:0; overflow-wrap:anywhere}
+@media (max-width:1000px) {
+  #direction-text {font-size:16px}
+  #direction-examples button {min-height:38px; font-size:12px}
+  #direction-review {min-height:38px}
+}
+@media (max-width:500px) {
+  #control-review .review-heading {padding:7px 10px}
+  #control-review .review-actions {gap:7px; padding:9px 10px}
+  #control-review-status {width:100%}
+  #direction-proposal,#control-review figure,#control-review .source-diff {margin:10px}
+  #control-review #control-review-picture {max-height:32dvh}
+}
+@media (max-width:500px) and (max-height:550px) {
+  #control-review .review-heading,#control-review .review-actions {padding:5px 9px}
+  #control-review .review-actions {gap:4px}
+  #direction-proposal,#control-review figure,#control-review .source-diff {margin:5px 9px; gap:4px}
+  #control-review #control-review-picture {max-height:23dvh}
+  #control-review .source-diff pre {padding:4px 6px}
+}
 .control-form {display:grid; gap:8px; padding-bottom:14px; margin-bottom:14px; border-bottom:1px solid var(--edge)}
 .control-form:last-child {margin-bottom:0}
 .control-label,.control-value,.control-actions {display:flex; gap:8px; align-items:center; justify-content:space-between}

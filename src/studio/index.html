@@ -144,6 +144,21 @@
       <div id="target-inspector" class="inspector-content"><p class="muted">Select a target to inspect its output and inputs.</p></div>
     </section>
     <section id="controls-panel" class="inspect-panel" role="tabpanel" aria-labelledby="inspect-controls" hidden>
+      <form id="direction" hidden>
+        <div class="control-label">
+          <label for="direction-text">Describe one change</label>
+          <span id="direction-count" class="path" aria-hidden="true">0/512</span>
+        </div>
+        <p id="direction-hint">One control and an explicit value or preset.<span class="sr-only"> Up to 512 characters. Enter to review.</span></p>
+        <textarea id="direction-text" rows="2" maxlength="512" autocomplete="off" autocapitalize="off" spellcheck="false"
+          aria-describedby="direction-hint direction-status" enterkeyhint="go"></textarea>
+        <div id="direction-examples" role="group" aria-label="Try a direction"></div>
+        <div class="direction-actions">
+          <span>Offline · <kbd>Enter</kbd></span>
+          <button id="direction-review" type="submit" aria-haspopup="dialog" disabled>Review edit</button>
+        </div>
+        <p id="direction-status" role="status" aria-live="polite"></p>
+      </form>
       <div id="control-fields" class="inspector-content"></div>
       <div id="control-history" class="control-history" aria-label="Control and model edit history" hidden>
         <button type="button" id="control-undo" disabled>Undo</button>
@@ -405,6 +420,10 @@
   <div class="review-heading">
     <div><h2 id="control-review-title">Review control edit</h2><span id="control-review-location" class="path"></span></div>
     <button type="button" id="control-close" class="icon-button" aria-label="Close control preview" title="Close (Esc)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+  </div>
+  <div id="direction-proposal" hidden>
+    <p id="direction-request" dir="auto"></p>
+    <div><span>Used by</span><ul id="direction-targets" aria-label="Affected exports"></ul></div>
   </div>
   <figure id="control-review-figure"><img id="control-review-picture" alt=""><figcaption id="control-review-caption" class="path"></figcaption></figure>
   <div class="source-diff">

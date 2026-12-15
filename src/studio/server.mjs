@@ -13,7 +13,7 @@ import { recipeNames } from '../recipes.mjs';
 import { modelSource, previewOrSaveBrief, studioMonitor } from './monitor.mjs';
 import { studioDrafts } from './drafts.mjs';
 import { audioRate } from '../media-format.mjs';
-import { controlInput, controlPreviewInput, editInput, estimateInput, inspectionInput, jobInput, jobId, listInput, cameraInput, filmPreviewInput, previewInput, sourceInput, targetInput, waveformInput } from '../workspace-input.mjs';
+import { controlApplyInput, controlInput, controlPreviewInput, directionInput, editInput, estimateInput, inspectionInput, jobInput, jobId, listInput, cameraInput, filmPreviewInput, previewInput, sourceInput, targetInput, waveformInput } from '../workspace-input.mjs';
 
 const maxRequestBytes = 2 * 1024 * 1024;
 const securityHeaders = {
@@ -253,7 +253,14 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
         return project.edit(input);
       }), true)]],
     ['control_preview', [controlPreviewInput, monitor.read('controlPreview')]],
-    ['control_apply', [controlInput, options => editing(project.editControl, true)(options).details]],
+    ['direction_preview', [directionInput, monitor.read('controlPreview')]],
+    ['control_apply', [controlApplyInput, options => editing(input => {
+      if (input.revision !== undefined && (drafts.controls().some(control => control.id === input.id) ||
+          drafts.list().some(draft => input.id.startsWith(draft.path + '#')))) {
+        throw new Diagnostic('RG411', 'Apply or discard pending edits to this source or control before saving a direction.');
+      }
+      return project.editControl(input);
+    }, true)(options).details]],
     ['preview', [filmPreviewInput,
       monitor.read('frame', ({ target, frame, width, height, fingerprint, quality }) => [target, frame, width, height, fingerprint, quality])]],
     ['camera', [cameraInput,
