@@ -1,0 +1,511 @@
+{
+  "schema": "riffglass.transferFixtures/1",
+  "node": "v24.22.3",
+  "trials": [
+    {
+      "id": "t1a",
+      "source": {
+        "bytes": 1011,
+        "sha256": "ca3848a8c69993ab02053f0169f987142979fb07de8abb045da41b508770ce85"
+      },
+      "glb": {
+        "bytes": 15060,
+        "sha256": "ba6a07675c0460520e9e1e0adbd5bd65ee00a87c34cc6471264bdd88e376a066",
+        "triangles": 636,
+        "errors": 0,
+        "warnings": 0
+      },
+      "film": {
+        "sha256": "a427a2e78ab3172dedfe5513e45c168ff90932e8705752d81e58be25f771c12f",
+        "bytes": 15016,
+        "frames": 48,
+        "rate": "24",
+        "width": 320,
+        "height": 180,
+        "samples": 96000,
+        "comparedSamples": 96000,
+        "frameDigest": "fc755b153bd907a054f93037750c42e429b426a8ae855129953019806ecc91b6",
+        "meanSSIM": 0.999351
+      },
+      "painted": "c23828e48a6dc95c14deeb13f5e216e1820976fe7365cd9311684be5e56c94f5",
+      "signatures": {
+        "geometry": "b151d5812044970683a6aac902becad8023074e8e88bb94f30f448bbf918c3f7",
+        "finishes": "1723125a9656ad066d3ba8bc054f187a5adb60732f0ef6712549575c918d00f4",
+        "shot": "055bcd71bb350409e7e2d77eee777709098f44a83fbd63e6126d1f7fabb1182c",
+        "visibility": {
+          "grid": [
+            65,
+            37
+          ],
+          "samples": [
+            {
+              "frame": 0,
+              "hits": [
+                13,
+                84,
+                307
+              ]
+            },
+            {
+              "frame": 12,
+              "hits": [
+                13,
+                84,
+                307
+              ]
+            },
+            {
+              "frame": 24,
+              "hits": [
+                13,
+                84,
+                307
+              ]
+            },
+            {
+              "frame": 36,
+              "hits": [
+                13,
+                84,
+                307
+              ]
+            },
+            {
+              "frame": 46,
+              "hits": [
+                13,
+                91,
+                307
+              ]
+            }
+          ],
+          "missed": []
+        }
+      }
+    },
+    {
+      "id": "t2a",
+      "source": {
+        "bytes": 1181,
+        "sha256": "f5dd36e5d9a644e3fd3b5f46df42574acce54b5fe3367d250753f0bf15037a33"
+      },
+      "glb": {
+        "bytes": 13840,
+        "sha256": "644270ec4c3436cfb3e35e6282dc42d2a63984ae1869d876111c6b923406bc9c",
+        "triangles": 564,
+        "errors": 0,
+        "warnings": 0
+      },
+      "film": {
+        "sha256": "b8d342f6df6ee32c4a36221b819520cdf3e84db8d879a70f3dfaeac93ef13329",
+        "bytes": 50944,
+        "frames": 48,
+        "rate": "24",
+        "width": 320,
+        "height": 180,
+        "samples": 96000,
+        "comparedSamples": 96000,
+        "frameDigest": "6429cfad03b0ea0d22dd0a3f62c0243c9bd1291352b3958d8965033d9b37a84e",
+        "meanSSIM": 0.998283
+      },
+      "painted": "5736340cfc0b10651c8f8fc66dd4deaa7bf125ed80e5898b7250990cba77ccc0",
+      "signatures": {
+        "geometry": "952824a6617caeb5dfb5c44bb17bbcb1a36a9fe600d97f87b6c72eb74d42eafc",
+        "finishes": "87308c11a7e5b16ec03a136ccf516cdcc3138ae51a6a8715d83eaa357d7dfde0",
+        "shot": "cde18a0231b517e6beba05fd5f0561635fcef39dc03dd8260ff502684680fb50",
+        "visibility": {
+          "grid": [
+            65,
+            37
+          ],
+          "samples": [
+            {
+              "frame": 0,
+              "hits": [
+                32,
+                99,
+                451,
+                32
+              ]
+            },
+            {
+              "frame": 12,
+              "hits": [
+                0,
+                55,
+                376,
+                73
+              ]
+            },
+            {
+              "frame": 24,
+              "hits": [
+                32,
+                0,
+                550,
+                32
+              ]
+            },
+            {
+              "frame": 36,
+              "hits": [
+                73,
+                55,
+                376,
+                0
+              ]
+            },
+            {
+              "frame": 46,
+              "hits": [
+                32,
+                96,
+                443,
+                30
+              ]
+            }
+          ],
+          "missed": []
+        }
+      }
+    },
+    {
+      "id": "t3a",
+      "source": {
+        "bytes": 1016,
+        "sha256": "3c407d778f723bca182c1d3fb3ef92c8fa1217871b86f92c74498cf6658a2ae5"
+      },
+      "glb": {
+        "bytes": 6128,
+        "sha256": "920aa04b45bb870c800f6de0613022ab77d0b1ae415e167b40cc855707dff582",
+        "triangles": 120,
+        "errors": 0,
+        "warnings": 0
+      },
+      "film": {
+        "sha256": "a902dacc7bab62c6532fdb026c8a3338fd26126d4967ac48490670b72d2f3d60",
+        "bytes": 34296,
+        "frames": 48,
+        "rate": "24",
+        "width": 320,
+        "height": 180,
+        "samples": 96000,
+        "comparedSamples": 96000,
+        "frameDigest": "c53cc04536be2f56378398ecb5e4133e05aa87bd167ed43350be200b2b339e0e",
+        "meanSSIM": 0.998831
+      },
+      "painted": "fc15fcef1b77f65d4558312db70e4e53e518955b16d44865cb3ad19f34d89eeb",
+      "signatures": {
+        "geometry": "29030b915578078b57fe1f158f246812d5ff1c8f5d420763e0c6e2106f99af60",
+        "finishes": "ae1ede9694fc369e07f9b37759b823b53a7189fc3f1cae6f2215a5072b97420d",
+        "shot": "1b23eb4ef2a50c677f721e570bb12073906d9997e9775110b9bc8e5615735ef7",
+        "visibility": {
+          "grid": [
+            65,
+            37
+          ],
+          "samples": [
+            {
+              "frame": 0,
+              "hits": [
+                71,
+                24,
+                444
+              ]
+            },
+            {
+              "frame": 12,
+              "hits": [
+                0,
+                0,
+                375
+              ]
+            },
+            {
+              "frame": 24,
+              "hits": [
+                71,
+                24,
+                444
+              ]
+            },
+            {
+              "frame": 36,
+              "hits": [
+                106,
+                26,
+                243
+              ]
+            },
+            {
+              "frame": 46,
+              "hits": [
+                92,
+                24,
+                463
+              ]
+            }
+          ],
+          "missed": []
+        }
+      }
+    },
+    {
+      "id": "t4a",
+      "source": {
+        "bytes": 1185,
+        "sha256": "aa34b2664c6d6f9726590ececeb090ba29eea83630cec9592f9d64a6b5cc2070"
+      },
+      "glb": {
+        "bytes": 16096,
+        "sha256": "bda5d63f517d7924042aa3eced5f96e904a51a3d5af93bbebcc316cdb20c65e6",
+        "triangles": 648,
+        "errors": 0,
+        "warnings": 0
+      },
+      "film": {
+        "sha256": "7737d552c579b623dd996f2f03ef0c5697d33f9ff8cf00ac5adee5ebf7901f83",
+        "bytes": 43677,
+        "frames": 48,
+        "rate": "24",
+        "width": 320,
+        "height": 180,
+        "samples": 96000,
+        "comparedSamples": 96000,
+        "frameDigest": "8e71f8e4592cc3e3047e2c577e9ad2caca2209b4e8fce2d51b4cf2c74279f471",
+        "meanSSIM": 0.998505
+      },
+      "painted": "97bb18ab957aed7b786f346c2744869dbe868e46a3768fbf5f25890b598c071e",
+      "signatures": {
+        "geometry": "ab21cfa14d2f5d1e5c8e8f1faed90457546e9cb4755d4a05965a7c6e3a99bec4",
+        "finishes": "10f1460361466466fc88493ee1d453620308b953a92b8b99d521a53d3e278845",
+        "shot": "d3e5afa54773570797d411a38238a992ec2e88ae5a19961098e372ff22a8a980",
+        "visibility": {
+          "grid": [
+            65,
+            37
+          ],
+          "samples": [
+            {
+              "frame": 0,
+              "hits": [
+                30,
+                0,
+                0,
+                288
+              ]
+            },
+            {
+              "frame": 12,
+              "hits": [
+                24,
+                177,
+                6,
+                235
+              ]
+            },
+            {
+              "frame": 24,
+              "hits": [
+                26,
+                209,
+                21,
+                44
+              ]
+            },
+            {
+              "frame": 36,
+              "hits": [
+                24,
+                176,
+                6,
+                236
+              ]
+            },
+            {
+              "frame": 46,
+              "hits": [
+                30,
+                18,
+                0,
+                298
+              ]
+            }
+          ],
+          "missed": []
+        }
+      }
+    },
+    {
+      "id": "t1e",
+      "parent": "t1a",
+      "source": {
+        "bytes": 1011,
+        "sha256": "9dbce33b10b2669ca1e281364f4cf44c43c14c2452d92ba1081c7eb086e12026"
+      },
+      "glb": {
+        "bytes": 15060,
+        "sha256": "2440bfd11850b695fe631cdfff120267b8d02b9404bc145e34e4aa2a6e101811",
+        "triangles": 636,
+        "errors": 0,
+        "warnings": 0
+      },
+      "film": {
+        "sha256": "dcef1feb07d34f0689d3dec05c322e1620ac46145e0c90ffea482ef90c49d100",
+        "bytes": 15080,
+        "frames": 48,
+        "rate": "24",
+        "width": 320,
+        "height": 180,
+        "samples": 96000,
+        "comparedSamples": 96000,
+        "frameDigest": "dd635233ae462b9d619a9d5888081efa920242f48049ac9e081f6498f4bfb159",
+        "meanSSIM": 0.999358
+      },
+      "painted": "82add71fbc0e3491bc4b064c82efa2cd4c6a9bb8d60c8ad2557cbdf94847aab5",
+      "signatures": {
+        "geometry": "b151d5812044970683a6aac902becad8023074e8e88bb94f30f448bbf918c3f7",
+        "finishes": "1723125a9656ad066d3ba8bc054f187a5adb60732f0ef6712549575c918d00f4",
+        "shot": "055bcd71bb350409e7e2d77eee777709098f44a83fbd63e6126d1f7fabb1182c",
+        "visibility": {
+          "grid": [
+            65,
+            37
+          ],
+          "samples": [
+            {
+              "frame": 0,
+              "hits": [
+                13,
+                84,
+                307
+              ]
+            },
+            {
+              "frame": 12,
+              "hits": [
+                13,
+                84,
+                307
+              ]
+            },
+            {
+              "frame": 24,
+              "hits": [
+                13,
+                84,
+                307
+              ]
+            },
+            {
+              "frame": 36,
+              "hits": [
+                13,
+                84,
+                307
+              ]
+            },
+            {
+              "frame": 46,
+              "hits": [
+                13,
+                91,
+                307
+              ]
+            }
+          ],
+          "missed": []
+        }
+      },
+      "preserved": true
+    },
+    {
+      "id": "t2e",
+      "parent": "t2a",
+      "source": {
+        "bytes": 1181,
+        "sha256": "9d73dfce63ff102286185c9f4834b74dc6f8775637d130ae4e7a94faf68d2932"
+      },
+      "glb": {
+        "bytes": 13844,
+        "sha256": "43691ee82c850d0ff910b1325d4cabf1b7e9ecd8d44186f5058bf15f1c91b234",
+        "triangles": 564,
+        "errors": 0,
+        "warnings": 0
+      },
+      "film": {
+        "sha256": "b1ea5b6c96f37534f25dd2e40b2607458a4e0dfc62b386c7d3b71e4c3b38c6de",
+        "bytes": 49755,
+        "frames": 48,
+        "rate": "24",
+        "width": 320,
+        "height": 180,
+        "samples": 96000,
+        "comparedSamples": 96000,
+        "frameDigest": "24f84d4fcf94c8cdbc8ee4db5973f03a56fede11294f020c3e0224a96ab42ceb",
+        "meanSSIM": 0.998239
+      },
+      "painted": "18bf0399162d16d70ad407b299b7cc81bce42987b55c7a81894c62c10d523606",
+      "signatures": {
+        "geometry": "952824a6617caeb5dfb5c44bb17bbcb1a36a9fe600d97f87b6c72eb74d42eafc",
+        "finishes": "87308c11a7e5b16ec03a136ccf516cdcc3138ae51a6a8715d83eaa357d7dfde0",
+        "shot": "cde18a0231b517e6beba05fd5f0561635fcef39dc03dd8260ff502684680fb50",
+        "visibility": {
+          "grid": [
+            65,
+            37
+          ],
+          "samples": [
+            {
+              "frame": 0,
+              "hits": [
+                32,
+                99,
+                451,
+                32
+              ]
+            },
+            {
+              "frame": 12,
+              "hits": [
+                0,
+                55,
+                376,
+                73
+              ]
+            },
+            {
+              "frame": 24,
+              "hits": [
+                32,
+                0,
+                550,
+                32
+              ]
+            },
+            {
+              "frame": 36,
+              "hits": [
+                73,
+                55,
+                376,
+                0
+              ]
+            },
+            {
+              "frame": 46,
+              "hits": [
+                32,
+                96,
+                443,
+                30
+              ]
+            }
+          ],
+          "missed": []
+        }
+      },
+      "preserved": true
+    }
+  ]
+}

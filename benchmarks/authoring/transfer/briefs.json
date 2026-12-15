@@ -1,0 +1,66 @@
+{
+  "schema": "riffglass.transfer/2",
+  "simple": [
+    {
+      "id": "t1a",
+      "design": "t1",
+      "variant": "primary",
+      "brief": "Build a hanging lantern. Use a tall upright amber cylinder shade (#f09732), a navy box cap (#283457) above the shade and a jade sphere pendant (#39ba95) below the shade. Make the shade taller than its diameter. The cap and pendant each touch the center of the corresponding end of the shade. Exactly three parts. Keep every solid axis-aligned. Overall height between 0.5 and 0.8 m."
+    },
+    {
+      "id": "t1b",
+      "design": "t1",
+      "variant": "alternate",
+      "brief": "Create a three-part lantern. Start with a tall upright amber cylinder shade (#f09732). Center a jade sphere pendant (#39ba95) below the shade and a navy box cap (#283457) above the shade. Both additions touch the centers of the shade ends. Keep the shade diameter smaller than its height. Keep every solid axis-aligned. Overall height between 0.5 and 0.8 m."
+    },
+    {
+      "id": "t2a",
+      "design": "t2",
+      "variant": "primary",
+      "brief": "Make a pocket robot in exactly four pieces. Give it a wide lilac box body (#9851cb), a pair of small gold box feet (#f6bb32) below the body and a small white sphere eye (#fcf8ee) in front of the body (+Z). Make the body wider than tall. Center the eye against the front face. Both feet are the same size and touch the bottom face in a centered left-to-right row with a clear gap. Keep both foot centers under the body. Keep every solid axis-aligned. Overall height between 0.3 and 0.5 m."
+    },
+    {
+      "id": "t2b",
+      "design": "t2",
+      "variant": "alternate",
+      "brief": "This four-piece robot has a wide lilac box body (#9851cb) wider than tall. Put a small white sphere eye (#fcf8ee) in front of the body (+Z), touching the center of its front face. Add two small matching gold box feet (#f6bb32) below the body. Center their row along X directly under the body and leave space between them. Their tops touch the body and both centers are under its footprint. Keep every solid axis-aligned. Overall height between 0.3 and 0.5 m."
+    },
+    {
+      "id": "t3a",
+      "design": "t3",
+      "variant": "primary",
+      "brief": "Design a drinks dispenser in three solid parts. Use a slate box tank (#3b5167), a wide copper box spout (#cd704c) to the right of the tank (+X) and a small upright cream cylinder nozzle (#ffecaf) below the spout. Center each attachment on the indicated face with no gap or overlap. The nozzle diameter is smaller than the spout width along X. Keep every solid axis-aligned. Overall height between 0.4 and 0.7 m."
+    },
+    {
+      "id": "t3b",
+      "design": "t3",
+      "variant": "alternate",
+      "brief": "A tabletop dispenser has a wide copper box spout (#cd704c). Place a small vertical cream cylinder nozzle (#ffecaf) below the spout and a slate box tank (#3b5167) to the left of the spout (-X). Center both parts on their respective spout faces, touching without overlap. Make the spout wider along X than the nozzle diameter. Only these three pieces. Keep every solid axis-aligned. Overall height between 0.4 and 0.7 m."
+    },
+    {
+      "id": "t4a",
+      "design": "t4",
+      "variant": "primary",
+      "brief": "Build a four-piece toy train. Use a ruby box engine (#c83553) and a blue box wagon (#3472bd) behind the engine (-Z). Add a small black cylinder stack (#252838) above the engine and a small orange sphere lamp (#ff982d) behind the wagon (-Z). The stack is upright. Center each attachment on the indicated face of its named neighbor with no gap or overlap. Keep every solid axis-aligned. Overall height between 0.6 and 1 m."
+    },
+    {
+      "id": "t4b",
+      "design": "t4",
+      "variant": "alternate",
+      "brief": "Make a miniature train from exactly four solids. Start with a blue box wagon (#3472bd). Center a small orange sphere lamp (#ff982d) behind the wagon (-Z) and a ruby box engine (#c83553) in front of the wagon (+Z). Put a small upright black cylinder stack (#252838) above the engine. Center every attachment against its specified face, touching without overlap. Keep every solid axis-aligned. Overall height between 0.6 and 1 m."
+    }
+  ],
+  "revisions": [
+    {
+      "id": "t1e",
+      "parent": "t1a",
+      "brief": "Repaint only the pendant ice blue (#73dbea). Leave the rest of the lantern unchanged. Preserve all geometry, finishes, other colors, lighting, camera, backdrop and motion."
+    },
+    {
+      "id": "t2e",
+      "parent": "t2a",
+      "brief": "Change both feet to coral (#f65a54). Preserve all geometry, finishes, other colors, lighting, camera, backdrop and motion."
+    }
+  ],
+  "open": []
+}
