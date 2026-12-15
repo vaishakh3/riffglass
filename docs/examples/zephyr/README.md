@@ -2,7 +2,17 @@
 
 A paper glider, a desk fan and three brass hoops. Fly the afternoon post over the counter, then turn your delivery into **First Class**, a ten-second short with eight shots and six audio stems.
 
+[**Watch First Class** · 10 s · 1080p · stereo](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/benchmarks/films/FirstClass.mp4)
+
 ![A folded airmail glider over the sorting desk in Zephyr](title.jpg)
+
+## Inside the film
+
+At frames 48, 108 and 168 the glider crosses a hoop on a chime. At frame 204 it reaches the desk one beat early. The [project at render time](https://github.com/vaishakh3/riffglass/tree/b05a028731ba54b7d471f4b97c5150ec33c42387/docs/examples/zephyr) includes the exact controls for that 1,484-point flight.
+
+The [encoded film check](https://github.com/vaishakh3/riffglass/blob/main/docs/benchmarks/films/FirstClass.json) compared all 240 frames with the source images. Mean SSIM was 0.996221, with a minimum of 0.994179 at frame 95. The 48 kHz mix and decoded audio matched in duration at 480,000 stereo sample pairs. The decoded result measured −16.01 LUFS with a true peak of −2.62 dBTP. These numbers describe encoding fidelity.
+
+The WebGL2 renderer used Chromium 159 and Mesa llvmpipe on shared Linux CPUs. Eight shutter samples per frame gave 1,920 lens views and 3,981,312,000 raster pixels before multisampling. A host interruption split the render. On restart the renderer reused 111 frames. All 111 earlier checksums also matched after delivery. The final comparison verified the ordered digest of the complete sequence.
 
 ## Play with one button
 

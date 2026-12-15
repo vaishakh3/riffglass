@@ -3,5 +3,6 @@
   { "name": "Afterglow", "revision": "b3179665802ea8b1f8ec54b8c7e72bdc35e43083", "path": "carillon", "frames": 432, "renderer": "webgl", "temporal": 4, "shutter": 108 },
   { "name": "Runout", "revision": "262cb4e5dd8876517f959ab09463bd3f4f9414de", "path": "runout", "frames": 288, "renderer": "webgl", "temporal": 4, "shutter": 108 },
   { "name": "Eclipse", "revision": "be48e7cc443fb281026e1c5f7b4a63e89c76bb44", "path": "aphelion", "frames": 312, "renderer": "webgl", "temporal": 4, "shutter": 108 },
-  { "name": "Solstice", "revision": "4241a79f187d083224a6cccd65c4554b0e1efa8b", "path": "solstice.rg", "frames": 120, "renderer": "software", "temporal": 8, "shutter": 82 }
+  { "name": "Solstice", "revision": "4241a79f187d083224a6cccd65c4554b0e1efa8b", "path": "solstice.rg", "frames": 120, "renderer": "software", "temporal": 8, "shutter": 82 },
+  { "name": "FirstClass", "revision": "b05a028731ba54b7d471f4b97c5150ec33c42387", "path": "zephyr", "frames": 240, "renderer": "webgl", "temporal": 8, "shutter": 108 }
 ]
