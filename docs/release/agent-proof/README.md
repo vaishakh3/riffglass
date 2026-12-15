@@ -241,3 +241,22 @@ The placement follow-up overproduced solids, centered identical supports and mix
 - In `dimensions` choose a tuple of integers from 1 to 24 for each part. In `proportions` choose from a shared vocabulary of shapes such as `broad` or `thin`. That arm includes the numeric mapping in the system prompt. This changes both the choice space and the prompt length. Both go through the same public plan compiler, light rig, turntable and [checker](../../../benchmarks/authoring/judge.mjs). The earlier geometry, motion and artifact thresholds are unchanged. No access to images or human repair.
 - Run seeds 17, 43 and 83 in both arms, counterbalancing the order, both on Qwen2.5-Coder-1.5B-Instruct and on [Qwen2.5-Coder-7B-Instruct](https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF/resolve/13fb94bfda8c8cf22497dc57b78f391a9acb426a/qwen2.5-coder-7b-instruct-q4_k_m.gguf). Add `--layout` to the [pilot command](#running-the-pilot-locally) and choose a fresh directory for each set of weights. The host checks both SHA-256 digests. Use the same CPU binding, sampling settings, context limits, budget, prompt and one-retry policy per arm across model sizes.
 - Report **complete deliveries** first and after feedback, each intermediate check, token counts and timing, failures, unchanged retries, the frequency of pair use, every answer and rendered examples. Separately inspect physical contact, hidden parts and artistic limitations. These mechanical checks can accept implausible designs. Use unfamiliar prompts before drawing any general conclusions. A shorter encoded plan alone says nothing about cumulative context or a model's success rate.
+
+### Count and proportion results on 1.5B
+
+**0/18 complete after repair.** All 36 responses compiled, evaluated and showed the requested turn. None satisfied the asset checks. Both arms stopped before export. The [raw report](layout-15.json) includes every model reply. Its original revision `e106fe5` has the same tree as [3f5c7d5](https://github.com/vaishakh3/riffglass/tree/3f5c7d5be7d80dfbb5dcaa6868589647272a83dd) in current history.
+
+| Sizes | Asset first / last | Complete first / last | Same answer twice | Total input + output | Median tokens per trial | Median seconds per trial |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dimensions | 0/9 · 0/9 | 0/9 · 0/9 | 5/9 | 10,211 + 1,302 | 1,300 | 283.14 |
+| Proportions | 0/9 · 0/9 | 0/9 · 0/9 | 9/9 | 13,017 + 1,916 | 1,553 | 356.32 |
+
+No response used `pair`. Every generated float had three pieces for four requests. Every bench had two pieces for three requests. Five of six final signs had at least one of each requested shape and color but got the height order wrong. The last sign used all 24 slots. The same input and output budget applied to both sizes of model. Load varied on the shared host. The [7B trials](#count-and-proportion-protocol) run separately.
+
+| Float, dimensions, seed 17 | Bench, proportions, seed 17 | Sign, proportions, seed 83 |
+| --- | --- | --- |
+| ![Two ivory boxes hide a third, red one](layout-float.png) | ![Two yellow bars side by side](layout-bench.png) | ![A repeated forest of posts with one orange strip](layout-sign.png) |
+
+This is a non-blinded review of selected failures. The red and ivory end boxes occupy the same position on the float. Both bench pieces are yellow. More shapes hide behind the silver pillars. [Replaying all responses](layout-15-visibility.json) reproduced 180 sampled pictures byte for byte. The front view missed 7 of 24 final parts with dimensions and 18 of 45 with proportions. Six views missed zero and 12 respectively. Every film passed motion even when individual pieces stayed hidden. Recompute with the `summarize.mjs` and `inspect-pilot.mjs` commands above using `layout-15.json`.
+
+**Next test.** Copy explicit requests for repeated shapes and colors from a brief into an editable draft. Compare the draft alone with model changes and a control that has access to the same inventory. Keep the inventory builder separate from the checker. Report how often the host alone would have succeeded.
