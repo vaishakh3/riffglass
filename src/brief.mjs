@@ -134,11 +134,65 @@ function partsTokens(brief) {
   return result;
 }
 
+// Extract only measurements explicitly scoped to the whole design. A
+// dimension on one piece is not an instruction to scale the assembly.
+function heightPhrase(words, i, tokens) {
+  if (['high', 'tall'].includes(words[i + 1]) && words[i + 2] === 'overall') {
+    refuse('Specify a unit for the overall height.', tokens[i]);
+  }
+  let end = i + 2;
+  if (words[end] === 'in' && words[end + 1] === 'height') end += 2;
+  else if (['high', 'tall'].includes(words[end])) end++;
+  else return;
+  const scale = Object.hasOwn(units, words[i + 1]) ? units[words[i + 1]] : null;
+  const suffix = words.slice(end, end + 4).join(' ');
+  const full = words[end] === 'overall' ? 1 :
+    ['from bottom to top', 'from top to bottom'].includes(suffix) ? 4 : 0;
+  let start = i;
+  while (['is', 'of', 'be', 'must', 'should', 'exactly', 'measures', 'measuring', ':', '='].includes(words[start - 1])) start--;
+  if (words[start - 1] === 'overall') start--;
+  else if (['whole', 'entire'].includes(words[start - 2]) &&
+      ['assembly', 'arrangement', 'model', 'design', 'object', 'structure'].includes(words[start - 1])) start -= 2;
+  else if (!full) {
+    if (scale || /^(?:inches|inch|feet|foot|ft|in|(?:milli|centi)met(?:re|er)s?)$/.test(words[i + 1])) {
+      refuse('Give an overall height. Use an explicit plan for individual dimensions.', tokens[i]);
+    }
+    return;
+  }
+  const prev = words[i - 1];
+  if (!scale || ['-', '–', '—', '+', '−', '/', '×', 'x', '±', 'to', 'between', 'minus', 'plus'].includes(prev) ||
+      (words[end + full] && ['each', 'apiece'].includes(words[end + full])) ||
+      (['.', ','].includes(prev) && tokens[i - 1].end === tokens[i].start &&
+        (prev === '.' || isNumber(words[i - 2]))) || isNumber(prev) ||
+      (prev === 'and' && words.slice(Math.max(0, i - 5), i).includes('between')) ||
+      (tokens[i - 1]?.end === tokens[i].start && /[a-z0-9]$/.test(prev))) {
+    refuse('Specify one positive overall height in m, cm or mm.', tokens[i]);
+  }
+  return { start, end: end + full, value: Number(words[i]) / scale };
+}
+
 function heightRange(tokens) {
   const words = tokens.map(t => t.word);
-  let range;
-  for (const [i, word] of words.entries()) {
-    if (word !== 'height') continue;
+  let range, phrase;
+  function set(low, high, at) {
+    if (range) refuse('Use a single overall height in m, cm or mm.', tokens[at]);
+    range = [low, high];
+    if (!range.every(Number.isFinite) || low < 0.001 || low > high || high > 100 ||
+        range.some(x => Math.abs(x - rounded(x)) > 1e-10)) {
+      refuse('Use an ordered height range within 0.001–100 m at micrometre precision.', tokens[at]);
+    }
+  }
+  for (let i = 0; i < words.length; i++) {
+    if (isNumber(words[i])) {
+      const hit = heightPhrase(words, i, tokens);
+      if (hit) {
+        set(hit.value, hit.value, i);
+        phrase = hit;
+        i = hit.end - 1;
+      }
+      continue;
+    }
+    if (words[i] !== 'height') continue;
     let j = i + 1;
     while (['is', 'of', ':', '=', 'should', 'be', 'must', 'exactly'].includes(words[j])) j++;
     const between = ['between', 'from'].includes(words[j]);
@@ -160,15 +214,15 @@ function heightRange(tokens) {
       high = Number(words[j++]);
       v = Object.hasOwn(units, words[j]) ? units[words[j]] : !words[j] || punctuation(words[j]) ? u : null;
     }
-    if (!v || range || (i && ['part', 'each'].includes(words[i - 1]))) {
+    if (!v || (i && ['part', 'each'].includes(words[i - 1]))) {
       refuse('Use a single overall height in m, cm or mm.', tokens[i]);
     }
-    range = [low / (u ?? v), high / v];
-    if (!range.every(Number.isFinite) || range[0] < 0.001 || range[0] > range[1] || range[1] > 100 ||
-        range.some(x => Math.abs(x - rounded(x)) > 1e-10)) {
-      refuse('Use an ordered height range within 0.001–100 m at micrometre precision.', tokens[i]);
-    }
+    set(low / (u ?? v), high / v, i);
+    i = j - 1;
   }
+  // Prevent 'high', 'tall', 'bottom' or 'top' in a global size from
+  // describing a neighboring part. Keep original UTF-16 token offsets.
+  if (phrase) tokens.splice(phrase.start, phrase.end - phrase.start);
   return range?.map(rounded);
 }
 
@@ -232,6 +286,17 @@ function countPieces(row, tokens) {
   return count;
 }
 
+// A support's name may introduce the primitive in apposition, as in
+// "the anchor is arch, a ...". A bare comma after an attachment ("above
+// arch, a ...") never gives the next object the support's name.
+const supportNouns = ['root', 'anchor', 'support'];
+function supportName(tokens, start) {
+  if (start < 4 || !['a', 'an'].includes(tokens[start].word)) return;
+  const [role, verb, name, mark] = tokens.slice(start - 4, start).map(t => t.word);
+  if (supportNouns.includes(role) && ['is', 'use', 'choose', 'select'].includes(verb) &&
+      [',', ':'].includes(mark) && key(name) && !connectors.has(name)) return { name, role };
+}
+
 // A swatch must be local to one noun. A semicolon or newline always
 // separates declarations. A second name can reuse a preceding swatch.
 function inventoryOf(tokens) {
@@ -263,6 +328,17 @@ function inventoryOf(tokens) {
     }
     if (has(before, ['rounded', 'hollow'])) refuse('Use a plan or source for modified primitive shapes.', token);
     row.count = countPieces(row, tokens);
+    const introduced = supportName(tokens, row.start);
+    if (introduced) {
+      const { name, role } = introduced;
+      if (row.count !== 1 || (row.label && row.label !== name) ||
+          candidates.some(other => other !== row && other.label === name)) {
+        refuse('Give one distinct name to a single support.', tokens[row.start - 2]);
+      }
+      row.label = name;
+      row.declaredRoot = role === 'root';
+      row.start -= 2;
+    }
     if (!row.color) {
       const matches = rows.filter(r => palette.length && palette.every(w => r.palette.includes(w)));
       const prev = tokens[row.start - 1]?.word;
@@ -497,6 +573,37 @@ function orderedPair(rows, i, words, token) {
   return { target, side, bias: opposite[first], size: b.proportion };
 }
 
+// An imperative can refer to the previous piece as its subject and
+// introduce its support as the next declaration. Match the entire bridge
+// before assigning either side: "put it above ...", never "put ... above it".
+function forwardCommand(row, rows, words, token) {
+  if (!['put', 'set', 'place', 'position', 'move', 'mount', 'attach'].includes(words[0])) return;
+  let i = words[1] === 'the' ? 2 : 1;
+  const subject = words[i++];
+  const pronoun = ['it', 'them'].includes(subject);
+  if (!pronoun && (!row.label || subject !== row.label)) return;
+  if (words[i] === 'directly') i++;
+  let end = words.length, role;
+  if (words.at(-1) === ',' && supportNouns.includes(words.at(-2))) {
+    role = words.at(-2);
+    end -= 2;
+    if (['only', 'sole', 'single'].includes(words[end - 1])) end--;
+    if (words[end - 1] !== 'the') return;
+    end--;
+  }
+  const face = words.slice(i, end);
+  const direct = ['above', 'atop', 'over', 'on', 'below', 'beneath', 'under', 'underneath', 'behind'];
+  if (!(face.length === 1 && direct.includes(face[0])) &&
+      !/^(?:(?:on|in|to) )?(?:the )?(?:front|back|rear|left|right|top|bottom)(?: face)? of$/.test(face.join(' '))) return;
+  if (pronoun && (subject === 'it') !== (row.count === 1)) {
+    refuse('Match the pronoun to the piece count.', token);
+  }
+  if (!pronoun && rows.some(other => other !== row && other.label === subject)) {
+    refuse('Use a unique name for the piece being placed.', token);
+  }
+  return { face, role, offset: i };
+}
+
 function relation(row, i, rows, tokens) {
   const words = tokens.map(t => t.word);
   const previous = rows[i - 1], next = rows[i + 1];
@@ -517,7 +624,10 @@ function relation(row, i, rows, tokens) {
   // to the shelf does not move that shelf below the following pins.
   const spansNext = next && last >= 0 && again && !isDirection(tail[0]) && direction(tail) &&
     !has(tail, [',', 'then', 'and']);
-  if (spansNext) suffix = tail;
+  const forward = next && last >= 0 && last === followStart && forwardCommand(row, rows, tail, tokens[row.pos]);
+  const initial = suffix;
+  if (forward) suffix = forward.face;
+  else if (spansNext) suffix = tail;
   // A coordinated command has its own face and possibly a different
   // row direction. Do not let its leading clause modify the first group.
   const join = suffix.lastIndexOf('and');
@@ -529,7 +639,7 @@ function relation(row, i, rows, tokens) {
   const command = split >= 0 && !['and', 'with', 'then', 'plus'].includes(prefix[split]);
   const beforeCommand = command && direction(prefix.slice(0, split));
   const fresh = (!previous || before.some(sentence)) && isDirection(prefix[0]) && prefix.includes(',');
-  const leading = split < 0 ? (fresh ? prefix : []) :
+  const leading = previous?.relation.forward ? [] : split < 0 ? (fresh ? prefix : []) :
     beforeCommand ? prefix.slice(0, split) : prefix.slice(split + 1);
   const pos = tokens[row.pos];
   if (joined && before.every(w => [')', ',', 'and'].includes(w))) {
@@ -537,7 +647,9 @@ function relation(row, i, rows, tokens) {
     if (pair) return pair;
   }
   const noun = [...row.before];
-  const { axis, orientation, edge } = modifiers(row, [noun, leading, suffix], pos);
+  const phrases = [noun, leading, suffix];
+  if (forward) phrases.push(initial);
+  const { axis, orientation, edge } = modifiers(row, phrases, pos);
   const comma = suffix.indexOf(',');
   const attachment = comma < 0 ? suffix : suffix.slice(0, comma);
   if (comma >= 0 && ['above', 'below'].includes(direction(attachment)) && has(attachment, ['it', 'them'])) {
@@ -546,14 +658,24 @@ function relation(row, i, rows, tokens) {
   const local = direction(suffix) ? suffix : direction(leading) ? leading : noun;
   const cue = direction(local);
   const explicit = local === suffix || local === leading;
-  let target;
+  if (forward) {
+    if ([noun, leading, initial].some(words => direction(words) || has(words, contactWords))) {
+      refuse('Give the piece only one attachment.', pos);
+    }
+    if (forward.role === 'root') next.declaredRoot = true;
+    if (forward.role && rows.some(r => r !== next && r.label === forward.role)) {
+      refuse('Name the support unambiguously.', pos);
+    }
+  }
+  let target = forward ? next : undefined;
   const paired = row.count === 2;
   const continuation = last >= 0 ? after.slice(last + 1) : [];
   const follow = continuation.slice(0, continuation.findIndex(sentence) < 0 ? undefined : continuation.findIndex(sentence));
   const detail = paired && !cue && direction(follow) ? follow : local;
   let sides;
   const labels = detail.filter(w => isDirection(w) && !['on', 'side'].includes(w)).map(w => directions[w]);
-  const start = local === suffix ? row.end + 1 + (spansNext ? followStart + 1 : 0)
+  const start = forward ? row.end + followStart + 2 + forward.offset
+    : local === suffix ? row.end + 1 + (spansNext ? followStart + 1 : 0)
     : local === leading ? row.start - (beforeCommand ? prefix.length : leading.length)
     : row.start;
   const support = tokens.slice(start, start + local.length).find(t => t.support);
@@ -613,6 +735,7 @@ function relation(row, i, rows, tokens) {
     row.proportion ?? (has(suffix, ['wider', 'broader']) ? 'wide' :
     has(suffix, ['taller', 'higher']) ? 'tall' : undefined);
   const hint = { target, side, sides, size };
+  if (forward) hint.forward = true;
   if (joined && !target && previous.relation.side && (edge || (['left', 'right', 'front', 'back'].includes(side) &&
       !has(local, ['it', 'them'])))) hint.parallel = true;
   if (edge) Object.assign(hint, { edge, bias: edge });
@@ -714,7 +837,12 @@ function attachments(rows, tokens) {
     ready.set(row, index);
     return index;
   }
-  for (const row of rows) visit(row);
+  for (const row of rows) {
+    const index = visit(row);
+    if (row.declaredRoot && (index !== 0 || row.count !== 1 || row.relation.target || row.relation.side)) {
+      refuse('Use one unattached piece as the root.', tokens[row.pos]);
+    }
+  }
   return { ordered, hints };
 }
 
@@ -867,9 +995,9 @@ export function draftModel(brief) {
 // opportunity to drop a row, rewrite dimensions in metres or recolor a part.
 export function readBrief(brief) {
   const tokens = partsTokens(brief);
+  const height = heightRange(tokens);
   const input = inventoryOf(tokens);
   checkDetails(input, tokens);
-  const height = heightRange(tokens);
   const goal = height ? rounded((height[0] + height[1]) / 2) : 1;
   const { ordered: rows, hints } = attachments(input, tokens);
   const inventory = rows.map(({ id, start, end, shape, count, color, swatch, reused, proportion }, i) => {
