@@ -2537,6 +2537,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       if (['Field', 'ColorField', 'Surface'].includes(node.target.type)) {
         return fieldTools.operate(node.target.type, target, node.name, values, node.loc);
       }
+      if (type === 'BoxCollider' && node.name === 'withContact') return collision.contact(target, a, b, c, node.loc);
       if (node.target.type === 'CollisionWorld') {
         charge(target.colliders.length * (node.name === 'moveBox' ? 8 : 1), node.loc);
         if (node.name === 'castSphere') return spheres.cast(target, a, b, c, d, e, node.loc);

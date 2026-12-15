@@ -257,6 +257,54 @@ test('surface friction turns a sliding sphere into a no-slip roll, then rolling 
   near(slip.spinZ, 0);
 });
 
+test('one ball can stick to felt, coast on glass and rebound from a rubber rail', () => {
+  const { get } = runtime(`
+const origin = point3(0m, -0.5m, 0m)
+const floor = boxCollider("floor", origin, point3(5m, 0.5m, 5m))
+const ice = floor.withContact(friction = 0, rolling = 0)
+const cloth = ice.withContact(bounce = 0, friction = 1).withContact(rolling = 0.25)
+const pad = boxCollider("pad", point3(2m, 0.5m, 0m), point3(0.5m, 0.5m, 4m)).withContact(0.75, 0)
+const glass = collisionWorld([ice])
+const baize = collisionWorld([cloth])
+const world = collisionWorld([cloth, pad])
+`);
+  const falling = ball('cue', p(0, 0.8, 0), p(0, -4, 0), { e: 1, f: 0.5 });
+  const land = w => step(get(w), [falling], 0.1, 10)[0];
+  assert.equal(land('glass').velocity.y, 5);
+  const flat = land('baize');
+  assert.ok(flat.grounded);
+  near(flat.at.y, 0.5);
+  near(flat.velocity.y, 0);
+  near(flat.impacts[0].fraction, 0.6);
+  near(flat.impacts[0].impulse, 5);
+  const sliding = ball('marble', p(0, 0.5, 0), p(7, 0, 0), { f: 0, k: 1 });
+  const [coast] = step(get('glass'), [sliding], 0.1, 10);
+  near(coast.velocity.x, 7);
+  near(coast.spinZ, 0);
+  const [slow] = step(get('baize'), [sliding], 0.1, 10);
+  near(slow.velocity.x, 5.75);
+  assert.ok(slow.spinZ < 0);
+  const hard = { ...falling, at: p(0.5, 0.5, 0), velocity: p(8, 0, 0), spinZ: -90 };
+  const [rebound] = step(get('world'), [hard], 0.1, 0);
+  near(rebound.velocity.x, -6);
+  near(rebound.velocity.y, 0);
+  near(rebound.impacts[0].fraction, 0.625);
+  near(rebound.impacts[0].impulse, 14);
+  near(rebound.spinZ, -90);
+  assert.equal(rebound.bounce, 1);
+  assert.equal(rebound.friction, 0.5);
+  assert.deepEqual(get('floor'), box('floor', p(0, -0.5, 0), p(5, 0.5, 5)));
+});
+
+test('contact response rejects sensors and out-of-range coefficients at the call site', () => {
+  const expr = 'boxCollider("ice", point3(0m, 1m, 0m), point3(1m, 1m, 1m)';
+  for (const [sensor, args] of [[true, '1'], [false, '-0.1'], [false, 'friction = 1.01'], [false, 'rolling = -0.01']]) {
+    const { get } = runtime(`const surface = ${expr}, sensor = ${sensor}).withContact(${args})`);
+    assert.throws(() => get('surface'), { code: 'RG428' });
+  }
+  assert.throws(() => runtime(`const wall = ${expr}).withContact(1m)`), /Float/);
+});
+
 test('push changes velocity by impulse over mass, spin drives the mesh, and teleport resets contact state', () => {
   const input = ball('mark', p(0, 0.5, 0), origin, { f: 0, m: 2 });
   const [moved] = step(ground, [call('strike', call('spin', input))], 0.25);
@@ -336,7 +384,7 @@ test('repeated tiny contacts cannot trap a lighter ball between another ball and
 });
 
 const gameSource = `
-const ground = boxCollider("floor", point3(0m, -0.5m, 0m), point3(8m, 0.5m, 4m))
+const ground = boxCollider("floor", point3(0m, -0.5m, 0m), point3(8m, 0.5m, 4m)).withContact(bounce = 0.1)
 const cushion = boxCollider("end", point3(2m, 0.3m, 0m), point3(0.1m, 0.3m, 4m))
 const stop = boxCollider("start", point3(-2m, 0.3m, 0m), point3(0.1m, 0.3m, 4m))
 const table = collisionWorld([ground, cushion, stop])

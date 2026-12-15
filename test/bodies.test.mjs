@@ -20,6 +20,30 @@ function run(world, bodies, ticks, each) {
   return bodies;
 }
 
+test('surface properties affect a fixed support, leave bodies unchanged and respect masks', () => {
+  const slick = collision.contact(floor, 0, 0, 1);
+  const rough = collision.contact(floor, 0, 1);
+  const crate = body('sled', point(0, 0.5, 0), { velocity: point(4, 0, 0), friction: 0.45 });
+  const glide = surface => collision.simulate(collision.world([surface]), [crate], 0.1, 10, 1)[0];
+  assert.equal(glide(slick).velocity.x, 4);
+  assert.equal(glide(rough).velocity.x, 3);
+  assert.equal(glide(floor).velocity.x, 3.55);
+  assert.equal(glide(rough).friction, 0.45);
+  assert.equal(floor.response, undefined);
+  const wall = collision.contact(box('rail', point(2, 1, 0), point(0.5, 1, 4), 2), 0.75);
+  const world = collision.world([slick, wall]);
+  const player = body('hero', point(0.8, 0.5, 0), { velocity: point(4, 0, 0) });
+  const bank = mask => collision.simulate(world, [player], 0.1, 0, mask)[0];
+  assert.equal(bank(3).velocity.x, -3);
+  assert.equal(bank(1).velocity.x, 4);
+  assert.equal(bank(3).bounce, 0);
+  const pad = collision.contact({ ...wall, id: 'air' }, 0);
+  for (const pair of [[pad, wall], [wall, pad]]) {
+    const [stopped] = collision.simulate(collision.world(pair), [player], 0.1, 0, 2);
+    assert.equal(stopped.velocity.x, 0);
+  }
+});
+
 function separate(bodies) {
   for (const a of bodies) for (const b of bodies) {
     if (a.id < b.id) assert.ok(['x', 'y', 'z'].some(axis => Math.abs(a.at[axis] - b.at[axis]) >= a.half[axis] + b.half[axis] - 1e-9), `${a.id} overlaps ${b.id}`);

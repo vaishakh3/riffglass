@@ -18,6 +18,7 @@ In this example, the box passes through `checkpoint` and stops at `x = 2.65m`. T
 | API | Behavior |
 | --- | --- |
 | `boxCollider(id, at, half, layer = 1, sensor = false)` | Adds a box defined by its center and half extents. |
+| `box.withContact(bounce, friction, rolling)` | Returns a solid box with any of these contact coefficients set, each from 0 to 1. [Surface response](#surface-response) |
 | `meshColliders(id, mesh, at, layer = 1, sensor = false)` | Creates one axis-aligned proxy per mesh part, translated by `at` and padded outward to millimeters. Names use the mesh part index, such as `barrier_0`. Separate parts preserve gaps. |
 | `collisionWorld(boxes)` | Stores up to 512 boxes and checks for duplicate IDs. |
 | `world.moveBox(at, half, delta, mask = 65535)` | Returns a `BoxMotion` with its new center `at`, `blockedX/Y/Z`, `grounded`, `contacts`, and `triggers`. |
@@ -45,6 +46,27 @@ Ray endpoints count. A ray that starts strictly inside a box returns distance ze
 Each step adds gravity, then moves the bodies one at a time in list order. A body is swept against the world's solid boxes and every other body, so boxes never overlap. A struck body exchanges momentum along the struck axis according to both masses and the larger `bounce`. A body that lands on a supported body treats it as ground. A grounded body loses `friction × gravity × dt` of speed relative to what it stands on, so a rider is carried by the box under it.
 
 A `Body` stays axis-aligned. Its place in the list affects the result. For a rotating ball, use a [sphere](#rolling-spheres). A step moves up to 64 bodies and lasts at most 250 ms. Speeds are limited to 1000 m/s per axis. A body that starts inside a solid box or another body raises `RG428`. A game with `saveVersion` can keep `Body` and `Point3` values in its state.
+
+## Surface response
+
+Give the table a soft cloth and a lively rail. The same cue ball will settle on one and rebound from the other.
+
+```riffglass
+const bed = boxCollider("cloth", point3(0m, -0.25m, 0m), point3(3m, 0.25m, 1.5m))
+    .withContact(bounce = 0.026, friction = 0.275, rolling = 0.047)
+const pad = boxCollider("rail", point3(0m, 0.15m, -1.6m), point3(3m, 0.15m, 0.1m))
+    .withContact(bounce = 0.876, friction = 0.018)
+const table = collisionWorld([bed, pad])
+const cue = sphereBody("cue", point3(1m, 0.145m, 0m), 0.145m, bounce = 0.949)
+const shot = cue.withVelocity(point3(0m, 0m, -8m))
+const after = table.simulateSpheres([shot], 200ms)
+```
+
+Each argument is optional. A value replaces the corresponding coefficient for that contact, including when you set it to zero. Omitted values keep an earlier override or use the moving body's coefficient. Each call returns a new collider, so `bed.withContact(friction = 0, rolling = 0)` gives you a second surface with the same bounce.
+
+- Spheres use bounce along the normal and friction at the point of contact. Rolling resistance applies on a horizontal support.
+- Axis-aligned bodies use bounce along each blocked axis and friction on the final support. When fixed boxes tie on an axis or share support, the first ID in lexical order supplies that coefficient. Rolling resistance applies only to spheres.
+- Body-to-body contacts, deliberate walker movement and geometric queries are unchanged. A sensor cannot have a contact response. Setting one or passing a value outside 0 to 1 raises `RG428`.
 
 ## Rolling spheres
 
@@ -75,7 +97,7 @@ The center reaches x = 1.8 m after 0.8 m of travel. The contact point on the rai
 
 **For a game**, check `grounded` at the end of the tick. The sorted `contacts` list includes objects that took an impulse and those still touching at rest. The sorted `triggers` list includes the start and each segment actually traveled. `impacts` gives a `List<SphereImpact>` in time order for sound, scoring and animation. Each entry names the other `id`, the contact `point`, outward `normalX/Y/Z`, approach `speed` in m/s, normal `impulse` and the `fraction` of this tick elapsed. A pair reports one entry per side with opposite normals. Choose one side when playing a sound. Ordinary support under gravity is quiet.
 
-The solver applies gravity once, then searches for the earliest contact along the relative motion. It tests box faces, rounded edges and corners separately using closest-point distance. Spheres retain submillimeter positions. Simultaneous constraints use stable ID order. The larger bounce controls restitution. Tangential friction couples translation to spin using solid-sphere inertia. For a pair it uses the geometric mean of the two friction values. On a flat floor, `rolling` slows a rolling sphere by up to `rolling × gravity × dt` per step. Set it to zero to coast.
+The solver applies gravity once, then searches for the earliest contact along the relative motion. It tests box faces, rounded edges and corners separately using closest-point distance. Spheres retain submillimeter positions. Simultaneous constraints use stable ID order. For two spheres, the larger bounce controls restitution. Tangential friction couples translation to spin using solid-sphere inertia. For a pair it uses the geometric mean of the two friction values. On a flat floor, `rolling` slows a rolling sphere by up to `rolling × gravity × dt` per step. Set it to zero to coast.
 
 **Slow motion.** Draw each ball with `ball.node(markedMesh)`. Step the same bodies once per tick with `world.simulateSpheres(balls, input.dt)`. Capture the game, then try `run.window(0s, 1s).interpolated().retime(1, 8)`. The film follows every rebound and direction of spin, even when the ball comes back to its starting point or turns several times in one tick. A camera on the ball follows that motion too.
 

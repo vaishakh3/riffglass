@@ -46,6 +46,19 @@ export function createCollision3d(fault) {
     });
   }
 
+  // These are properties of a contact with the fixed surface. Omitted
+  // coefficients keep the earlier override, or the moving body's value.
+  function contact(box, bounce, friction, rolling, loc) {
+    if (box.sensor) fail('Only solid colliders have a contact response.', loc);
+    const response = { ...box.response };
+    for (const [key, value] of Object.entries({ bounce, friction, rolling })) {
+      if (value == null) continue;
+      if (!(value >= 0 && value <= 1)) fail('Surface ' + key + ' runs from 0 to 1.', loc);
+      response[key] = value;
+    }
+    return { ...box, response };
+  }
+
   function world(colliders, loc) {
     if (colliders.length > 512) fail('A collision world can contain up to 512 boxes.', loc);
     const ordered = [...colliders].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -214,6 +227,8 @@ export function createCollision3d(fault) {
       return { ...item, center: vector(item.at), extent: vector(item.half), speed: coordinates(item.velocity).map(value => value * scale), part: coordinates(item.carry).map(value => value * scale), supported: item.grounded, contacts: new Set(), triggers: new Set() };
     });
     const index = new Map(state.map((item, at) => [item.id, at]));
+    let surfaces;
+    for (const box of fixed) if (box.response) (surfaces ??= new Map()).set(box.id, box.response);
     const fall = gravity * seconds * scale;
     const clampSpeed = value => Math.max(-speedLimit, Math.min(speedLimit, value)) || 0;
     for (const item of state) item.speed[1] = clampSpeed(item.speed[1] - fall);
@@ -244,7 +259,8 @@ export function createCollision3d(fault) {
           partner.speed[axis] = clampSpeed(shared + item.mass * spring * closing / total);
           partner.contacts.add(item.id);
         } else {
-          const spring = partner ? Math.max(item.bounce, partner.bounce) : item.bounce;
+          // Fixed boxes precede dynamic ones in travel(), in lexical ID order.
+          const spring = partner ? Math.max(item.bounce, partner.bounce) : (surfaces?.get(hits[0].id)?.bounce ?? item.bounce);
           const lively = Math.abs(before) > 4 * Math.abs(fall) + 50;
           item.speed[axis] = lively ? clampSpeed(-before * spring) : 0;
         }
@@ -252,7 +268,7 @@ export function createCollision3d(fault) {
       item.supported = moved.grounded && gravity >= 0;
       if (item.supported && item.speed[1] <= 0) {
         const carrier = moved.support.map(id => state[index.get(id)]).find(Boolean);
-        const grip = item.friction * Math.abs(fall);
+        const grip = (surfaces?.get(moved.support[0])?.friction ?? item.friction) * Math.abs(fall);
         for (const axis of [0, 2]) {
           const base = moved.support.length === 1 && carrier ? carrier.speed[axis] : 0;
           const slip = item.speed[axis] - base;
@@ -532,5 +548,5 @@ export function createCollision3d(fault) {
     }] };
   }
 
-  return { box, fromMesh, world, checkMask, spatialIndex, overlap, sweep, ray, body, simulate, ramp, walker, walk };
+  return { box, contact, fromMesh, world, checkMask, spatialIndex, overlap, sweep, ray, body, simulate, ramp, walker, walk };
 }

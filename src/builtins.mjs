@@ -430,6 +430,11 @@ export const methods = {
   RigidRig: {
     moveSocket: { params: [parameter('id', 'String'), parameter('at', 'Point3')], result: 'RigidRig' },
   },
+  BoxCollider: {
+    withContact: { params: [
+      parameter('bounce', 'Float', null), parameter('friction', 'Float', null), parameter('rolling', 'Float', null),
+    ], result: 'BoxCollider' },
+  },
   CollisionWorld: {
     castSphere: { params: [
       parameter('from', 'Point3'), parameter('to', 'Point3'), parameter('radius', 'Length'),

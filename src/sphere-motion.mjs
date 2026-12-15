@@ -286,8 +286,7 @@ export function createSphereMotion({ fault, collision, product }) {
 
   // Resist rolling on a fixed horizontal surface. Remove equal amounts
   // of translation and rim speed to preserve an existing no-slip roll.
-  function resist(a, fall) {
-    const { rolling } = a.item;
+  function resist(a, fall, rolling) {
     if (!rolling || fall <= 0) return;
     const speed = Math.hypot(a.v[0], a.v[2]);
     if (speed) {
@@ -403,7 +402,7 @@ export function createSphereMotion({ fault, collision, product }) {
       const contacts = [];
       for (let i = 0; i < ordered.length; i++) {
         const a = ordered[i];
-        function record(delta, radius, id, b) {
+        function record(delta, radius, id, b, surface) {
           const distance = length(delta);
           const last = repeats.get(key(a, id));
           const clustered = !resting && last?.count >= 2 && elapsed - last.time < 2e-5 && last.speed < 2;
@@ -412,16 +411,17 @@ export function createSphereMotion({ fault, collision, product }) {
           if (distance < radius - distanceEpsilon) fail(`Sphere ${a.id} overlaps ${id}.`, loc);
           const n = mul(delta, 1 / distance);
           const speed = Math.max(0, -dot(relative(a, b), n));
-          const { bounce, friction } = a.item;
-          const restitution = b ? Math.max(bounce, b.item.bounce) : bounce;
+          const { bounce, friction, rolling } = a.item;
+          const restitution = b ? Math.max(bounce, b.item.bounce) : (surface?.bounce ?? bounce);
           // Settle under a single step of gravity, retaining slow lateral strikes.
           const cutoff = Math.max(speedEpsilon, 1.1 * Math.abs(fall * n[1]));
           contacts.push({ a, b, id, n, speed, normal: 0, tangent: zero(),
             inverse: a.inverse + (b?.inverse ?? 0), target: !clustered && speed > cutoff ? speed * restitution : 0,
-            friction: b ? Math.sqrt(friction * b.item.friction) : friction });
+            rolling: surface?.rolling ?? rolling,
+            friction: b ? Math.sqrt(friction * b.item.friction) : (surface?.friction ?? friction) });
         }
         candidates(world, a.p, zero(), a.radius + 1e-5, mask, false, box => {
-          record(sub(a.p, closest(a.p, box)), a.radius, box.id);
+          record(sub(a.p, closest(a.p, box)), a.radius, box.id, undefined, box.response);
         });
         for (let j = i + 1; j < ordered.length; j++) {
           const b = ordered[j];
@@ -443,13 +443,13 @@ export function createSphereMotion({ fault, collision, product }) {
       const contacts = touching();
       if (event === 0 && elapsed === 0 && fall > 0) support(contacts, fall);
       solve(contacts, charge);
-      for (const { a, b, n, normal, id, speed } of contacts) {
+      for (const { a, b, n, normal, id, speed, rolling } of contacts) {
         if (!(normal > 0)) continue;
         const name = key(a, id);
         const last = repeats.get(name);
         repeats.set(name, { time: elapsed, speed, count: last && elapsed - last.time < 2e-5 ? last.count + 1 : 1 });
         if (!b && n[1] > 1 - 1e-9 && !a.resisted && Math.abs(a.v[1]) < speedEpsilon) {
-          resist(a, gravity * (seconds - elapsed));
+          resist(a, gravity * (seconds - elapsed), rolling);
           a.resisted = true;
         }
         a.contacts.add(id);
