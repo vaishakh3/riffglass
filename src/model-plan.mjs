@@ -63,15 +63,36 @@ function placement(part, path, names) {
   return `.place(${args.join(', ')})${offset}`;
 }
 
+function repetition(part, path) {
+  const radial = Object.hasOwn(part, 'radial');
+  if (Object.hasOwn(part, 'row')) {
+    if (radial) issue(path, 'can use row or radial, but not both.');
+  } else if (!radial) return { count: 1, call: '' };
+  const method = radial ? 'radial' : 'row', field = radial ? 'radius' : 'gap';
+  const spec = part[method];
+  path += '.' + method;
+  record(spec, path, ['count', field, 'axis']);
+  const count = optional(spec, 'count');
+  if (!Number.isInteger(count) || count < 1 || count > 24) issue(path + '.count', 'needs a whole number from 1 to 24.');
+  const distance = number(optional(spec, field, radial ? undefined : 0), path + '.' + field, radial ? 0 : -100, 100);
+  const fallback = radial ? 'y' : 'x', axis = optional(spec, 'axis', fallback);
+  if (!['x', 'y', 'z'].includes(axis)) issue(path + '.axis', 'must be x, y or z.');
+  const args = [count];
+  if (radial || distance !== '0' || axis !== fallback) args.push(distance + 'm');
+  if (axis !== fallback) args.push(JSON.stringify(axis));
+  return { count, call: `.${method}(${args.join(', ')})` };
+}
+
 export function composeModel(plan) {
   record(plan, 'plan', ['parts', 'height', 'background', 'duration', 'fps', 'yaw', 'elevation', 'aspect', 'padding']);
   if (!Object.hasOwn(plan, 'parts') || !Array.isArray(plan.parts) || !plan.parts.length || plan.parts.length > 24) {
     issue('parts', 'needs 1 to 24 parts.');
   }
   const names = new Set(), source = [];
+  let total = 0;
   for (let i = 0; i < plan.parts.length; i++) {
     const part = plan.parts[i], path = `parts[${i}]`;
-    record(part, path, ['id', 'shape', 'size', 'at', 'place', 'color', 'metallic', 'roughness', 'rotate']);
+    record(part, path, ['id', 'shape', 'size', 'at', 'place', 'color', 'metallic', 'roughness', 'rotate', 'row', 'radial']);
     for (const field of ['id', 'shape', 'size', 'color']) {
       if (!Object.hasOwn(part, field)) issue(`${path}.${field}`, 'is required.');
     }
@@ -94,13 +115,18 @@ export function composeModel(plan) {
     let mesh = `${shape}(${dims})`;
     if (!['box', 'roundedBox'].includes(shape)) mesh += '.smooth()';
     if (Object.hasOwn(part, 'rotate')) mesh += `.rotate(${tuple(part.rotate, path + '.rotate', 3, -360, 360, 'deg')})`;
-    mesh += placement(part, path, names);
+    const { count, call } = repetition(part, path);
+    if ((total += count) > 24) issue(path, 'exceeds the 24-part limit after repetition.');
+    const position = placement(part, path, names);
+    if (!call) mesh += position;
     names.add(id);
     const metal = number(optional(part, 'metallic', 0), path + '.metallic', 0, 1);
     const rough = number(optional(part, 'roughness', 0.36), path + '.roughness', 0, 1);
     source.push(`const color_${id}: String = control(${color(part.color, path + '.color')})`,
       `const part_${id} = ${mesh}`,
-      `    .paint(color_${id}).material(${metal}, ${rough}).namedPart("${id}")`, '');
+      `    .paint(color_${id}).material(${metal}, ${rough}).namedPart("${id}")`);
+    if (call) source.push(`    ${call}${position}`);
+    source.push('');
   }
   const value = (key, fallback, min, max) => number(optional(plan, key, fallback), key, min, max);
   const duration = value('duration', 2, 0.1, 60);

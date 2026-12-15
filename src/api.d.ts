@@ -356,6 +356,9 @@ export type ModelPart = {
   | { at: Vector3; place?: never }
   | { place: ModelPlacement; at?: never }
 ) & (
+  | { row?: { count: number; gap?: number; axis?: 'x' | 'y' | 'z' }; radial?: never }
+  | { radial: { count: number; radius: number; axis?: 'x' | 'y' | 'z' }; row?: never }
+) & (
   | { shape: 'box'; size: Vector3 }
   | { shape: 'roundedBox'; size: readonly [width: number, height: number, depth: number, radius: number] }
   | { shape: 'sphere'; size: readonly [radius: number] }

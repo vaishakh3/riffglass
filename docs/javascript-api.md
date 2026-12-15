@@ -72,6 +72,19 @@ Give each of 1–24 parts a unique `id` of up to 40 lowercase letters, digits or
 
 For relative positioning, replace a part's `at` with e.g. `"place":{"part":"shell","side":"above","align":[0.8,0,0],"gap":-0.01}`. Name an earlier part. This keeps the relationship in the generated source, so resizing `part_shell` also moves the button. Optional `offset` adds an XYZ translation after alignment. Use ±100 m for each offset or gap. See [mesh placement](language.md) for all seven sides and edge alignment. An optional top-level `height` from 0.001 to 100 m scales the **whole assembled model** uniformly. The individual declarations keep their original dimensions.
 
+To repeat one design, give its part either `"row":{"count":2,"gap":0.6}` or `"radial":{"count":6,"radius":0.35}`. Set `axis` to `"x"`, `"y"` or `"z"` in that object to change direction. Rows default to X and a zero gap. Radial copies start on +Z and turn about Y by default. Give a positive integer count and keep the **expanded** model within 24 parts. Gaps range from −100 to 100 m and require positive spacing. Radii range from 0 to 100 m. Each part has one color control. The copies get individual keys like `copy2/leg` for overrides in the generated source.
+
+The order is rotate, repeat, then place the whole group. Later parts can use the group's original `id` as a reference. For example, these two legs touch the underside of the bench, even after the seat thickness changes.
+
+```json
+{
+  "parts": [
+    {"id":"seat","shape":"box","size":[1.2,0.12,0.5],"at":[0,0.6,0],"color":"#cb5422"},
+    {"id":"leg","shape":"box","size":[0.1,0.54,0.44],"row":{"count":2,"gap":0.78},"place":{"part":"seat","side":"below"},"color":"#2f4259"}
+  ]
+}
+```
+
 | `shape` | `size` in metres |
 | --- | --- |
 | `box` | width, height, depth |

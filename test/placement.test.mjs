@@ -211,3 +211,43 @@ test('repetition cost examples agree with ordinary loops and hand-expanded geome
     assert.ok(copies < loop && copies < merge);
   }
 });
+
+test('a repeated part is positioned once as a group and can anchor the next part', () => {
+  const leg = { ...support('leg', 0), row: { count: 2, gap: 0.78 } };
+  const parts = [seat, leg, { id: 'foot', shape: 'box', size: [0.2, 0.02, 0.2],
+    place: { part: 'leg', side: 'below', align: [1, 0, 0] }, color: '#ed2030' }];
+  const source = composeModel({ parts });
+  assert.equal(formatSource(source), source);
+  const [top, left, right, foot] = evaluate(source);
+  assert.deepEqual([top, left, right, foot].map(p => p.key), ['seat', 'copy1/leg', 'copy2/leg', 'foot']);
+  close(left.center[0], -0.44);
+  close(right.center[0], 0.44);
+  close(left.center[1], 0.27);
+  close(foot.center[0], 0.39);
+  close(foot.center[1], -0.01);
+  const taller = evaluate(source.replace('0.12m', '0.16m'));
+  close(taller[1].center[1], 0.25);
+  close(taller[3].center[1], -0.03);
+  const { row, ...base } = leg;
+  const ring = { ...base, radial: { count: 4, radius: 0.35, axis: 'z' }, rotate: [0, 0, 10] };
+  const rotor = composeModel({ parts: [seat, ring] });
+  assert.equal(formatSource(rotor), rotor);
+  assert.deepEqual(evaluate(rotor).slice(1).map(p => p.key),
+    ['copy1/leg', 'copy2/leg', 'copy3/leg', 'copy4/leg']);
+  assert.match(rotor, /\.radial\(4, 0\.35m, "z"\)\.place\(part_seat/);
+});
+
+test('a plan rejects invalid repetition and counts copies toward the same part limit', () => {
+  const bad = (options, field) => assert.throws(() => composeModel({ parts: [seat, { ...support('leg', 0), ...options }] }),
+    e => e.code === 'RG446' && e.context.parameter === 'parts[1]' + field);
+  for (const count of [0, -1, 1.1, 25, '2', NaN, undefined]) bad({ row: { count } }, '.row.count');
+  bad({ row: { count: 24 } }, '');
+  bad({ radial: { count: 2 } }, '.radial.radius');
+  bad({ radial: { count: 2, radius: -1 } }, '.radial.radius');
+  bad({ row: { count: 2, gap: 200 } }, '.row.gap');
+  bad({ radial: { count: 2, radius: 1, axis: 'x")' } }, '.radial.axis');
+  bad({ row: { count: 2, pitch: 1 } }, '.row');
+  bad({ row: null }, '.row');
+  bad({ row: { count: 2 }, radial: {} }, '');
+  assert.equal(evaluate(composeModel({ parts: [{ ...seat, row: { count: 24 } }] })).length, 24);
+});
