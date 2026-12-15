@@ -1,0 +1,424 @@
+{
+  "format": "riffglass.game-step-comparison/1",
+  "baseline": "d3bd329ad3567723ce1896094533ab3919747448",
+  "condition": "single process per game, shared Linux host, CPU 2",
+  "host": {
+    "node": "v24.22.3",
+    "v8": "13.6.233.17-node.63",
+    "flags": [
+      "--single-threaded",
+      "--v8-pool-size=1",
+      "--expose-gc"
+    ],
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "platform": "linux",
+    "arch": "x64",
+    "timer": "threadCpuUsage"
+  },
+  "runs": [
+    {
+      "game": "Tidelands",
+      "inputSha256": "d8b0e353301bc67377c894a59c47ef9d2950071ed225d6b0f0bddac7f884b9b8",
+      "finalState": "77665a3004df9c076abad7a9f1ea4b6244bcd61d4214fb6eb488ea04c54b389b",
+      "warm": "ABABAB",
+      "sequence": "ABBAABBA",
+      "results": {
+        "A": {
+          "version": "6d24e9b54dfb69e4ee08b63d60c840ccb06dc44a7be9f5147283ef82d5401772",
+          "source": "9ba1c5d95db294b3f938c0577f51c0f0096708735760b3f960ae6ce8b8bfd188",
+          "ticks": 360,
+          "tickRate": 30,
+          "hashes": {
+            "checkpointHash": "trajectory/1",
+            "final": "65ab3259d6657cf2a68a101e539ff9e7ba5b0c2435d8b98300c690af5e709637",
+            "take": "44f38e2b38ae74e886c63e12a523de4ec5e55529ee9a919c7681fea9664e0857",
+            "replay": "ff9d24ffa8a75f0b76f470dadcbc7f80e6d82ae8af83ab1c3e92ca34be682d01"
+          },
+          "meanCpuMsPerRun": 1409.945,
+          "meanElapsedMsPerRun": 1785.1132,
+          "meanPositiveHeapBytesPerTick": 814443.8778,
+          "wallMsPerTick": {
+            "p50": 2.4239,
+            "p95": 14.8337,
+            "p99": 38.0756
+          },
+          "trials": [
+            {
+              "cpuMs": 2082.873,
+              "elapsedMs": 2573.5229,
+              "positiveHeapBytesPerTick": 826025.3778,
+              "heapDrops": 4
+            },
+            {
+              "cpuMs": 1287.7,
+              "elapsedMs": 1624.2454,
+              "positiveHeapBytesPerTick": 813423.9111,
+              "heapDrops": 4
+            },
+            {
+              "cpuMs": 1310.257,
+              "elapsedMs": 1666.5765,
+              "positiveHeapBytesPerTick": 810076.6889,
+              "heapDrops": 4
+            },
+            {
+              "cpuMs": 958.95,
+              "elapsedMs": 1276.1082,
+              "positiveHeapBytesPerTick": 808249.5333,
+              "heapDrops": 4
+            }
+          ]
+        },
+        "B": {
+          "version": "4dc5f834ce7bb717dec6f42b04e0b93c79669798402af0b44a1bc9c4aff22ffc",
+          "source": "a34eefe21c745f795667ebc68c6ed8cf9f91e672089c0820af44986d42b1f5d4",
+          "ticks": 360,
+          "tickRate": 30,
+          "hashes": {
+            "checkpointHash": "trajectory/1",
+            "final": "65ab3259d6657cf2a68a101e539ff9e7ba5b0c2435d8b98300c690af5e709637",
+            "take": "44f38e2b38ae74e886c63e12a523de4ec5e55529ee9a919c7681fea9664e0857",
+            "replay": "ff9d24ffa8a75f0b76f470dadcbc7f80e6d82ae8af83ab1c3e92ca34be682d01"
+          },
+          "meanCpuMsPerRun": 1135.812,
+          "meanElapsedMsPerRun": 1658.4379,
+          "meanPositiveHeapBytesPerTick": 495832.2278,
+          "wallMsPerTick": {
+            "p50": 1.6991,
+            "p95": 11.3275,
+            "p99": 42.9998
+          },
+          "trials": [
+            {
+              "cpuMs": 1243.747,
+              "elapsedMs": 1705.5833,
+              "positiveHeapBytesPerTick": 498336.6,
+              "heapDrops": 2
+            },
+            {
+              "cpuMs": 1300.992,
+              "elapsedMs": 2360.1025,
+              "positiveHeapBytesPerTick": 497267.9778,
+              "heapDrops": 2
+            },
+            {
+              "cpuMs": 980.507,
+              "elapsedMs": 1268.9852,
+              "positiveHeapBytesPerTick": 495763.0222,
+              "heapDrops": 2
+            },
+            {
+              "cpuMs": 1018.002,
+              "elapsedMs": 1299.0806,
+              "positiveHeapBytesPerTick": 491961.3111,
+              "heapDrops": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "game": "Aphelion",
+      "inputSha256": "7766bcd4801c1d1a108092a4689b19d741f7d1da3047d17f22fa2861dcc1036f",
+      "finalState": "fef3e60b454e6e3666bc7139a9ddbcf863d06baa745b1301044d28f9ee949596",
+      "warm": "BABABA",
+      "sequence": "BAABBAAB",
+      "results": {
+        "A": {
+          "version": "d8adf2429605349aab5c981db0f622ba9ccad5b9856eb169ba5c88be9dae92ca",
+          "source": "9ba1c5d95db294b3f938c0577f51c0f0096708735760b3f960ae6ce8b8bfd188",
+          "ticks": 252,
+          "tickRate": 24,
+          "hashes": {
+            "checkpointHash": "trajectory/3",
+            "final": "955e1cd50ce223e2a210892015dfb611da098dad27ea79bab880f45c6cc55038",
+            "take": "01319fd03876d3f2d96972341b15fa2d5400b82f47837fe2bd77e2eb076effa6",
+            "replay": "12a3037bb76927f09afa5087753da7b1d1ef56ecf44c11d1d37cf65bb31fcc73"
+          },
+          "meanCpuMsPerRun": 493.1817,
+          "meanElapsedMsPerRun": 752.8723,
+          "meanPositiveHeapBytesPerTick": 569709.8413,
+          "wallMsPerTick": {
+            "p50": 0.429,
+            "p95": 8.8069,
+            "p99": 33.3897
+          },
+          "trials": [
+            {
+              "cpuMs": 609.847,
+              "elapsedMs": 832.6488,
+              "positiveHeapBytesPerTick": 578426.8254,
+              "heapDrops": 2
+            },
+            {
+              "cpuMs": 439.909,
+              "elapsedMs": 880.3326,
+              "positiveHeapBytesPerTick": 567829.7778,
+              "heapDrops": 2
+            },
+            {
+              "cpuMs": 477.667,
+              "elapsedMs": 670.4541,
+              "positiveHeapBytesPerTick": 565545.0794,
+              "heapDrops": 2
+            },
+            {
+              "cpuMs": 445.304,
+              "elapsedMs": 628.0536,
+              "positiveHeapBytesPerTick": 567037.6825,
+              "heapDrops": 2
+            }
+          ]
+        },
+        "B": {
+          "version": "12971ad52ccd1b929d81baa7d47f2b88e78415781e24c5cffaaceb69508a0dda",
+          "source": "a34eefe21c745f795667ebc68c6ed8cf9f91e672089c0820af44986d42b1f5d4",
+          "ticks": 252,
+          "tickRate": 24,
+          "hashes": {
+            "checkpointHash": "trajectory/3",
+            "final": "955e1cd50ce223e2a210892015dfb611da098dad27ea79bab880f45c6cc55038",
+            "take": "01319fd03876d3f2d96972341b15fa2d5400b82f47837fe2bd77e2eb076effa6",
+            "replay": "12a3037bb76927f09afa5087753da7b1d1ef56ecf44c11d1d37cf65bb31fcc73"
+          },
+          "meanCpuMsPerRun": 490.1845,
+          "meanElapsedMsPerRun": 942.3448,
+          "meanPositiveHeapBytesPerTick": 489367.2778,
+          "wallMsPerTick": {
+            "p50": 0.4668,
+            "p95": 12.8144,
+            "p99": 39.2533
+          },
+          "trials": [
+            {
+              "cpuMs": 459.344,
+              "elapsedMs": 811.9762,
+              "positiveHeapBytesPerTick": 495605.1111,
+              "heapDrops": 1
+            },
+            {
+              "cpuMs": 477.715,
+              "elapsedMs": 713.236,
+              "positiveHeapBytesPerTick": 490543.0159,
+              "heapDrops": 1
+            },
+            {
+              "cpuMs": 517.271,
+              "elapsedMs": 920.429,
+              "positiveHeapBytesPerTick": 488198.4762,
+              "heapDrops": 1
+            },
+            {
+              "cpuMs": 506.408,
+              "elapsedMs": 1323.7382,
+              "positiveHeapBytesPerTick": 483122.5079,
+              "heapDrops": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "game": "Rimepost",
+      "inputSha256": "8ca5bab5dfb325e28f30940a36d261e3872402dc9fa20e5716b8aa2752513c80",
+      "finalState": "469f41a0429cd95c33338a41218340df5ef7c9b7d0e1afce41f1ce1ddebe642c",
+      "warm": "ABABAB",
+      "sequence": "ABBAABBA",
+      "results": {
+        "A": {
+          "version": "c1b213783b6f68960329323a4fc37641a6e6aa8df57fbd94b33df3f30539b6a2",
+          "source": "9ba1c5d95db294b3f938c0577f51c0f0096708735760b3f960ae6ce8b8bfd188",
+          "ticks": 484,
+          "tickRate": 30,
+          "hashes": {
+            "checkpointHash": "trajectory/1",
+            "final": "805289868b2aa7ecfcda766e943e8c47152508eb7e9a77c86ac5d4e66cb90dd8",
+            "take": "5276d8a16b2fb19ec49cf349b2f89c0212b787896510b00b1690d3b8d009b73a",
+            "replay": "ebf53fc5bdae4f900736e4b5fbdc18d3031f8f1ada08ea9b024ea209dc9dc161"
+          },
+          "meanCpuMsPerRun": 3597.982,
+          "meanElapsedMsPerRun": 6540.8343,
+          "meanPositiveHeapBytesPerTick": 1504836.5537,
+          "wallMsPerTick": {
+            "p50": 4.8227,
+            "p95": 41.1992,
+            "p99": 135.1116
+          },
+          "trials": [
+            {
+              "cpuMs": 3023.866,
+              "elapsedMs": 10308.5709,
+              "positiveHeapBytesPerTick": 1505052.6446,
+              "heapDrops": 11
+            },
+            {
+              "cpuMs": 3443.909,
+              "elapsedMs": 5016.0688,
+              "positiveHeapBytesPerTick": 1514697.3388,
+              "heapDrops": 12
+            },
+            {
+              "cpuMs": 5019.518,
+              "elapsedMs": 6874.3543,
+              "positiveHeapBytesPerTick": 1503066.6612,
+              "heapDrops": 11
+            },
+            {
+              "cpuMs": 2904.635,
+              "elapsedMs": 3964.3431,
+              "positiveHeapBytesPerTick": 1496529.5702,
+              "heapDrops": 11
+            }
+          ]
+        },
+        "B": {
+          "version": "ab4d70e82a4db9a694baca2707b78e960afc6dccd881ff92e34a2c49efa23cc8",
+          "source": "a34eefe21c745f795667ebc68c6ed8cf9f91e672089c0820af44986d42b1f5d4",
+          "ticks": 484,
+          "tickRate": 30,
+          "hashes": {
+            "checkpointHash": "trajectory/1",
+            "final": "805289868b2aa7ecfcda766e943e8c47152508eb7e9a77c86ac5d4e66cb90dd8",
+            "take": "5276d8a16b2fb19ec49cf349b2f89c0212b787896510b00b1690d3b8d009b73a",
+            "replay": "ebf53fc5bdae4f900736e4b5fbdc18d3031f8f1ada08ea9b024ea209dc9dc161"
+          },
+          "meanCpuMsPerRun": 3313.7437,
+          "meanElapsedMsPerRun": 8765.6049,
+          "meanPositiveHeapBytesPerTick": 1230908.2521,
+          "wallMsPerTick": {
+            "p50": 10.4068,
+            "p95": 43.9787,
+            "p99": 193.9288
+          },
+          "trials": [
+            {
+              "cpuMs": 2778.317,
+              "elapsedMs": 9874.4829,
+              "positiveHeapBytesPerTick": 1239664.843,
+              "heapDrops": 9
+            },
+            {
+              "cpuMs": 3136.536,
+              "elapsedMs": 10777.3989,
+              "positiveHeapBytesPerTick": 1216423.5702,
+              "heapDrops": 9
+            },
+            {
+              "cpuMs": 4418.734,
+              "elapsedMs": 10387.0775,
+              "positiveHeapBytesPerTick": 1229370.0826,
+              "heapDrops": 9
+            },
+            {
+              "cpuMs": 2921.388,
+              "elapsedMs": 4023.4602,
+              "positiveHeapBytesPerTick": 1238174.5124,
+              "heapDrops": 9
+            }
+          ]
+        }
+      }
+    },
+    {
+      "game": "Pelagic",
+      "inputSha256": "616dbdd099bff136aa80dcd2b81126f41ca8e22f2c8edff90e0ea030c09027f9",
+      "finalState": "de24a66b63201cb9bfd1c5e265e5c9a7f60aa6f745dfa9109dee76ad557f9aab",
+      "warm": "BABABA",
+      "sequence": "BAABBAAB",
+      "results": {
+        "A": {
+          "version": "8bfaa58c528d39f2758ad99d7e149ae1c1f29cf6d34c4bb4b89bad5187029981",
+          "source": "9ba1c5d95db294b3f938c0577f51c0f0096708735760b3f960ae6ce8b8bfd188",
+          "ticks": 486,
+          "tickRate": 30,
+          "hashes": {
+            "checkpointHash": "trajectory/2",
+            "final": "e6bd7a1a5950d4766b9f660109e0235a23d0348d2599383cb0c74951c81c4a2b",
+            "take": "abf14e8480170dfaa225de48c5685fb84c8aa47cb58d7b48ecc01e4bcafca6db",
+            "replay": "a20d11d1287e2ff381e85a907acb068380db7e606e56369b947e16ab1d077fcd"
+          },
+          "meanCpuMsPerRun": 3067.7888,
+          "meanElapsedMsPerRun": 5733.4709,
+          "meanPositiveHeapBytesPerTick": 1424528.0123,
+          "wallMsPerTick": {
+            "p50": 4.7785,
+            "p95": 37.1496,
+            "p99": 108.2326
+          },
+          "trials": [
+            {
+              "cpuMs": 2738.817,
+              "elapsedMs": 5222.8656,
+              "positiveHeapBytesPerTick": 1432787.6049,
+              "heapDrops": 11
+            },
+            {
+              "cpuMs": 3289.702,
+              "elapsedMs": 4521.8794,
+              "positiveHeapBytesPerTick": 1403970.0412,
+              "heapDrops": 10
+            },
+            {
+              "cpuMs": 2639.526,
+              "elapsedMs": 5855.709,
+              "positiveHeapBytesPerTick": 1432681.3004,
+              "heapDrops": 11
+            },
+            {
+              "cpuMs": 3603.11,
+              "elapsedMs": 7333.4297,
+              "positiveHeapBytesPerTick": 1428673.1029,
+              "heapDrops": 11
+            }
+          ]
+        },
+        "B": {
+          "version": "0f9e35279e5286bd38b87752f2b2e05a82fe6232ba6f1f2ee49cb5472df37014",
+          "source": "a34eefe21c745f795667ebc68c6ed8cf9f91e672089c0820af44986d42b1f5d4",
+          "ticks": 486,
+          "tickRate": 30,
+          "hashes": {
+            "checkpointHash": "trajectory/2",
+            "final": "e6bd7a1a5950d4766b9f660109e0235a23d0348d2599383cb0c74951c81c4a2b",
+            "take": "abf14e8480170dfaa225de48c5685fb84c8aa47cb58d7b48ecc01e4bcafca6db",
+            "replay": "a20d11d1287e2ff381e85a907acb068380db7e606e56369b947e16ab1d077fcd"
+          },
+          "meanCpuMsPerRun": 3166.9605,
+          "meanElapsedMsPerRun": 5171.4243,
+          "meanPositiveHeapBytesPerTick": 940444.0987,
+          "wallMsPerTick": {
+            "p50": 4.5249,
+            "p95": 32.2011,
+            "p99": 118.403
+          },
+          "trials": [
+            {
+              "cpuMs": 3466.447,
+              "elapsedMs": 6514.1094,
+              "positiveHeapBytesPerTick": 973422.963,
+              "heapDrops": 7
+            },
+            {
+              "cpuMs": 3196.964,
+              "elapsedMs": 4317.6926,
+              "positiveHeapBytesPerTick": 941490.0082,
+              "heapDrops": 7
+            },
+            {
+              "cpuMs": 2717.589,
+              "elapsedMs": 3763.2888,
+              "positiveHeapBytesPerTick": 908173.1687,
+              "heapDrops": 7
+            },
+            {
+              "cpuMs": 3286.842,
+              "elapsedMs": 6090.6063,
+              "positiveHeapBytesPerTick": 938690.2551,
+              "heapDrops": 7
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

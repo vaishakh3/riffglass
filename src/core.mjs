@@ -375,10 +375,18 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     if (mirrorError) fault('RG308', mirrorError, loc);
     if (!colorPattern.test(background)) fault('RG308', 'A scene background needs a six-digit hex color.', loc);
     const byId = new Map();
+    let inOrder = true;
     for (const node of nodes) {
+      if (node.parent && !byId.has(node.parent)) inOrder = false;
       if (byId.has(node.id)) fault('RG308', `Duplicate object ID ${node.id}.`, loc);
       byId.set(node.id, node);
     }
+    const ordered = inOrder ? nodes.slice() : orderNodes(nodes, byId, loc);
+    const fields = fieldTools && meshes.reduce((usage, mesh) => Math.max(usage, meshFields(mesh)), 0);
+    return { nodes: ordered, view, background, ...(fields && { fields }) };
+  }
+
+  function orderNodes(nodes, byId, loc) {
     const ordered = [];
     const done = new Set();
     const visiting = new Set();
@@ -396,8 +404,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       ordered.push(node);
     }
     for (const node of nodes) visit(node);
-    const fields = fieldTools && meshes.reduce((usage, mesh) => Math.max(usage, meshFields(mesh)), 0);
-    return { nodes: ordered, view, background, ...(fields && { fields }) };
+    return ordered;
   }
 
   const signedAngle = angle => normalizedYaw(angle + 180) - 180;
@@ -956,8 +963,16 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       // frame can still freeze the mesh chosen by its own camera.
       if (node.detail && !(animated && playback) && view.mode === 'perspective') {
         // An object twice the size reads as one at half the distance.
-        const distance = Math.hypot(...pose.position.map((value, axis) => value - view.eye[axis])) / pose.scale;
+        const eye = view.eye;
+        const distance = Math.hypot(position[0] - eye[0], position[1] - eye[1], position[2] - eye[2]) / scale;
         for (const level of node.detail) if (distance >= level.beyond) mesh = level.mesh;
+      }
+      // A plain rigid placement needs no playback channels or mesh getters.
+      // Retain the full-resolution mesh when the view selected a lower level.
+      if (!turns && !amounts && !playback && !drift && !waved && !node.rig && !pose.sweep) {
+        objects.push(mesh === node.mesh ? { id: node.id, mesh, position, yaw, scale }
+          : { id: node.id, mesh, full: node.mesh, position, yaw, scale });
+        continue;
       }
       const actor = playback && !animated && (legacy && !playback.blend && !shaped && mesh === node.mesh ? { rest: mesh, ...playback }
         : actorAt(mesh, playback, node.play.from, mesh === node.mesh ? undefined : node.mesh, shaped));
@@ -1173,22 +1188,22 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
 
   // Whether two values of one type are the same all the way down: every item, field and payload.
   // Each list item, field and payload looked at is paid for from the evaluation budget.
-  function same(a, b, pay) {
+  function same(a, b, charge, loc) {
     if (a === b) return true;
     if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
     if (Array.isArray(a)) {
       if (a.length !== b.length) return false;
-      pay(a.length);
-      return a.every((item, index) => same(item, b[index], pay));
+      charge(a.length, loc);
+      return a.every((item, index) => same(item, b[index], charge, loc));
     }
     const names = Object.keys(a);
-    return names.length === Object.keys(b).length && names.every(name => same(a[name], b[name], pay));
+    return names.length === Object.keys(b).length && names.every(name => same(a[name], b[name], charge, loc));
   }
 
-  function calculate(node, left, right, pay) {
+  function calculate(node, left, right, charge) {
     if (node.op === '&&' || node.op === '||') return right;
     const rational = decimalTypes.includes(node.left.type) || decimalTypes.includes(node.right.type);
-    if (node.whole) return same(left, right, pay) === (node.op === '==');
+    if (node.whole) return same(left, right, charge, node.loc) === (node.op === '==');
     if (['==', '!=', '<', '<=', '>', '>='].includes(node.op)) {
       const cmp = rational ? compare(left, right) : left === right ? 0 : left < right ? -1 : 1;
       return truth(node.op, cmp);
@@ -1256,7 +1271,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     const schema = id => plans.get(id).params.map(({ name, annotation }) => ({ name, type: annotation }));
 
     function args(node, locals) {
-      const values = [];
+      const values = new Array(node.bound.length);
       for (const { index, value } of node.bound) values[index] = expr(value, locals);
       return values;
     }
@@ -3458,6 +3473,14 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       }
     }
 
+    // Only list literals and lambdas need these closures. Capturing node
+    // or locals inside expr allocates a context even for a simple name.
+    function listExpression(node, locals) {
+      return node.items.map(item => expr(item, locals));
+    }
+    function lambdaExpression(node, locals) {
+      return item => expr(node.body, Object.assign(child(locals), { [node.name]: item }));
+    }
     function expr(node, locals) {
       charge(1, node.loc);
       let result;
@@ -3474,8 +3497,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
             result = node.binding ? value(node.binding) : locals[node.name];
             if (privateLists && Array.isArray(result)) privateLists.delete(result);
             break;
-          case 'list': result = node.items.map(item => expr(item, locals)); break;
-          case 'lambda': result = item => expr(node.body, Object.assign(child(locals), { [node.name]: item })); break;
+          case 'list': result = listExpression(node, locals); break;
+          case 'lambda': result = lambdaExpression(node, locals); break;
           case 'field': result = expr(node.target, locals)[node.name]; break;
           case 'unary': {
             const operand = expr(node.value, locals);
@@ -3485,7 +3508,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           case 'binary': {
             const left = expr(node.left, locals);
             if ((node.op === '&&' && !left) || (node.op === '||' && left)) return left;
-            result = calculate(node, left, expr(node.right, locals), cost => charge(cost, node.loc));
+            result = calculate(node, left, expr(node.right, locals), charge);
             break;
           }
           case 'call': {
