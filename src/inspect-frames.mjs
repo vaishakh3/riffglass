@@ -33,7 +33,7 @@ function travel(samples, boundaries = []) {
           sum + (v - previous.position[i]) * (sample.position[i] - v), 0);
         const score = length(previous, middle) + step - length(previous, sample);
         if (dot < 0 && score > (turn?.score ?? 1e-6)) {
-          turn = { score, frame: middle.frame };
+          turn = { score, frame: middle.frame, phase: middle.phase };
         }
       }
     }
@@ -46,7 +46,6 @@ function travel(samples, boundaries = []) {
 // The scene graph is topologically ordered. A moving parent can carry
 // an otherwise static subject through the entire action.
 function subjectTracks(clip, id) {
-  if (clip.selection?.hidden?.has(id) || clip.selection?.only && !clip.selection.only.has(id)) return;
   const { nodes } = clip.scene;
   const tracks = new Set();
   for (let i = nodes.findIndex(n => n.id === id && n.mesh); i >= 0 && id; i--) {
@@ -55,6 +54,62 @@ function subjectTracks(clip, id) {
     id = nodes[i].parent;
   }
   return tracks;
+}
+
+// Use the same continuity rule as stageAt(): a matching object, mesh
+// and per-tick distance. Inspect only world-space positions in the baked
+// recording. Never rebuild a mesh, camera or scene to nominate a probe.
+function takeTrack({ clip, start }, id, from, to, fps, projectFrame, budget) {
+  const { take, interpolation } = clip;
+  const rate = core.fraction(BigInt(take.tickRate));
+  const at = i => mul(add(clip.start, mul(sub(frameTime(i, fps), start), clip.speed)), rate);
+  // Include the bounding ticks for interpolation at fractional frame times.
+  const first = at(from), final = at(to - 1);
+  const begin = Number(first.n / first.d), last = Number(ceil(final));
+  // Charge the whole window before reading a row. The stage validator
+  // bounds every tick to 256 slots, even if the subject never appears.
+  budget.left -= last - begin + 1;
+  if (budget.left < 0) return;
+  const gaps = [], samples = [];
+  let prior, slot = 0;
+  for (let tick = begin; tick <= last; tick++) {
+    const rows = take.samples[tick - take.startTick][2];
+    // Compact recordings often reuse the same pose in the same slot.
+    // A change of draw order must still follow the requested ID.
+    if (rows[slot]?.[0] !== id) {
+      slot = 0;
+      while (slot < rows.length && rows[slot][0] !== id) slot++;
+    }
+    const row = rows[slot];
+    if (prior === row && !row?.[8]?.sweep) continue;
+    if (prior && (!row || prior[1] !== row[1] ||
+        Math.hypot(row[2] - prior[2], row[3] - prior[3], row[4] - prior[4]) > interpolation.distance)) {
+      gaps.push(projectFrame(core.tickTime(tick, take.tickRate)));
+      samples.push({});
+      prior = undefined;
+    }
+    if (row) {
+      // A collision can reverse and return between identical tick positions.
+      // Its recorded sweep ends exactly at the later tick.
+      const sweep = prior && row[8]?.sweep;
+      if (sweep) {
+        budget.left -= sweep.length - 1;
+        if (budget.left < 0) return;
+        for (let i = 0; i < sweep.length - 1; i++) {
+          const step = sweep[i];
+          // A sweep can extend beyond either end of a trimmed window.
+          if (tick === begin + 1 && step[0] <= core.asNumber(first) - begin) continue;
+          if (tick === last && step[0] >= core.asNumber(final) - last + 1) break;
+          samples.push({ frame: tick, phase: step[0], position: step.slice(1, 4) });
+        }
+      }
+      samples.push({ frame: tick, position: row.slice(2, 5) });
+    }
+    prior = row;
+  }
+  const { turn } = travel(samples);
+  if (turn) turn.frame = projectFrame(timeAt(turn.frame, take.tickRate, turn.phase));
+  return { gaps, turn };
 }
 
 function landmarks({ timeline, first, last, fps }, eventFraction, subject) {
@@ -71,18 +126,38 @@ function landmarks({ timeline, first, last, fps }, eventFraction, subject) {
   mark(first, 'start');
   mark(last - 1, 'end');
   const shots = timeline.shots.map(({ name, start, end }) => ({ name, start: frame(start), end: frame(end) }));
-  const segmentStarts = new Set(), authored = [];
+  const segmentStarts = new Set(), tracked = [], gaps = [];
+  // A long take cannot consume the event and animation landmark budget.
+  const budget = { left: markerLimit };
   for (const { start, end, clip } of timeline.segments) {
     const begin = frame(start), until = frame(end);
     if (begin >= last || until <= first || until <= begin) continue;
-    if (subject && clip.kind === 'scene3d') authored.push([begin, until]);
     if (begin > first) {
       mark(begin - 1, 'before-cut');
       mark(begin, 'cut');
       segmentStarts.add(begin);
     }
     const projectFrame = time => frame(add(start, div(sub(time, clip.start), clip.speed)));
+    const visible = subject && !clip.selection?.hidden?.has(subject) &&
+      (!clip.selection?.only || clip.selection.only.has(subject));
+    const from = Math.max(first, begin), to = Math.min(last, until);
+    function nominate(turn) {
+      if (turn && turn.frame >= from && turn.frame < to && turn.score > (candidate?.score ?? 0)) {
+        // Retiming can put adjacent keys on one output frame. Check
+        // the adjacent pictures rather than trusting the key values.
+        candidate = { ...turn, frames: [turn.frame, turn.frame - 1, turn.frame + 1].filter(i => i >= from && i < to) };
+      }
+    }
+    if (visible && clip.kind === 'scene3d') tracked.push([begin, until]);
     if (clip.kind === 'take') {
+      if (visible && clip.interpolation && clip.take.format === 'riffglass.stage-take/1' && budget.left >= 0) {
+        const track = takeTrack({ clip, start }, subject, from, to, fps, projectFrame, budget);
+        if (track) {
+          tracked.push([begin, until]);
+          gaps.push(...track.gaps);
+          nominate(track.turn);
+        } else truncated = true; // A partial scan cannot rule out jumps.
+      }
       // Use the same rational clock as Event.timeAt. Within one tick the
       // emission order need not match the order of the contact fractions.
       const { tickRate, events } = clip.take;
@@ -108,7 +183,7 @@ function landmarks({ timeline, first, last, fps }, eventFraction, subject) {
       const tracks = clip.kind === 'take'
         ? [[clip.viewKeys, clip.viewOrigin], [clip.cameraKeys, clip.cameraOrigin]]
         : [[clip.viewKeys], ...clip.scene.nodes.map(node => [node.keys])];
-      const subjects = subject && clip.kind === 'scene3d' && subjectTracks(clip, subject);
+      const subjects = visible && clip.kind === 'scene3d' && subjectTracks(clip, subject);
       for (const [track, origin] of tracks) {
         if (spent > markerLimit) break;
         const samples = subjects && subjects.has(track) ? [] : undefined;
@@ -123,15 +198,7 @@ function landmarks({ timeline, first, last, fps }, eventFraction, subject) {
             samples.push({ frame: index, position: key.pose.position });
           }
         }
-        if (samples) {
-          const { turn } = travel(samples);
-          if (turn && turn.score > (candidate?.score ?? 0)) {
-            // Retiming can put adjacent keys on one output frame. Check
-            // the adjacent pictures rather than trusting the key values.
-            const from = Math.max(first, begin), to = Math.min(last, until);
-            candidate = { ...turn, frames: [turn.frame, turn.frame - 1, turn.frame + 1].filter(i => i >= from && i < to) };
-          }
-        }
+        if (samples) nominate(travel(samples).turn);
       }
     }
   }
@@ -142,7 +209,7 @@ function landmarks({ timeline, first, last, fps }, eventFraction, subject) {
     return { ...(marks.get(index) ?? { frame: index, reasons: [] }),
       time: show(frameTime(index, fps)), ...(shot && { shot: shot.name }) };
   };
-  return { entries, boundaries, label, truncated, candidate, authored };
+  return { entries, boundaries, label, truncated, candidate, tracked, gaps };
 }
 
 function distance(a, b) {
@@ -153,7 +220,8 @@ function distance(a, b) {
 
 export function selectFrames(prepared, { frames, count = 6, eventFraction, subject }, thumbnail) {
   const { first, last } = prepared;
-  const { entries, boundaries, label, truncated, candidate, authored } = landmarks(prepared, eventFraction, !frames && subject);
+  const track = !frames && Math.min(count, last - first) > 2 && subject;
+  const { entries, boundaries, label, truncated, candidate, tracked, gaps } = landmarks(prepared, eventFraction, track);
   const events = entries.filter(r => r.event).map(r => r.frame);
   const keys = entries.filter(r => r.reasons.includes('key')).map(r => r.frame);
   const notes = { range: [first, last], cuts: boundaries.length, eventFrames: events.length, keyFrames: keys.length,
@@ -192,14 +260,14 @@ export function selectFrames(prepared, { frames, count = 6, eventFraction, subje
   if (explored) for (const index of [...probes].sort((a, b) => a - b)) {
     const probe = thumbnail(index);
     images.set(index, probe.pixels ?? probe);
-    // A recording can reuse an ID or teleport between probes.
-    if (probe.position && authored.some(([from, to]) => index >= from && index < to)) {
+    if (probe.position && tracked.some(([from, to]) => index >= from && index < to)) {
       samples.push({ frame: index, position: probe.position });
     } else if (subject) samples.push({ frame: index });
   }
-  // Local keys nominate probes. Only sampled world positions establish
-  // an actual reversal. Preserve event and cut reservations above.
-  const { metres, turn } = travel(samples, boundaries);
+  // Only sampled world positions establish an actual reversal. Preserve
+  // the event and cut reservations above.
+  const breaks = gaps.length ? [...boundaries, ...gaps].sort((a, b) => a - b) : boundaries;
+  const { metres, turn } = travel(samples, breaks);
   if (metres !== undefined) notes.subjectTravel = Number(metres.toFixed(6));
   if (turn && selected.size < limit) selected.add(turn.frame);
   // Greedy farthest-first by mean absolute RGBA difference. Resolve equal
