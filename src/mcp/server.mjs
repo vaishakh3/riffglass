@@ -212,7 +212,7 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
         const { details, bytes } = project.editControl(args);
         return result(controlData(details), bytes ? [{ type: 'image', mimeType: 'image/png', data: bytes.toString('base64') }] : []);
       });
-    tool(server, 'riffglass_inspect', 'PNG contact sheet. Mesh views or video frames (auto-select by default). For video give a subject ID for poses, occlusion and margin. Tile size 64–320 even pixels.',
+    tool(server, 'riffglass_inspect', 'PNG contact sheet. Mesh views or video frames (auto-select by default). For video give a subject ID for poses, occlusion and margin. Optional draft previews an unsaved patch. Tile size 64–320 even pixels.',
       inspectionInput, readOnly, async (args, request) => {
         const { png, report } = await sheets.inspect(args, request.signal);
         return result(report, [{ type: 'image', mimeType: 'image/png', data: png.toString('base64') }]);
@@ -241,8 +241,8 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
           const initialized = initializeProject(project.root, template);
           return result({ template: initialized.template, entry: 'main.rg', ...(authoring && { sha256: project.source('main.rg').sha256 }) });
         }));
-      tool(server, 'riffglass_patch_apply', 'Apply one revision-checked patch. Same modes and optional target and frame as patch_preview. Any check failure prevents the write.',
-        patchInput, mutable, args => jobs.write(() => patch(args, true)));
+      tool(server, 'riffglass_patch_apply', 'Apply one revision-checked patch. Use target and previewFingerprint to require the exact result seen in inspect or patch_preview. Any check failure prevents the write.',
+        patchInput.extend({ previewFingerprint: z.string().regex(/^[0-9a-f]{64}$/).optional() }), mutable, args => jobs.write(() => patch(args, true)));
       tool(server, 'riffglass_edit_apply', 'Apply one checked source-file replacement if its SHA-256 revision still matches.',
         editInput, mutable, args => jobs.write(() => result(project.edit({ ...args, apply: true }))));
       tool(server, 'riffglass_control_apply', 'Apply a checked typed control value if the inspected source revision still matches.',

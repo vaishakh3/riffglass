@@ -49,6 +49,7 @@ export const previewInput = targetInput.extend({
 export const filmPreviewInput = previewInput.extend({ quality, fingerprint: digest.optional() });
 export const inspectionInput = targetInput.extend({
   size: pictureOptions.size, fingerprint: digest.optional(),
+  draft: patchInput.omit({ target: true, frame: true }).optional(),
   frames: z.array(frameIndex).min(1).max(8).optional(), count: z.number().int().min(2).max(8).optional(),
   views: z.array(z.enum(['front', 'quarter', 'right', 'back', 'left', 'high', 'low', 'rear'])).min(1).max(8).optional(),
   shot: z.string().min(1).max(32).optional(), subject: z.string().min(1).max(128).optional(),

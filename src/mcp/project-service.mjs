@@ -427,9 +427,22 @@ export function projectService(directory) {
     } };
   }
 
-  function inspection({ target, fingerprint, ...options }) {
-    const { project, item, plan } = findTarget(target, fingerprint);
-    return inspectTarget(project, item, options, plan);
+  function inspection({ target, fingerprint, draft, ...options }) {
+    if (!draft) {
+      const { project, item, plan } = findTarget(target, fingerprint);
+      return inspectTarget(project, item, options, plan);
+    }
+    let picture;
+    const details = withPatch(draft, false, (project, sources) => {
+      if (!sources.has(draft.path)) throw outsideGraph();
+      const { item, plan } = findTarget(target, fingerprint, project);
+      picture = inspectTarget(project, item, options, plan);
+    });
+    // A sheet can be expensive. Don't present a new draft as current after
+    // the file has been edited in a different client during the inspection.
+    ensureRevision(draft.path, draft.expectedSha256, draft.declaration);
+    picture.report.draft = details;
+    return picture;
   }
 
   function targetPicture(target, width, height) {
@@ -529,17 +542,25 @@ export function projectService(directory) {
     return { ...details, applied: true };
   }
 
-  function patch(input, apply = false) {
-    const { path, declaration, expectedSha256, target, frame } = input;
+  function withPatch(input, apply, verify) {
+    const { path, declaration, expectedSha256 } = input;
     sourcePath(path);
     const current = ensureRevision(path, expectedSha256, declaration);
     const text = spliceSource(current, input);
+    return edit({ path, text, expectedSha256, apply, declaration }, verify);
+  }
+
+  const outsideGraph = () => new Diagnostic('RG447', 'This module is outside the entry graph. Import it before checking a target.');
+
+  function patch(input, apply = false) {
+    const { path, target, frame, previewFingerprint } = input;
     if (!target && frame !== undefined) throw new Diagnostic('RG447', 'Supply a video target to see a frame.');
+    if (!target && previewFingerprint !== undefined) throw new Diagnostic('RG447', 'Supply the target of the inspected draft.');
     let picture, checkedTarget;
-    const details = edit({ path, text, expectedSha256, apply, declaration }, (project, sources) => {
+    const details = withPatch(input, apply, (project, sources) => {
       if (!target) return;
-      if (!sources.has(path)) throw new Diagnostic('RG447', 'This module is outside the entry graph. Import it before checking a target.');
-      const result = findTarget(target, undefined, project);
+      if (!sources.has(path)) throw outsideGraph();
+      const result = findTarget(target, previewFingerprint, project);
       const { item, plan } = result;
       checkedTarget = { target, type: item.type, fingerprint: plan.fingerprint };
       if (item.type === 'Video') {

@@ -55,7 +55,7 @@ const { png, report } = project.inspect('Film', {
 The JavaScript API returns PNG bytes in memory. For [MCP](mcp.md), send `riffglass_inspect` the same fields plus `target` and optionally the `fingerprint` from `riffglass_check`. Both server profiles return an image block and structured data. Forward the image to a vision-capable model. A text-only client can use flags and measurements, then route the PNG to a reviewer. No model service is called by Riffglass. Keep the original brief and desired changes separate from tool output.
 
 1. Compare proportions, framing, continuity and occlusion to the brief. Record the relevant frame numbers or angles.
-2. Read only the affected declaration. Try a checked control edit or patch, inspect its draft frame, then apply it with the same source revision.
+2. Read only the affected declaration. Try an [unsaved patch](mcp.md#review-an-unsaved-change) on the same sheet. Save it with the exact source revision and reviewed target fingerprint.
 3. Repeat the same explicit views or frames on the new fingerprint. Verify that the defect is fixed and unaffected areas remain intact. Use `render --frame` or `render --shot` before the full export.
 
 Tile dimensions must be even and between 64 and 320. Sheets allow up to 400,000 triangles per sampled scene and 1,000,000 PNG bytes. MCP runs one inspection at a time per server in a cancellable worker with a 45-second timeout and a 512 MiB V8 old-generation limit. This limit does not bound all process memory. For `RG410`, try a single exact frame, fewer angles or a simpler model. For `RG426`, refresh the target fingerprint. Read-only inspection does not write to the project over MCP.

@@ -200,6 +200,35 @@ test('read-only MCP can return a revision-pinned multi-angle PNG with geometry m
   }
 });
 
+test('read-only MCP inspects unsaved film and model sheets and a writer applies the exact reviewed result', async t => {
+  const directory = workspace(t, 'asset');
+  const reader = await connect(modern, directory, '--authoring');
+  const writer = await connect('legacy', directory, '--allow-write');
+  try {
+    const original = await reader.success('source_read', { path: 'main.rg' });
+    const base = { parts: [{ id: 'a', shape: 'box', at: [0, 0, 0], size: [1, 1, 1], color: '#225599' }] };
+    const draft = { mode: 'plan', path: original.path, text: JSON.stringify(base), expectedSha256: original.sha256 };
+    const film = await reader.success('inspect', { target: 'Film', frames: [0, 8], draft, subject: 'product' });
+    const model = await reader.success('inspect', { target: 'Model', views: ['quarter'], draft });
+    assert.deepEqual(film.draft, model.draft);
+    assert.equal(film.draft.applied, false);
+    assert.deepEqual(model.parts, ['a']);
+    assert.equal(film.subjectPoses, 2);
+    assert.ok(!existsSync(join(directory, 'build')));
+    const wrong = await writer.call('patch_apply', { ...draft, target: 'Model', previewFingerprint: film.fingerprint });
+    assert.equal(wrong.structuredContent.diagnostics[0].code, 'RG426');
+    assert.equal(readFileSync(join(directory, original.path), 'utf8'), original.text);
+    const saved = await writer.success('patch_apply', { ...draft, target: 'Film', previewFingerprint: film.fingerprint });
+    assert.equal(saved.sha256, film.draft.sha256);
+    assert.equal(saved.fingerprint, film.fingerprint);
+    const stale = await reader.call('inspect', { target: 'Film', frames: [8], draft });
+    assert.equal(stale.structuredContent.diagnostics[0].code, 'RG411');
+    assert.equal(stale.structuredContent.diagnostics[0].context.currentSha256, saved.sha256);
+    // The writer creates a lease directory. No preview or artifact is saved.
+    assert.deepEqual(readdirSync(join(directory, 'build')), ['_mcp-jobs']);
+  } finally { await Promise.all([reader.close(), writer.close()]); }
+});
+
 test('checks, regenerates, and builds a bridge variant through MCP', async t => {
   const directory = workspace(t, 'asset');
   const { success, close } = await connect(modern, directory, '--allow-write', '--allow-jobs');

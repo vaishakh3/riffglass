@@ -207,6 +207,31 @@ Game inspection also lists reachable constant `CollisionWorld` values with their
 
 Desktop package jobs run with the verified local runtime on macOS arm64, Windows x64 or Linux x64. The result contains the archive path, SHA-256 and executable path inside the archive. [Desktop runtime setup](desktop.md)
 
+### Review an unsaved change
+
+Pass `draft` to `riffglass_inspect` with the same revision-checked patch fields used by `riffglass_patch_preview`. Put `target` and the inspection options outside `draft`. For example, read `deckFinish` in the asset template, then call the inspector.
+
+```json
+{
+  "target": "CreekCrossing",
+  "views": ["front", "quarter", "back"],
+  "draft": {
+    "path": "main.rg",
+    "expectedSha256": "<sha256 returned by source_read>",
+    "mode": "replace",
+    "declaration": "deckFinish",
+    "find": "#4da98d",
+    "text": "#30617b"
+  }
+}
+```
+
+The result contains `draft.sha256` for the proposed file and `fingerprint` for the proposed target. It leaves the source and build tree alone. To require this result at save time, send `riffglass_patch_apply` the fields inside `draft` plus the same `target` and `previewFingerprint` set to the returned fingerprint. This also works with a target fingerprint from `riffglass_patch_preview`. The top-level `fingerprint` on an inspection request always refers to the evaluated target, including any draft.
+
+- `expectedSha256` still guards the actual source file. `RG411` means its revision changed. Read it and reconcile before trying again.
+- `previewFingerprint` also checks the selected target and its reachable dependencies before writing. `RG426` can mean an imported module changed while the edited file stayed the same. Review the new result first.
+- Pinning one target does not freeze unrelated targets, external editors, or changes after the check. Serialized writers still use the project lease.
+
 ## Built-in context
 
 | Resource or prompt | Use |

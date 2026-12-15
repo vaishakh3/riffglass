@@ -35,6 +35,42 @@ function start(t, text = code) {
     args: { path, mode: 'replace', declaration: 'ink', find: '#773355', text: '#bb6644', expectedSha256: source.sha256, target: 'Show', frame: 11 } };
 }
 
+test('inspect an unsaved change and pin the result across changes to a different module', t => {
+  const source = 'use "palette.rg"\n' + code.replace('ink = "#773355"', 'ink = shade');
+  const { root, service, saved } = start(t, source);
+  const set = value => writeFileSync(join(root, 'palette.rg'), `pub const shade = "${value}"\n`);
+  set('#773355');
+  const target = 'Show';
+  const view = { target, frames: [1, 6, 18], size: '128x72' };
+  const draft = { path, mode: 'replace', declaration: 'Tile', find: 'edge = 1m', text: 'edge = 0.7m', expectedSha256: hash(source) };
+  const before = service.inspection(view);
+  const pending = service.inspection({ ...view, draft });
+  assert.notEqual(before.report.sha256, pending.report.sha256);
+  assert.notEqual(before.report.fingerprint, pending.report.fingerprint);
+  assert.equal(pending.report.draft.applied, false);
+  assert.equal(pending.report.draft.sha256, hash(source.replace(draft.find, draft.text)));
+  assert.equal(saved(), source);
+  const previewFingerprint = pending.report.fingerprint;
+  assert.equal(service.patch({ ...draft, target }).details.fingerprint, previewFingerprint);
+  assert.throws(() => service.patch({ ...draft, previewFingerprint }, true), { code: 'RG447' });
+  assert.throws(() => service.patch({ ...draft, text: 'edge = 2m', target, previewFingerprint }, true), { code: 'RG426' });
+  assert.throws(() => service.inspection({ ...view, draft: { ...draft, expectedSha256: 'f'.repeat(64) } }), { code: 'RG411' });
+  assert.throws(() => service.inspection({ ...view, draft: { ...draft, path: '../main.rg' } }), { code: 'RG401' });
+  assert.throws(() => service.inspection({ ...view, draft: { ...draft, mode: 'file', path: 'new.rg',
+    text: 'const extra = 9', find: undefined, declaration: undefined, expectedSha256: null } }), { code: 'RG447' });
+  assert.ok(!existsSync(join(root, 'new.rg')));
+  set('#ffeecc');
+  assert.throws(() => service.patch({ ...draft, target, previewFingerprint }, true), { code: 'RG426' });
+  assert.throws(() => service.inspection({ ...view, draft, fingerprint: previewFingerprint }), { code: 'RG426' });
+  assert.equal(saved(), source);
+  set('#773355');
+  const final = service.patch({ ...draft, target, previewFingerprint }, true);
+  assert.equal(final.details.sha256, pending.report.draft.sha256);
+  assert.equal(saved(), source.replace(draft.find, draft.text));
+  assert.deepEqual(service.inspection(view).png, pending.png);
+  assert.throws(() => service.patch({ ...draft, target, previewFingerprint }, true), { code: 'RG411' });
+});
+
 test('declaration spans cover pub, semicolons and internal comments with no unrelated bytes', t => {
   const { service } = start(t);
   assert.deepEqual(service.readSection({ path }), service.source(path));
