@@ -259,4 +259,33 @@ No response used `pair`. Every generated float had three pieces for four request
 
 This is a non-blinded review of selected failures. The red and ivory end boxes occupy the same position on the float. Both bench pieces are yellow. More shapes hide behind the silver pillars. [Replaying all responses](layout-15-visibility.json) reproduced 180 sampled pictures byte for byte. The front view missed 7 of 24 final parts with dimensions and 18 of 45 with proportions. Six views missed zero and 12 respectively. Every film passed motion even when individual pieces stayed hidden. Recompute with the `summarize.mjs` and `inspect-pilot.mjs` commands above using `layout-15.json`.
 
-**Next test.** Copy explicit requests for repeated shapes and colors from a brief into an editable draft. Compare the draft alone with model changes and a control that has access to the same inventory. Keep the inventory builder separate from the checker. Report how often the host alone would have succeeded.
+
+### Fixed inventory protocol
+
+Freeze [the authoring code](../../../benchmarks/authoring/grounded.mjs) before examining the [held-out prompts and checks](holdout/). The development products above have informed the design. Never pool their results with new designs. Use all three seeds on each registered prompt for both model arms, alternating the order within each model. Use both Qwen2.5 Coder models and limits from the count and proportion study. A script runs each distinct reference once, at the first seed. It makes zero model calls. Report that separately.
+
+**Question.** When a parts list includes shapes, counts and swatches, can we preserve those facts from the text and spend a small model's attention on arrangement? Does seeing an initial suggestion help compared with deciding every placement? Do those decisions improve on leaving a draft alone?
+
+1. The offline [draft reader](../../../src/brief.mjs) only sees the public description. It recognizes a limited English vocabulary, associates literal swatches and fills a reviewable inventory. It takes the midpoint of a stated overall height range, or 1 m when absent. The request, deliverable contract, inventory and chosen height go to both arms. A grammar requires one size and one placement per group, the first fixed at the origin. Above and below repetitions spread along X inside 88% of their anchor width. Score the resulting geometry and artifacts as before, even if the inventory was wrong.
+2. In `inventory`, the model chooses all proportions, directions and anchors. In `review`, the host also proposes a layout from size adjectives, nearby attachments and defaults. The model can answer `[]` to accept that entire proposal or return the complete layout. The reference uses the proposal alone. Report unchanged acceptances and identical layouts separately from changed outputs. A successful copy is evidence about the host. The two model arms differ in prompt length and permitted output, so this tests the workflow, not an isolated attention effect.
+3. When reading a brief fails, both models get the previous `proportions` protocol. The reference records a failed proposal. Revisions require an accepted parent **in the same method and seed**. The model sees that parent's group list and original request and returns a group letter and a new hex color. Both arms have identical edit rules. The reference only changes a unique group matched by original swatch, name or primitive, given one new swatch. A blocked edit stays on the schedule. No manually supplied starting model.
+4. Record first pass and success after at most one diagnostic reply. Compare each model to itself on the same task and seed. Report counts by track and wording variant, blocked parents, repeated answers, errors, total input and output, CPU and elapsed time. Variants and seeds reuse designs. Keep scores for free-form work technical only. Use actual GLB, decoded MP4 and timing evidence and review pictures separately. No live vision, human intervention or privileged test data in prompts. No inference price or cached-token estimate.
+5. Use the frozen code for every arm. A failed checker, invalid plan, exhausted generation or interrupted attempt stays in the record. [The runner](../../../benchmarks/authoring/run-study.mjs) journals each call before starting it. With `resume: true` and the same configuration it can continue from the last saved result. It cannot silently sample a replacement. The working directories contain raw input and intermediate media. Use a trusted local directory, protect its contents and keep it outside the repository.
+
+Reproduce with the [local prerequisites](#running-the-pilot-locally) and a clean checkout. Choose a fresh `OUT` directory name for each model. Omit both weights and tools for a reference run. Examples use environment variables for local paths. Both weight digests and the native binding version are checked.
+
+```sh
+export OUT=../fixed-15 TOOLS="$tools" WEIGHTS="$gguf"
+node --input-type=module - <<'JS'
+import { runStudy } from './benchmarks/authoring/run-study.mjs';
+import { grounded } from './benchmarks/authoring/grounded.mjs';
+const { OUT, TOOLS: tools, WEIGHTS: weights } = process.env;
+for (const suite of ['pilot', 'holdout']) {
+  await runStudy(grounded, { suite, out: OUT + '-' + suite, tools, weights,
+    ...(!weights && { reference: true, seeds: [17] }) });
+}
+JS
+node benchmarks/authoring/study-summary.mjs --verify "$OUT-holdout/results.json"
+```
+
+The [summary](../../../benchmarks/authoring/study-summary.mjs) verifies the saved schedule and counters. `--verify` also compares the local manifest, journals, prompt and grammar, source, GLB and film digests. A report shared without the private run directory supports recounting, not that second check.
