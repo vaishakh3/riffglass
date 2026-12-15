@@ -1,0 +1,276 @@
+{
+  "target": "Periapsis",
+  "manifest": "build/film/periapsis.proxy.aa1.t2-s90.webgl.video.manifest.json",
+  "output": "build/film/periapsis.proxy.aa1.t2-s90.webgl.mp4",
+  "sha256": "7473ddc6957fa46a4a4bc12dfbf58946b1942eb79a1ff61ef6ad76bde066cb53",
+  "files": 8,
+  "video": {
+    "frames": 192,
+    "range": [
+      0,
+      192
+    ],
+    "width": 480,
+    "height": 270,
+    "rate": "24",
+    "codec": "h264",
+    "pixelFormat": "yuv420p",
+    "color": "bt709",
+    "rangeMode": "limited"
+  },
+  "comparison": {
+    "frameDigest": "f0213fbf00ed92f212b223ca4c19a752f28c1a6efcb17b4bc2eb010d38ebc298",
+    "digestInManifest": true,
+    "meanSSIM": 0.985804,
+    "minSSIM": 0.977002,
+    "worstSSIM": 111,
+    "psnrDb": 44.977933,
+    "minPsnrDb": 42.109941,
+    "worstPSNR": 140
+  },
+  "audio": {
+    "rate": 48000,
+    "channels": 2,
+    "samples": 384000,
+    "containerSamples": 384000,
+    "decodedSamples": 384000,
+    "comparedSamples": 384000,
+    "master": {
+      "samplePeak": [
+        0.733032227,
+        0.766723633
+      ],
+      "peakDbfs": [
+        -2.697539,
+        -2.307223
+      ],
+      "clippedSamples": [
+        0,
+        0
+      ],
+      "truePeak": [
+        0.733032227,
+        0.766723633
+      ],
+      "truePeakDbtp": [
+        -2.7,
+        -2.31
+      ],
+      "loudnessLufs": -16
+    },
+    "decoded": {
+      "samplePeak": [
+        0.714843929,
+        0.751954556
+      ],
+      "peakDbfs": [
+        -2.915775,
+        -2.476168
+      ],
+      "clippedSamples": [
+        0,
+        0
+      ],
+      "truePeak": [
+        0.717313641,
+        0.751954556
+      ],
+      "truePeakDbtp": [
+        -2.89,
+        -2.48
+      ],
+      "loudnessLufs": -16.02
+    },
+    "snrDb": 33.473344
+  },
+  "warnings": [],
+  "engine": "0.1.0",
+  "render": {
+    "backend": "webgl2",
+    "chrome": "159.0.8154.6",
+    "canvas": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "device": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+    "samples": 4
+  },
+  "measurements": {
+    "target": "Periapsis",
+    "take": "722a7c77ee2e5cba771d0e68cb54b937467ac3a4067ed730069c39f3d3a97a79",
+    "channelsSha256": "3eeaaa788319a9e6f004b872f19cd5b21eee23c356b0a14fb6ff1f2292da904c",
+    "game": "7ef280cf926610a595ecccb8876d8f946e73f4158984bd42fbab5fe2808f1620",
+    "eclipse": "c63f639d475a9a3832c1b49724647b2373782d52146d4d796738720dd38d2a4e",
+    "fingerprint": "7ad0a95947ff333deaded0952750f0f19151f746fb86ed25cecd6489a50454ac",
+    "planMs": 2158,
+    "frames": 192,
+    "shots": [
+      [
+        "echo",
+        0
+      ],
+      [
+        "crosswind",
+        24
+      ],
+      [
+        "cushion",
+        36
+      ],
+      [
+        "answer",
+        48
+      ],
+      [
+        "draw",
+        72
+      ],
+      [
+        "flare",
+        84
+      ],
+      [
+        "surge",
+        108
+      ],
+      [
+        "first-bank",
+        120
+      ],
+      [
+        "sling",
+        132
+      ],
+      [
+        "second-bank",
+        144
+      ],
+      [
+        "seek",
+        156
+      ],
+      [
+        "periapsis",
+        168
+      ]
+    ],
+    "contacts": [
+      [
+        12,
+        3,
+        "north",
+        207
+      ],
+      [
+        42,
+        2,
+        "north",
+        112
+      ],
+      [
+        60,
+        2,
+        "sun",
+        121
+      ],
+      [
+        96,
+        1,
+        "sun",
+        40
+      ],
+      [
+        126,
+        3,
+        "south",
+        190
+      ],
+      [
+        150,
+        3,
+        "north",
+        207
+      ],
+      [
+        180,
+        3,
+        "sun",
+        224
+      ]
+    ],
+    "motion": {
+      "ms": 204,
+      "samples": 396,
+      "minimumMargin": 0.1458,
+      "moonMetres": 14.9125,
+      "speeds": [
+        0.052,
+        1.02332,
+        0.128,
+        0.072,
+        1.23361,
+        0.072,
+        0.71716,
+        0.116,
+        1.31844,
+        0.116,
+        1.27548,
+        0.072
+      ]
+    },
+    "audio": {
+      "masterMs": 1820,
+      "stemsMs": 170,
+      "samples": 384000,
+      "clippedSamples": [
+        0,
+        0
+      ],
+      "loudnessLufs": -21.59,
+      "truePeakDbtp": [
+        -8.29,
+        -7.9
+      ],
+      "maxCutStep": 1,
+      "anchors": [
+        [
+          12,
+          "Knock"
+        ],
+        [
+          24,
+          "Tip"
+        ],
+        [
+          42,
+          "Knock"
+        ],
+        [
+          60,
+          "Click"
+        ],
+        [
+          72,
+          "Tip"
+        ],
+        [
+          96,
+          "Click"
+        ],
+        [
+          108,
+          "Tip"
+        ],
+        [
+          126,
+          "Knock"
+        ],
+        [
+          150,
+          "Knock"
+        ],
+        [
+          180,
+          "Click"
+        ]
+      ]
+    }
+  }
+}

@@ -55,3 +55,7 @@ Find the MP4, 48 kHz stereo mix and seven stems under `build/film`. Solo `ivory`
 To try every ⅛° angle, run `node benchmarks/aphelion.mjs` from the repository root. It checks each rack independently, then combines the winning shots into full games. It checks the required balls at half-frame intervals and immediately before cuts. Each check projects the silhouette of a sphere and traces a ray to its center through the table geometry. The [recorded sweep](../../benchmarks/aphelion.json) found 519 winning angles in 8,640 attempts. In 257 games it checked 119,140 camera samples and 180,093 clear sightlines. The tightest margin was 3.42% at the start of `meet`. Dragging can select intermediate angles.
 
 For a browser check, set `RIFFGLASS_CHROME` to Chromium and run `node benchmarks/tidemark-play.mjs --aphelion --input touch`. It taps the table and the Strike button offline, downloads the inputs, compares Web Audio buffers and replays the game. Add `--webgpu` for the WebGPU path or replace `touch` with `mouse` to aim with a mouse and launch with Space. The browser clock is controlled, so this does not measure frame rate.
+
+## Try another cut
+
+[Periapsis](CUT.md) plays the same winning game in eight seconds. Watch the opening cushion strike return from above in the final rack. [Watch in landscape](../../benchmarks/demos/aphelion/Periapsis.mp4) or [watch in portrait](../../benchmarks/demos/aphelion/PeriapsisPortrait.mp4).
