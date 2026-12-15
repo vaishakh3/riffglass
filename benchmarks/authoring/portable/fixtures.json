@@ -1,0 +1,30 @@
+{
+  "buoy": {
+    "parts": [
+      {"id":"body","shape":"cylinder","size":[0.48,0.75],"at":[0,0.375,0],"color":"#138a88"},
+      {"id":"collar","shape":"cylinder","size":[0.31,0.34],"at":[0,0.92,0],"color":"#f7e7bc"},
+      {"id":"cap","shape":"sphere","size":[0.21],"at":[0,1.275,0],"color":"#d84336"},
+      {"id":"tab","shape":"box","size":[0.24,0.18,0.23],"at":[0.54,0.42,0],"color":"#f7e7bc"}
+    ],
+    "camera": {"center":0.74,"distance":4.8},
+    "revision": {"id":"cap","color":"#7650b5"}
+  },
+  "stool": {
+    "parts": [
+      {"id":"seat","shape":"box","size":[1.75,0.13,0.66],"at":[0,0.595,0],"color":"#e7ad37"},
+      {"id":"left","shape":"box","size":[0.14,0.53,0.53],"at":[-0.62,0.265,0],"color":"#203d73"},
+      {"id":"right","shape":"box","size":[0.14,0.53,0.53],"at":[0.62,0.265,0],"color":"#203d73"}
+    ],
+    "camera": {"center":0.33,"distance":3.4},
+    "revision": {"id":"seat","color":"#37bb99"}
+  },
+  "signal": {
+    "parts": [
+      {"id":"plinth","shape":"box","size":[0.88,0.18,0.55],"at":[0,0.09,0],"color":"#172c4d"},
+      {"id":"post","shape":"box","size":[0.13,2.01,0.12],"at":[0,1.185,0],"color":"#bccdd2"},
+      {"id":"board","shape":"box","size":[1.37,0.46,0.19],"at":[0.39,1.95,0],"color":"#f56b31"}
+    ],
+    "camera": {"center":1.09,"distance":6.8},
+    "revision": {"id":"board","color":"#379a6b"}
+  }
+}
