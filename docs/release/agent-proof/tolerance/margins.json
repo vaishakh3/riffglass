@@ -1,0 +1,467 @@
+{
+  "schema": "riffglass.pilot-margins/1",
+  "directionM": 0.001,
+  "epsilonM": 1e-7,
+  "briefSha256": "72124b49a4c80258ffe66341fac7166ad25679cfdc781fc63d892ac86f53a6c7",
+  "reports": [
+    {
+      "file": "pilot-1.json",
+      "sha256": "4e5e86f2d8bd9e7902710a939d82fbb2d53da11ec5c30342f9b46f48df36efd3",
+      "modes": [
+        {
+          "mode": "direct",
+          "attempts": {
+            "n": 18,
+            "measured": 0,
+            "unavailable": {
+              "source": 12,
+              "compile": 6
+            },
+            "errors": 0,
+            "recordedAsset": 0,
+            "recordedDelivery": 0,
+            "replayAsset": 0,
+            "meetsMargins": 0,
+            "deliveriesMeetingMargins": 0
+          },
+          "first": {
+            "n": 9,
+            "measured": 0,
+            "unavailable": {
+              "source": 6,
+              "compile": 3
+            },
+            "errors": 0,
+            "recordedAsset": 0,
+            "recordedDelivery": 0,
+            "replayAsset": 0,
+            "meetsMargins": 0,
+            "deliveriesMeetingMargins": 0
+          },
+          "final": {
+            "n": 9,
+            "measured": 0,
+            "unavailable": {
+              "source": 6,
+              "compile": 3
+            },
+            "errors": 0,
+            "recordedAsset": 0,
+            "recordedDelivery": 0,
+            "replayAsset": 0,
+            "meetsMargins": 0,
+            "deliveriesMeetingMargins": 0
+          },
+          "findings": []
+        },
+        {
+          "mode": "plan",
+          "attempts": {
+            "n": 18,
+            "measured": 15,
+            "unavailable": {
+              "source": 3
+            },
+            "errors": 0,
+            "recordedAsset": 1,
+            "recordedDelivery": 0,
+            "replayAsset": 1,
+            "meetsMargins": 1,
+            "deliveriesMeetingMargins": 0
+          },
+          "first": {
+            "n": 9,
+            "measured": 6,
+            "unavailable": {
+              "source": 3
+            },
+            "errors": 0,
+            "recordedAsset": 0,
+            "recordedDelivery": 0,
+            "replayAsset": 0,
+            "meetsMargins": 0,
+            "deliveriesMeetingMargins": 0
+          },
+          "final": {
+            "n": 9,
+            "measured": 9,
+            "unavailable": {},
+            "errors": 0,
+            "recordedAsset": 1,
+            "recordedDelivery": 0,
+            "replayAsset": 1,
+            "meetsMargins": 1,
+            "deliveriesMeetingMargins": 0
+          },
+          "findings": []
+        }
+      ],
+      "judgeSha256": "1e16c34500d96b5d7ac2fa3f6d99a6ac1db9b491d551c0f974f95066dda28197"
+    },
+    {
+      "file": "placement.json",
+      "sha256": "485ecbd168dff7c26ef99b0c9bb0071784c17354a6bf1ec9007b87632f4decff",
+      "modes": [
+        {
+          "mode": "absolute",
+          "attempts": {
+            "n": 17,
+            "measured": 16,
+            "unavailable": {
+              "budget": 1
+            },
+            "errors": 0,
+            "recordedAsset": 0,
+            "recordedDelivery": 0,
+            "replayAsset": 0,
+            "meetsMargins": 0,
+            "deliveriesMeetingMargins": 0
+          },
+          "first": {
+            "n": 9,
+            "measured": 8,
+            "unavailable": {
+              "budget": 1
+            },
+            "errors": 0,
+            "recordedAsset": 0,
+            "recordedDelivery": 0,
+            "replayAsset": 0,
+            "meetsMargins": 0,
+            "deliveriesMeetingMargins": 0
+          },
+          "final": {
+            "n": 9,
+            "measured": 8,
+            "unavailable": {
+              "budget": 1
+            },
+            "errors": 0,
+            "recordedAsset": 0,
+            "recordedDelivery": 0,
+            "replayAsset": 0,
+            "meetsMargins": 0,
+            "deliveriesMeetingMargins": 0
+          },
+          "findings": []
+        },
+        {
+          "mode": "relative",
+          "attempts": {
+            "n": 18,
+            "measured": 14,
+            "unavailable": {
+              "source": 4
+            },
+            "errors": 0,
+            "recordedAsset": 0,
+            "recordedDelivery": 0,
+            "replayAsset": 0,
+            "meetsMargins": 0,
+            "deliveriesMeetingMargins": 0
+          },
+          "first": {
+            "n": 9,
+            "measured": 7,
+            "unavailable": {
+              "source": 2
+            },
+            "errors": 0,
+            "recordedAsset": 0,
+            "recordedDelivery": 0,
+            "replayAsset": 0,
+            "meetsMargins": 0,
+            "deliveriesMeetingMargins": 0
+          },
+          "final": {
+            "n": 9,
+            "measured": 7,
+            "unavailable": {
+              "source": 2
+            },
+            "errors": 0,
+            "recordedAsset": 0,
+            "recordedDelivery": 0,
+            "replayAsset": 0,
+            "meetsMargins": 0,
+            "deliveriesMeetingMargins": 0
+          },
+          "findings": []
+        }
+      ],
+      "judgeSha256": "1e16c34500d96b5d7ac2fa3f6d99a6ac1db9b491d551c0f974f95066dda28197"
+    },
+    {
+      "file": "layout-15.json",
+      "sha256": "d26b4b6ea99c5ef3a82733d7cb0564565dd5f5717aa16af50d6046005def997b",
+      "modes": [
+        {
+          "mode": "dimensions",
+          "attempts": {
+            "n": 18,
+            "measured": 18,
+            "unavailable": {},
+            "errors": 0,
+            "recordedAsset": 0,
+            "recordedDelivery": 0,
+            "replayAsset": 0,
+            "meetsMargins": 0,
+            "deliveriesMeetingMargins": 0
+          },
+          "first": {
+            "n": 9,
+            "measured": 9,
+            "unavailable": {},
+            "errors": 0,
+            "recordedAsset": 0,
+            "recordedDelivery": 0,
+            "replayAsset": 0,
+            "meetsMargins": 0,
+            "deliveriesMeetingMargins": 0
+          },
+          "final": {
+            "n": 9,
+            "measured": 9,
+            "unavailable": {},
+            "errors": 0,
+            "recordedAsset": 0,
+            "recordedDelivery": 0,
+            "replayAsset": 0,
+            "meetsMargins": 0,
+            "deliveriesMeetingMargins": 0
+          },
+          "findings": []
+        },
+        {
+          "mode": "proportions",
+          "attempts": {
+            "n": 18,
+            "measured": 18,
+            "unavailable": {},
+            "errors": 0,
+            "recordedAsset": 0,
+            "recordedDelivery": 0,
+            "replayAsset": 0,
+            "meetsMargins": 0,
+            "deliveriesMeetingMargins": 0
+          },
+          "first": {
+            "n": 9,
+            "measured": 9,
+            "unavailable": {},
+            "errors": 0,
+            "recordedAsset": 0,
+            "recordedDelivery": 0,
+            "replayAsset": 0,
+            "meetsMargins": 0,
+            "deliveriesMeetingMargins": 0
+          },
+          "final": {
+            "n": 9,
+            "measured": 9,
+            "unavailable": {},
+            "errors": 0,
+            "recordedAsset": 0,
+            "recordedDelivery": 0,
+            "replayAsset": 0,
+            "meetsMargins": 0,
+            "deliveriesMeetingMargins": 0
+          },
+          "findings": []
+        }
+      ],
+      "judgeSha256": "f4b7e8346c33a157cc61af33d781fa1c8e77e5c1228db737c0b7f28233243f87"
+    },
+    {
+      "file": "layout-7/results.json",
+      "sha256": "a27ebfd823a36823967e6bd248b798478bc3c7ed37f578b52ae6d8faae9fd2bf",
+      "modes": [
+        {
+          "mode": "dimensions",
+          "attempts": {
+            "n": 18,
+            "measured": 18,
+            "unavailable": {},
+            "errors": 0,
+            "recordedAsset": 0,
+            "recordedDelivery": 0,
+            "replayAsset": 0,
+            "meetsMargins": 0,
+            "deliveriesMeetingMargins": 0
+          },
+          "first": {
+            "n": 9,
+            "measured": 9,
+            "unavailable": {},
+            "errors": 0,
+            "recordedAsset": 0,
+            "recordedDelivery": 0,
+            "replayAsset": 0,
+            "meetsMargins": 0,
+            "deliveriesMeetingMargins": 0
+          },
+          "final": {
+            "n": 9,
+            "measured": 9,
+            "unavailable": {},
+            "errors": 0,
+            "recordedAsset": 0,
+            "recordedDelivery": 0,
+            "replayAsset": 0,
+            "meetsMargins": 0,
+            "deliveriesMeetingMargins": 0
+          },
+          "findings": [
+            {
+              "task": "signal",
+              "seed": 17,
+              "attempt": 1,
+              "final": false,
+              "asset": false,
+              "passed": false,
+              "sensitive": [
+                {
+                  "claim": "board wider than post",
+                  "higher": 0.9000000000000001,
+                  "lower": 0.9,
+                  "deltaM": 1.1102230246251565e-16
+                }
+              ]
+            },
+            {
+              "task": "signal",
+              "seed": 17,
+              "attempt": 2,
+              "final": true,
+              "asset": false,
+              "passed": false,
+              "sensitive": [
+                {
+                  "claim": "board wider than post",
+                  "higher": 0.9000000000000001,
+                  "lower": 0.9,
+                  "deltaM": 1.1102230246251565e-16
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "mode": "proportions",
+          "attempts": {
+            "n": 17,
+            "measured": 17,
+            "unavailable": {},
+            "errors": 0,
+            "recordedAsset": 1,
+            "recordedDelivery": 1,
+            "replayAsset": 1,
+            "meetsMargins": 0,
+            "deliveriesMeetingMargins": 0
+          },
+          "first": {
+            "n": 9,
+            "measured": 9,
+            "unavailable": {},
+            "errors": 0,
+            "recordedAsset": 1,
+            "recordedDelivery": 1,
+            "replayAsset": 1,
+            "meetsMargins": 0,
+            "deliveriesMeetingMargins": 0
+          },
+          "final": {
+            "n": 9,
+            "measured": 9,
+            "unavailable": {},
+            "errors": 0,
+            "recordedAsset": 1,
+            "recordedDelivery": 1,
+            "replayAsset": 1,
+            "meetsMargins": 0,
+            "deliveriesMeetingMargins": 0
+          },
+          "findings": [
+            {
+              "task": "signal",
+              "seed": 17,
+              "attempt": 1,
+              "final": false,
+              "asset": false,
+              "passed": false,
+              "sensitive": [
+                {
+                  "claim": "board wider than post",
+                  "higher": 0.22500000000000003,
+                  "lower": 0.225,
+                  "deltaM": 2.7755575615628914e-17
+                }
+              ]
+            },
+            {
+              "task": "signal",
+              "seed": 83,
+              "attempt": 1,
+              "final": true,
+              "asset": true,
+              "passed": true,
+              "sensitive": [
+                {
+                  "claim": "board above post",
+                  "higher": 0.9000000000000001,
+                  "lower": 0.9,
+                  "deltaM": 1.1102230246251565e-16
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "judgeSha256": "f4b7e8346c33a157cc61af33d781fa1c8e77e5c1228db737c0b7f28233243f87"
+    },
+    {
+      "file": "fixed/pilot.json",
+      "sha256": "ecbe60ad0d1924bd825bf07d971d9168de3950404ce661a85ea48e639f74c46d",
+      "modes": [
+        {
+          "mode": "reference",
+          "attempts": {
+            "n": 3,
+            "measured": 3,
+            "unavailable": {},
+            "errors": 0,
+            "recordedAsset": 3,
+            "recordedDelivery": 3,
+            "replayAsset": 3,
+            "meetsMargins": 3,
+            "deliveriesMeetingMargins": 3
+          },
+          "first": {
+            "n": 3,
+            "measured": 3,
+            "unavailable": {},
+            "errors": 0,
+            "recordedAsset": 3,
+            "recordedDelivery": 3,
+            "replayAsset": 3,
+            "meetsMargins": 3,
+            "deliveriesMeetingMargins": 3
+          },
+          "final": {
+            "n": 3,
+            "measured": 3,
+            "unavailable": {},
+            "errors": 0,
+            "recordedAsset": 3,
+            "recordedDelivery": 3,
+            "replayAsset": 3,
+            "meetsMargins": 3,
+            "deliveriesMeetingMargins": 3
+          },
+          "findings": []
+        }
+      ],
+      "judgeSha256": "f4b7e8346c33a157cc61af33d781fa1c8e77e5c1228db737c0b7f28233243f87"
+    }
+  ]
+}
