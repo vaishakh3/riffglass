@@ -338,3 +338,60 @@ test('combined skin and expression objects retain lazy public geometry and stabl
   const pack = graphics.stageSkins();
   assert.equal(pack(scene.objects).morphs.morphActors, 4);
 });
+
+test('distinct rigid shape tables and their weight records survive fallback switches and reordering', () => {
+  const { sample } = study();
+  const shape = sample(0.42).objects[3], other = { ...shape.morph, rest: shape.morph.rest.slice() };
+  const fallback = sample(0.42, 'defaultNormals').objects[0];
+  const pack = graphics.stageSkins(), mixed = graphics.stageSkins();
+  const a = { morph: shape.morph, position: shape.position, yaw: shape.yaw, scale: shape.scale, spin: [0, 0, 1, 0] };
+  const b = { ...a, morph: other, instance: { spin: [0, 1, 0, 0] } };
+  const c = { ...a, morph: sample(0.27).objects[3].morph };
+  const d = { ...a, morph: { rest: other.rest, amounts: c.morph.amounts.toReversed() } };
+  const frames = [[a, b, c, a, d], [a, b, c, a, d], [d, c, a, b, c], [d, c], [c, c], [a, b, a]];
+  let saved, before;
+  for (const objects of frames) {
+    const frame = pack(objects);
+    // The unsupported mesh keeps the second pack on its general path.
+    // The other placements must still use exactly the same matrix slots.
+    const baseline = mixed([fallback, ...objects]);
+    assert.equal(baseline.objects[0], fallback);
+    const runs = result => result.objects.filter(o => o !== fallback).map(({ spin, skinBox, jointBase }) => ({ spin, skinBox, jointBase }));
+    assert.deepEqual(runs(frame), runs(baseline));
+    assert.deepEqual(frame.data, baseline.data);
+    for (const field of ['poses', 'actors', 'joints', 'bytes', 'morphs', 'first', 'last', 'grow', 'revision']) {
+      assert.deepEqual(frame[field], baseline[field], field);
+    }
+    if (!saved) {
+      assert.equal(frame.morphs.morphMeshes, 2);
+      assert.equal(frame.morphs.morphPoses, 4);
+      const first = frame.morphs.morphBytes / 48;
+      assert.deepEqual(frame.objects.map(o => -o.jointBase - first - 2), [0, 1, 2, 0, 3]);
+      assert.equal(frame.objects[0].skinBox, frame.objects[3].skinBox);
+      assert.equal(frame.objects[0].spin, a.spin);
+      assert.equal(frame.objects[1].spin, b.instance.spin);
+      saved = frame.objects.map(o => o.skinBox);
+      before = structuredClone(saved);
+    } else assert.deepEqual(saved, before);
+  }
+});
+
+test('rigid shapes enforce the header budget by distinct pose and recover after overflow', () => {
+  const { sample } = study();
+  const { morph: { rest }, position, yaw, scale } = sample(0).objects[3];
+  const actor = weight => ({ position, yaw, scale, morph: { rest, amounts: [['slide', weight]] } });
+  const copies = Array.from({ length: 256 }, (_, i) => actor((i - 128) / 128));
+  const pack = graphics.stageSkins();
+  const held = pack([...copies, actor(0), copies[0]]);
+  assert.equal(held.actors, 258);
+  assert.equal(held.poses, 256);
+  assert.equal(held.objects[128].jointBase, held.objects[256].jointBase);
+  assert.equal(held.objects[0].jointBase, held.objects[257].jointBase);
+  assert.throws(() => pack([...copies, actor(1)]), /Too many joint transforms/);
+  assert.equal(pack(copies).bytes, 0);
+  assert.equal(pack([actor(0)]).bytes, 48);
+  const narrowed = pack([actor(-0)]);
+  assert.equal(narrowed.bytes, 0);
+  assert.equal(narrowed.data[(-narrowed.objects[0].jointBase - 2) * 12 + 1], 0);
+  assert.equal(pack([actor(0)]).bytes, 0);
+});

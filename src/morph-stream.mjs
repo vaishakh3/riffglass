@@ -1,7 +1,7 @@
 // A target set lives alongside the rest vertices for as long as the
 // original mesh does. No context or GPU resources are shared between
 // players. This factory is included only in players that use shapes.
-export function createMorphTargets({ stageGeometry, compactSkin, skinBoxes, skinRows, faces }) {
+export function createMorphTargets({ stageGeometry, compactSkin, skinBoxes, skinRows, skinVolume, faces }) {
   const layouts = new WeakMap(), prepared = new WeakMap();
   const fixed = [[0, 1]];
   // Leave room for 65,536 joint matrices and 256 weight records under
@@ -109,20 +109,32 @@ export function createMorphTargets({ stageGeometry, compactSkin, skinBoxes, skin
   // Position and shape bounds are in bind space. For negative weights
   // the lower and upper endpoints swap. A joint's affine transform is
   // applied only after all the offsets, just as in the vertex programs.
+  function shift(limits, weights, low, high, highOffset) {
+    for (let slot = 0; slot < limits.length; slot++) {
+      const w = weights[slot], range = limits[slot];
+      if (w) for (let k = 0; k < 3; k++) {
+        const a = w * range[k], b = w * range[k + 3];
+        low[k] += Math.min(a, b);
+        high[k + highOffset] += Math.max(a, b);
+      }
+    }
+  }
+
   function shifted({ boxes, ranges }, weights) {
     return boxes.map((box, joint) => {
-      const shifted = box.slice();
-      const limits = ranges[joint];
-      for (let slot = 0; slot < limits.length; slot++) {
-        const w = weights[slot], range = limits[slot];
-        if (w) for (let k = 0; k < 3; k++) {
-          const a = w * range[k], b = w * range[k + 3];
-          shifted[k] += Math.min(a, b);
-          shifted[k + 3] += Math.max(a, b);
-        }
-      }
-      return shifted;
+      const result = box.slice();
+      shift(ranges[joint], weights, result, result, 3);
+      return result;
     });
+  }
+
+  // A rigid target set has one box and no subsequent joint transform.
+  // Accumulate into the same two vectors that culling will use.
+  function rigidVolume({ boxes, ranges }, weights) {
+    const box = boxes[0];
+    const low = [box[0], box[1], box[2]], high = [box[3], box[4], box[5]];
+    shift(ranges[0], weights, low, high, 0);
+    return skinVolume(low, high);
   }
 
   // Use the same decision when preparing offline frames on the host.
@@ -160,7 +172,7 @@ export function createMorphTargets({ stageGeometry, compactSkin, skinBoxes, skin
     // Keep slots aligned with the draw list. The same object can occur
     // more than once, and some entries take the CPU fallback.
     const tables = new Map(), instances = new Array(objects.length), variants = new Map();
-    let size = 0, count = 0, actors = 0;
+    let rigidPoses = [], size = 0, count = 0, actors = 0;
     visit(objects, (index, info, motion, base) => {
       const { morph } = objects[index];
       let entry = tables.get(base);
@@ -170,6 +182,9 @@ export function createMorphTargets({ stageGeometry, compactSkin, skinBoxes, skin
         size += data.table.length / 12;
         count += info.names.length;
       }
+      // In a shape-only frame the first occurrence of each distinct pose
+      // also fixes its palette slot. Joints or gaps need the general layout.
+      if (motion) rigidPoses = undefined;
       const key = motion ?? base;
       let matches = variants.get(key);
       if (!matches) variants.set(key, matches = new Map());
@@ -179,7 +194,7 @@ export function createMorphTargets({ stageGeometry, compactSkin, skinBoxes, skin
       const header = [0, 0, 0, 0, 0, 0, 0, 0, entry.offset, info.names.length, motion ? 0 : 1, entry.axes];
       for (let i = 0; i < morph.amounts.length; i++) {
         const pair = morph.amounts[i];
-        const index = info.names.indexOf(pair[0]);
+        const index = i < info.names.length && pair[0] === info.names[i] ? i : info.names.indexOf(pair[0]);
         if (index >= 0) header[index] = pair[1];
       }
       let sum = 0;
@@ -196,15 +211,19 @@ export function createMorphTargets({ stageGeometry, compactSkin, skinBoxes, skin
         // The first two vec4s hold eight amounts. The third addresses a
         // shared table, which stays resident across changing expressions.
         // A shape without a rig needs no joint attributes or joint rows.
-        pose = { header, rigid: !motion, drawMesh: entry.drawMesh, boxes: shifted(entry, header),
-          rows: motion ? skinRows(motion) : undefined, next: head };
+        if (motion) {
+          pose = { header, rigid: false, drawMesh: entry.drawMesh, boxes: shifted(entry, header), rows: skinRows(motion), next: head };
+        } else {
+          pose = { header, rigid: true, drawMesh: entry.drawMesh, volume: rigidVolume(entry, header), slot: rigidPoses?.length, next: head };
+          rigidPoses?.push(pose);
+        }
         matches.set(sum, pose);
       }
       instances[index] = pose;
       actors++;
     });
     if (size) return { tables: Array.from(tables.values(), entry => entry.table),
-      instances, size, count, actors };
+      instances, size, count, actors, rigidPoses: actors === objects.length ? rigidPoses : undefined };
   }
   return { frame, select, layout, limit };
 }

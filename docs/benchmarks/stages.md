@@ -6,6 +6,8 @@ Three.js r187 and [Riffglass `106071b`](https://github.com/vaishakh3/riffglass/t
 
 ![Three.js on the left and Riffglass on the right, each showing the same 72 moon moths at different points in their wingbeats](stage-moth-gpu.png)
 
+A [later CPU study](rigid-poses/) measured the cost of preparing 72 moths before drawing. Reusing the pose order cut median packing time by 32–33% and estimated allocations by 37–38%. The complete preparation step was 23% faster for synchronized starts. Its staggered result was inconclusive. Those changes came after the browser run below.
+
 ## Completed frames
 
 Each pair is **Riffglass / Three.js in milliseconds**. A ratio below 1 favors Riffglass. Parentheses show the 95% paired bootstrap interval. Follow a row to the full timing samples, module hashes, browser configuration and picture statistics.

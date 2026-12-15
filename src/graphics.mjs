@@ -1616,9 +1616,8 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
   }
 
   function skinBounds(pose, rows) {
-    // A rigid target set has exactly one box. Its weighted offsets
-    // already put the bounds in object coordinates.
     if (pose.rigid) {
+      if (pose.volume) return pose.volume;
       const box = pose.boxes[0];
       return skinVolume([box[0], box[1], box[2]], [box[3], box[4], box[5]]);
     }
@@ -1648,20 +1647,37 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
   }
 
   const targets = typeof createMorphTargets === 'function'
-    ? createMorphTargets({ stageGeometry, compactSkin, skinBoxes, skinRows, faces }) : undefined;
+    ? createMorphTargets({ stageGeometry, compactSkin, skinBoxes, skinRows, skinVolume, faces }) : undefined;
 
   // One affine palette for the complete stage, including mirrors, shadow
   // maps and transparent objects. A positive instance index addresses
   // ordinary skinning. Its negative also reads the preceding weight record.
   function stageSkins() {
+    function place(object, pose, skinBox, jointBase) {
+      const { position, yaw, scale } = object;
+      return { mesh: pose.drawMesh ?? pose.geometry, position, yaw, scale, spin: object.instance?.spin ?? object.spin,
+        skinBox, jointBase };
+    }
     let data = new Float32Array(), revision = 0, resident;
     return objects => {
       const morphs = targets && objects.some(object => object.morph) && targets.frame(objects);
       if (!morphs && !objects.some(object => object.actor)) return { objects, joints: 0 };
-      const offsets = new Map();
+      // A draw of only rigid shapes has one header per distinct pose.
+      // The target pass already collected them in first-appearance order.
+      const rigid = morphs?.rigidPoses;
+      const offsets = rigid ? undefined : new Map();
       let joints = 0, actors = 0, headers = 0;
       const prefix = morphs?.size ?? 0;
-      const placed = objects.map((object, index) => {
+      let placed;
+      if (rigid) {
+        headers = rigid.length;
+        actors = objects.length;
+        placed = new Array(actors);
+        for (let i = 0; i < actors; i++) {
+          const pose = morphs.instances[i];
+          placed[i] = place(objects[i], pose, pose.volume, -(prefix + pose.slot + 2));
+        }
+      } else placed = objects.map((object, index) => {
         const pose = morphs?.instances?.[index] ?? (!object.actor?.mirror && object.actor?.pose);
         if (!pose) return object;
         actors++;
@@ -1674,9 +1690,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
           offsets.set(pose, entry);
           if (rows) joints += rows.length / 12;
         }
-        const { position, yaw, scale } = object;
-        return { mesh: pose.drawMesh ?? pose.geometry, position, yaw, scale, spin: object.instance?.spin ?? object.spin,
-          skinBox: entry.box, jointBase: (entry.offset + 1) * (entry.header ? -1 : 1) };
+        return place(object, pose, entry.box, (entry.offset + 1) * (entry.header ? -1 : 1));
       });
       if (joints > 65536 || headers > 256) throw new Error('Too many joint transforms in the stage.');
       // Immutable target tables come first so stepping, hiding a duplicate
@@ -1715,7 +1729,9 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
           if (data[at + i] !== x) data[at + i] = x;
         }
       }
-      for (const { rows, offset, header } of offsets.values()) {
+      if (rigid) {
+        for (let i = 0; i < rigid.length; i++) update(rigid[i].header, prefix + i);
+      } else for (const { rows, offset, header } of offsets.values()) {
         if (header) update(header, offset - 1);
         if (rows) update(rows, offset);
       }
@@ -1723,7 +1739,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       if (last > first) revision++;
       const metrics = morphs && { morphActors: morphs.actors, morphPoses: headers,
         morphMeshes: resident.length, morphTargets: morphs.count, morphBytes: changed ? prefix * 48 : 0 };
-      return { objects: placed, actors, poses: offsets.size, joints, data, first, last, grow, revision,
+      return { objects: placed, actors, poses: rigid ? headers : offsets.size, joints, data, first, last, grow, revision,
         ...(metrics && { morphs: metrics }), bytes: Math.max(0, last - first) * 48 };
     };
   }
