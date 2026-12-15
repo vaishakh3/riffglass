@@ -329,6 +329,45 @@ The compiler copies just the needed declarations from the installed library, onc
 
 [Try five props on a desk](examples/desk.json) · [Watch the four-second turn](benchmarks/demos/desk/Desk.mp4) · [Reproduce the measurements](benchmarks/demos/desk/README.md)
 
+## Cut between views of the same model
+
+This example turns the [radio](examples/radio.json) into a three-second film. Cut from the front to the dial, then circle the vents on the back. The middle shot moves the camera around the dial while leaving its pointer and the rest of the radio in place.
+
+```js
+import { readFileSync } from 'node:fs';
+import { composeModel } from 'riffglass';
+
+const { parts, background } = JSON.parse(readFileSync('docs/examples/radio.json', 'utf8'));
+const source = composeModel({
+  parts, background, fps: 8,
+  shots: [
+    { id: 'wide', duration: 1, start: -36, yaw: 40 },
+    { id: 'tune-in', duration: 1, part: 'dial', start: -18, yaw: 36, elevation: 8 },
+    { id: 'back', duration: 1, start: 155, yaw: 35 }
+  ]
+});
+process.stdout.write(source);
+```
+
+In a checkout, save that script as `views.mjs` in the repository root. Start with a new `radio-cuts` directory.
+
+```sh
+riffglass init radio-cuts --template asset
+node views.mjs > radio-cuts/main.rg
+cd radio-cuts
+riffglass check
+riffglass inspect Film --shot tune-in --subject product --part dial
+riffglass render Film --size 320x180
+```
+
+For a model plan in JSON use the same `shots` field with [`riffglass compose`](#start-from-a-model-plan) or an MCP plan preview. Omit it for the original single turntable.
+
+- Supply 1–8 shots in order. Give each a unique `id` starting with a lowercase letter. Use up to 32 lowercase letters, digits or hyphens. Generated controls use underscores for hyphens. For example, `elevation_tune_in` changes only the middle camera. Its label is `tune-in elevation`.
+- `part` is optional. Use an exact key such as `dial`, `copy2/leg` or `fan/badge`. A recipe can change its parts with its settings. The planner checks the prefix and evaluating the shot checks the leaf. [Inspect the result](scenes.md#frame-one-part-of-a-model) for obstruction.
+- `start` is the initial bearing, `yaw` the signed sweep. They default to 0° and 360° and each accepts −3600 to 3600 degrees. A zero sweep holds still. `elevation` runs from −89 to 89 degrees (default 12) and `padding` from 0 to 0.45 per edge (default 0.1).
+- `duration` is 0.1–60 seconds per shot (default 2). The plan accepts at most 60 seconds total and requires at least one frame start inside every cut. At 8 fps the three cuts above begin at frames 0, 8 and 16. Check durations again after editing the generated source.
+- Use `duration`, `yaw`, `elevation` and `padding` inside the shots only. `fps`, `aspect` and `background` stay on the plan. Each shot has five numeric controls. The exported model depends on none of them.
+
 ## Archive a stage capture
 
 ```js

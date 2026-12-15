@@ -87,6 +87,7 @@ export function compactReference(query = '', offset = 0) {
     'size: box [width,height,depth], roundedBox adds corner radius, cylinder/cone [radius,height], sphere [radius], torus [ringRadius,tubeRadius].',
     'For assembled props, query "recipes" and use recipe and args instead of shape, size and surface fields.',
     'Optional per part rotate [x,y,z] degrees, metallic and roughness 0–1. Optional top-level height (scale everything uniformly to metres), duration seconds (2), fps (24), yaw degrees (360), elevation (12), padding (0.1), aspect and background (#RRGGBB).',
+    'For 1–8 named camera orbits instead of a turntable add "shots":[{"id":"wide"},{"id":"detail","part":"cap","start":-20,"yaw":40}]. Duration, yaw, elevation and padding now go inside shots. Total ≤60s. Use exact part keys. Omit part for the whole prop.',
   ].join('\n') };
   if (['placement', 'relative placement', 'layout', 'pair', 'supports'].includes(key)) return { guide: [
     '// Y up, X right, front +Z. place() matches bounding boxes. Run riffglass inspect Model --contacts to check.',

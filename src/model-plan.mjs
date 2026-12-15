@@ -1,6 +1,7 @@
 // A small, optional input surface for models and tools. The output is normal
 // source with no dependency on this module. All geometry stays in the engine.
 import { Diagnostic } from './diagnostic.mjs';
+import { core } from './project.mjs';
 import { recipe, recipeNames, recipeSource } from './recipes.mjs';
 
 function issue(path, message) {
@@ -149,8 +150,78 @@ const common = ['id', 'at', 'place', 'rotate', 'row', 'radial'];
 const primitiveFields = [...common, 'shape', 'size', 'color', 'metallic', 'roughness'];
 const recipeFields = [...common, 'recipe', 'args'];
 
+// Each cut is an ordinary named clip. Its controls keep the same names
+// across reordering, and the mesh export never depends on those controls.
+const fields = {
+  duration: ['Time', 's', 2, 0.1, 60, 0.01],
+  start: ['Angle', 'deg', 0, -3600, 3600, 1],
+  yaw: ['Angle', 'deg', 360, -3600, 3600, 1],
+  elevation: ['Angle', 'deg', 12, -89, 89, 1],
+  padding: ['Float', '', 0.1, 0, 0.45, 0.01],
+};
+
+function shotsSource(plan, aspect, fps, source) {
+  const shots = plan.shots;
+  if (!Array.isArray(shots) || !shots.length || shots.length > 8) issue('shots', 'needs 1 to 8 named shots.');
+  for (const field of ['duration', 'yaw', 'elevation', 'padding']) {
+    if (Object.hasOwn(plan, field)) issue(field, 'belongs on each shot when using shots.');
+  }
+
+  // A repeated primitive has an exact key per copy. Recipe leaves can
+  // depend on controls. Check their namespace here and the leaf at evaluation.
+  const keys = new Set(), prefixes = [];
+  for (const part of plan.parts) {
+    const repeat = optional(part, 'row', optional(part, 'radial'));
+    for (let n = 1; n <= (repeat?.count ?? 1); n++) {
+      const key = repeat ? `copy${n}/${part.id}` : part.id;
+      if (Object.hasOwn(part, 'recipe')) prefixes.push(key + '/');
+      else keys.add(key);
+    }
+  }
+
+  // Frame starts use [start, end). Work in integer microseconds because
+  // adding binary floats can put an exact cut just beyond a frame edge.
+  const firstFrame = us => Math.ceil(us * fps / 1_000_000);
+  let micros = 0;
+  const clips = new Set();
+  for (let i = 0; i < shots.length; i++) {
+    const shot = shots[i], path = `shots[${i}]`;
+    record(shot, path, ['id', 'part', ...Object.keys(fields)]);
+    const id = optional(shot, 'id');
+    if (typeof id !== 'string' || !/^[a-z][a-z0-9-]{0,31}$/.test(id)) {
+      issue(path + '.id', 'needs a lowercase letter followed by up to 31 lowercase letters, digits or hyphens.');
+    }
+    const slug = id.replaceAll('-', '_'), name = 'shot_' + slug;
+    if (clips.has(name)) issue(path + '.id', 'must be unique.');
+    clips.add(name);
+    let focus = '';
+    if (Object.hasOwn(shot, 'part')) {
+      const key = shot.part;
+      if (!key || !core.validPartKey(key) || !(keys.has(key) || prefixes.some(prefix => key.startsWith(prefix)))) {
+        issue(path + '.part', 'needs an exact mesh key, including any copy or recipe prefix. Omit part to frame the whole model.');
+      }
+      focus = `, part = "${key}"`;
+    }
+    source.push('');
+    for (const [key, [type, unit, fallback, min, max, step]] of Object.entries(fields)) {
+      const value = number(optional(shot, key, fallback), path + '.' + key, min, max);
+      if (key === 'duration') {
+        const first = firstFrame(micros);
+        micros += Math.round(Number(value) * 1e6);
+        if (firstFrame(micros) === first) issue(path + '.duration', 'has no frame at this rate. Increase the duration or fps.');
+      }
+      const range = `min = ${min}${unit}, max = ${max}${unit}, step = ${step}${unit}`;
+      source.push(`const ${key}_${slug}: ${type} = control(${value}${unit}, ${range}, label = "${id} ${key}")`);
+    }
+    source.push(`const ${name} = Model.orbit(duration_${slug}, yaw = yaw_${slug}, start = start_${slug},`,
+      `    elevation = elevation_${slug}, padding = padding_${slug}${aspect}${focus}, background = backdrop).shot("${id}")`);
+  }
+  if (micros > 60_000_000) issue('shots', 'must total at most 60 seconds.');
+  source.push('', `video Film { sequence [${[...clips].join(', ')}] }`);
+}
+
 export function composeModel(plan) {
-  record(plan, 'plan', ['parts', 'height', 'background', 'duration', 'fps', 'yaw', 'elevation', 'aspect', 'padding']);
+  record(plan, 'plan', ['parts', 'height', 'background', 'duration', 'fps', 'yaw', 'elevation', 'aspect', 'padding', 'shots']);
   if (!Object.hasOwn(plan, 'parts') || !Array.isArray(plan.parts) || !plan.parts.length || plan.parts.length > 24) {
     issue('parts', 'needs 1 to 24 parts.');
   }
@@ -178,10 +249,6 @@ export function composeModel(plan) {
     source.push('');
   }
   const value = (key, fallback, min, max) => number(optional(plan, key, fallback), key, min, max);
-  const duration = value('duration', 2, 0.1, 60);
-  const yaw = value('yaw', 360, -3600, 3600);
-  const elevation = value('elevation', 12, -89, 89);
-  const padding = value('padding', 0.1, 0, 0.45);
   const fps = value('fps', 24, 1, 120);
   if (!Number.isInteger(Number(fps))) issue('fps', 'must be a whole number.');
   const aspect = Object.hasOwn(plan, 'aspect') ? `, aspect = ${value('aspect', 1, 0.1, 10)}` : '';
@@ -189,13 +256,22 @@ export function composeModel(plan) {
   const fit = Object.hasOwn(plan, 'height') ? `.fitSize(${value('height', 1, 0.001, 100)}m)` : '';
   source.push(`const Model = merge([${Array.from(names, id => 'part_' + id).join(', ')}])${fit}`,
     'export Model to "model.glb"', '',
-    `const backdrop: String = control(${backdrop})`,
-    `const duration: Time = control(${duration}s, min = 0.1s, max = 60s, step = 0.01s)`,
-    `const elevation: Angle = control(${elevation}deg, min = -89deg, max = 89deg, step = 1deg)`,
-    `const padding: Float = control(${padding}, min = 0, max = 0.45, step = 0.01)`,
-    `const spin = Model.turntable(duration, yaw = ${yaw}deg, elevation = elevation${aspect},`,
-    '    padding = padding, background = backdrop)',
-    'video Film { sequence [spin] }', `export Film to "film.mp4" at ${fps}fps`, '');
+    `const backdrop: String = control(${backdrop})`);
+  if (Object.hasOwn(plan, 'shots')) shotsSource(plan, aspect, Number(fps), source);
+  else {
+    const duration = value('duration', 2, 0.1, 60);
+    const yaw = value('yaw', 360, -3600, 3600);
+    const elevation = value('elevation', 12, -89, 89);
+    const padding = value('padding', 0.1, 0, 0.45);
+    source.push(
+      `const duration: Time = control(${duration}s, min = 0.1s, max = 60s, step = 0.01s)`,
+      `const elevation: Angle = control(${elevation}deg, min = -89deg, max = 89deg, step = 1deg)`,
+      `const padding: Float = control(${padding}, min = 0, max = 0.45, step = 0.01)`,
+      `const spin = Model.turntable(duration, yaw = ${yaw}deg, elevation = elevation${aspect},`,
+      '    padding = padding, background = backdrop)',
+      'video Film { sequence [spin] }');
+  }
+  source.push(`export Film to "film.mp4" at ${fps}fps`, '');
   if (used.size) source.unshift(recipeSource(used), '');
   return source.join('\n');
 }

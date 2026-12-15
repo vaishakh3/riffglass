@@ -610,7 +610,25 @@ export type ModelRecipePart = PartPlacement & {
     } }
 );
 
+export interface ModelShot {
+  /** Unique lowercase shot name, up to 32 letters, digits or hyphens. */
+  id: string;
+  /** Exact mesh part key. Omit for the whole model. */
+  part?: string;
+  /** Seconds, default 2. */
+  duration?: number;
+  /** Initial camera bearing in degrees. 0 faces the front from +Z. */
+  start?: number;
+  /** Signed sweep in degrees, default 360. */
+  yaw?: number;
+  elevation?: number;
+  /** Inset per edge as a fraction of the picture. */
+  padding?: number;
+}
+
 export interface ModelPlan {
+  /** 1–8 named camera orbits totalling ≤60 s. Set duration, yaw, elevation and padding per shot. */
+  shots?: readonly ModelShot[];
   parts: readonly (ModelPart | ModelRecipePart)[];
   /** Scale the assembled mesh uniformly to this height in metres. */
   height?: number;

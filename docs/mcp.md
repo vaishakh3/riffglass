@@ -66,7 +66,7 @@ riffglass mcp --project ./fresh --authoring --allow-write --allow-jobs
 
 1. Call `riffglass_project` for an existing project, or `riffglass_initialize({"template":"asset"})` in an empty directory. The latter returns `entry` and its `sha256`.
 2. `riffglass_reference({})` gives a complete example. A `query` like `"roundedBox"` gives short signatures, `"brief"` explains the parts list, `"plan"` explains the JSON route, `"recipes"` lists editable props and `compact: false` opens manual search.
-3. To start from a model plan, send a JSON string as `text` to `riffglass_patch_preview`. Use the actual entry revision. This replaces a whole module. Use a starter file you intend to replace.
+3. To start from a model plan, send a JSON string as `text` to `riffglass_patch_preview`. Use the actual entry revision. This replaces a whole module. Use a starter file you intend to replace. Add [`shots`](javascript-api.md#cut-between-views-of-the-same-model) to compose several named orbits, then change individual camera controls with a typed preview.
 
 ```json
 {
