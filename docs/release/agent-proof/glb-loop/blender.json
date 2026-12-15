@@ -1,0 +1,147 @@
+{
+  "blender": "4.3.2",
+  "results": [
+    {
+      "rpm": 45,
+      "subdivisions": 1,
+      "hold": {
+        "sha256": "d5953d434216f1bc8ab73d3c6d214b3cc6e80889b775c9121bf99927f27ff94a",
+        "keys": 97,
+        "maxDisplayedErrorMm": 7.37788751177736e-05,
+        "maxInteriorErrorMm": 0.245022887742078,
+        "maxLastFrameErrorMm": 29.566083821026744,
+        "preWrapBlenderFrame": 95.99999237060547,
+        "finalStepDisplacementMm": 0.0,
+        "wrapDisplacementMm": 29.566382601185207,
+        "endpointErrorMm": 29.56637801675213,
+        "endpointGapMm": 29.566382601185207,
+        "importedTravel96to97Mm": 0.0,
+        "vsThreeFinalStepQuartersMm": [
+          3.3872494811000695e-06,
+          3.3872494811000695e-06,
+          3.3872494811000695e-06
+        ],
+        "repeatPhaseDriftMm": 0.0,
+        "repeatBoundaryGapMm": 29.566382601185207,
+        "repeatTravel96to97Mm": 58.71395703923949,
+        "repeatContinuousErrorMm": 29.56637801675213
+      },
+      "loop": {
+        "sha256": "ce052accb1cbfdc36a581061c7b1b80c1b464b107a5d1977293e4f37de00b867",
+        "keys": 97,
+        "maxDisplayedErrorMm": 7.37788751177736e-05,
+        "maxInteriorErrorMm": 0.245022887742078,
+        "maxLastFrameErrorMm": 0.24065097901587895,
+        "preWrapBlenderFrame": 95.99999237060547,
+        "finalStepDisplacementMm": 29.566382601185207,
+        "wrapDisplacementMm": 0.0,
+        "endpointErrorMm": 1.3075828217384119e-05,
+        "endpointGapMm": 0.0,
+        "importedTravel96to97Mm": 0.0,
+        "vsThreeFinalStepQuartersMm": [
+          0.0043781018890140105,
+          2.422333413559172e-05,
+          0.0043273532256873914
+        ],
+        "repeatPhaseDriftMm": 0.0,
+        "repeatBoundaryGapMm": 0.0,
+        "repeatTravel96to97Mm": 29.4458245911977,
+        "repeatContinuousErrorMm": 0.24065097901587895
+      }
+    },
+    {
+      "rpm": 45,
+      "subdivisions": 4,
+      "hold": {
+        "sha256": "be565811ed1fc2eeb0aab0e748d766b0f622397db944e7533459eea59b307a60",
+        "keys": 382,
+        "maxDisplayedErrorMm": 7.37788751177736e-05,
+        "maxInteriorErrorMm": 0.015308146313119542,
+        "maxLastFrameErrorMm": 29.566083821026744,
+        "preWrapBlenderFrame": 95.99999237060547,
+        "finalStepDisplacementMm": 0.0,
+        "wrapDisplacementMm": 29.566382601185207,
+        "endpointErrorMm": 29.56637801675213,
+        "endpointGapMm": 29.566382601185207,
+        "importedTravel96to97Mm": 0.0,
+        "vsThreeFinalStepQuartersMm": [
+          3.3872494811000695e-06,
+          3.3872494811000695e-06,
+          3.3872494811000695e-06
+        ],
+        "repeatPhaseDriftMm": 0.0,
+        "repeatBoundaryGapMm": 29.566382601185207,
+        "repeatTravel96to97Mm": 58.71395703923949,
+        "repeatContinuousErrorMm": 29.56637801675213
+      },
+      "loop": {
+        "sha256": "cbea28175ab128e97e86997ee4bbcd82924ae139c3e9f5913c7a2e7a291f63c2",
+        "keys": 385,
+        "maxDisplayedErrorMm": 7.37788751177736e-05,
+        "maxInteriorErrorMm": 0.015308146313119542,
+        "maxLastFrameErrorMm": 0.015194181846338604,
+        "preWrapBlenderFrame": 95.99999237060547,
+        "finalStepDisplacementMm": 7.395220244326803,
+        "wrapDisplacementMm": 0.0,
+        "endpointErrorMm": 1.3075828217384119e-05,
+        "endpointGapMm": 0.0,
+        "importedTravel96to97Mm": 0.0,
+        "vsThreeFinalStepQuartersMm": [
+          4.512678442098379e-05,
+          2.2330560427913838e-05,
+          1.7829562777821752e-05
+        ],
+        "repeatPhaseDriftMm": 0.0,
+        "repeatBoundaryGapMm": 0.0,
+        "repeatTravel96to97Mm": 29.4458245911977,
+        "repeatContinuousErrorMm": 0.015194181846338604
+      }
+    },
+    {
+      "rpm": 65,
+      "subdivisions": 4,
+      "hold": {
+        "sha256": "ad84d1a00f544f7df85f88a81988c6164a1292d05c7e46f2bf8732edb6a4af6c",
+        "keys": 382,
+        "maxDisplayedErrorMm": 6.795824587270355e-05,
+        "maxInteriorErrorMm": 0.020904522631342178,
+        "maxLastFrameErrorMm": 39.620893918656776,
+        "preWrapBlenderFrame": 95.99999237060547,
+        "finalStepDisplacementMm": 0.0,
+        "wrapDisplacementMm": 202.0134227455112,
+        "endpointErrorMm": 39.621284166971556,
+        "endpointGapMm": 202.0134227455112,
+        "importedTravel96to97Mm": 0.0,
+        "vsThreeFinalStepQuartersMm": [
+          3.721583987118684e-06,
+          3.721583987118684e-06,
+          3.721583987118684e-06
+        ],
+        "repeatPhaseDriftMm": 0.0,
+        "repeatBoundaryGapMm": 202.0134227455112,
+        "repeatTravel96to97Mm": 183.0291002742837
+      },
+      "loop": {
+        "sha256": "8d9386309899bdad5bf4ccd942a29031f9151caa5b4405dc47f0712a77ed0e04",
+        "keys": 385,
+        "maxDisplayedErrorMm": 6.795824587270355e-05,
+        "maxInteriorErrorMm": 0.020904522631342178,
+        "maxLastFrameErrorMm": 217.15438996383065,
+        "preWrapBlenderFrame": 95.99999237060547,
+        "finalStepDisplacementMm": 213.80959439756703,
+        "wrapDisplacementMm": 0.0,
+        "endpointErrorMm": 217.15452290950256,
+        "endpointGapMm": 0.0,
+        "importedTravel96to97Mm": 0.0,
+        "vsThreeFinalStepQuartersMm": [
+          4.332090472388141,
+          0.0009842167726188153,
+          4.330150804729143
+        ],
+        "repeatPhaseDriftMm": 0.0,
+        "repeatBoundaryGapMm": 0.0,
+        "repeatTravel96to97Mm": 40.07463150582865
+      }
+    }
+  ]
+}
