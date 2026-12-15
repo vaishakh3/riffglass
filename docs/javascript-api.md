@@ -203,6 +203,21 @@ Rows require a uniquely named primitive in this mesh export. The control must be
 
 Keep the part sheet revision in the host. It differs from the ID sheet revision. The same `preserveTargets`, preview and stale-input checks apply. Inspect the picture and actual patch before saving. A valid choice can still address the wrong part.
 
+### Edit a portable amplifier
+
+![Mellow in cream and teal with a close view of the two knobs](examples/mellow.png)
+
+[Open the model](examples/mellow.rg) to see how 18 controls map to a cabinet, knobs, fader and trim. Each control affects both the GLB and its six-second orbit. Use these four requests in order, refreshing `sheetRevision` after each accepted change.
+
+| Part request | Result |
+| --- | --- |
+| `["tone","diameter","22mm"]` | Shrink the ivory dial from 32 to 22 mm |
+| `["volume","diameter","44mm"]` | Enlarge the black dial from 34 to 44 mm |
+| `["fader","y","by","+24mm"]` | Raise the slider from 81 to 105 mm |
+| `["cabinet","color","#277880"]` | Replace cream with teal |
+
+In a repository checkout, run `node benchmarks/authoring/mellow.mjs comparison.png` to repeat the edits on a temporary copy. The floor and studio lights appear only in the comparison. The test in `test/mellow.test.mjs` checks each edit against all 139 other pieces.
+
 ### Try it at the command line
 
 ```sh

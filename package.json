@@ -68,7 +68,7 @@
     "docs/{tidelands.md,typography.md,underwater.md,webgpu.md,workshop.md}",
     "docs/examples/{arm.rg,atelier.rg,audio-mix.rg,bracket.rg,burrow.rg,compositing.rg,court.rg,crates.rg,crown.jpg}",
     "docs/examples/{crown.rg,desk.json,import.rg,lamp-post.rg,lit-yard.rg,markers.rg,media.rg,meridian.jpg,meridian.rg}",
-    "docs/examples/{mirror.rg,ocean.rg,parts.rg,pond.rg,radio-parts.jpg,radio-views.png,radio.json,ridge.rg,scatter.rg}",
+    "docs/examples/{mellow.rg,mellow.png,mirror.rg,ocean.rg,parts.rg,pond.rg,radio-parts.jpg,radio-views.png,radio.json,ridge.rg,scatter.rg}",
     "docs/examples/{sidereal.rg,solstice.rg,summit.rg,swarm.rg,switchback.rg,terrain.rg,three-scene.mjs,vault.rg}",
     "docs/examples/warren.rg",
     "docs/examples/aphelion/{CUT.md,README.md,contacts.png,create-cut.mjs,guide.jpg,main.rg,periapsis.rg,riffglass.json}",
