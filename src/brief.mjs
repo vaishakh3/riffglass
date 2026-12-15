@@ -27,35 +27,45 @@ const extents = {
 export const proportions = Object.freeze(Object.keys(extents));
 const stop = new Set(('a an the this that these those my your each both another same single and or but also with as from ' +
   'by for to of in into on along at over under between near above below left right back front behind beside ' +
-  'off top bottom middle around next toward towards rising rises resting sits stands touches against ' +
+  'off top bottom middle around next toward towards rising rises resting sits sit sitting stands touches against ' +
   'is are be directly underneath atop beneath placed aligns identical end size height greater side ' +
   'centered centred spanning facing put place stack include build arrange give add make use create ' +
   'design set paint painted using colored coloured vertically horizontally aligned higher lower ' +
   'offset shift shifted biased it them their its named called across rests tilted leaning ' +
-  'pair double copies unit group piece parts object overall finish perfect solid matching steel ceramic glossy metallic matte wooden metal smooth').split(' '));
+  'pair double copies unit group piece parts object overall finish perfect solid matching steel ceramic glossy metallic matte wooden metal smooth ' +
+  'brushed polished color colour clear opaque reflective rear evenly taller ' +
+  'touch touching meet meets covers align face faces axes axis upright opposite horizontal vertical direction diameter ' +
+  'bottoms equal equally inwards outwards exact exactly sized must should center centre centerline central edges all serve serves act acts run ' +
+  'takes holds carries previously repeat row panelled separated contains other sides').split(' '));
 const connectors = new Set('and with then plus put place add make use create stack build arrange include give set attach mount'.split(' '));
 const isColor = token => /^#[a-f0-9]{6}$/.test(token);
 const isNumber = token => /^\d+(?:\.\d+)?$/.test(token);
 const punctuation = token => /^[.,;:!?]$/.test(token);
-const key = token => /^[a-z]{2,28}$/.test(token) && !shapes.has(token) && !stop.has(token) &&
+const key = token => typeof token === 'string' && /^[a-z][a-z0-9]{0,27}$/.test(token) && !['x', 'y', 'z'].includes(token) && !shapes.has(token) && !stop.has(token) &&
   !aliases.has(token) && !amounts.includes(token) && !Object.hasOwn(units, token);
 const rounded = x => Number(x.toFixed(6));
 
-function refuse(message, token) {
+export function refuse(message, token) {
   const context = { kind: 'model-brief' };
   if (token) Object.assign(context, { start: String(token.start), end: String(token.end) });
   throw new Diagnostic('RG448', message, undefined, ['Use an explicit JSON model plan for other designs.'], context);
 }
 
-function tokenize(brief) {
+export function tokenize(brief) {
   if (typeof brief !== 'string' || brief.length > 8192 || Buffer.byteLength(brief) > 8192 || !brief.trim() || !brief.isWellFormed() || brief.includes('\0')) {
     refuse('Provide a nonempty part description of at most 8192 UTF-8 bytes.');
   }
   const tokens = [];
-  for (const item of brief.matchAll(/#[\w-]*|[a-z]+(?:'[a-z]+)?|\d+(?:\.\d+)?|\S/gi)) {
-    const token = { word: item[0].toLowerCase(), start: item.index, end: item.index + item[0].length };
+  for (const item of brief.matchAll(/#[\w-]*|[23]d\b|[a-z][a-z0-9_]*(?:['’][a-z]+)?|\d+(?:\.\d+)?|\r\n?|\n|\S/gi)) {
+    let word = item[0].toLowerCase().replace('’', "'");
+    if (/^[\n\r]/.test(word)) word = ';';
+    if ((word === '-' || word === '•') && (!tokens.length || tokens.at(-1).word === ';') &&
+        /\s/.test(brief[item.index + 1] ?? '')) continue;
+    if (word.endsWith("'s")) word = word.slice(0, -2);
+    const token = { word, start: item.index, end: item.index + item[0].length };
     if (token.word.startsWith('#') && !isColor(token.word)) refuse('Use a complete #RRGGBB swatch.', token);
-    if (['not', 'no', 'without', 'either', 'except', 'or', 'instead', 'avoid', 'remove', 'never', "don't", 'omit', 'exclude', 'excluding'].includes(token.word)) {
+    if (word.endsWith("n't") || (word === 'out' && tokens.at(-1)?.word === 'leave') ||
+        ['not', 'no', 'without', 'either', 'except', 'or', 'instead', 'avoid', 'remove', 'never', 'skip', 'omit', 'exclude', 'excluding'].includes(word)) {
       refuse('List only the requested pieces. Alternatives and exclusions need a choice.', token);
     }
     if (['cube', 'cubes', 'pyramid', 'pyramids', 'capsule', 'capsules', 'plane', 'planes', 'ellipsoid', 'ellipsoids'].includes(token.word)) {
@@ -73,11 +83,11 @@ function heightRange(tokens) {
   for (const [i, word] of words.entries()) {
     if (word !== 'height') continue;
     let j = i + 1;
-    if (['is', 'of', ':', '='].includes(words[j])) j++;
+    while (['is', 'of', ':', '=', 'should', 'be', 'must', 'exactly'].includes(words[j])) j++;
     const between = ['between', 'from'].includes(words[j]);
     if (between) j++;
     if (!isNumber(words[j])) {
-      if (between || ['-', '+'].includes(words[j]) || (words[j] === '.' && isNumber(words[j + 1]))) {
+      if (between || (words[i - 1] === 'overall' && !['exceeds', 'greater'].includes(words[j])) || ['-', '+', '−'].includes(words[j]) || (words[j] === '.' && isNumber(words[j + 1]))) {
         refuse('Use positive metre, cm or mm values for height.', tokens[j]);
       }
       continue;
@@ -105,153 +115,367 @@ function heightRange(tokens) {
   return range?.map(rounded);
 }
 
-// A phrase begins at an article, conjunction, command or punctuation after
-// the previous primitive. Keep the bounds so the caller can audit the binding.
+// Find candidate noun phrases before assigning swatches. Mentions such as
+// "both cylinders" may refer to an earlier row. They are not new objects.
+const has = (list, words) => list.some(w => words.includes(w));
+export const shapeOf = w => shapes.get(w);
+export const quantity = w => w === 'pair' ? 2 : amounts.includes(w) ? amounts.indexOf(w) :
+  isNumber(w) ? Number(w) : undefined;
+
 function phrases(tokens) {
   const rows = [], words = tokens.map(t => t.word);
+  let start = 0;
   for (const [pos, word] of words.entries()) {
     if (!shapes.has(word)) continue;
-    const previous = rows.at(-1);
-    let start = pos;
-    const limit = previous ? previous.pos + 1 : 0;
-    while (start > limit && pos - start < 14) {
-      const before = words[start - 1];
+    let left = pos;
+    while (left > start && pos - left < 14) {
+      const before = words[left - 1];
       if (punctuation(before) || connectors.has(before)) break;
-      start--;
-      if (['a', 'an', 'the'].includes(before)) break;
+      left--;
+      if (['a', 'an', 'the', 'these', 'those', 'this', 'that'].includes(before)) break;
     }
-    if (start > limit && pos - start === 14 && !punctuation(words[start - 1])) {
-      refuse('Keep the description of one piece close to its primitive.', tokens[pos]);
-    }
-    const before = words.slice(start, pos);
-    // A definite back reference can identify a named anchor, but cannot
-    // silently introduce a new piece. A fresh swatch makes it a new row.
-    const followedByColor = words.slice(pos + 1, pos + 5);
-    const bound = followedByColor.findIndex(w => punctuation(w) || connectors.has(w) || shapes.has(w));
-    if (previous && before[0] === 'the' && words.slice(Math.max(limit, start - 3), start)
-      .some(w => Object.hasOwn(directions, w)) && !before.some(isColor) &&
-      !followedByColor.slice(0, bound < 0 ? undefined : bound).some(isColor)) {
-      const earlier = rows.filter(r => r.shape === shapes.get(word) &&
-        before.filter(key).every(w => r.palette.includes(w)));
-      if (earlier.length === 1) continue;
-      refuse('Name one earlier part for this attachment.', tokens[pos]);
-    }
-    if (before.includes('rounded') || before.includes('hollow')) {
-      refuse('Use a plan or source for modified primitive shapes.', tokens[pos]);
-    }
-    const counts = before.filter(x => amounts.includes(x) || isNumber(x) || x === 'pair');
-    const countAt = counts.length ? start + before.indexOf(counts[0]) : -1;
-    const prefix = tokens[countAt - 1];
-    if (counts.length > 1 || counts[0]?.includes('.') ||
-        (prefix && (['-', '+', '/', '−'].includes(prefix.word) ||
-          (prefix.word === '.' && prefix.end === tokens[countAt].start))) ||
-        (!counts.length && plurals.has(word)) ||
-        before.some(w => ['some', 'several', 'many', 'few', 'dozen', 'multiple', 'triple', 'double', 'half', 'hundred', 'thousand'].includes(w))) {
-      refuse('Give one unambiguous count for the repeated pieces.', tokens[pos]);
-    }
-    const [n] = counts;
-    const count = !n ? 1 : n === 'pair' ? 2 : isNumber(n) ? Number(n) : amounts.indexOf(n);
-    if (!Number.isInteger(count) || count < 1 || count > 24) refuse('Use a count of 1–24.', tokens[pos]);
-    const sizeWords = before.filter(w => aliases.has(w));
-    const proportion = aliases.get(sizeWords.find(w => w !== 'thin') ?? sizeWords[0]);
-    const labelPos = pos + (['named', 'called'].includes(words[pos + 1]) ? 2 : 1);
-    const next = words[labelPos];
-    const label = key(next ?? '') && !connectors.has(next) ? next : null;
-    const palette = before.filter(key).slice(-2);
-    rows.push({ pos, start, end: label ? labelPos : pos, shape: shapes.get(word), count, palette, label, proportion });
-    if (rows.length > 24) refuse('Use at most 24 pieces.', tokens[pos]);
+    const before = words.slice(left, pos);
+    let labelPos = pos + 1;
+    if (words[labelPos] === '(' && isColor(words[labelPos + 1]) && words[labelPos + 2] === ')') labelPos += 3;
+    else if (isColor(words[labelPos])) labelPos++;
+    const named = ['named', 'called'].includes(words[labelPos]);
+    if (named) labelPos++;
+    const next = words[labelPos] ?? '';
+    const label = (key(next) || (named && /^[a-z][a-z0-9]{0,27}$/.test(next))) &&
+      !connectors.has(next) ? next : null;
+    const end = label ? labelPos : pos;
+    rows.push({ pos, start: left, end, shape: shapes.get(word), before,
+      palette: before.filter(key).slice(-2), label });
+    start = Math.max(pos + 1, end + 1);
   }
   if (!rows.length) refuse('Name at least one primitive and its #RRGGBB swatch.');
-  if (rows.reduce((sum, row) => sum + row.count, 0) > 24) refuse('Use at most 24 pieces including repeats.');
   return rows;
 }
 
-// A trailing swatch belongs to the preceding noun phrase. A leading
-// swatch after a conjunction belongs to the next noun phrase.
-function swatches(tokens, rows) {
-  const palette = new Map();
+function countPieces(row, tokens) {
+  const { before, pos, start } = row;
+  const counts = before.filter(w => quantity(w) !== undefined);
+  const index = start + before.indexOf(counts[0]);
+  const prefix = tokens[index - 1], after = tokens[index + 1]?.word;
+  if (counts.length > 1 || counts[0]?.includes('.') ||
+      (counts.length && ((prefix && (['-', '+', '/', '−', ':'].includes(prefix.word) ||
+        (prefix.word === '.' && prefix.end === tokens[index].start))) ||
+        Object.hasOwn(units, after) || has(before, ['inches', 'feet', 'inch', 'ft', 'scale', 'pairs']))) ||
+      (!counts.length && plurals.has(tokens[pos].word)) ||
+      has(before, ['some', 'several', 'many', 'few', 'dozen', 'multiple', 'triple', 'double', 'half', 'hundred', 'thousand'])) {
+    refuse('Give one unambiguous count for the repeated pieces.', tokens[pos]);
+  }
+  const count = counts.length ? quantity(counts[0]) : 1;
+  if (!Number.isInteger(count) || count < 1 || count > 24) refuse('Use a count of 1–24.', tokens[pos]);
+  return count;
+}
+
+// A swatch must be local to one noun. A semicolon or newline always
+// separates declarations. A second name can reuse a preceding swatch.
+function inventoryOf(tokens) {
+  const candidates = phrases(tokens);
   for (const [i, token] of tokens.entries()) {
     if (!isColor(token.word)) continue;
-    const next = rows.findIndex(row => row.pos > i);
-    const leads = next >= 0 && (i >= rows[next].start || !next);
-    const row = next < 0 ? rows.at(-1) : rows[leads ? next : next - 1];
+    const next = candidates.findIndex(row => row.pos > i);
+    const leads = next >= 0 && (i >= candidates[next].start || !next);
+    const row = next < 0 ? candidates.at(-1) : candidates[leads ? next : next - 1];
     const between = tokens.slice(Math.min(i, row.pos) + 1, Math.max(i, row.pos));
     if (row.color || between.length > 6 || between.some(t => /[.!?;]/.test(t.word) || connectors.has(t.word))) {
       refuse('Bind one swatch close to each primitive, before it or just after it.', token);
     }
     row.color = token.word;
     row.swatch = i;
-    for (const word of row.palette) {
-      if (!palette.has(word)) palette.set(word, []);
-      palette.get(word).push(row);
-    }
+    row.start = Math.min(row.start, i);
+    row.end = Math.max(row.end, i);
   }
-  const ids = new Set();
-  for (const row of rows) {
+  const rows = [], ids = new Set();
+  for (const row of candidates) {
+    const { pos, before, shape, palette } = row;
+    const token = tokens[pos];
+    if (!row.color && rows.some(r => r.shape === shape)) {
+      const definite = has(before, ['the', 'this', 'that', 'those', 'these', 'both', 'its', 'their']);
+      const property = ['height', 'width', 'depth', 'face', 'faces', 'axes', 'axis', 'diameter', 'side', 'sides', 'center'];
+      if (definite || property.includes(tokens[pos + 1]?.word) || (plurals.has(token.word) &&
+          !before.some(w => quantity(w) !== undefined) && has(before, ['all', 'each']))) continue;
+    }
+    if (has(before, ['rounded', 'hollow'])) refuse('Use a plan or source for modified primitive shapes.', token);
+    row.count = countPieces(row, tokens);
     if (!row.color) {
-      // Prefer the entire name (e.g. dark blue) to an ambiguous qualifier.
-      const choices = row.palette.length ? (palette.get(row.palette.at(-1)) ?? []) : [];
-      const matches = choices.filter(r => row.palette.every(w => r.palette.includes(w)));
-      if (new Set(matches.map(r => r.color)).size !== 1) {
-        refuse('Give this part an unambiguous #RRGGBB swatch.', tokens[row.pos]);
+      const matches = rows.filter(r => palette.length && palette.every(w => r.palette.includes(w)));
+      const prev = tokens[row.start - 1]?.word;
+      const mixed = prev === 'and' && rows.some(r => r.palette.includes(tokens[row.start - 2]?.word)) &&
+        row.start - 2 > rows.at(-1).end;
+      if (mixed || new Set(matches.map(r => r.color)).size !== 1) {
+        refuse('Give this part an unambiguous #RRGGBB swatch.', token);
       }
       row.color = matches[0].color;
       row.swatch = matches[0].swatch;
       row.reused = true;
     }
-    const name = (row.label ?? [row.palette.at(-1), row.shape].filter(Boolean).join('_')).slice(0, 36);
-    let id = name;
-    for (let i = 2; ids.has(id); i++) id = name + '_' + i;
+    const descriptors = before.filter(w => aliases.has(w));
+    row.proportion = aliases.get(descriptors.find(w => w !== 'thin') ?? descriptors[0]);
+    // "Two spheres serve as lights" gives a useful, editable name
+    // without guessing a role for unlabeled parts.
+    const roleStart = row.end + (tokens[row.end + 1]?.word === ')' ? 2 : 1);
+    if (!row.label && ['serve', 'serves', 'act', 'acts'].includes(tokens[roleStart]?.word) &&
+        tokens[roleStart + 1]?.word === 'as' && key(tokens[roleStart + 2]?.word)) {
+      row.label = tokens[roleStart + 2].word;
+      row.end = roleStart + 2;
+    }
+    const base = (row.label ?? [palette.at(-1), shape].filter(Boolean).join('_')).slice(0, 36);
+    let id = base;
+    for (let i = 2; ids.has(id); i++) id = base + '_' + i;
     row.id = id;
     ids.add(id);
+    rows.push(row);
+    if (rows.length > 24) refuse('Use at most 24 pieces.', token);
   }
+  const total = rows.reduce((sum, r) => sum + r.count, 0);
+  if (total > 24) refuse('Use at most 24 pieces including repeats.');
+  for (let i = 0; i < tokens.length; i++) {
+    if (!['exactly', 'only'].includes(tokens[i].word)) continue;
+    const amount = quantity(tokens[i + 1]?.word);
+    const label = tokens[i + 2]?.word === 'solid' ? i + 3 : i + 2;
+    if (amount !== undefined && ['solids', 'pieces', 'parts', 'objects'].includes(tokens[label]?.word) && amount !== total) {
+      refuse('The requested total does not match the colored pieces.', tokens[i + 1]);
+    }
+  }
+  return rows;
 }
 
 const directions = {
-  above: 'above', atop: 'above', over: 'above', on: 'above', rising: 'above', rises: 'above',
-  below: 'below', beneath: 'below', under: 'below', underneath: 'below',
-  left: 'left', right: 'right', front: 'front', behind: 'back', back: 'back', beside: 'right', side: 'right',
+  above: 'above', atop: 'above', over: 'above', on: 'above', rising: 'above', rises: 'above', top: 'above',
+  below: 'below', beneath: 'below', under: 'below', underneath: 'below', bottom: 'below',
+  left: 'left', right: 'right', front: 'front', behind: 'back', back: 'back', rear: 'back', beside: 'right', side: 'right',
 };
+const opposite = { above: 'below', below: 'above', left: 'right', right: 'left', back: 'front', front: 'back' };
+const isDirection = w => Object.hasOwn(directions, w);
+const sentence = w => /^[.;!?]$/.test(w);
+const ordinal = ['first', 'second', 'third', 'fourth'];
+const role = w => key(w) || shapes.has(w);
+const contactWords = ['touches', 'touch', 'touching', 'against', 'meets', 'meet', 'sits', 'rests', 'rest', 'placed'];
 
-// Infer a suggestion only. Callers see the exact parts list and can
-// replace each independent choice or use normal ModelPlan operations.
-function attachments(rows, tokens) {
-  const words = tokens.map(t => t.word);
-  const hints = rows.map(() => ({}));
-  for (const [i, row] of rows.entries()) {
-    if (!i) continue;
-    const earlier = rows.slice(0, i);
-    const after = words.slice(row.end + 1, rows[i + 1]?.start).filter(w => !isColor(w));
-    const nameMatches = word => earlier.filter(r => r.label === word || r.palette.includes(word) || r.shape === word);
-    const relative = after.slice(0, 18);
-    const first = relative.findIndex(punctuation);
-    const local = first < 0 ? relative : relative.slice(0, first);
-    const prefix = words.slice(earlier.at(-1).pos + 1, row.start);
-    const split = prefix.findLastIndex(w => punctuation(w) || connectors.has(w));
-    const leading = split < 0 ? [] : prefix.slice(split + 1);
-    let index = -1;
-    for (const w of [...local, ...leading]) {
-      const matches = nameMatches(w);
-      if (matches.length === 1) { index = rows.indexOf(matches[0]); break; }
+// Lateral offsets on top of a support do not change the attachment face.
+const shiftWords = ['offset', 'shift', 'shifted', 'biased', 'toward', 'towards'];
+function direction(words) {
+  let list = words;
+  const offset = words.findIndex(w => shiftWords.includes(w));
+  if (offset >= 0) {
+    list = [...words];
+    for (let i = offset + 1; i < Math.min(offset + 7, words.length); i++) {
+      if (['left', 'right'].includes(words[i])) { list[i] = ''; break; }
+      if (isDirection(words[i]) || words[i] === ',') break;
     }
-    const direction = list => list.find(w => Object.hasOwn(directions, w) && !['on', 'side'].includes(w)) ??
-      list.find(w => Object.hasOwn(directions, w));
-    const cue = direction(local) ?? direction(leading) ?? direction(words.slice(row.start, row.pos));
-    const side = cue ? directions[cue] : 'above';
-    const target = index < 0 ? i - 1 : index;
-    const hint = { target, side };
-    if (!cue) hint.assumed = true;
-    if (side === 'above' || side === 'below') {
-      const offset = relative.findIndex(w => ['offset', 'shift', 'shifted', 'biased', 'toward', 'towards'].includes(w));
-      if (offset >= 0) {
-        const tail = relative.slice(offset + 1, offset + 7);
-        const direction = tail.find(w => w === 'left' || w === 'right');
-        if (direction && !tail.some(w => nameMatches(w).length)) hint.bias = direction;
-      }
-    }
-    hints[i] = hint;
   }
-  return hints;
+  const specific = list.find(w => isDirection(w) && !['on', 'side'].includes(w));
+  const cue = specific ?? list.find(isDirection);
+  return cue && directions[cue];
+}
+
+// Reference words must resolve to a unique declared group. Do not silently
+// move an attachment to the last piece when a requested name was misspelled.
+function anchor(words, rows, self, token) {
+  const others = rows.filter(r => r !== self);
+  const order = ordinal.findIndex(w => words.includes(w));
+  const keys = words.filter(w => role(w) && !ordinal.includes(w));
+  const names = keys.filter(w => others.some(r => r.label === w));
+  const shape = keys.find(w => shapes.has(w));
+  const palette = keys.filter(w => others.some(r => r.palette.includes(w)));
+  let options = others.filter(r => names.every(w => r.label === w) && (!shape || r.shape === shapes.get(shape))
+    && palette.every(w => r.palette.includes(w)));
+  if (shape && words.includes('the') && keys.some(w => !shapes.has(w) && !names.includes(w) && !palette.includes(w))) {
+    refuse('Use the declared name or color for this primitive.', token);
+  }
+  // Definite names refer backwards when a later sentence happens
+  // to introduce another object of the same kind.
+  const earlier = options.filter(r => r.pos < self.pos);
+  if (earlier.length) options = earlier;
+  if (!names.length && !shape && !palette.length) {
+    if (words.includes('it') || words.includes('its') || words.includes('them') || words.includes('their')) return;
+    if (words.at(-1) === 'top' && has(words, ['above', 'below', 'behind'])) {
+      refuse('Use a unique group name instead of a face direction.', token);
+    }
+    if (keys.length && !words.includes('align')) {
+      refuse('Give the attachment an existing group name.', token);
+    }
+    return;
+  }
+  if (order >= 0 && options[order]) return options[order];
+  if (options.length !== 1 || order > 0) refuse('Name one unambiguous attachment group.', token);
+  return options[0];
+}
+
+function relation(row, i, rows, tokens) {
+  const words = tokens.map(t => t.word);
+  const previous = rows[i - 1], next = rows[i + 1];
+  const before = words.slice(previous ? previous.end + 1 : 0, row.start);
+  const after = words.slice(row.end + 1, next?.start);
+  const prefix = before.slice(before.findLastIndex(sentence) + 1);
+  const last = after.findIndex(sentence);
+  let suffix = last < 0 ? after : after.slice(0, last);
+  // A part can be declared first and attached in a following sentence.
+  // Retain the nearest relation, ignoring order-of-list and row directions.
+  const followStart = after.findLastIndex(sentence);
+  const tail = after.slice(followStart + 1);
+  const again = tail.some(w => shapes.get(w) === row.shape || w === row.label) ||
+    has(tail, ['it', 'them', 'bottoms', 'tops']);
+  const spansNext = next && last >= 0 && again && direction(tail) && !has(tail, [',', 'then', 'and']);
+  if (spansNext) suffix = tail;
+  if (has(suffix, ['order', 'along', 'row', 'from']) &&
+      ((suffix.includes('bottom') && suffix.includes('top')) ||
+       (suffix.includes('left') && suffix.includes('right')))) {
+    const first = suffix.findIndex(w => ['from', 'along', 'left', 'right', 'bottom', 'top'].includes(w));
+    suffix = suffix.slice(0, first);
+  }
+  // A prefix applies to this group only when it starts a new command or
+  // sentence, e.g. "Below the shelf, put a ...". A previous part's suffix
+  // must never carry over into a new comma-separated group.
+  const split = prefix.findLastIndex(w => connectors.has(w));
+  const command = split >= 0 && !['and', 'with', 'then', 'plus'].includes(prefix[split]);
+  const leading = split < 0 ? [] : command && direction(prefix.slice(0, split))
+    ? prefix.slice(0, split) : prefix.slice(split + 1);
+  const comma = suffix.indexOf(',');
+  const attachment = suffix.slice(0, comma);
+  if (comma >= 0 && ['above', 'below'].includes(direction(attachment)) && has(attachment, ['it', 'them'])) {
+    suffix = attachment;
+  }
+  const local = direction(suffix) ? suffix : direction(leading) ? leading : row.before;
+  const pos = tokens[row.pos];
+  const cue = direction(local);
+  const explicit = local === suffix || local === leading;
+  let target;
+  const paired = row.count === 2;
+  const continuation = last >= 0 ? after.slice(last + 1) : [];
+  const follow = continuation.slice(0, continuation.findIndex(sentence) < 0 ? undefined : continuation.findIndex(sentence));
+  const detail = paired && !cue && direction(follow) ? follow : local;
+  let sides;
+  const labels = detail.filter(w => isDirection(w) && !['on', 'side'].includes(w)).map(w => directions[w]);
+  for (const [a, b] of [['left', 'right'], ['front', 'back'], ['above', 'below']]) {
+    if (!labels.includes(a) || !labels.includes(b) || (cue && ![a, b].includes(cue)) ||
+        has(detail, ['row', 'along'])) continue;
+    if (!paired) refuse('Specify a pair for opposite faces.', pos);
+    sides = labels.indexOf(a) < labels.indexOf(b) ? [a, b] : [b, a];
+    break;
+  }
+  if (paired && has(follow, ['each', 'opposite']) && has(follow, ['side', 'sides']) && !sides && !cue) {
+    sides = ['left', 'right'];
+  }
+  // A link between two declarations ("a cap above a frame") gives an
+  // edge to the following object, regardless of declaration order.
+  const link = next && (last < 0 || spansNext) && (sides || !has(suffix, [',', 'and', 'with', 'then', 'plus'])) &&
+    (cue || has(suffix, contactWords)) && (local === suffix || !cue);
+  if (link && !has(suffix, ['it', 'its', 'them', 'their'])) {
+    const label = prefixOfAnchor(suffix, rows, row);
+    if (!label) target = next;
+  }
+  if (!target && (cue || sides) && explicit) {
+    // Stop after the object of the preposition. Later clauses may discuss
+    // the same noun again with a different grammatical role.
+    const mark = detail.findIndex(w => isDirection(w) || contactWords.includes(w));
+    const from = mark < 0 || prefixOfAnchor(detail.slice(0, mark), rows, row) ? 0 : mark;
+    const ref = detail.slice(from, from + 16);
+    const boundary = ref.indexOf(',');
+    target = anchor(boundary < 0 ? ref : ref.slice(0, boundary), rows, row, pos);
+  }
+  if (!target && sides && !cue) target = anchor(detail, rows, row, pos);
+  if (!target && cue && !previous && has(local, ['it', 'its', 'them', 'their'])) {
+    refuse('Give the first attachment a named support.', pos);
+  }
+  // Parallel attachments such as "against its left face and ... against
+  // its right face" refer to the same supporting part.
+  if (!target && previous && (previous.relation.sides || previous.relation.side === opposite[cue]) &&
+      has(local, ['its', 'their', 'face', 'side'])) {
+    target = previous.relation.target;
+    if (!target && previous.relation.side) target = rows[i - 2];
+  }
+  const side = sides?.[0] ?? cue;
+  // Relative height and offset are hints. An explicit scale in the plan
+  // always remains available when the words do not specify a dimension.
+  const match = has(row.before, ['equally', 'matching', 'identical', 'same']) &&
+    rows.slice(0, i).findLast(r => r.shape === row.shape && r.color === row.color);
+  const size = match ? match.relation.size ?? (row.shape === 'sphere' ? 'small' : 'medium') :
+    row.proportion ?? (has(suffix, ['wider', 'broader']) ? 'wide' :
+    has(suffix, ['taller', 'higher']) ? 'tall' : undefined);
+  const hint = { target, side, sides, size };
+  if (side === 'above' || side === 'below') {
+    const relative = after.slice(0, 22);
+    const offset = relative.findIndex(w => shiftWords.includes(w));
+    if (offset >= 0) {
+      const end = relative.indexOf(',', offset);
+      const tail = relative.slice(offset + 1, end < 0 ? offset + 7 : Math.min(end, offset + 7));
+      const bias = tail.find(w => w === 'left' || w === 'right');
+      if (bias && !prefixOfAnchor(tail, rows, row)) hint.bias = bias;
+    }
+  }
+  return hint;
+}
+
+function prefixOfAnchor(words, rows, self) {
+  return rows.some(r => r !== self && words.some(w => r.label === w || r.palette.includes(w) || shapes.get(w) === r.shape));
+}
+
+// Order the layout by dependency. One pair on opposite faces requires two
+// separately editable declarations. A spaced row remains a single group.
+function attachments(rows, tokens) {
+  for (const [i, row] of rows.entries()) {
+    row.relation = relation(row, i, rows, tokens);
+  }
+  // If several parts surround a following body, attach every explicit
+  // side to the same body. A bare body stays at the origin in that case.
+  const first = rows[0].relation;
+  const next = rows[1]?.relation;
+  if (!first.target && first.side && next) {
+    if (next.side === opposite[first.side] && rows[2]) {
+      first.target = next.target ?? rows[2];
+      next.target = first.target;
+    } else if (!next.target && !next.side) first.target = rows[1];
+  }
+  for (const [i, row] of rows.entries()) {
+    const hint = row.relation;
+    if (i && !hint.target && !rows.slice(0, i).some(r => r.relation.target === row)) {
+      const prior = rows[i - 1];
+      hint.target = prior.relation.sides ? prior.relation.target : prior;
+    }
+  }
+  const ready = new Map(), active = new Set(), ordered = [], hints = [];
+  const used = new Set(rows.map(r => r.id));
+  function visit(row) {
+    if (ready.has(row)) return ready.get(row);
+    if (active.has(row)) refuse('Use a group layout without circular attachments.', tokens[row.pos]);
+    active.add(row);
+    const { target, side, sides, size, bias } = row.relation;
+    if (target?.relation.sides) refuse('A split pair has two anchors. Name the support instead.', tokens[row.pos]);
+    const parent = target ? visit(target) : ordered.length ? 0 : undefined;
+    const faces = sides ?? [side];
+    if (sides && parent === undefined) refuse('Name a support for the opposite faces.', tokens[row.pos]);
+    const index = ordered.length;
+    for (const face of faces) {
+      let id = row.id;
+      if (sides) {
+        const base = id.slice(0, 29) + '_' + face;
+        id = base;
+        for (let n = 2; used.has(id); n++) id = base + '_' + n;
+        used.add(id);
+      }
+      const copy = { ...row, id, count: sides ? 1 : row.count };
+      ordered.push(copy);
+      const hint = parent === undefined ? {} : { target: parent, side: face ?? 'above' };
+      if (parent !== undefined && !face) hint.assumed = true;
+      if (parent !== undefined && bias) hint.bias = bias;
+      // Favor clearance on the side of the supporting object. Boxes keep
+      // their depth when they serve as a shelf for a repeated row.
+      const shelf = rows.some(r => r.relation.target === row && r.count > 1 && !r.relation.sides);
+      const round = row.shape === 'sphere' || row.shape === 'torus';
+      hint.proportion = size ?? (row.count > 1 && face === 'below' ? 'narrow' :
+        shelf && row.shape === 'box' ? 'broad' : round && parent !== undefined ? 'small' : 'medium');
+      hints.push(hint);
+    }
+    active.delete(row);
+    ready.set(row, index);
+    return index;
+  }
+  for (const row of rows) visit(row);
+  return { ordered, hints };
 }
 
 function dims(shape, [w, h, d]) {
@@ -323,13 +547,11 @@ export function draftModel(brief) {
 // opportunity to drop a row, rewrite dimensions in metres or recolor a part.
 export function readBrief(brief) {
   const tokens = tokenize(brief);
-  const rows = phrases(tokens);
-  swatches(tokens, rows);
+  const input = inventoryOf(tokens);
   const height = heightRange(tokens);
   const goal = height ? rounded((height[0] + height[1]) / 2) : 1;
-  const hints = attachments(rows, tokens);
+  const { ordered: rows, hints } = attachments(input, tokens);
   const inventory = rows.map(({ id, start, end, shape, count, color, swatch, reused, proportion }, i) => {
-    hints[i].proportion = proportion ?? (count > 1 && hints[i].side === 'below' ? 'narrow' : 'medium');
     if (!reused) { start = Math.min(start, swatch); end = Math.max(end, swatch); }
     return { id, shape, count, color, start: tokens[start].start, end: tokens[end].end,
       swatch: tokens[swatch].start, ...(reused && { reused: true }),
