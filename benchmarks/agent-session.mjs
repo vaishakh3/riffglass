@@ -18,8 +18,9 @@ import { shaderTrial } from './authoring/shader-trial.mjs';
 
 const { values } = parseArgs({ options: {
   chrome: { type: 'string' }, output: { type: 'string' }, tokens: { type: 'string' },
-  load: { type: 'string' }, keep: { type: 'boolean' },
+  load: { type: 'string' }, keep: { type: 'boolean' }, authoring: { type: 'boolean' }, 'verify-job': { type: 'boolean' },
 } });
+const { authoring = false, 'verify-job': verifyJob = false } = values;
 const root = resolve(import.meta.dirname, '..');
 const read = file => readFileSync(join(root, file), 'utf8');
 const run = (file, ...args) => execFileSync(file, args, { cwd: root, encoding: 'utf8', maxBuffer: 8_000_000 }).trim();
@@ -43,7 +44,7 @@ const report = {
   versions: { riffglass: version, node: process.version, mcpClient: pkg('@modelcontextprotocol/client'),
     mcpServer: pkg('@modelcontextprotocol/server'), gltfValidator: pkg('gltf-validator'), playwright: pkg('playwright'),
     ffmpeg: split(run('ffmpeg', '-version'))[0], ffprobe: split(run('ffprobe', '-version'))[0], lockSha256: hash(read('package-lock.json')) },
-  settings: { template: 'stage', asset: 'Finch', target, width, height, fps: 30, frames: 60, renderer: 'software',
+  settings: { authoring, verifyJob, template: 'stage', asset: 'Finch', target, width, height, fps: 30, frames: 60, renderer: 'software',
     spatial: 1, temporal: 1, workers: 1, sampler: 'authored', author: 'script', model: null, inferenceCost: null, interventions: 0 },
   source: { appendedBytes: Buffer.byteLength(addition), appendedLines: split(addition).length, sha256: hash(addition) },
 };
@@ -52,7 +53,7 @@ async function creation() {
   const client = new Client({ name: 'riffglass-benchmark', version: '1' });
   const transport = new StdioClientTransport({
     command: process.execPath, stderr: 'pipe',
-    args: [join(root, 'bin/riffglass.mjs'), 'mcp', '--project', directory, '--allow-write', '--allow-jobs'],
+    args: [join(root, 'bin/riffglass.mjs'), 'mcp', '--project', directory, '--allow-write', '--allow-jobs', ...(authoring ? ['--authoring'] : [])],
     env: { TMPDIR: tmpdir(), RIFFGLASS_RENDER_WORKERS: '1', RIFFGLASS_BENCH_LOG: log,
       NODE_OPTIONS: '--import=' + new URL('./authoring/measure-process.mjs', import.meta.url).href },
   });
@@ -94,16 +95,19 @@ async function creation() {
       }
       assert.fail('Job failed to finish');
     }
-    await ask('initialize', { template: 'stage' });
+    const initial = await ask('initialize', { template: 'stage' });
     await ask('project');
-    const source = await ask('source_read', { path: 'main.rg' });
+    const source = authoring ? { path: initial.entry, sha256: initial.sha256 } : await ask('source_read', { path: 'main.rg' });
     await ask('reference');
     for (const query of ['object3d', 'poseKey', 'sceneShot']) await ask('reference', { query });
-    const draft = { path: source.path, text: source.text + addition, expectedSha256: source.sha256 };
-    report.source.totalBytes = Buffer.byteLength(draft.text);
+    const draft = authoring
+      ? { path: source.path, text: addition, mode: 'append', expectedSha256: source.sha256, target }
+      : { path: source.path, text: source.text + addition, expectedSha256: source.sha256 };
     assert.ok(draft.text.endsWith(addition));
-    await ask('edit_preview', draft);
-    const edit = await ask('edit_apply', draft);
+    await ask(authoring ? 'patch_preview' : 'edit_preview', draft);
+    const edit = await ask(authoring ? 'patch_apply' : 'edit_apply', draft);
+    report.source.totalBytes = statSync(join(directory, source.path)).size;
+    assert.equal(hash(readFileSync(join(directory, source.path))), edit.sha256);
     const asset = (await ask('check', { target: 'Finch' })).asset;
     assert.equal(asset.triangles, 3304);
     assert.equal(asset.parts.length, 6);
@@ -118,19 +122,34 @@ async function creation() {
     const revised = draft.text.replace('#1e958a', '#5474ce');
     assert.notEqual(revised, draft.text);
     assert.equal(revised.length, draft.text.length);
+    const replacement = (find, text, expectedSha256) => ({
+      path: source.path, mode: 'replace', declaration: 'Finch', find, text, expectedSha256,
+    });
     const change = clock();
-    const result = await ask('edit_apply', { ...draft, text: revised, expectedSha256: edit.sha256 });
-    await ask('preview_frame', picture);
+    const result = authoring
+      ? await ask('patch_apply', { ...replacement('#1e958a', '#5474ce', edit.sha256), target, frame: 0 })
+      : await ask('edit_apply', { ...draft, text: revised, expectedSha256: edit.sha256 });
+    if (!authoring) await ask('preview_frame', picture);
     session.editToDecodedMs = elapsed(change);
     assert.notEqual(session.calls.at(-1).imageSha256, session.calls.find(c => c.imageSha256).imageSha256);
-    await ask('edit_apply', { ...draft, expectedSha256: result.sha256 });
+    const restored = authoring
+      ? await ask('patch_apply', replacement('#5474ce', '#1e958a', result.sha256))
+      : await ask('edit_apply', { ...draft, expectedSha256: result.sha256 });
+    assert.equal(restored.sha256, edit.sha256);
     const [built] = await job({ kind: 'build', target: 'Finch' });
     const delivery = await job({ kind: 'render', target, size: width + 'x' + height });
     session.throughArtifactsMs = elapsed(start);
     const bytes = readFileSync(join(directory, built.output));
     const gltf = await validateBytes(bytes, { maxIssues: 100 });
     assert.equal(gltf.issues.numErrors, 0);
+    const checked = verifyJob ? await job({ kind: 'verify-film', path: delivery.manifest, compare: true }) : undefined;
     const verified = await verifyFilm(directory, delivery.manifest, { compare: true });
+    if (verifyJob) {
+      assert.equal(checked.sha256, verified.sha256);
+      assert.deepEqual(checked.video, verified.video);
+      assert.deepEqual(checked.comparison, verified.comparison);
+      assert.equal(checked.audio.comparedSamples, verified.audio.comparedSamples);
+    }
     assert.equal(verified.video.frames, 60);
     assert.equal(String(verified.video.rate), '30');
     assert.equal(verified.video.width, width);
@@ -196,7 +215,7 @@ function phases() {
     digest = service.edit({ path: 'main.rg', text: i % 2 ? text : changed, expectedSha256: digest, apply: true }).sha256;
     const result = service.frame(target, 0, width, height);
     assert.equal(result.meta.sha256, (i % 2 ? report.stdio.calls.find(c => c.imageSha256) :
-      report.stdio.calls[report.stdio.creationCalls + 1]).imageSha256);
+      report.stdio.calls.slice(report.stdio.creationCalls).find(c => c.imageSha256)).imageSha256);
     return pngPixels(result.bytes, width, height);
   }, 32);
   assert.equal(digest, hash(text));
@@ -249,6 +268,9 @@ try {
   report.processes = split(readFileSync(log, 'utf8')).map(line => JSON.parse(line));
   assert.ok(report.processes.some(p => p.name === 'server'));
   assert.equal(report.processes.filter(p => p.name === 'ffmpeg' && p.status === 0).length, 1);
+  if (verifyJob) for (const name of ['probe', 'decode-video', 'decode-audio']) {
+    assert.equal(report.processes.filter(p => p.name === name && p.status === 0).length, 1, name);
+  }
   const scene = phases();
   report.webgl = values.chrome ? await shaderTrial(scene, width, height, values.chrome) : null;
   const [pack] = JSON.parse(run('npm', 'pack', '--dry-run', '--ignore-scripts', '--json'));

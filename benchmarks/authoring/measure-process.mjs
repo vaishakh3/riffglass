@@ -18,6 +18,16 @@ if (file) {
     }
     return result;
   };
+  const launch = child.spawn;
+  child.spawn = function (command, args, ...rest) {
+    const started = performance.now();
+    const proc = launch.call(this, command, args, ...rest);
+    if (command === 'ffprobe' || command === 'ffmpeg') {
+      const name = command === 'ffprobe' ? 'probe' : args.includes('pcm_f32le') ? 'decode-audio' : 'decode-video';
+      proc.once('close', status => write({ name, status, elapsedMs: performance.now() - started }));
+    }
+    return proc;
+  };
   syncBuiltinESMExports();
   process.once('exit', () => {
     const { userCPUTime, systemCPUTime, maxRSS } = process.resourceUsage();
