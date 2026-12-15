@@ -130,23 +130,54 @@ function protectedEdit(guard, vocab, outputs, control, affects) {
   const [, verb, phrase] = guard;
   const unchanged = phrase.replace(asIs, '');
   const explicitState = /^(?:keep|leave|hold)/u.test(verb) && unchanged === phrase;
+  const named = (entries, key) => entries.filter(({ names }) => names.has(key) || names.has(withoutArticle(key)));
+  const known = key => named(vocab, key).length || named(outputs, key).length;
+  // A label can itself end in an apparent modifier. Do not silently
+  // protect a different setting after shortening the name.
+  if (phrase !== unchanged && known(phrase)) return true;
   if (/^(?:everything else|all else|all other (?:settings|controls)|the remaining (?:settings|controls))$/u.test(unchanged)) {
-    return false;
+    return !!known(unchanged);
   }
-  for (const item of unchanged.split(' and ')) {
-    const name = withoutArticle(item);
-    const exports = outputs.filter(({ names }) => names.has(name) || names.has(item));
-    const state = explicitState && / (on|off|disabled|enabled|true|false)$/u.exec(name);
-    const key = state ? name.slice(0, state.index) : name;
-    const matches = vocab.filter(v => v.names.has(key) || (!state && v.names.has(item)));
+
+  // Index complete phrases at conjunction boundaries. "News and Weather"
+  // may name one control, two controls, or a separate output. If a split
+  // competes with a compound name, require the author to disambiguate.
+  const parts = unchanged.split(' and ');
+  if (parts.length > 1) {
+    const compounds = new Set();
+    for (const { names } of [...vocab, ...outputs]) {
+      for (const name of names) if (name.includes(' and ')) compounds.add(name);
+    }
+    if (compounds.size) {
+      for (let i = 0; i < parts.length - 1; i++) {
+        let key = parts[i];
+        for (let j = i + 1; j < parts.length; j++) {
+          key += ' and ' + parts[j];
+          if (compounds.has(key) || compounds.has(withoutArticle(key))) return true;
+        }
+      }
+    }
+  }
+  let bare = false, stated = false;
+  for (const item of parts) {
+    const state = explicitState && / (on|off|disabled|enabled|true|false)$/u.exec(item);
+    if (state && known(item)) return true;
+    const key = state ? item.slice(0, state.index) : item;
+    const exports = named(outputs, key), matches = named(vocab, key);
     if (exports.length) {
-      if (matches.length || explicitState || exports.some(output => affects.includes(output.name))) return true;
+      if (exports.length > 1 || matches.length || explicitState || affects.includes(exports[0].name)) return true;
       continue;
     }
     if (matches.length !== 1 || matches[0].control.id === control.id) return true;
     const other = matches[0].control;
-    if (state && (other.kind !== 'boolean' || other.value !== /^(?:on|enabled|true)$/u.test(state[1]))) return true;
+    if (state) {
+      stated = true;
+      if (other.kind !== 'boolean' || other.value !== /^(?:on|enabled|true)$/u.test(state[1])) return true;
+    } else bare = true;
   }
+  // "Keep A and B on" may require the same state for both. Require
+  // separate states instead of silently treating A as "unchanged".
+  if (bare && stated) return true;
   return false;
 }
 
@@ -243,6 +274,9 @@ function readValue(control, text, quotes) {
 }
 
 function readAfter(subject, sign, name) {
+  // Record omitted values too. In "change background color", Color
+  // might also be a preset for an unrelated Background control.
+  if (subject === name) return { text: '' };
   if (!subject.startsWith(name + ' ')) return;
   const rest = subject.slice(name.length + 1);
   if (rest.startsWith('+') || /^(?:by|from|plus|minus) /u.test(rest)) return;
@@ -286,6 +320,7 @@ export function resolveDirection(controls, request, consumers = () => [], target
         candidates.add(control.id);
         if (!subjects.has(name)) subjects.set(name, new Set());
         subjects.get(name).add(control.id);
+        if (reading.text === '') continue;
         const options = reading.bool === undefined ? readValue(control, reading.text, quotes) : new Set([reading.bool]);
         if (options.size !== 1) {
           if (options.size > 1) return refuse('That value has more than one meaning. Use an explicit value.');
