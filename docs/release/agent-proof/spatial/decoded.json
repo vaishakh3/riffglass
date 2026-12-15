@@ -1,0 +1,114 @@
+[
+  {
+    "path": "assets/t1a.mp4",
+    "rgbSha256": "2b8e1cdb2d1f2369a1388ae2ecbbf33d14b34bef138a4d4a3f4f0d6584b58fdf",
+    "frames": 48,
+    "distinct": 48,
+    "stereoSamples": 96000
+  },
+  {
+    "path": "assets/t2a.mp4",
+    "rgbSha256": "2676893c1a7d7cadb2fc880b6430c91e9037461f00347ff8ae955f688ef5f0a3",
+    "frames": 48,
+    "distinct": 48,
+    "stereoSamples": 96000
+  },
+  {
+    "path": "assets/v1-t1a.mp4",
+    "rgbSha256": "47d8b4fd4ce238af4336b229f78093b9d4cf8d3041117a9c1da6f11dbcf9a8a3",
+    "frames": 48,
+    "distinct": 48,
+    "stereoSamples": 96000
+  },
+  {
+    "path": "assets/v1-t1e.mp4",
+    "rgbSha256": "d3c1208fb1e6d8a9edb10c4b5b0993f5560b7727e985aa1808407d14256f4963",
+    "frames": 48,
+    "distinct": 48,
+    "stereoSamples": 96000
+  },
+  {
+    "path": "assets/v1-t2e.mp4",
+    "rgbSha256": "216d8bfee087535c81f655644b00a88b59d8854bed14b296cc6e701cb70e6506",
+    "frames": 48,
+    "distinct": 48,
+    "stereoSamples": 96000
+  },
+  {
+    "path": "assets/h1a.mp4",
+    "rgbSha256": "d8e3ecd9e06eac7c54e9cf6ecd24a37949cae6451cff85c07ddbfc52daba530c",
+    "frames": 48,
+    "distinct": 48,
+    "stereoSamples": 96000
+  },
+  {
+    "path": "assets/h1b.mp4",
+    "rgbSha256": "281d520ff875778b59a6625c1b1ce61ef868d41ee01cd8d437fe41577bdf334e",
+    "frames": 48,
+    "distinct": 48,
+    "stereoSamples": 96000
+  },
+  {
+    "path": "assets/h2a.mp4",
+    "rgbSha256": "480078a12d85a878376ee3a39b9ece6b5d1a73935b1b75b32e19fce630afb53d",
+    "frames": 48,
+    "distinct": 48,
+    "stereoSamples": 96000
+  },
+  {
+    "path": "assets/h3a.mp4",
+    "rgbSha256": "feecfcc85f605ff28a7c6d8f9419cb6489679c7dc35d645a2efa09e3dec5ce81",
+    "frames": 48,
+    "distinct": 48,
+    "stereoSamples": 96000
+  },
+  {
+    "path": "assets/h3b.mp4",
+    "rgbSha256": "4dab7ca87e1340e10ebd59b22b30ecd1553f0d8f9cb662381012c5d83ad7e779",
+    "frames": 48,
+    "distinct": 48,
+    "stereoSamples": 96000
+  },
+  {
+    "path": "assets/h4a.mp4",
+    "rgbSha256": "0ae9288c28d646ee9f9528fa5d6adc205cec365fe077c7525b3a4db32fe4f2d0",
+    "frames": 48,
+    "distinct": 48,
+    "stereoSamples": 96000
+  },
+  {
+    "path": "assets/h4b.mp4",
+    "rgbSha256": "5f337393409548f7d3333017bf2f4e2803994fbc5068dff841166f0f5696d3b3",
+    "frames": 48,
+    "distinct": 48,
+    "stereoSamples": 96000
+  },
+  {
+    "path": "assets/h2e.mp4",
+    "rgbSha256": "b930056a4af05564b39cbef9b9816ad6a03a6f5846b008f16b0b2f885c0eccd8",
+    "frames": 48,
+    "distinct": 48,
+    "stereoSamples": 96000
+  },
+  {
+    "path": "../fixed/buoy.mp4",
+    "rgbSha256": "19abb81913b9254508af75c175f3affe57ee4bbfe95c8d0cd3a42715285dd95e",
+    "frames": 48,
+    "distinct": 47,
+    "stereoSamples": 96000
+  },
+  {
+    "path": "../fixed/stool.mp4",
+    "rgbSha256": "04195823773dd3c9d2822d5e4a21e4ad34af656cfc03f4ece99f5b6f16bc044a",
+    "frames": 48,
+    "distinct": 48,
+    "stereoSamples": 96000
+  },
+  {
+    "path": "../fixed/signal.mp4",
+    "rgbSha256": "19171bfaa1e7264a73d12a76e0e3c626c3282fa63656fe350923a046c6028248",
+    "frames": 48,
+    "distinct": 48,
+    "stereoSamples": 96000
+  }
+]

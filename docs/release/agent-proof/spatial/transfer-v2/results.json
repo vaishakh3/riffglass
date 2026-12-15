@@ -1,0 +1,1821 @@
+{
+  "schema": "riffglass.study/1",
+  "revision": "9329e1bd2757d654f8b732af315bb2030584558f",
+  "suite": "transfer",
+  "reference": true,
+  "protocol": {
+    "id": "riffglass-fixed-inventory/2",
+    "metadata": {
+      "control": "fixed inventory",
+      "treatment": "same inventory plus suggested layout and acceptance shortcut",
+      "fallback": "proportions",
+      "edit": "single swatch",
+      "reference": "public description to plan, single control repaint on accepted parents",
+      "inventory": "dependency order, opposite faces split"
+    },
+    "arms": [],
+    "functionSha256": "c558680960717aeb7dc7171579066d7693187923f80bffade78453aedd302b8a"
+  },
+  "files": {
+    "benchmarks/authoring/briefs.json": "72124b49a4c80258ffe66341fac7166ad25679cfdc781fc63d892ac86f53a6c7",
+    "benchmarks/authoring/judge.mjs": "f4b7e8346c33a157cc61af33d781fa1c8e77e5c1228db737c0b7f28233243f87",
+    "benchmarks/authoring/measure-process.mjs": "f4bd74700ef493deb00060ec17cbcc65c612345f9e00a4864901232032e2736b",
+    "benchmarks/authoring/pilot.mjs": "33f63b57f419ba6e67599fd64214b08ad3a122bf460d6f0fd29b0c41df50591e",
+    "benchmarks/authoring/run-study.mjs": "49e2762b093039237ac1edf9c73e83ec27ecaf1d107c7db98912e8ddd0408684",
+    "benchmarks/authoring/transfer/briefs.json": "e7e9453c3252bd2900de752e4babcb5d6637f0ca620f60b092367d1360a9008e",
+    "benchmarks/authoring/transfer/judge.mjs": "549ffd70a679ae4fea92ecb60c31411afc66e161d418b712e12f6ea83e2d0566",
+    "benchmarks/authoring/transfer/geometry.mjs": "c595c0921cf9744bb5edd7de12c6140539372d2dd63e823193a35e4b2b72e679",
+    "benchmarks/authoring/transfer/evidence.mjs": "c799137036110acf5d1a691e8c39f1495944c23c51f3cf99241b2031efbf1448",
+    "benchmarks/authoring/holdout/evidence.mjs": "81e4a1dd90ebbe093c110663b5ab19cab01d35f98d6e3e4b99b8f6513c3c6186",
+    "benchmarks/authoring/holdout/geometry.mjs": "138ecf654ba936ab9ec629e9b5098437600c08d55d57e4ca28a0c968f94e6b6b",
+    "benchmarks/authoring/grounded.mjs": "f9f984aebf3eafc9edf90b9b0ed25dad7417b3556964df1f8689c723b42d8a74",
+    "benchmarks/authoring/layout.mjs": "9dcfa572afa26867393622733ac3412ad3cf1f5706ade17210eb95785cc55017",
+    "src/brief.mjs": "0d6fb7b8c84e3639538e0ca9e851aea46b822e91d1ff3ff05cdd508ffb8e0f4a",
+    "src/model-plan.mjs": "001bc92322f7f01879ad7b3de48437eccf9ac278d794f907f2b3beede65ab77e",
+    "benchmarks/authoring/spatial.mjs": "e7c9dcf9f8601de9e0db84e70bfbcf6aa26af4970611b05c8f454f9ecb45b26d",
+    "src/repaint.mjs": "0205bc0cce59ceffdf7ff8d309024c81721d810b3704020f1d0dc65835563666"
+  },
+  "model": null,
+  "versions": {
+    "node": "v24.22.3",
+    "riffglass": "0.1.0",
+    "ffmpeg": "ffmpeg version 7.1.5-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers",
+    "ffprobe": "ffprobe version 7.1.5-0+deb13u1 Copyright (c) 2007-2026 the FFmpeg developers",
+    "three": "0.187.0",
+    "validator": "2.0.0-dev.3.10",
+    "lockSha256": "65278c08fecdeab341d855b27e863527d7947cfda1d956b444f25f3f6bc8625a"
+  },
+  "limits": {
+    "pilot": [
+      "buoy",
+      "stool",
+      "signal"
+    ],
+    "seeds": [
+      17,
+      43,
+      83
+    ],
+    "temperature": 0.25,
+    "topK": 40,
+    "topP": 0.95,
+    "attempts": 2,
+    "inputTokensPerAttempt": 6000,
+    "outputTokensPerAttempt": 1200,
+    "context": 8192,
+    "secondsPerAttempt": 900,
+    "checkSeconds": 90,
+    "checkerHeapMiB": 512,
+    "sourceBytes": 16384,
+    "maxParts": 24,
+    "triangles": 20000,
+    "size": "320x180",
+    "shots": [
+      0,
+      0.25,
+      0.5,
+      0.75,
+      0.975
+    ]
+  },
+  "renderer": {
+    "name": "software",
+    "spatial": 1,
+    "temporal": 1,
+    "workers": 1,
+    "size": "320x180"
+  },
+  "schedule": [
+    {
+      "task": "t1a",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17
+    },
+    {
+      "task": "t1b",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17
+    },
+    {
+      "task": "t2a",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17
+    },
+    {
+      "task": "t2b",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17
+    },
+    {
+      "task": "t3a",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17
+    },
+    {
+      "task": "t3b",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17
+    },
+    {
+      "task": "t4a",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17
+    },
+    {
+      "task": "t4b",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17
+    },
+    {
+      "task": "t1e",
+      "track": "revisions",
+      "mode": "reference",
+      "seed": 17
+    },
+    {
+      "task": "t2e",
+      "track": "revisions",
+      "mode": "reference",
+      "seed": 17
+    }
+  ],
+  "humanRepairs": 0,
+  "liveVision": false,
+  "machine": {
+    "platform": "linux",
+    "release": "6.18.64",
+    "arch": "x64",
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "availableCPUs": 1,
+    "ram": 18882637824,
+    "load": "Shared Linux CPU host. Deterministic reference on CPU4. An independent model job and film workers share a four-core quota."
+  },
+  "sessions": [
+    {
+      "started": 1797344432707,
+      "machine": {
+        "platform": "linux",
+        "release": "6.18.64",
+        "arch": "x64",
+        "cpu": "AMD EPYC 7763 64-Core Processor",
+        "availableCPUs": 1,
+        "ram": 18882637824,
+        "load": "Shared Linux CPU host. Deterministic reference on CPU4. An independent model job and film workers share a four-core quota."
+      },
+      "resume": false,
+      "elapsedMs": 32639
+    }
+  ],
+  "cases": [
+    {
+      "task": "t1a",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17,
+      "variant": "primary",
+      "attempts": [
+        {
+          "seed": 17,
+          "calls": 0,
+          "text": "{\"height\":0.65,\"parts\":[{\"id\":\"shade\",\"shape\":\"cylinder\",\"color\":\"#f09732\",\"size\":[1,12],\"at\":[0,0,0]},{\"id\":\"cap\",\"shape\":\"box\",\"color\":\"#283457\",\"size\":[6,4,4],\"place\":{\"part\":\"shade\",\"side\":\"above\"}},{\"id\":\"pendant\",\"shape\":\"sphere\",\"color\":\"#39ba95\",\"size\":[1],\"place\":{\"part\":\"shade\",\"side\":\"below\"}}]}",
+          "input": 0,
+          "output": 0,
+          "stop": "reference",
+          "inferenceMs": 0,
+          "generationMs": 0,
+          "metadata": {
+            "operation": "draft"
+          },
+          "plan": {
+            "height": 0.65,
+            "parts": [
+              {
+                "id": "shade",
+                "shape": "cylinder",
+                "color": "#f09732",
+                "size": [
+                  1,
+                  12
+                ],
+                "at": [
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "id": "cap",
+                "shape": "box",
+                "color": "#283457",
+                "size": [
+                  6,
+                  4,
+                  4
+                ],
+                "place": {
+                  "part": "shade",
+                  "side": "above"
+                }
+              },
+              {
+                "id": "pendant",
+                "shape": "sphere",
+                "color": "#39ba95",
+                "size": [
+                  1
+                ],
+                "place": {
+                  "part": "shade",
+                  "side": "below"
+                }
+              }
+            ]
+          },
+          "lowerMs": 7,
+          "preflightMs": 8,
+          "check": {
+            "task": "t1a",
+            "track": "simple",
+            "mode": "plan",
+            "holdout": {
+              "design": "t1",
+              "needsReview": false,
+              "signatures": {
+                "geometry": "f4182e9241b5a894199fba0ee5eb46c7f72b6098bd7a182b6cb8d192da79320d",
+                "finishes": "aa2d2e93bbce45135db426f11e257cf232ba94862c2f80a9fd633ad4214fffc6",
+                "shot": "617008a6f8c159ea7f821460bb23c5d5676d8e3a7f3fb09e866b67d640c9bae0",
+                "visibility": {
+                  "grid": [
+                    65,
+                    37
+                  ],
+                  "samples": [
+                    {
+                      "frame": 0,
+                      "hits": [
+                        55,
+                        77,
+                        8
+                      ]
+                    },
+                    {
+                      "frame": 12,
+                      "hits": [
+                        55,
+                        49,
+                        8
+                      ]
+                    },
+                    {
+                      "frame": 24,
+                      "hits": [
+                        55,
+                        77,
+                        8
+                      ]
+                    },
+                    {
+                      "frame": 36,
+                      "hits": [
+                        55,
+                        49,
+                        8
+                      ]
+                    },
+                    {
+                      "frame": 46,
+                      "hits": [
+                        55,
+                        77,
+                        8
+                      ]
+                    }
+                  ],
+                  "missed": []
+                }
+              },
+              "painted": "0cdedc8e99973aa34e3e36177f95aa6380a9eecb59e44268ead0d315c5bac719"
+            },
+            "compiled": true,
+            "evaluated": true,
+            "asset": true,
+            "motion": true,
+            "passed": true,
+            "errors": [],
+            "ms": {
+              "compile": 11,
+              "geometry": 182,
+              "scene": 101,
+              "toScene": 321,
+              "toSceneWithStartup": 1383,
+              "preview": 1454,
+              "build": 242,
+              "glbCheck": 194,
+              "renderAndEncode": 3448,
+              "decode": 959,
+              "total": 6618,
+              "ffmpeg": 788
+            },
+            "source": {
+              "bytes": 1072,
+              "sha256": "1196ae532972988685a45e4e85bb3fbae10b752611fc6fc4ae58298d04f3dd52"
+            },
+            "geometry": {
+              "bounds": [
+                [
+                  -0.10833333333333334,
+                  0.10833333333333334
+                ],
+                [
+                  -0.2888888888888889,
+                  0.36111111111111116
+                ],
+                [
+                  -0.07222222222222223,
+                  0.07222222222222223
+                ]
+              ],
+              "triangles": 636,
+              "parts": [
+                {
+                  "shape": "cylinder",
+                  "color": "#f09732",
+                  "at": [
+                    -1.908195823574488e-18,
+                    0,
+                    3.180326372624146e-19
+                  ],
+                  "size": [
+                    0.07222222222222224,
+                    0.43333333333333335,
+                    0.07222222222222224
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#283457",
+                  "at": [
+                    0,
+                    0.2888888888888889,
+                    0
+                  ],
+                  "size": [
+                    0.21666666666666667,
+                    0.1444444444444445,
+                    0.14444444444444446
+                  ]
+                },
+                {
+                  "shape": "sphere",
+                  "color": "#39ba95",
+                  "at": [
+                    0,
+                    -0.25277777777777777,
+                    0
+                  ],
+                  "size": [
+                    0.07222222222222224,
+                    0.07222222222222224,
+                    0.07222222222222224
+                  ]
+                }
+              ]
+            },
+            "samples": [
+              {
+                "frame": 0,
+                "yaw": 0,
+                "expected": 0,
+                "rect": [
+                  0.419776,
+                  0.101257,
+                  0.580224,
+                  0.865576
+                ],
+                "coverage": 0.058212,
+                "flags": [],
+                "sha256": "664f572825f7f16d7fe1fe77bfb129fd04db53dba404d73ce734f48230704709"
+              },
+              {
+                "frame": 12,
+                "yaw": 90,
+                "expected": 90,
+                "rect": [
+                  0.445052,
+                  0.100487,
+                  0.554948,
+                  0.865576
+                ],
+                "coverage": 0.04657,
+                "flags": [],
+                "sha256": "92010b2360014663432f222c4dc775ab119b2fa4074ae2925290dfefa0c39ab1"
+              },
+              {
+                "frame": 24,
+                "yaw": 180,
+                "expected": 180,
+                "rect": [
+                  0.419776,
+                  0.101257,
+                  0.580224,
+                  0.865576
+                ],
+                "coverage": 0.058212,
+                "flags": [],
+                "sha256": "664f572825f7f16d7fe1fe77bfb129fd04db53dba404d73ce734f48230704709"
+              },
+              {
+                "frame": 36,
+                "yaw": 270,
+                "expected": 270,
+                "rect": [
+                  0.445052,
+                  0.100487,
+                  0.554948,
+                  0.865576
+                ],
+                "coverage": 0.04657,
+                "flags": [],
+                "sha256": "92010b2360014663432f222c4dc775ab119b2fa4074ae2925290dfefa0c39ab1"
+              },
+              {
+                "frame": 46,
+                "yaw": 345,
+                "expected": 345,
+                "rect": [
+                  0.410679,
+                  0.100716,
+                  0.584244,
+                  0.865576
+                ],
+                "coverage": 0.058212,
+                "flags": [],
+                "sha256": "650b92860e4bb408e28d49c2a1c7cbca3d491d81f8b0c483615647d76c4f8bfb"
+              }
+            ],
+            "glb": {
+              "bytes": 15084,
+              "sha256": "ecf8eaa1c3413735fda13763bc2eaed0e6c519f0ed51b45cca8070fd1afef52a",
+              "triangles": 636,
+              "errors": 0,
+              "warnings": 0
+            },
+            "mp4": {
+              "bytes": 11685,
+              "sha256": "ee8b3fed58d05aad3a90d8bf42168d9d29204cc99bf2c2b1c01cca84d6b8eb0d",
+              "frames": 48,
+              "range": [
+                0,
+                48
+              ],
+              "width": 320,
+              "height": 180,
+              "rate": "24",
+              "codec": "h264",
+              "pixelFormat": "yuv420p",
+              "color": "bt709",
+              "rangeMode": "limited",
+              "meanSSIM": 0.999637,
+              "frameDigest": "52cebb290e06d9117ea9c3e3565694604bf67d250b065abcf0d1bda03e069e6e",
+              "samples": 96000,
+              "comparedSamples": 96000,
+              "warnings": []
+            },
+            "maxRssKiB": 167056,
+            "checkMs": 7700,
+            "nodeCpuMs": 4995
+          },
+          "elapsedMs": 7710,
+          "evidence": {
+            "generation.json": "9017ab76642a885d9cc9fa43d7c8f7bb7c262398722ab0f993e90d74dfa2b589",
+            "proposal.json": "5ef414a505083d71dad45c0a26512eb259a067d5478e25a8fdd48fbee4683730",
+            "response.txt": "ef34e89d1ad422122dac4f824d214afeefd6cc32f8438820a9f6cedc54eb49da",
+            "checking.json": "9539a1da16dda1ace4d44ddd3305dd77584727f8b64826ae1dc0d1d17993d7d0",
+            "check.json": "3aad1fa8a46f4bb80976270723040ebd2662a0b8492d3179e2d0195c6c150820",
+            "timing.jsonl": "98941851e621be0234e333a62f31f32222d2c87d15be252889ac9b091c11c23c",
+            "project/main.rg": "1196ae532972988685a45e4e85bb3fbae10b752611fc6fc4ae58298d04f3dd52",
+            "project/build/model.glb": "ecf8eaa1c3413735fda13763bc2eaed0e6c519f0ed51b45cca8070fd1afef52a",
+            "project/build/film.mp4": "ee8b3fed58d05aad3a90d8bf42168d9d29204cc99bf2c2b1c01cca84d6b8eb0d"
+          }
+        }
+      ],
+      "firstSceneMs": 1391,
+      "status": "passed"
+    },
+    {
+      "task": "t1b",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17,
+      "variant": "alternate",
+      "attempts": [
+        {
+          "seed": 17,
+          "calls": 0,
+          "text": "{\"height\":0.65,\"parts\":[{\"id\":\"shade\",\"shape\":\"cylinder\",\"color\":\"#f09732\",\"size\":[1,12],\"at\":[0,0,0]},{\"id\":\"pendant\",\"shape\":\"sphere\",\"color\":\"#39ba95\",\"size\":[1],\"place\":{\"part\":\"shade\",\"side\":\"below\"}},{\"id\":\"cap\",\"shape\":\"box\",\"color\":\"#283457\",\"size\":[6,4,4],\"place\":{\"part\":\"shade\",\"side\":\"above\"}}]}",
+          "input": 0,
+          "output": 0,
+          "stop": "reference",
+          "inferenceMs": 0,
+          "generationMs": 0,
+          "metadata": {
+            "operation": "draft"
+          },
+          "plan": {
+            "height": 0.65,
+            "parts": [
+              {
+                "id": "shade",
+                "shape": "cylinder",
+                "color": "#f09732",
+                "size": [
+                  1,
+                  12
+                ],
+                "at": [
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "id": "pendant",
+                "shape": "sphere",
+                "color": "#39ba95",
+                "size": [
+                  1
+                ],
+                "place": {
+                  "part": "shade",
+                  "side": "below"
+                }
+              },
+              {
+                "id": "cap",
+                "shape": "box",
+                "color": "#283457",
+                "size": [
+                  6,
+                  4,
+                  4
+                ],
+                "place": {
+                  "part": "shade",
+                  "side": "above"
+                }
+              }
+            ]
+          },
+          "lowerMs": 1,
+          "preflightMs": 1,
+          "check": {
+            "task": "t1b",
+            "track": "simple",
+            "mode": "plan",
+            "holdout": {
+              "design": "t1",
+              "needsReview": false,
+              "signatures": {
+                "geometry": "f4182e9241b5a894199fba0ee5eb46c7f72b6098bd7a182b6cb8d192da79320d",
+                "finishes": "aa2d2e93bbce45135db426f11e257cf232ba94862c2f80a9fd633ad4214fffc6",
+                "shot": "617008a6f8c159ea7f821460bb23c5d5676d8e3a7f3fb09e866b67d640c9bae0",
+                "visibility": {
+                  "grid": [
+                    65,
+                    37
+                  ],
+                  "samples": [
+                    {
+                      "frame": 0,
+                      "hits": [
+                        55,
+                        8,
+                        77
+                      ]
+                    },
+                    {
+                      "frame": 12,
+                      "hits": [
+                        55,
+                        8,
+                        49
+                      ]
+                    },
+                    {
+                      "frame": 24,
+                      "hits": [
+                        55,
+                        8,
+                        77
+                      ]
+                    },
+                    {
+                      "frame": 36,
+                      "hits": [
+                        55,
+                        8,
+                        49
+                      ]
+                    },
+                    {
+                      "frame": 46,
+                      "hits": [
+                        55,
+                        8,
+                        77
+                      ]
+                    }
+                  ],
+                  "missed": []
+                }
+              },
+              "painted": "0cdedc8e99973aa34e3e36177f95aa6380a9eecb59e44268ead0d315c5bac719"
+            },
+            "compiled": true,
+            "evaluated": true,
+            "asset": true,
+            "motion": true,
+            "passed": true,
+            "errors": [],
+            "ms": {
+              "compile": 12,
+              "geometry": 98,
+              "scene": 93,
+              "toScene": 256,
+              "toSceneWithStartup": 1251,
+              "preview": 946,
+              "build": 171,
+              "glbCheck": 142,
+              "renderAndEncode": 2897,
+              "decode": 669,
+              "total": 5082,
+              "ffmpeg": 555
+            },
+            "source": {
+              "bytes": 1072,
+              "sha256": "0b5738d139556b793554b1e5e4b1ae1af6c382c69d9890a0a5ec44dd4f2f8224"
+            },
+            "geometry": {
+              "bounds": [
+                [
+                  -0.10833333333333334,
+                  0.10833333333333334
+                ],
+                [
+                  -0.2888888888888889,
+                  0.36111111111111116
+                ],
+                [
+                  -0.07222222222222223,
+                  0.07222222222222223
+                ]
+              ],
+              "triangles": 636,
+              "parts": [
+                {
+                  "shape": "cylinder",
+                  "color": "#f09732",
+                  "at": [
+                    -1.908195823574488e-18,
+                    0,
+                    3.180326372624146e-19
+                  ],
+                  "size": [
+                    0.07222222222222224,
+                    0.43333333333333335,
+                    0.07222222222222224
+                  ]
+                },
+                {
+                  "shape": "sphere",
+                  "color": "#39ba95",
+                  "at": [
+                    0,
+                    -0.25277777777777777,
+                    0
+                  ],
+                  "size": [
+                    0.07222222222222224,
+                    0.07222222222222224,
+                    0.07222222222222224
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#283457",
+                  "at": [
+                    0,
+                    0.2888888888888889,
+                    0
+                  ],
+                  "size": [
+                    0.21666666666666667,
+                    0.1444444444444445,
+                    0.14444444444444446
+                  ]
+                }
+              ]
+            },
+            "samples": [
+              {
+                "frame": 0,
+                "yaw": 0,
+                "expected": 0,
+                "rect": [
+                  0.419776,
+                  0.101257,
+                  0.580224,
+                  0.865576
+                ],
+                "coverage": 0.058212,
+                "flags": [],
+                "sha256": "664f572825f7f16d7fe1fe77bfb129fd04db53dba404d73ce734f48230704709"
+              },
+              {
+                "frame": 12,
+                "yaw": 90,
+                "expected": 90,
+                "rect": [
+                  0.445052,
+                  0.100487,
+                  0.554948,
+                  0.865576
+                ],
+                "coverage": 0.04657,
+                "flags": [],
+                "sha256": "92010b2360014663432f222c4dc775ab119b2fa4074ae2925290dfefa0c39ab1"
+              },
+              {
+                "frame": 24,
+                "yaw": 180,
+                "expected": 180,
+                "rect": [
+                  0.419776,
+                  0.101257,
+                  0.580224,
+                  0.865576
+                ],
+                "coverage": 0.058212,
+                "flags": [],
+                "sha256": "664f572825f7f16d7fe1fe77bfb129fd04db53dba404d73ce734f48230704709"
+              },
+              {
+                "frame": 36,
+                "yaw": 270,
+                "expected": 270,
+                "rect": [
+                  0.445052,
+                  0.100487,
+                  0.554948,
+                  0.865576
+                ],
+                "coverage": 0.04657,
+                "flags": [],
+                "sha256": "92010b2360014663432f222c4dc775ab119b2fa4074ae2925290dfefa0c39ab1"
+              },
+              {
+                "frame": 46,
+                "yaw": 345,
+                "expected": 345,
+                "rect": [
+                  0.410679,
+                  0.100716,
+                  0.584244,
+                  0.865576
+                ],
+                "coverage": 0.058212,
+                "flags": [],
+                "sha256": "650b92860e4bb408e28d49c2a1c7cbca3d491d81f8b0c483615647d76c4f8bfb"
+              }
+            ],
+            "glb": {
+              "bytes": 15088,
+              "sha256": "66b181f6eab5cb7bb826a67e14d456dac85765e0cfa2015a6ca70b4d8b2c7fd8",
+              "triangles": 636,
+              "errors": 0,
+              "warnings": 0
+            },
+            "mp4": {
+              "bytes": 11685,
+              "sha256": "ee8b3fed58d05aad3a90d8bf42168d9d29204cc99bf2c2b1c01cca84d6b8eb0d",
+              "frames": 48,
+              "range": [
+                0,
+                48
+              ],
+              "width": 320,
+              "height": 180,
+              "rate": "24",
+              "codec": "h264",
+              "pixelFormat": "yuv420p",
+              "color": "bt709",
+              "rangeMode": "limited",
+              "meanSSIM": 0.999637,
+              "frameDigest": "52cebb290e06d9117ea9c3e3565694604bf67d250b065abcf0d1bda03e069e6e",
+              "samples": 96000,
+              "comparedSamples": 96000,
+              "warnings": []
+            },
+            "maxRssKiB": 164120,
+            "checkMs": 6094,
+            "nodeCpuMs": 4036
+          },
+          "elapsedMs": 6096,
+          "evidence": {
+            "generation.json": "9017ab76642a885d9cc9fa43d7c8f7bb7c262398722ab0f993e90d74dfa2b589",
+            "proposal.json": "c5e922cdafd57d7814c7e8d350b23d5b4221fd0a271c6baf442ad875f22dcf39",
+            "response.txt": "f73c39c1558d886ed0fcd2569e66e1e7707fb813dd33621631df191c8df522ee",
+            "checking.json": "b7fa773bb52ccc8bf2fad9d12f2c06b43da7ec8e0f961f00fb4880b778a04de3",
+            "check.json": "5d0112e6a1f4bdbe03f18d802e84aaaa9a928d3415dc321d5e9a764c6760d07b",
+            "timing.jsonl": "c3a6836022da20e5b592c4d1b684f6ca41e99081f089db07a3d01faa6e62fa19",
+            "project/main.rg": "0b5738d139556b793554b1e5e4b1ae1af6c382c69d9890a0a5ec44dd4f2f8224",
+            "project/build/model.glb": "66b181f6eab5cb7bb826a67e14d456dac85765e0cfa2015a6ca70b4d8b2c7fd8",
+            "project/build/film.mp4": "ee8b3fed58d05aad3a90d8bf42168d9d29204cc99bf2c2b1c01cca84d6b8eb0d"
+          }
+        }
+      ],
+      "firstSceneMs": 1252,
+      "status": "passed"
+    },
+    {
+      "task": "t2a",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17,
+      "variant": "primary",
+      "attempts": [
+        {
+          "seed": 17,
+          "calls": 0,
+          "text": "{\"height\":0.4,\"parts\":[{\"id\":\"body\",\"shape\":\"box\",\"color\":\"#9851cb\",\"size\":[12,3,5],\"at\":[0,0,0]},{\"id\":\"feet\",\"shape\":\"box\",\"color\":\"#f6bb32\",\"size\":[2,2,2],\"row\":{\"count\":2,\"gap\":6.56},\"place\":{\"part\":\"body\",\"side\":\"below\"}},{\"id\":\"eye\",\"shape\":\"sphere\",\"color\":\"#fcf8ee\",\"size\":[1],\"place\":{\"part\":\"body\",\"side\":\"front\"}}]}",
+          "input": 0,
+          "output": 0,
+          "stop": "reference",
+          "inferenceMs": 0,
+          "generationMs": 0,
+          "metadata": {
+            "operation": "draft"
+          },
+          "plan": {
+            "height": 0.4,
+            "parts": [
+              {
+                "id": "body",
+                "shape": "box",
+                "color": "#9851cb",
+                "size": [
+                  12,
+                  3,
+                  5
+                ],
+                "at": [
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "id": "feet",
+                "shape": "box",
+                "color": "#f6bb32",
+                "size": [
+                  2,
+                  2,
+                  2
+                ],
+                "row": {
+                  "count": 2,
+                  "gap": 6.56
+                },
+                "place": {
+                  "part": "body",
+                  "side": "below"
+                }
+              },
+              {
+                "id": "eye",
+                "shape": "sphere",
+                "color": "#fcf8ee",
+                "size": [
+                  1
+                ],
+                "place": {
+                  "part": "body",
+                  "side": "front"
+                }
+              }
+            ]
+          },
+          "lowerMs": 1,
+          "preflightMs": 2,
+          "check": {
+            "task": "t2a",
+            "track": "simple",
+            "mode": "plan",
+            "holdout": {
+              "design": "t2",
+              "needsReview": false,
+              "signatures": {
+                "geometry": "221a86aa85c4d6256c18c9da0cb3384b7621faa9afae6c0d3eba079ccd0194b9",
+                "finishes": "bd3a202ab525ca725cbae95d29de23476c720e698c0483f5a79b2f4218a05a05",
+                "shot": "046d04925d33a47c767fa7da98c6de8b00e58a81711c8ed84efaf3d25a9f1e64",
+                "visibility": {
+                  "grid": [
+                    65,
+                    37
+                  ],
+                  "samples": [
+                    {
+                      "frame": 0,
+                      "hits": [
+                        471,
+                        39,
+                        39,
+                        45
+                      ]
+                    },
+                    {
+                      "frame": 12,
+                      "hits": [
+                        369,
+                        63,
+                        0,
+                        15
+                      ]
+                    },
+                    {
+                      "frame": 24,
+                      "hits": [
+                        516,
+                        39,
+                        39,
+                        0
+                      ]
+                    },
+                    {
+                      "frame": 36,
+                      "hits": [
+                        369,
+                        0,
+                        63,
+                        15
+                      ]
+                    },
+                    {
+                      "frame": 46,
+                      "hits": [
+                        464,
+                        38,
+                        37,
+                        44
+                      ]
+                    }
+                  ],
+                  "missed": []
+                }
+              },
+              "painted": "28325e34dace3f3b8d83ffcb2bd9c2ffa89b406b79dd80d818af9454b867d2e4"
+            },
+            "compiled": true,
+            "evaluated": true,
+            "asset": true,
+            "motion": true,
+            "passed": true,
+            "errors": [],
+            "ms": {
+              "compile": 17,
+              "geometry": 170,
+              "scene": 77,
+              "toScene": 295,
+              "toSceneWithStartup": 890,
+              "preview": 1975,
+              "build": 66,
+              "glbCheck": 190,
+              "renderAndEncode": 5480,
+              "decode": 878,
+              "total": 8884,
+              "ffmpeg": 747
+            },
+            "source": {
+              "bytes": 1058,
+              "sha256": "598073a2ac6d0b3810517233f97dd582d7f68c7cb6baebe6c25ce1b74d76f4ab"
+            },
+            "geometry": {
+              "bounds": [
+                [
+                  -0.48,
+                  0.48
+                ],
+                [
+                  -0.28,
+                  0.12
+                ],
+                [
+                  -0.2,
+                  0.36
+                ]
+              ],
+              "triangles": 564,
+              "parts": [
+                {
+                  "shape": "box",
+                  "color": "#9851cb",
+                  "at": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "size": [
+                    0.96,
+                    0.24,
+                    0.4
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#f6bb32",
+                  "at": [
+                    -0.3423999999999999,
+                    -0.2,
+                    0
+                  ],
+                  "size": [
+                    0.15999999999999998,
+                    0.16000000000000003,
+                    0.16
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#f6bb32",
+                  "at": [
+                    0.3423999999999999,
+                    -0.2,
+                    0
+                  ],
+                  "size": [
+                    0.15999999999999998,
+                    0.16000000000000003,
+                    0.16
+                  ]
+                },
+                {
+                  "shape": "sphere",
+                  "color": "#fcf8ee",
+                  "at": [
+                    0,
+                    0,
+                    0.2800000000000002
+                  ],
+                  "size": [
+                    0.16,
+                    0.16,
+                    0.16
+                  ]
+                }
+              ]
+            },
+            "samples": [
+              {
+                "frame": 0,
+                "yaw": 0,
+                "expected": 0,
+                "rect": [
+                  0.159867,
+                  0.267026,
+                  0.840133,
+                  0.733559
+                ],
+                "coverage": 0.246985,
+                "flags": [],
+                "sha256": "00635d5a236d93222c85ac20d86b5bfdd91b20254d3c9c0d2a3d8c8bba0d10cb"
+              },
+              {
+                "frame": 12,
+                "yaw": 90,
+                "expected": 90,
+                "rect": [
+                  0.323318,
+                  0.248628,
+                  0.72116,
+                  0.895471
+                ],
+                "coverage": 0.185863,
+                "flags": [],
+                "sha256": "7acb88a7ee250d2d8280961b16d08b055d9b2ac3beeab23ed1f8520a338ba07f"
+              },
+              {
+                "frame": 24,
+                "yaw": 180,
+                "expected": 180,
+                "rect": [
+                  0.159867,
+                  0.267026,
+                  0.840133,
+                  0.733559
+                ],
+                "coverage": 0.246985,
+                "flags": [],
+                "sha256": "d578dd25ec6fcdbabc3910afad3dc09e8fa235e441255f96c4789b1495178d0c"
+              },
+              {
+                "frame": 36,
+                "yaw": 270,
+                "expected": 270,
+                "rect": [
+                  0.27884,
+                  0.248628,
+                  0.676682,
+                  0.895471
+                ],
+                "coverage": 0.185863,
+                "flags": [],
+                "sha256": "36047a4b5c0d8324a3165cb237734e1fe79aaa3f3819e1b99b960005005fed1b"
+              },
+              {
+                "frame": 46,
+                "yaw": 345,
+                "expected": 345,
+                "rect": [
+                  0.165732,
+                  0.258662,
+                  0.818272,
+                  0.776114
+                ],
+                "coverage": 0.242412,
+                "flags": [],
+                "sha256": "908a17b69f45440cfad595038f607e5d0b69007e264643256ffcb5d18b98643b"
+              }
+            ],
+            "glb": {
+              "bytes": 13896,
+              "sha256": "2cfca29effe0376deda8125552b3a005d6f8ae0a57d8eff73dcdf00a75f6faf9",
+              "triangles": 564,
+              "errors": 0,
+              "warnings": 0
+            },
+            "mp4": {
+              "bytes": 51282,
+              "sha256": "d6dba59b60f7a7f6f7b1059f4f93a54eedb965822334f90dc2c39fedfae8ca31",
+              "frames": 48,
+              "range": [
+                0,
+                48
+              ],
+              "width": 320,
+              "height": 180,
+              "rate": "24",
+              "codec": "h264",
+              "pixelFormat": "yuv420p",
+              "color": "bt709",
+              "rangeMode": "limited",
+              "meanSSIM": 0.998234,
+              "frameDigest": "3e44211a071ea81915e75bf3cb8144d5e79b2be7d0c382a4296566ca1be2a5ea",
+              "samples": 96000,
+              "comparedSamples": 96000,
+              "warnings": []
+            },
+            "maxRssKiB": 166152,
+            "checkMs": 9501,
+            "nodeCpuMs": 6692
+          },
+          "elapsedMs": 9503,
+          "evidence": {
+            "generation.json": "9017ab76642a885d9cc9fa43d7c8f7bb7c262398722ab0f993e90d74dfa2b589",
+            "proposal.json": "59ceb4b49c1f7ad888fbdc920cd0f358e75363ee301c75194af47c9dc5d9910a",
+            "response.txt": "a0ba281fcfaa6026900bb06c75919faabf00f9c9b55de6f600eaca8454aa6690",
+            "checking.json": "dc91d24d1f134d7e0e98b48897eb78a24b500d80283fcd62bce604038a31fa49",
+            "check.json": "d2002a03e04984d624095e570d47a9d0973c3b048e4de3a08a1a945739525741",
+            "timing.jsonl": "d7951e9121eff582e97389fa14d733ee66eb294d640aa0178527adf3ac7e0917",
+            "project/main.rg": "598073a2ac6d0b3810517233f97dd582d7f68c7cb6baebe6c25ce1b74d76f4ab",
+            "project/build/model.glb": "2cfca29effe0376deda8125552b3a005d6f8ae0a57d8eff73dcdf00a75f6faf9",
+            "project/build/film.mp4": "d6dba59b60f7a7f6f7b1059f4f93a54eedb965822334f90dc2c39fedfae8ca31"
+          }
+        }
+      ],
+      "firstSceneMs": 892,
+      "status": "passed"
+    },
+    {
+      "task": "t2b",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17,
+      "variant": "alternate",
+      "attempts": [
+        {
+          "seed": 17,
+          "calls": 0,
+          "text": "{\"height\":0.4,\"parts\":[{\"id\":\"body\",\"shape\":\"box\",\"color\":\"#9851cb\",\"size\":[12,3,5],\"at\":[0,0,0]},{\"id\":\"eye\",\"shape\":\"sphere\",\"color\":\"#fcf8ee\",\"size\":[1],\"place\":{\"part\":\"body\",\"side\":\"front\"}},{\"id\":\"feet\",\"shape\":\"box\",\"color\":\"#f6bb32\",\"size\":[2,2,2],\"row\":{\"count\":2,\"gap\":6.56},\"place\":{\"part\":\"body\",\"side\":\"below\"}}]}",
+          "input": 0,
+          "output": 0,
+          "stop": "reference",
+          "inferenceMs": 0,
+          "generationMs": 0,
+          "metadata": {
+            "operation": "draft"
+          },
+          "plan": {
+            "height": 0.4,
+            "parts": [
+              {
+                "id": "body",
+                "shape": "box",
+                "color": "#9851cb",
+                "size": [
+                  12,
+                  3,
+                  5
+                ],
+                "at": [
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "id": "eye",
+                "shape": "sphere",
+                "color": "#fcf8ee",
+                "size": [
+                  1
+                ],
+                "place": {
+                  "part": "body",
+                  "side": "front"
+                }
+              },
+              {
+                "id": "feet",
+                "shape": "box",
+                "color": "#f6bb32",
+                "size": [
+                  2,
+                  2,
+                  2
+                ],
+                "row": {
+                  "count": 2,
+                  "gap": 6.56
+                },
+                "place": {
+                  "part": "body",
+                  "side": "below"
+                }
+              }
+            ]
+          },
+          "lowerMs": 1,
+          "preflightMs": 1,
+          "check": {
+            "task": "t2b",
+            "track": "simple",
+            "mode": "plan",
+            "holdout": {
+              "design": "t2",
+              "needsReview": false,
+              "signatures": {
+                "geometry": "221a86aa85c4d6256c18c9da0cb3384b7621faa9afae6c0d3eba079ccd0194b9",
+                "finishes": "bd3a202ab525ca725cbae95d29de23476c720e698c0483f5a79b2f4218a05a05",
+                "shot": "046d04925d33a47c767fa7da98c6de8b00e58a81711c8ed84efaf3d25a9f1e64",
+                "visibility": {
+                  "grid": [
+                    65,
+                    37
+                  ],
+                  "samples": [
+                    {
+                      "frame": 0,
+                      "hits": [
+                        471,
+                        45,
+                        39,
+                        39
+                      ]
+                    },
+                    {
+                      "frame": 12,
+                      "hits": [
+                        369,
+                        15,
+                        63,
+                        0
+                      ]
+                    },
+                    {
+                      "frame": 24,
+                      "hits": [
+                        516,
+                        0,
+                        39,
+                        39
+                      ]
+                    },
+                    {
+                      "frame": 36,
+                      "hits": [
+                        369,
+                        15,
+                        0,
+                        63
+                      ]
+                    },
+                    {
+                      "frame": 46,
+                      "hits": [
+                        464,
+                        44,
+                        38,
+                        37
+                      ]
+                    }
+                  ],
+                  "missed": []
+                }
+              },
+              "painted": "28325e34dace3f3b8d83ffcb2bd9c2ffa89b406b79dd80d818af9454b867d2e4"
+            },
+            "compiled": true,
+            "evaluated": true,
+            "asset": true,
+            "motion": true,
+            "passed": true,
+            "errors": [],
+            "ms": {
+              "compile": 13,
+              "geometry": 90,
+              "scene": 84,
+              "toScene": 229,
+              "toSceneWithStartup": 998,
+              "preview": 1897,
+              "build": 126,
+              "glbCheck": 174,
+              "renderAndEncode": 5326,
+              "decode": 750,
+              "total": 8503,
+              "ffmpeg": 723
+            },
+            "source": {
+              "bytes": 1058,
+              "sha256": "3b45767f3e3bbe49b347e0e7539300f68c24c1ed2ba80ea0c1d33119222bb7f2"
+            },
+            "geometry": {
+              "bounds": [
+                [
+                  -0.48,
+                  0.48
+                ],
+                [
+                  -0.28,
+                  0.12
+                ],
+                [
+                  -0.2,
+                  0.36
+                ]
+              ],
+              "triangles": 564,
+              "parts": [
+                {
+                  "shape": "box",
+                  "color": "#9851cb",
+                  "at": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "size": [
+                    0.96,
+                    0.24,
+                    0.4
+                  ]
+                },
+                {
+                  "shape": "sphere",
+                  "color": "#fcf8ee",
+                  "at": [
+                    0,
+                    0,
+                    0.2800000000000002
+                  ],
+                  "size": [
+                    0.16,
+                    0.16,
+                    0.16
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#f6bb32",
+                  "at": [
+                    -0.3423999999999999,
+                    -0.2,
+                    0
+                  ],
+                  "size": [
+                    0.15999999999999998,
+                    0.16000000000000003,
+                    0.16
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#f6bb32",
+                  "at": [
+                    0.3423999999999999,
+                    -0.2,
+                    0
+                  ],
+                  "size": [
+                    0.15999999999999998,
+                    0.16000000000000003,
+                    0.16
+                  ]
+                }
+              ]
+            },
+            "samples": [
+              {
+                "frame": 0,
+                "yaw": 0,
+                "expected": 0,
+                "rect": [
+                  0.159867,
+                  0.267026,
+                  0.840133,
+                  0.733559
+                ],
+                "coverage": 0.246985,
+                "flags": [],
+                "sha256": "00635d5a236d93222c85ac20d86b5bfdd91b20254d3c9c0d2a3d8c8bba0d10cb"
+              },
+              {
+                "frame": 12,
+                "yaw": 90,
+                "expected": 90,
+                "rect": [
+                  0.323318,
+                  0.248628,
+                  0.72116,
+                  0.895471
+                ],
+                "coverage": 0.185863,
+                "flags": [],
+                "sha256": "7acb88a7ee250d2d8280961b16d08b055d9b2ac3beeab23ed1f8520a338ba07f"
+              },
+              {
+                "frame": 24,
+                "yaw": 180,
+                "expected": 180,
+                "rect": [
+                  0.159867,
+                  0.267026,
+                  0.840133,
+                  0.733559
+                ],
+                "coverage": 0.246985,
+                "flags": [],
+                "sha256": "d578dd25ec6fcdbabc3910afad3dc09e8fa235e441255f96c4789b1495178d0c"
+              },
+              {
+                "frame": 36,
+                "yaw": 270,
+                "expected": 270,
+                "rect": [
+                  0.27884,
+                  0.248628,
+                  0.676682,
+                  0.895471
+                ],
+                "coverage": 0.185863,
+                "flags": [],
+                "sha256": "36047a4b5c0d8324a3165cb237734e1fe79aaa3f3819e1b99b960005005fed1b"
+              },
+              {
+                "frame": 46,
+                "yaw": 345,
+                "expected": 345,
+                "rect": [
+                  0.165732,
+                  0.258662,
+                  0.818272,
+                  0.776114
+                ],
+                "coverage": 0.242412,
+                "flags": [],
+                "sha256": "908a17b69f45440cfad595038f607e5d0b69007e264643256ffcb5d18b98643b"
+              }
+            ],
+            "glb": {
+              "bytes": 13896,
+              "sha256": "4418656ead9d8c4e791c8d86139a481d1816493c53b7731fc5c4ef96498ef2fc",
+              "triangles": 564,
+              "errors": 0,
+              "warnings": 0
+            },
+            "mp4": {
+              "bytes": 51282,
+              "sha256": "d6dba59b60f7a7f6f7b1059f4f93a54eedb965822334f90dc2c39fedfae8ca31",
+              "frames": 48,
+              "range": [
+                0,
+                48
+              ],
+              "width": 320,
+              "height": 180,
+              "rate": "24",
+              "codec": "h264",
+              "pixelFormat": "yuv420p",
+              "color": "bt709",
+              "rangeMode": "limited",
+              "meanSSIM": 0.998234,
+              "frameDigest": "3e44211a071ea81915e75bf3cb8144d5e79b2be7d0c382a4296566ca1be2a5ea",
+              "samples": 96000,
+              "comparedSamples": 96000,
+              "warnings": []
+            },
+            "maxRssKiB": 165272,
+            "checkMs": 9292,
+            "nodeCpuMs": 6306
+          },
+          "elapsedMs": 9294,
+          "evidence": {
+            "generation.json": "9017ab76642a885d9cc9fa43d7c8f7bb7c262398722ab0f993e90d74dfa2b589",
+            "proposal.json": "d56a5c84c85d03b67477bd077d550377f500a227e6355c717dbfbf9f6957113b",
+            "response.txt": "478f77a2ef26632a7ac9e6f5b005cc18557f67973e7d9dca70a73d3248038b3b",
+            "checking.json": "8ae4826f8eb03767c47894ee64c9c1086576511e34656a495db1af1e085beb6d",
+            "check.json": "d167cbf4f25b13adea4bd7d99ca46e6c5b2ccb2a0d94a77b9f0bd066498362f9",
+            "timing.jsonl": "1f63e90a05f1703d408b0b22b7ea32106dbe47d252687e6d056465074ad6c6be",
+            "project/main.rg": "3b45767f3e3bbe49b347e0e7539300f68c24c1ed2ba80ea0c1d33119222bb7f2",
+            "project/build/model.glb": "4418656ead9d8c4e791c8d86139a481d1816493c53b7731fc5c4ef96498ef2fc",
+            "project/build/film.mp4": "d6dba59b60f7a7f6f7b1059f4f93a54eedb965822334f90dc2c39fedfae8ca31"
+          }
+        }
+      ],
+      "firstSceneMs": 999,
+      "status": "passed"
+    },
+    {
+      "task": "t3a",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17,
+      "variant": "primary",
+      "attempts": [
+        {
+          "seed": 17,
+          "calls": 0,
+          "text": "",
+          "input": 0,
+          "output": 0,
+          "stop": "reference",
+          "inferenceMs": 0,
+          "generationMs": 0,
+          "metadata": {
+            "reason": "List only the requested pieces. Alternatives and exclusions need a choice."
+          },
+          "plan": null,
+          "check": {
+            "passed": false,
+            "errors": [
+              "List only the requested pieces. Alternatives and exclusions need a choice."
+            ],
+            "failure": {
+              "stage": "lower",
+              "reason": "List only the requested pieces. Alternatives and exclusions need a choice."
+            }
+          },
+          "lowerMs": 1,
+          "preflightMs": 1,
+          "elapsedMs": 1,
+          "evidence": {
+            "generation.json": "9017ab76642a885d9cc9fa43d7c8f7bb7c262398722ab0f993e90d74dfa2b589",
+            "proposal.json": "d7312f1df2d056afe7bf132c1c3947587441dadc00742d54a3cbb08daca2fcd3",
+            "response.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        }
+      ],
+      "status": "failed"
+    },
+    {
+      "task": "t3b",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17,
+      "variant": "alternate",
+      "attempts": [
+        {
+          "seed": 17,
+          "calls": 0,
+          "text": "",
+          "input": 0,
+          "output": 0,
+          "stop": "reference",
+          "inferenceMs": 0,
+          "generationMs": 0,
+          "metadata": {
+            "reason": "List only the requested pieces. Alternatives and exclusions need a choice."
+          },
+          "plan": null,
+          "check": {
+            "passed": false,
+            "errors": [
+              "List only the requested pieces. Alternatives and exclusions need a choice."
+            ],
+            "failure": {
+              "stage": "lower",
+              "reason": "List only the requested pieces. Alternatives and exclusions need a choice."
+            }
+          },
+          "lowerMs": 0,
+          "preflightMs": 0,
+          "elapsedMs": 0,
+          "evidence": {
+            "generation.json": "9017ab76642a885d9cc9fa43d7c8f7bb7c262398722ab0f993e90d74dfa2b589",
+            "proposal.json": "85bd344328f16b490f2fcbb272ba9e7f4343929677d30734917e3aa07914e5ef",
+            "response.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        }
+      ],
+      "status": "failed"
+    },
+    {
+      "task": "t4a",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17,
+      "variant": "primary",
+      "attempts": [
+        {
+          "seed": 17,
+          "calls": 0,
+          "text": "",
+          "input": 0,
+          "output": 0,
+          "stop": "reference",
+          "inferenceMs": 0,
+          "generationMs": 0,
+          "metadata": {
+            "reason": "List only the requested pieces. Alternatives and exclusions need a choice."
+          },
+          "plan": null,
+          "check": {
+            "passed": false,
+            "errors": [
+              "List only the requested pieces. Alternatives and exclusions need a choice."
+            ],
+            "failure": {
+              "stage": "lower",
+              "reason": "List only the requested pieces. Alternatives and exclusions need a choice."
+            }
+          },
+          "lowerMs": 0,
+          "preflightMs": 0,
+          "elapsedMs": 0,
+          "evidence": {
+            "generation.json": "9017ab76642a885d9cc9fa43d7c8f7bb7c262398722ab0f993e90d74dfa2b589",
+            "proposal.json": "85bd344328f16b490f2fcbb272ba9e7f4343929677d30734917e3aa07914e5ef",
+            "response.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        }
+      ],
+      "status": "failed"
+    },
+    {
+      "task": "t4b",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17,
+      "variant": "alternate",
+      "attempts": [
+        {
+          "seed": 17,
+          "calls": 0,
+          "text": "",
+          "input": 0,
+          "output": 0,
+          "stop": "reference",
+          "inferenceMs": 0,
+          "generationMs": 0,
+          "metadata": {
+            "reason": "List only the requested pieces. Alternatives and exclusions need a choice."
+          },
+          "plan": null,
+          "check": {
+            "passed": false,
+            "errors": [
+              "List only the requested pieces. Alternatives and exclusions need a choice."
+            ],
+            "failure": {
+              "stage": "lower",
+              "reason": "List only the requested pieces. Alternatives and exclusions need a choice."
+            }
+          },
+          "lowerMs": 0,
+          "preflightMs": 0,
+          "elapsedMs": 0,
+          "evidence": {
+            "generation.json": "9017ab76642a885d9cc9fa43d7c8f7bb7c262398722ab0f993e90d74dfa2b589",
+            "proposal.json": "85bd344328f16b490f2fcbb272ba9e7f4343929677d30734917e3aa07914e5ef",
+            "response.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        }
+      ],
+      "status": "failed"
+    },
+    {
+      "task": "t1e",
+      "track": "revisions",
+      "mode": "reference",
+      "seed": 17,
+      "parent": "t1a",
+      "attempts": [
+        {
+          "seed": 17,
+          "calls": 0,
+          "text": "",
+          "input": 0,
+          "output": 0,
+          "stop": "reference",
+          "inferenceMs": 0,
+          "generationMs": 0,
+          "metadata": {
+            "reason": "Use an existing group name, primitive, face or current swatch."
+          },
+          "plan": null,
+          "check": {
+            "passed": false,
+            "errors": [
+              "Use an existing group name, primitive, face or current swatch."
+            ],
+            "failure": {
+              "stage": "lower",
+              "reason": "Use an existing group name, primitive, face or current swatch."
+            }
+          },
+          "lowerMs": 3,
+          "preflightMs": 4,
+          "elapsedMs": 4,
+          "evidence": {
+            "generation.json": "9017ab76642a885d9cc9fa43d7c8f7bb7c262398722ab0f993e90d74dfa2b589",
+            "proposal.json": "0652fcc262fb55c26ce9dd817079094a11cffadfafcbc2cab120465fa7cef3db",
+            "response.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        }
+      ],
+      "status": "failed"
+    },
+    {
+      "task": "t2e",
+      "track": "revisions",
+      "mode": "reference",
+      "seed": 17,
+      "parent": "t2a",
+      "attempts": [
+        {
+          "seed": 17,
+          "calls": 0,
+          "text": "",
+          "input": 0,
+          "output": 0,
+          "stop": "reference",
+          "inferenceMs": 0,
+          "generationMs": 0,
+          "metadata": {
+            "reason": "Specify what must stay unchanged."
+          },
+          "plan": null,
+          "check": {
+            "passed": false,
+            "errors": [
+              "Specify what must stay unchanged."
+            ],
+            "failure": {
+              "stage": "lower",
+              "reason": "Specify what must stay unchanged."
+            }
+          },
+          "lowerMs": 1,
+          "preflightMs": 1,
+          "elapsedMs": 1,
+          "evidence": {
+            "generation.json": "9017ab76642a885d9cc9fa43d7c8f7bb7c262398722ab0f993e90d74dfa2b589",
+            "proposal.json": "77cf7ccc26192b708b48dc37ce77bd19190f4b1a0b533237ab82dd5491544920",
+            "response.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        }
+      ],
+      "status": "failed"
+    }
+  ],
+  "complete": true,
+  "elapsedMs": 32639
+}
