@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import validator from 'gltf-validator';
 import { Box3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { layoutModes, layoutPlan } from './layout.mjs';
 import { composeModel } from '../../src/model-plan.mjs';
 import { core, hash, json, loadProject } from '../../src/project.mjs';
 import { initializeProject } from '../../src/templates.mjs';
@@ -187,7 +188,7 @@ export async function verifyModel(bytes, mesh) {
 // Tests can stop before file delivery. A dry check never scores a pass.
 export async function judge(root, request, { deliver = true } = {}) {
   const task = briefs.simple.find(t => t.id === request.task);
-  if (!task || !['direct', 'plan'].includes(request.mode) || typeof request.text !== 'string') throw Error('Unknown pilot task, mode or response.');
+  if (!task || !['direct', 'plan', ...layoutModes].includes(request.mode) || typeof request.text !== 'string') throw Error('Unknown pilot task, mode or response.');
   if (existsSync(root)) throw Error('Choose a new, empty run directory.');
   mkdirSync(root, { mode: 0o700 });
   const start = performance.now();
@@ -195,7 +196,8 @@ export async function judge(root, request, { deliver = true } = {}) {
   let stage = 'source';
   try {
     const raw = stripFence(request.text);
-    const source = request.mode === 'plan' ? composeModel(JSON.parse(raw)) : raw;
+    const source = layoutModes.includes(request.mode) ? composeModel(layoutPlan(JSON.parse(raw), request.mode)) :
+      request.mode === 'plan' ? composeModel(JSON.parse(raw)) : raw;
     result.source = { bytes: Buffer.byteLength(source), sha256: hash(source) };
     restrict(source);
     initializeProject(root, 'asset');

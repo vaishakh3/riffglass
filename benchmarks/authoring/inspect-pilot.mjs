@@ -11,6 +11,7 @@ import { pngPixels } from '../../src/png-input.mjs';
 import { hash } from '../../src/project.mjs';
 import { initializeProject } from '../../src/templates.mjs';
 import { briefs, stripFence } from './judge.mjs';
+import { layoutModes, layoutPlan } from './layout.mjs';
 
 const source = readFileSync(process.argv[2] ?? new URL('../../docs/release/agent-proof/pilot-1.json', import.meta.url));
 const pilot = JSON.parse(source);
@@ -37,9 +38,10 @@ function verify({ png: sheet, report }, samples) {
   }
 }
 
-function review(root, answer, id) {
+function review(root, answer, id, mode) {
   const { check, text } = answer;
-  const code = composeModel(JSON.parse(stripFence(text)));
+  const input = JSON.parse(stripFence(text));
+  const code = composeModel(layoutModes.includes(mode) ? layoutPlan(input, mode) : input);
   assert.equal(hash(code), check.source.sha256);
   writeFileSync(join(root, 'main.rg'), code);
   const p = openProject(root);
@@ -64,11 +66,11 @@ const root = mkdtempSync(join(tmpdir(), 'riffglass-visual-audit-'));
 try {
   initializeProject(root, 'asset');
   for (const { task, mode, seed, attempts } of pilot.cases) {
-    if (!['plan', 'absolute', 'relative'].includes(mode)) continue;
+    if (!['plan', 'absolute', 'relative', ...layoutModes].includes(mode)) continue;
     for (const [index, attempt] of attempts.entries()) {
       const id = rows.length + 1;
       const row = { id, task, mode, seed, attempt: index + 1, final: index === attempts.length - 1 };
-      if (attempt.check?.evaluated && attempt.check?.samples?.length) Object.assign(row, review(root, attempt, id));
+      if (attempt.check?.evaluated && attempt.check?.samples?.length) Object.assign(row, review(root, attempt, id, mode));
       rows.push(row);
     }
   }

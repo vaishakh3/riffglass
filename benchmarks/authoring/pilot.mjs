@@ -13,20 +13,24 @@ import { hash, json, version } from '../../src/project.mjs';
 import { briefs } from './judge.mjs';
 import { system, question, grammar } from './prompts.mjs';
 import { planGrammar, planPrompt } from './placement-prompts.mjs';
+import { layoutGrammar, layoutModes, layoutPrompt } from './layout.mjs';
 
 const limits = briefs.trials;
 const here = dirname(fileURLToPath(import.meta.url));
 const project = resolve(here, '../..');
 const run = (cmd, ...args) => execFileSync(cmd, args, { cwd: project, encoding: 'utf8' }).trim();
 const elapsed = t => Math.round(performance.now() - t);
-const modelName = 'Qwen2.5-Coder-1.5B-Instruct';
-const weightsDigest = 'cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046';
+const supported = new Map([
+  ['cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046', 'Qwen2.5-Coder-1.5B-Instruct'],
+  ['509287f78cb4d4cf6b3843734733b914b2c158e43e22a7f4bf5e963800894d3c', 'Qwen2.5-Coder-7B-Instruct'],
+]);
 const binding = '3.22.4';
 const config = parseArgs({ options: { tools: { type: 'string' }, weights: { type: 'string' }, out: { type: 'string' },
-  placement: { type: 'boolean' }, revision: { type: 'string' }, load: { type: 'string' } } }).values;
+  placement: { type: 'boolean' }, layout: { type: 'boolean' }, revision: { type: 'string' }, load: { type: 'string' } } }).values;
 if (!config.tools || !config.weights || !config.out) {
   throw Error('Pass --tools <local npm directory> --weights <local GGUF> --out <new directory>.');
 }
+assert(!(config.placement && config.layout), 'Choose --placement or --layout.');
 const out = resolve(config.out), weights = resolve(config.weights);
 const local = createRequire(resolve(config.tools, 'package.json'));
 const enginePath = local.resolve('node-llama-cpp');
@@ -37,13 +41,16 @@ const revision = config.revision ?? run('git', 'rev-parse', 'HEAD');
 assert.match(revision, /^[a-f0-9]{40}$/);
 const digest = createHash('sha256');
 for await (const bytes of createReadStream(weights)) digest.update(bytes);
-assert.equal(digest.digest('hex'), weightsDigest, 'Unexpected model bytes.');
+const weightsDigest = digest.digest('hex'), modelName = supported.get(weightsDigest);
+assert.ok(modelName, 'Unexpected model bytes.');
 const lock = JSON.parse(readFileSync(join(project, 'package-lock.json')));
 const dep = name => lock.packages['node_modules/' + name].version;
 const gitFiles = ['briefs.json', 'judge.mjs', 'prompts.mjs', 'pilot.mjs', 'measure-process.mjs'];
 if (config.placement) gitFiles.push('placement-prompts.mjs');
-const modes = config.placement ? ['absolute', 'relative'] : ['direct', 'plan'];
-const grammars = config.placement ? { absolute: planGrammar(false), relative: planGrammar(true) } : { plan: grammar };
+if (config.layout) gitFiles.push('layout.mjs');
+const modes = config.layout ? layoutModes : config.placement ? ['absolute', 'relative'] : ['direct', 'plan'];
+const grammars = config.layout ? Object.fromEntries(modes.map(mode => [mode, layoutGrammar(mode)])) :
+  config.placement ? { absolute: planGrammar(false), relative: planGrammar(true) } : { plan: grammar };
 const report = {
   schema: 'riffglass.pilot/1', revision,
   files: Object.fromEntries(gitFiles.map(f => [f, hash(readFileSync(join(here, f)))])),
@@ -55,8 +62,10 @@ const report = {
   model: { name: modelName, quantization: 'Q4_K_M', sha256: weightsDigest, engine: 'node-llama-cpp', binding,
     threads: 2, gpuLayers: 0, freshContext: true, parallelRequests: 1, billedCost: null, cachedTokens: null },
   limits, renderer: { name: 'software', spatial: 1, temporal: 1, workers: 1, size: limits.size },
-  prompts: Object.fromEntries(modes.map(mode => [mode, config.placement ? planPrompt(mode === 'relative') : system(mode)])),
-  ...(config.placement ? { experiment: 'placement', grammars } : { grammar }), cases: [], humanRepairs: 0, liveVision: false,
+  prompts: Object.fromEntries(modes.map(mode => [mode, config.layout ? layoutPrompt(mode) :
+    config.placement ? planPrompt(mode === 'relative') : system(mode)])),
+  ...(config.layout ? { experiment: 'layout', grammars } : config.placement ? { experiment: 'placement', grammars } : { grammar }),
+  cases: [], humanRepairs: 0, liveVision: false,
 };
 
 function check(request, folder) {
