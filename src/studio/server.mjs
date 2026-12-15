@@ -2,15 +2,17 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
 import { Diagnostic } from '../diagnostic.mjs';
 import { projectService, sourcePath } from '../mcp/project-service.mjs';
+import { inspectionWorker } from '../mcp/inspection-worker.mjs';
 import { projectJobs } from '../mcp/jobs.mjs';
 import { hash, json, version } from '../project.mjs';
 import { studioMonitor } from './monitor.mjs';
 import { studioDrafts } from './drafts.mjs';
 import { audioRate } from '../media-format.mjs';
-import { controlInput, controlPreviewInput, editInput, estimateInput, jobInput, jobId, listInput, cameraInput, filmPreviewInput, previewInput, sourceInput, targetInput, waveformInput } from '../workspace-input.mjs';
+import { controlInput, controlPreviewInput, editInput, estimateInput, inspectionInput, jobInput, jobId, listInput, cameraInput, filmPreviewInput, previewInput, sourceInput, targetInput, waveformInput } from '../workspace-input.mjs';
 
 const maxRequestBytes = 2 * 1024 * 1024;
 const securityHeaders = {
@@ -24,6 +26,7 @@ const files = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/studio.css', ['studio.css', 'text/css; charset=utf-8']],
   ['/studio.mjs', ['studio.mjs', 'text/javascript; charset=utf-8']],
+  ['/contact-sheet.mjs', ['contact-sheet.mjs', 'text/javascript; charset=utf-8']],
   ['/preview-audio.mjs', ['preview-audio.mjs', 'text/javascript; charset=utf-8']],
   ['/curves.mjs', ['curves.mjs', 'text/javascript; charset=utf-8']],
   ['/timing.mjs', ['timing.mjs', 'text/javascript; charset=utf-8']],
@@ -33,6 +36,13 @@ const files = new Map([
 const requestHeader = z.strictObject({ action: z.string().min(1).max(40), input: z.unknown() });
 const byId = z.strictObject({ id: jobId });
 const revision = z.string().regex(/^[a-f0-9]{64}$/);
+// Studio reviews one existing editor buffer or the selected saved revision.
+const sheetInput = inspectionInput.extend({
+  draft: editInput.extend({ mode: z.literal('file'), expectedSha256: revision }).optional(),
+}).refine(input => input.draft || input.fingerprint, 'Supply a target fingerprint or a revision-checked draft.');
+const reviewedEdit = editInput.extend({
+  expectedSha256: revision, target: targetInput.shape.target, previewFingerprint: revision,
+});
 const audioInput = targetInput.extend({
   fingerprint: revision, start: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER - audioRate * 2),
   count: z.number().int().min(1).max(audioRate * 2),
@@ -76,6 +86,33 @@ function validate(schema, input) {
   return parsed.data;
 }
 
+// A new sheet can reach Studio before the previous socket closes and the
+// cancelled worker exits. Allow a single brief wait for that slot. Never
+// retry a render that started or queue further work behind the waiter.
+export function sheetReader(worker, waitMs = 400) {
+  let active, waiting = false;
+  return async (options, signal) => {
+    signal.throwIfAborted();
+    if (active && !waiting) {
+      waiting = true;
+      const timer = new AbortController();
+      try {
+        await Promise.race([active, delay(waitMs, undefined, { signal: AbortSignal.any([timer.signal, signal]) })]);
+      } finally {
+        timer.abort();
+        waiting = false;
+      }
+      signal.throwIfAborted();
+    }
+    if (active) throw new Diagnostic('RG410', 'Another inspection is running. Retry when it completes.');
+    const result = worker.inspect(options, signal);
+    // A failure belongs to that request alone. A waiter only needs its completion.
+    active = result.then(() => {}, () => {});
+    try { return await result; }
+    finally { active = undefined; }
+  };
+}
+
 export async function serveStudio(directory, { port = 0, allowWrite = false, allowJobs = false, allowGPU = false, chrome } = {}) {
   const project = projectService(directory);
   const jobs = projectJobs(project.root, { chrome, allowGPU });
@@ -84,6 +121,8 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
   const workspaceId = hash(project.root);
   const monitor = studioMonitor(project.root);
   const drafts = studioDrafts(project.root);
+  const sheets = inspectionWorker(project.root);
+  const readSheet = sheetReader(sheets);
   const capabilities = { applySource: allowWrite, runJobs: allowJobs, webglJobs: allowGPU };
   const assets = new Map([...files].map(([path, [name, type]]) => [
     path, { body: readFileSync(new URL(name, import.meta.url)), type },
@@ -119,8 +158,21 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
     ['control_draft_keep', [controlInput.pick({ target: true, id: true }).extend({ value: controlInput.shape.value.optional(), from: controlInput.shape.value.optional() }),
       ({ target, id, value, from }) => drafts.keepControl(target, id, from === undefined ? undefined : value, from)]],
     ['inspect', [targetInput, monitor.read('inspect', ({ target }) => [target])]],
+    ['contact_sheet', [sheetInput, async (options, response) => {
+      const controller = new AbortController();
+      const cancel = () => controller.abort();
+      if (response.destroyed) cancel();
+      response.once('close', cancel);
+      try {
+        const { png, report } = await readSheet(options, controller.signal);
+        return { png: png.toString('base64'), report };
+      } finally {
+        response.off('close', cancel);
+      }
+    }]],
     ['edit_preview', [editInput, editing(project.edit, false)]],
     ['edit_apply', [editInput, editing(project.edit, true)]],
+    ['sheet_apply', [reviewedEdit, editing(({ apply, ...input }) => project.patch({ ...input, mode: 'file' }, apply).details, true)]],
     ['control_preview', [controlPreviewInput, monitor.read('controlPreview')]],
     ['control_apply', [controlInput, options => editing(project.editControl, true)(options).details]],
     ['preview', [filmPreviewInput,
@@ -228,7 +280,7 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
       const closed = once(http, 'close');
       http.close();
       http.closeAllConnections();
-      await Promise.all([closed, pending, monitor.close()]);
+      await Promise.all([closed, pending, monitor.close(), sheets.close()]);
     },
   };
 }

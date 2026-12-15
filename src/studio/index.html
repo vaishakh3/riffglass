@@ -16,8 +16,8 @@
   </div>
   <div role="tablist" aria-label="Workspace mode" class="tabs">
     <button type="button" id="tab-view" role="tab" aria-controls="view" aria-selected="true"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="10" rx="1.5"/><path d="M7 17h6m-3-3v3"/></svg>Preview</button>
-    <button type="button" id="tab-source" role="tab" aria-controls="source" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 6-4 4 4 4m8-8 4 4-4 4m-2-11-4 14"/></svg>Source</button>
-    <button type="button" id="tab-split" role="tab" aria-controls="split" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="1"/><path d="M10 4v12"/></svg>Split</button>
+    <button type="button" id="tab-source" disabled role="tab" aria-controls="source" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 6-4 4 4 4m8-8 4 4-4 4m-2-11-4 14"/></svg>Source</button>
+    <button type="button" id="tab-split" disabled role="tab" aria-controls="split" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="1"/><path d="M10 4v12"/></svg>Split</button>
   </div>
   <div class="top-actions">
     <button type="button" id="open-library" aria-label="Library" title="Library: every output with its picture" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="2.5" width="6" height="6" rx="1"/><rect x="11.5" y="2.5" width="6" height="6" rx="1"/><rect x="2.5" y="11.5" width="6" height="6" rx="1"/><rect x="11.5" y="11.5" width="6" height="6" rx="1"/></svg><span>Library</span></button>
@@ -45,6 +45,7 @@
           <option value="draft">Draft</option>
           <option value="authored">Authored</option>
         </select>
+        <button type="button" id="open-sheet" aria-label="Contact sheet" aria-haspopup="dialog" title="Inspect several angles or frames" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3.5" width="16" height="13" rx="1.5"/><path d="M2 10h16M7.5 3.5v13m5-13v13"/></svg><span>Contact sheet</span></button>
         <button id="focus-monitor" class="icon-button" type="button" aria-label="Focus monitor" aria-pressed="false" aria-keyshortcuts="F" title="Focus monitor (F)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3H3v4m10-4h4v4M3 13v4h4m10-4v4h-4"/></svg></button>
       </div>
       <div class="viewport" id="viewport" tabindex="0" role="region" aria-label="Picture monitor">
@@ -77,6 +78,7 @@
       <div class="editor-toolbar">
         <h2 id="source-name" class="path">Source</h2>
         <button type="button" id="discard" class="plain-button" hidden>Discard draft</button>
+        <button type="button" id="draft-sheet" aria-haspopup="dialog" hidden>Review draft</button>
         <button type="button" id="check" disabled>Check</button>
         <button type="button" id="save" class="primary" disabled>Apply</button>
       </div>
@@ -85,7 +87,7 @@
         <pre id="line-numbers" aria-hidden="true"></pre>
         <div class="code-sheet">
           <pre id="source-highlight" aria-hidden="true"></pre>
-          <textarea id="editor" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off"></textarea>
+          <textarea id="editor" readonly spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off"></textarea>
         </div>
       </div>
     </div>
@@ -259,6 +261,70 @@
   <ol id="trace-ticks" aria-label="Ticks" tabindex="0"></ol>
   <p id="trace-timing" role="status"></p>
 </dialog>
+<dialog id="sheet" aria-labelledby="sheet-title">
+  <div class="review-heading">
+    <div>
+      <h2 id="sheet-title">Contact sheet</h2>
+      <p id="sheet-source" class="path"></p>
+    </div>
+    <button type="button" id="close-sheet" class="icon-button" aria-label="Close contact sheet" title="Close (Esc)" autofocus><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+  </div>
+  <form id="sheet-options" autocomplete="off">
+    <label id="sheet-revision-label" hidden>Source
+      <select id="sheet-revision"><option value="saved">Saved</option><option value="draft">Draft</option></select>
+    </label>
+    <label id="sheet-views-label">Angles
+      <select id="sheet-views">
+        <option value="six">Six views</option>
+        <option value="all">All eight</option>
+        <option value="extra">Low and rear</option>
+        <option value="front">Front only</option>
+      </select>
+    </label>
+    <label id="sheet-part-label" hidden>Find part<select id="sheet-part"></select></label>
+    <span id="sheet-found" role="status"></span>
+    <div id="sheet-film" hidden>
+      <label>Frames
+        <select id="sheet-mode">
+          <option value="auto">Automatic</option>
+          <option value="pick">By number</option>
+        </select>
+      </label>
+      <label id="sheet-count-label">Count<input type="number" id="sheet-count" min="2" max="8" required value="6"></label>
+      <label id="sheet-frames-label" hidden>Frame numbers
+        <input id="sheet-frames" placeholder="0, 12, 24" required maxlength="96" disabled spellcheck="false">
+      </label>
+      <label>Review shot<input id="sheet-shot" list="sheet-shots" maxlength="32" placeholder="All shots" spellcheck="false"></label>
+      <datalist id="sheet-shots"></datalist>
+      <label>Subject<input id="sheet-subject" list="sheet-objects" maxlength="128" placeholder="Object ID" spellcheck="false"></label>
+      <datalist id="sheet-objects"></datalist>
+      <label>Margin (%)<input type="number" id="sheet-margin" min="0" max="49.9" step="0.1" value="0" disabled></label>
+      <label id="sheet-event-label" hidden>Event fraction<input id="sheet-event" maxlength="64" placeholder="Field name" spellcheck="false"></label>
+    </div>
+    <button type="submit" id="sheet-update">Update</button>
+  </form>
+  <div class="sheet-bar">
+    <p id="sheet-summary" role="status"></p>
+    <button type="button" id="sheet-compare" hidden>Compare with saved</button>
+    <button type="button" id="sheet-apply" class="primary" hidden>Apply reviewed draft</button>
+    <button type="button" id="sheet-fix" hidden>Go to source</button>
+    <a id="sheet-download" hidden>Save PNG</a>
+  </div>
+  <div id="sheet-comparison" hidden>
+    <span id="sheet-compared" role="status"></span>
+    <div><span>Saved</span><input type="range" id="sheet-split" min="0" max="100" value="50" aria-label="Saved portion"><span id="sheet-after">Draft</span></div>
+  </div>
+  <div id="sheet-body" hidden>
+    <div id="sheet-grid" role="group" aria-label="Contact sheet pictures"></div>
+    <section id="sheet-details" aria-labelledby="sheet-choice">
+      <h3 id="sheet-choice"></h3>
+      <div id="sheet-facts" aria-live="polite" aria-atomic="true"></div>
+      <button type="button" id="sheet-jump" class="primary" hidden></button>
+      <button type="button" id="sheet-pin" hidden>Keep these frame numbers</button>
+    </section>
+    <p id="sheet-note" class="muted"></p>
+  </div>
+</dialog>
 <dialog id="control-review" aria-labelledby="control-review-title">
   <div class="review-heading">
     <div><h2 id="control-review-title">Review control edit</h2><span id="control-review-location" class="path"></span></div>
@@ -271,6 +337,7 @@
   </div>
   <div class="review-actions">
     <span id="control-review-status" role="status"></span>
+    <button type="button" id="control-sheet" aria-haspopup="dialog" hidden>Contact sheet</button>
     <button type="button" id="control-apply" class="primary">Apply edit</button>
   </div>
 </dialog>

@@ -4,8 +4,9 @@ import { EventEmitter } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { openProject } from 'riffglass';
 import { studioMonitor } from '../src/studio/monitor.mjs';
-import { serveStudio } from '../src/studio/server.mjs';
+import { serveStudio, sheetReader } from '../src/studio/server.mjs';
 import { initializeProject } from '../src/templates.mjs';
 import { core, loadProject } from '../src/project.mjs';
 import { capture } from '../src/jobs.mjs';
@@ -83,6 +84,350 @@ test('Studio authenticates its loopback API, checks edits and serves seekable pr
   const game = await request('picture', { target: 'DockingBay', width: 160, height: 90 });
   assert.equal(game.headers.get('content-type'), 'image/png');
   assert.equal(game.headers.get('x-riffglass-time'), '0');
+});
+
+test('Studio waits briefly for a cancelled sheet to exit and never retries a failed render', async () => {
+  const stopped = Promise.withResolvers();
+  const calls = [];
+  const failure = Object.assign(new Error('Too many triangles.'), { code: 'RG410' });
+  const read = sheetReader({ async inspect(name, signal) {
+    calls.push(name);
+    if (name === 'first') {
+      await stopped.promise;
+      signal.throwIfAborted();
+    }
+    if (name === 'large') throw failure;
+    return name;
+  } });
+  const first = new AbortController();
+  const live = new AbortController();
+  const done = assert.rejects(read('first', first.signal), { name: 'AbortError' });
+  first.abort();
+  const next = read('second', live.signal);
+  await assert.rejects(read('third', live.signal), { code: 'RG410' });
+  assert.deepEqual(calls, ['first']);
+  stopped.resolve();
+  await done;
+  assert.equal(await next, 'second');
+  await assert.rejects(read('large', live.signal), failure);
+  assert.deepEqual(calls, ['first', 'second', 'large']);
+});
+
+test('Studio cancels a sheet waiting for a slot and bounds the wait for a busy worker', async () => {
+  const held = Promise.withResolvers();
+  const calls = [];
+  const read = sheetReader({ async inspect(name) {
+    calls.push(name);
+    if (name === 'held') await held.promise;
+    return name;
+  } }, 10);
+  const live = new AbortController(), cancel = new AbortController();
+  const current = read('held', live.signal);
+  const pending = assert.rejects(read('waiting', cancel.signal), { name: 'AbortError' });
+  cancel.abort();
+  await pending;
+  await assert.rejects(read('expired', live.signal), { code: 'RG410' });
+  held.resolve();
+  assert.equal(await current, 'held');
+  assert.equal(await read('fresh', live.signal), 'fresh');
+  assert.deepEqual(calls, ['held', 'fresh']);
+});
+
+const reviewSource = `
+const origin = point3(0m, 0m, 0m)
+const span: Length = control(1m, min = 0.5m, max = 4m, step = 0.1m, label = "Span")
+const shell = box(span, 1m, 1m).paint("#ec573c").namedPart("shell")
+const core = box(0.4m, 0.4m, 0.4m).namedPart("core")
+const knob = box(0.3m, 0.3m, 0.3m).place(shell, "back").namedPart("knob")
+const Prop = merge([shell, core, knob])
+const lens = orthographic(point3(0m, 0m, 5m), origin, 4m)
+const actor = object3d("lead", Prop, origin)
+const screen = object3d("screen", box(2m, 2m, 0.2m), point3(0m, 0m, 2m))
+const wall = sceneShot(scene3d([actor, screen], lens), 1s)
+const plain = wall.onlyObjects(["lead"])
+video Pass { sequence [plain.shot("open"), wall.shot("close"), plain.shot("return")] }
+video Title { sequence [card("Hello", "There", 40ms)] }
+export Prop to "prop.glb"
+export Pass to "pass.mp4" at 12fps
+export Title to "title.mp4" at 24fps
+`;
+
+async function reviewSession(t, allowWrite = false) {
+  const setup = await workspace(t, { allowWrite }, 'asset');
+  writeFileSync(join(setup.root, 'main.rg'), reviewSource);
+  return setup;
+}
+
+test('Studio contact sheets enforce the local gate, source revision and selected fingerprint without writing', {
+  skip: process.env.RIFFGLASS_STUDIO_TEST !== '1',
+}, async t => {
+  const { request, data, root } = await reviewSession(t);
+  const { path, text, sha256 } = await data('source', { path: 'main.rg' });
+  const { fingerprint } = await data('inspect', { target: 'Prop' });
+  const saved = { target: 'Prop', fingerprint, views: ['front', 'back'], size: '96x96' };
+  const sheet = input => request('contact_sheet', input);
+  const draft = { mode: 'file', path, expectedSha256: sha256, text: text.replace('control(1m', 'control(2m') };
+  assert.equal((await request('contact_sheet', saved, { authorized: false })).status, 403);
+  assert.equal((await request('contact_sheet', saved, { origin: 'https://unrelated.example' })).status, 403);
+  for (const invalid of [{ target: saved.target }, { ...saved, apply: true }, { ...saved, out: 'build/review.png' },
+    { ...saved, views: new Array(9).fill('front') }, { ...saved, draft: { ...draft, expectedSha256: null } },
+    { ...saved, draft: { ...draft, mode: 'plan' } }]) {
+    assert.equal((await (await sheet(invalid)).json()).diagnostic.code, 'RG420');
+  }
+  const current = await data('contact_sheet', saved);
+  const expected = openProject(root).inspect('Prop', { views: saved.views, size: saved.size });
+  assert.equal(current.png, expected.png.toString('base64'));
+  assert.deepEqual(current.report, expected.report);
+  const proposed = await data('contact_sheet', { ...saved, fingerprint: undefined, draft });
+  assert.notEqual(current.png, proposed.png);
+  assert.notEqual(current.report.fingerprint, proposed.report.fingerprint);
+  assert.equal(proposed.report.draft.applied, false);
+  const reviewed = { path, expectedSha256: sha256, text: draft.text, target: saved.target, previewFingerprint: proposed.report.fingerprint };
+  assert.equal((await (await request('sheet_apply', reviewed)).json()).diagnostic.code, 'RG414');
+  assert.equal(readFileSync(join(root, path), 'utf8'), text);
+  assert.equal(existsSync(join(root, 'build', '_inspection')), false);
+  const failure = async input => (await (await sheet(input)).json()).diagnostic.code;
+  assert.equal(await failure({ ...saved, draft: { ...draft, path: '../main.rg' } }), 'RG401');
+  assert.equal(await failure({ ...saved, draft }), 'RG426');
+  writeFileSync(join(root, path), draft.text);
+  assert.equal(await failure(saved), 'RG426');
+  assert.equal(await failure({ target: saved.target, draft }), 'RG411');
+});
+
+async function sheetPage(t, url) {
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const errors = [];
+  page.on('pageerror', problem => errors.push(problem.message));
+  t.after(() => assert.deepEqual(errors, []));
+  page.setDefaultTimeout(30_000 * patience);
+  await page.goto(url.href);
+  await page.getByAltText('Pass, frame 0').waitFor();
+  const dialog = page.getByRole('dialog', { name: /^Contact sheet/ });
+  const tiles = dialog.locator('#sheet-grid button');
+  async function review(action = () => page.locator('#open-sheet').click()) {
+    const response = page.waitForResponse(response => response.request().postDataJSON()?.action === 'contact_sheet');
+    await action();
+    const result = await (await response).json();
+    assert.equal(result.ok, true, JSON.stringify(result.diagnostic));
+    await tiles.first().waitFor();
+    return result.data;
+  }
+  return { page, dialog, tiles, review };
+}
+
+test('Studio crops exact review frames, tracks a blocked subject and seeks the saved monitor', {
+  skip: process.env.RIFFGLASS_STUDIO_TEST !== '1' || !process.env.RIFFGLASS_CHROME,
+  timeout: 90_000 * patience,
+}, async t => {
+  const { root, url } = await reviewSession(t);
+  const { page, dialog, tiles, review } = await sheetPage(t, url);
+  await page.locator('[role="treeitem"][data-node="lead"]').click();
+  const first = await review();
+  assert.equal(first.report.subject, 'lead');
+  assert.equal(await tiles.count(), 6);
+  await page.keyboard.press('Control+k');
+  assert.equal(await page.locator('#switcher').isVisible(), false);
+  await dialog.getByRole('button', { name: 'Keep these frame numbers' }).click();
+  const numbers = dialog.getByLabel('Frame numbers');
+  assert.equal(await numbers.inputValue(), first.report.tiles.map(t => t.frame).join(', '));
+  const refresh = () => dialog.getByRole('button', { name: 'Update' }).click();
+  await numbers.fill('12, 12');
+  await refresh();
+  await dialog.getByText(/different frame numbers/).waitFor();
+  assert.equal(await tiles.count(), 0);
+  await numbers.fill('24, 12, 0');
+  await dialog.getByLabel('Margin (%)').fill('5');
+  const exact = await review(refresh);
+  assert.equal(exact.report.probes, 0);
+  assert.equal(exact.report.margin, 0.05);
+  assert.deepEqual(exact.report.tiles.map(t => t.frame), [24, 12, 0]);
+  assert.equal(await tiles.nth(2).getAttribute('aria-pressed'), 'true');
+  await tiles.nth(2).press('ArrowLeft');
+  assert.equal(await tiles.nth(1).getAttribute('aria-pressed'), 'true');
+  assert.match(await tiles.nth(1).textContent(), /Frame 12.*00:01.000.*Blocked/);
+  const facts = dialog.locator('#sheet-facts');
+  assert.match(await facts.textContent(), /Shotclose/);
+  assert.match(await facts.textContent(), /Blocked byscreen/);
+  const rgba = await tiles.evaluateAll(buttons => buttons.map(button => {
+    const { width, height } = button.querySelector('canvas');
+    const context = button.querySelector('canvas').getContext('2d');
+    return [...context.getImageData(width / 2, height / 2, 1, 1).data];
+  }));
+  assert.deepEqual(rgba[0], rgba[2]);
+  assert.notDeepEqual(rgba[0], rgba[1]);
+  assert.equal(exact.png, openProject(root).inspect('Pass', { subject: 'lead', margin: 0.05, frames: [24, 12, 0] }).png.toString('base64'));
+  const downloadReady = page.waitForEvent('download');
+  await dialog.getByRole('link', { name: 'Save PNG' }).click();
+  const download = await downloadReady;
+  assert.equal(download.suggestedFilename(), 'Pass-sheet.png');
+  assert.equal(readFileSync(await download.path()).toString('base64'), exact.png);
+  await page.setViewportSize({ width: 320, height: 720 });
+  assert.ok(await dialog.evaluate(d => d.scrollWidth <= d.clientWidth));
+  await dialog.getByRole('button', { name: 'Go to frame 12' }).click();
+  await page.getByAltText('Pass, frame 12').waitFor();
+  assert.equal(await page.locator('#scrub').inputValue(), '12');
+  assert.equal(await page.locator('#preview-time').textContent(), '00:01.000');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'viewport');
+  await review();
+  await dialog.getByLabel('Review shot', { exact: true }).fill('close');
+  const shot = await review(refresh);
+  assert.deepEqual(shot.report.range, [12, 24]);
+  assert.ok(shot.report.tiles.every(tile => tile.flags.includes('blocked')));
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'open-sheet');
+  await page.getByRole('button', { name: 'FILM Title' }).click();
+  await page.getByAltText('Title, frame 0').waitFor();
+  await review();
+  assert.equal(await tiles.count(), 1);
+  assert.match(await tiles.first().textContent(), /No 3D camera/);
+  writeFileSync(join(root, 'main.rg'), reviewSource.replace('Hello', 'Different'));
+  await dialog.getByRole('button', { name: 'Go to frame 0' }).click();
+  await page.locator('#view-empty').filter({ hasText: 'RG426' }).waitFor();
+  assert.ok(await page.locator('#picture').isHidden());
+});
+
+test('Studio finds a part across angles and compares a guarded control proposal with the saved mesh', {
+  skip: process.env.RIFFGLASS_STUDIO_TEST !== '1' || !process.env.RIFFGLASS_CHROME,
+  timeout: 90_000 * patience,
+}, async t => {
+  const { root, url } = await reviewSession(t, true);
+  const { page, dialog, tiles, review } = await sheetPage(t, url);
+  await page.getByRole('button', { name: 'GLB Prop' }).click();
+  await page.getByAltText('Prop, initial view').waitFor();
+  const initial = await review();
+  assert.deepEqual(initial.report.parts, ['shell', 'core', 'knob']);
+  assert.deepEqual(initial.report.unsampledParts, [1]);
+  assert.match(await dialog.locator('#sheet-summary').textContent(), /36 triangles · 3 pieces · 2 of 3 parts/);
+  const part = dialog.getByLabel('Find part');
+  await part.selectOption('core');
+  assert.match(await dialog.locator('#sheet-found').textContent(), /Hit in 0 of 6/);
+  await part.selectOption('knob');
+  assert.match(await tiles.first().textContent(), /FrontNo hit/);
+  assert.match(await tiles.nth(3).textContent(), /BackHit/);
+  await dialog.getByLabel('Angles').selectOption('all');
+  const all = await review(() => dialog.getByRole('button', { name: 'Update' }).click());
+  assert.equal(all.report.tiles.length, 8);
+  assert.equal(await part.inputValue(), 'knob');
+  await page.setViewportSize({ width: 320, height: 720 });
+  assert.ok(await dialog.evaluate(d => d.scrollWidth <= d.clientWidth));
+  await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'Controls' }).click();
+  await page.getByRole('spinbutton', { name: 'Span', exact: true }).fill('2');
+  await page.getByRole('button', { name: 'Preview change' }).click();
+  const control = page.getByRole('dialog', { name: 'Span', exact: true });
+  const edited = await review(() => control.getByRole('button', { name: 'Contact sheet' }).click());
+  assert.notEqual(edited.png, initial.png);
+  assert.equal(edited.report.bounds[0][1] - edited.report.bounds[0][0], 2);
+  assert.equal(edited.report.draft.applied, false);
+  const pixels = () => tiles.first().locator('canvas').evaluate(canvas => canvas.toDataURL());
+  const proposed = await pixels();
+  await dialog.getByRole('button', { name: 'Compare with saved' }).click();
+  const split = dialog.getByRole('slider', { name: 'Saved portion' });
+  await split.waitFor();
+  assert.match(await dialog.locator('#sheet-compared').textContent(), /^[1-6] of 6 pictures changed$/);
+  await split.press('Home');
+  assert.equal(await pixels(), proposed);
+  await split.press('End');
+  const original = await pixels();
+  assert.notEqual(original, proposed);
+  assert.ok(await dialog.evaluate(d => d.scrollWidth <= d.clientWidth));
+  const source = dialog.locator('#sheet-revision');
+  const saved = await review(() => source.selectOption('saved'));
+  assert.equal(saved.png, initial.png);
+  assert.equal(await pixels(), original);
+  assert.ok(await split.isHidden());
+  assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), reviewSource);
+  await page.keyboard.press('Escape');
+  await control.getByRole('button', { name: 'Apply edit' }).click();
+  await page.locator('#status').getByText('Control edit applied').waitFor();
+  const confirmed = await review();
+  assert.equal(confirmed.png, edited.png);
+  assert.equal(confirmed.report.fingerprint, edited.report.fingerprint);
+  assert.match(await page.locator('#editor').inputValue(), /control\(2m/);
+});
+
+test('Studio checks one unsaved buffer, returns to a diagnostic and keeps the read-only monitor on saved frames', {
+  skip: process.env.RIFFGLASS_STUDIO_TEST !== '1' || !process.env.RIFFGLASS_CHROME,
+  timeout: 90_000 * patience,
+}, async t => {
+  const { root, url } = await reviewSession(t);
+  const { page, dialog, tiles, review } = await sheetPage(t, url);
+  const editor = page.locator('#editor');
+  const open = () => page.getByRole('button', { name: 'Review draft' }).click();
+  await page.getByRole('tab', { name: 'Split' }).click();
+  await editor.fill(reviewSource.replace('control(1m', 'control(1s'));
+  await open();
+  await dialog.locator('#sheet-summary.error').waitFor();
+  assert.equal(await tiles.count(), 0);
+  await dialog.getByRole('button', { name: 'Go to source' }).click();
+  assert.ok(await editor.evaluate(e => document.activeElement === e && e.selectionStart < e.selectionEnd));
+  const changed = reviewSource.replace('at 12fps', 'at 6fps');
+  await editor.fill(changed);
+  const draft = await review(open);
+  assert.equal(draft.report.frames, 18);
+  assert.equal(draft.report.draft.applied, false);
+  assert.equal(await page.locator('#sheet-jump').isVisible(), false);
+  assert.ok(await page.locator('#sheet-apply').isHidden());
+  assert.match(await dialog.locator('#sheet-source').textContent(), /Draft · main.rg/);
+  const comparing = page.waitForRequest(request => request.postDataJSON()?.action === 'contact_sheet');
+  await dialog.getByRole('button', { name: 'Compare with saved' }).click();
+  const compared = (await comparing).postDataJSON().input;
+  assert.deepEqual(compared.frames, draft.report.tiles.map(t => t.frame));
+  assert.equal(compared.draft, undefined);
+  assert.equal(compared.count, undefined);
+  await dialog.getByRole('slider', { name: 'Saved portion' }).waitFor();
+  await dialog.getByRole('button', { name: 'Keep these frame numbers' }).click();
+  const saved = await review(() => dialog.locator('#sheet-revision').selectOption('saved'));
+  assert.equal(saved.report.frames, 36);
+  assert.deepEqual(saved.report.tiles.map(t => t.frame), draft.report.tiles.map(t => t.frame));
+  await tiles.last().click();
+  await dialog.getByRole('button', { name: 'Go to frame 17' }).click();
+  await page.getByAltText('Pass, frame 17').waitFor();
+  assert.equal(await editor.inputValue(), changed);
+  assert.ok(await page.locator('#save').isDisabled());
+  assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), reviewSource);
+  writeFileSync(join(root, 'main.rg'), reviewSource + '\n// changed on disk\n');
+  await open();
+  await dialog.locator('#sheet-summary.error').getByText(/RG411/).waitFor();
+  assert.equal(await tiles.count(), 0);
+  await page.keyboard.press('Escape');
+  assert.equal(await editor.inputValue(), changed);
+});
+
+test('Studio saves the reviewed draft only while its target and imported dependencies still match', {
+  skip: process.env.RIFFGLASS_STUDIO_TEST !== '1' || !process.env.RIFFGLASS_CHROME,
+  timeout: 90_000 * patience,
+}, async t => {
+  const { root, url } = await reviewSession(t, true);
+  const main = join(root, 'main.rg'), paint = join(root, 'paint.rg');
+  const original = 'use "paint.rg"\n' + reviewSource.replace('"#ec573c"', 'finish');
+  const proposed = original.replace('control(1m', 'control(2m');
+  writeFileSync(main, original);
+  writeFileSync(paint, 'pub const finish = "#ec573c"\n');
+  const { page, dialog, review } = await sheetPage(t, url);
+  await page.getByRole('tab', { name: 'Split' }).click();
+  const editor = page.locator('#editor');
+  await editor.fill(proposed);
+  const inspect = () => review(() => page.getByRole('button', { name: 'Review draft' }).click());
+  const apply = () => dialog.getByRole('button', { name: 'Apply reviewed draft' }).click();
+  const initial = await inspect();
+  writeFileSync(paint, 'pub const finish = "#ffee11"\n');
+  await apply();
+  await page.locator('#status').filter({ hasText: 'RG426' }).waitFor();
+  assert.equal(readFileSync(main, 'utf8'), original);
+  assert.equal(await editor.inputValue(), proposed);
+  const final = await inspect();
+  assert.notEqual(final.report.fingerprint, initial.report.fingerprint);
+  await apply();
+  await page.locator('#status').filter({ hasText: 'Source applied' }).waitFor();
+  assert.equal(readFileSync(main, 'utf8'), proposed);
+  assert.ok(await page.locator('#draft-sheet').isHidden());
+  const saved = await review();
+  assert.equal(saved.report.fingerprint, final.report.fingerprint);
+  assert.equal(saved.png, final.png);
 });
 
 test('works through editing, capture and event-frame preview in the browser', {
@@ -246,8 +591,27 @@ test('works through editing, capture and event-frame preview in the browser', {
   assert.ok(await editor.evaluate((element, text) => element.value === text, edited));
   page.off('request', countSourceReads);
   assert.equal(sourceReads, 0, 'Jumping within the draft does not reload its text');
+  // Hold the file on reload to prove a fast click can't expose or overwrite a
+  // blank editor before its actual source and recovered draft are available.
+  const requested = Promise.withResolvers(), resumeSource = Promise.withResolvers();
+  t.after(() => resumeSource.resolve());
+  const deferSource = async route => {
+    if (route.request().postDataJSON()?.action === 'source') {
+      requested.resolve();
+      await resumeSource.promise;
+    }
+    await route.continue();
+  };
+  await page.route('**/api', deferSource);
   await page.reload();
-  await page.getByRole('tab', { name: 'Source' }).click();
+  await requested.promise;
+  const sourceTab = page.getByRole('tab', { name: 'Source' });
+  assert.ok(await sourceTab.isDisabled() && await splitTab.isDisabled());
+  await previewTab.press('ArrowRight');
+  assert.equal(await previewTab.getAttribute('aria-selected'), 'true');
+  resumeSource.resolve();
+  await sourceTab.click();
+  await page.unroute('**/api', deferSource);
   assert.ok(await editor.evaluate((element, text) => element.value === text, edited), 'The corrected draft survived reload');
   await splitTab.click();
   await page.locator('#targets').getByRole('button', { name: 'FILM SignalBroadcast' }).click();

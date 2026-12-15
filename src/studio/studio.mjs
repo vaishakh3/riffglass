@@ -1,4 +1,5 @@
 import { make, motionPlot, cameraPanel } from './curves.mjs';
+import { contactSheet } from './contact-sheet.mjs';
 import { previewAudio } from './preview-audio.mjs';
 import { firstFrameAt, formatTimecode, frameAtSample, frameTimecode, samplesAtFrame } from './timing.mjs';
 
@@ -529,7 +530,11 @@ function writeDraft(path, draft) {
 
 function sourceControls() {
   const active = currentFile && editor.value !== currentFile.text;
-  editor.readOnly = Boolean(currentFile?.readOnly);
+  // A slow project load can otherwise expose a blank, editable buffer
+  // before its saved revision and any recovered draft have arrived.
+  get('tab-source').disabled = get('tab-split').disabled = !currentFile;
+  editor.readOnly = !currentFile || Boolean(currentFile.readOnly);
+  sheetButtons();
   get('check').disabled = !currentFile || editor.readOnly;
   get('save').disabled = !active || editor.readOnly || !project.capabilities.applySource;
   get('discard').hidden = !active && !currentFile?.stale;
@@ -575,12 +580,13 @@ async function openSource(path, location, discard = false) {
   }
 }
 
-async function applySource(apply) {
+async function applySource(apply, review) {
   if (!currentFile || currentFile.readOnly || (apply && !project.capabilities.applySource)) return;
   try {
     const file = currentFile;
     const text = editor.value;
-    const edited = await api(apply ? 'edit_apply' : 'edit_preview', { path: file.path, text, expectedSha256: file.base });
+    const action = review ? 'sheet_apply' : apply ? 'edit_apply' : 'edit_preview';
+    const edited = await api(action, { path: file.path, text, expectedSha256: file.base, ...review });
     if (apply) {
       if (currentFile === file) {
         currentFile = { ...file, text, sha256: edited.sha256, base: edited.sha256, stale: false };
@@ -1141,6 +1147,64 @@ function showControls() {
   syncControlHistory();
 }
 
+const openSheet = contactSheet({
+  api,
+  seek: index => {
+    if (activeTab === 'source') {
+      useTab('view');
+      nav();
+    }
+    get('viewport').focus();
+    void showFrame(index);
+  },
+  reveal: location => void openSource(location.file, location),
+});
+
+function sheetButtons() {
+  const supported = targetInfo?.type === 'Video' || targetInfo?.type === 'Mesh';
+  get('open-sheet').hidden = !supported;
+  get('draft-sheet').hidden = !supported || !currentFile || editor.readOnly || editor.value === currentFile.text;
+  get('control-sheet').hidden = !supported;
+}
+
+function reviewTarget(mode) {
+  if (!targetInfo || get('open-sheet').hidden) return;
+  stop();
+  controlRequest++;
+  let draft;
+  const proposal = mode === 'control';
+  if (proposal) {
+    if (!controlProposal || controlWriting) return;
+    const { details, input } = controlProposal;
+    draft = {
+      label: `Proposed control · ${details.path}:${details.location.line}`,
+      fingerprint: details.fingerprint,
+      async read(signal) {
+        const { text, sha256 } = await api('source', { path: details.path }, signal);
+        if (sha256 !== input.expectedSha256) throw { code: 'RG411', message: 'The source changed. Reopen the control preview.' };
+        return { mode: 'file', path: details.path, expectedSha256: sha256, text: patchedText(text, details.patch) };
+      },
+    };
+  } else if (!get('draft-sheet').hidden) {
+    const file = currentFile;
+    const text = editor.value;
+    const info = targetInfo;
+    draft = {
+      label: `Draft · ${file.path}`,
+      read: () => ({ mode: 'file', path: file.path, text, expectedSha256: file.base }),
+    };
+    if (project.capabilities.applySource) draft.apply = previewFingerprint => {
+      if (currentFile !== file || editor.value !== text || targetInfo !== info) {
+        announce('The selection changed. Review the current draft again.', { code: 'RG411' });
+        return;
+      }
+      void applySource(true, { target: info.target, previewFingerprint });
+    };
+  }
+  openSheet({ info: targetInfo, currentFrame: Number(frame.value), subject: chosenNodes.get(targetInfo.target),
+    draft, proposal, startOnDraft: mode !== 'saved' });
+}
+
 async function previewControl(control, value, button) {
   if (typeof value === 'number' && !Number.isFinite(value)) {
     announce('Enter a number before previewing.', { code: 'RG429', location: control.location });
@@ -1511,6 +1575,11 @@ function setMonitorPicture(response, alt, width = 768, height = 432) {
 // leave the editor's recovery actions and any newer messages in place.
 function previewError(problem, quiet) {
   if (problem.name === 'AbortError') return;
+  // A rejected seek must not leave a picture from another frame under the new timecode.
+  get('picture').hidden = get('guides-layer').hidden = get('monitor-size').hidden = true;
+  get('guides').disabled = true;
+  get('monitor-mode').textContent = '';
+  get('view-empty').hidden = false;
   get('view-empty').querySelector('p').textContent = problem.code ? problem.code + ' · ' + problem.message : problem.message;
   if (!quiet) error(problem);
 }
@@ -1553,6 +1622,8 @@ async function showFrame(requested, quiet = false) {
 }
 
 function clearFrame() {
+  get('sheet').close();
+  sheetButtons();
   frameRequest?.abort();
   frameRequest = undefined;
   releaseFilmstrip();
@@ -1604,6 +1675,7 @@ async function selectTarget(target, { view = false, preserve = false, quiet = fa
     const info = await api('inspect', { target: target.name });
     if (sequence !== lastTargetRequest) return;
     targetInfo = info;
+    sheetButtons();
     if (info.type === 'Video') {
       frame.value = Math.min(info.frames - 1, Math.max(0, Math.trunc(index) || 0));
       if (!preserve) previewQuality.value = 'layout';
@@ -2004,15 +2076,16 @@ async function refresh(first = false) {
 }
 
 function connectTabs(prefix, names, select) {
-  for (const [index, name] of names.entries()) {
+  for (const name of names) {
     const button = get(prefix + name);
     button.addEventListener('click', () => select(name));
     button.addEventListener('keydown', event => {
       if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
       event.preventDefault();
-      const next = event.key === 'Home' ? 0 : event.key === 'End' ? names.length - 1 :
-        (index + (event.key === 'ArrowLeft' ? -1 : 1) + names.length) % names.length;
-      select(names[next], true);
+      const enabled = names.filter(id => !get(prefix + id).disabled);
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? enabled.length - 1 :
+        (enabled.indexOf(name) + (event.key === 'ArrowLeft' ? -1 : 1) + enabled.length) % enabled.length;
+      select(enabled[next], true);
     });
   }
 }
@@ -2034,6 +2107,9 @@ divider.addEventListener('keydown', event => {
   event.preventDefault();
   resizeSplit(next);
 });
+get('open-sheet').addEventListener('click', () => reviewTarget('saved'));
+get('draft-sheet').addEventListener('click', () => reviewTarget('draft'));
+get('control-sheet').addEventListener('click', () => reviewTarget('control'));
 get('control-undo').addEventListener('click', () => void controlHistory(true));
 get('control-redo').addEventListener('click', () => void controlHistory(false));
 get('control-apply').addEventListener('click', () => void applyControl());
@@ -2085,7 +2161,7 @@ switcherInput.addEventListener('keydown', event => {
 document.addEventListener('keydown', event => {
   if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k' || !project) return;
   event.preventDefault();
-  if (!event.repeat && !controlReview.open) {
+  if (!event.repeat && !controlReview.open && !get('sheet').open) {
     if (switcher.open) switcher.close();
     else openSwitcher();
   }
