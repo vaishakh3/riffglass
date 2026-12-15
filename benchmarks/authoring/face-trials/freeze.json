@@ -1,0 +1,19 @@
+{
+  "protocol": "riffglass-face-trials/1",
+  "before": {
+    "commit": "6553f112424cfbe1bce8af73eae4fb2c30859420",
+    "reader": "47a18861ec4805afc299b6f0dd5b6f874158f980a960e62a8b599ee496c0566f"
+  },
+  "after": {
+    "commit": "8229d84e022a43dbd808f2d752dd50a379709811",
+    "reader": "0656d8402d4c2ef3e476cbf1898cbf06d7ead6628cf180227dabb2fc696a1973"
+  },
+  "diagnostic": "0e7509808d1ba836c0312fa6b5832a3b51c6cb5b9580407736729597e2953fc6",
+  "engine": "32347ffc192f34bc6d64ad13c13eae38146d5307df3d4d2b5ef06778eb7364df",
+  "files": {
+    "PROTOCOL.md": "40d65002274bee26b40f2dfff56645607acb9b665037013bfa03e72a3cccb33a",
+    "run.mjs": "3db064dea8c08879ee1f9a8eab8d7474357722be633366460bf8d8bcdef72c8a",
+    "judge.mjs": "ac47b2a9ab66c5b87a6adcead3c71204f3176b2792bff58debd2d8d77d2ba3f9",
+    "../../../test/face-trials.test.mjs": "eb3126921293588eb108b1c9c2871fffe4b47f43b2c75b1828bcf371239687a4"
+  }
+}
