@@ -1,0 +1,227 @@
+{
+  "blender": "4.3.2",
+  "trials": [
+    {
+      "name": "1-buoy-three-initial",
+      "model": {
+        "triangles": 732,
+        "parts": 4,
+        "maxBoundsErrorMetres": 6.2e-8,
+        "passed": true
+      },
+      "turn": {
+        "triangles": 732,
+        "parts": 4,
+        "maxBoundsErrorMetres": 6.2e-8,
+        "passed": true,
+        "maxVertexErrorMetres": 3.91e-7,
+        "worstFrame": 35,
+        "frames": 48
+      },
+      "digests": {
+        "model": "73c093f990794072e93798f9a4417d87240ed52c8a4deda8a1c983f9ac7bedcd",
+        "turn": "4277d19fef1a4b25c1b9313a6b381de2486ac8bcbbc2ae357974ca6cf6232dc7"
+      },
+      "baked": {
+        "bytes": 31124,
+        "sha256": "871f54bfdd925e2c30d2329dcb42ddea0fec39f72fc9a31796105d26666c7c7c",
+        "triangles": 732,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "4ed5099c581bba959434e04981f6bb69f1bc5aa4b20b1832434221cf18bf50b7",
+        "geometry": "9c40ee731ac8a931b8e809e67e5056f471170810e9516ec67cf72e2ead1a65be",
+        "motion": {
+          "samples": 48,
+          "sha256": "5f09095f4b031b6399785cf02a48d8614bce5ad701868d0078251b9f8169044c",
+          "maxMatrixError": 1.88e-7,
+          "maxVertexErrorMetres": 1.26e-7
+        }
+      }
+    },
+    {
+      "name": "1-buoy-three-revised",
+      "model": {
+        "triangles": 732,
+        "parts": 4,
+        "maxBoundsErrorMetres": 6.2e-8,
+        "passed": true
+      },
+      "turn": {
+        "triangles": 732,
+        "parts": 4,
+        "maxBoundsErrorMetres": 6.2e-8,
+        "passed": true,
+        "maxVertexErrorMetres": 3.91e-7,
+        "worstFrame": 35,
+        "frames": 48
+      },
+      "digests": {
+        "model": "97666534b766118f2cc95260ec5f2f3e72d604b34907c5ad6fe3af51f24e7316",
+        "turn": "70da5ef507b2845ad147237c754fb9d68968298a26b2ce2e8e8a1431e6f718bd"
+      },
+      "baked": {
+        "bytes": 31124,
+        "sha256": "6014a415738fe54e94eefd89f41d6c332453107b9f5afbeb732b8fe2aa190086",
+        "triangles": 732,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "4ed5099c581bba959434e04981f6bb69f1bc5aa4b20b1832434221cf18bf50b7",
+        "geometry": "9c40ee731ac8a931b8e809e67e5056f471170810e9516ec67cf72e2ead1a65be",
+        "motion": {
+          "samples": 48,
+          "sha256": "5f09095f4b031b6399785cf02a48d8614bce5ad701868d0078251b9f8169044c",
+          "maxMatrixError": 1.88e-7,
+          "maxVertexErrorMetres": 1.26e-7
+        }
+      }
+    },
+    {
+      "name": "1-stool-three-initial",
+      "model": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 3.1e-8,
+        "passed": true
+      },
+      "turn": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 3.1e-8,
+        "passed": true,
+        "maxVertexErrorMetres": 5.79e-7,
+        "worstFrame": 35,
+        "frames": 48
+      },
+      "digests": {
+        "model": "3829660c5b414c492365f2261a02fc032b7ad93786132e4be106e4ffbc1ab3e3",
+        "turn": "2cedafbf94247fc91350a1a761823ff9e0c0130ce0e38afd3443deb975a55896"
+      },
+      "baked": {
+        "bytes": 7444,
+        "sha256": "ee5c33198188f98418e2bc9bb81647e3d812b5fc6d2c3aa86e27a7877593e5b8",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "c629fc230a5a59a56e4ecef75f3068c283749dccff9d45abaaafacea8ae39fe2",
+        "geometry": "275a0571c5d71e3f16d410918ef69a62579e3cb9ed9d0dfecd8b39aecef120cf",
+        "motion": {
+          "samples": 48,
+          "sha256": "d5c8a4c0c149558986f892b6a06aba82de2cf56c6c0c17e98528d05cd6bdca43",
+          "maxMatrixError": 1.88e-7,
+          "maxVertexErrorMetres": 1.76e-7
+        }
+      }
+    },
+    {
+      "name": "1-stool-three-revised",
+      "model": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 3.1e-8,
+        "passed": true
+      },
+      "turn": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 3.1e-8,
+        "passed": true,
+        "maxVertexErrorMetres": 5.79e-7,
+        "worstFrame": 35,
+        "frames": 48
+      },
+      "digests": {
+        "model": "f54a94f0f96754a39f5f22db4491c450f7efcfda42e82bff4f4a4d1aaaff803a",
+        "turn": "651299f1d5453411b00df90033d78072bbf5cc81d81342a82da12667ae00f50a"
+      },
+      "baked": {
+        "bytes": 7444,
+        "sha256": "94c73eeae6e923c50f58ce8a360de54d1722ba6fe0748d2aa27815c0c301cfbc",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "c629fc230a5a59a56e4ecef75f3068c283749dccff9d45abaaafacea8ae39fe2",
+        "geometry": "275a0571c5d71e3f16d410918ef69a62579e3cb9ed9d0dfecd8b39aecef120cf",
+        "motion": {
+          "samples": 48,
+          "sha256": "d5c8a4c0c149558986f892b6a06aba82de2cf56c6c0c17e98528d05cd6bdca43",
+          "maxMatrixError": 1.88e-7,
+          "maxVertexErrorMetres": 1.76e-7
+        }
+      }
+    },
+    {
+      "name": "1-signal-three-initial",
+      "model": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 6.7e-8,
+        "passed": true
+      },
+      "turn": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 6.7e-8,
+        "passed": true,
+        "maxVertexErrorMetres": 6.41e-7,
+        "worstFrame": 35,
+        "frames": 48
+      },
+      "digests": {
+        "model": "2c7cd17cf8aceb4acd2bd460467e73c8d0ad6b2a4aa965c69c6f264dc9ecbd31",
+        "turn": "5758b640aa3000b1f5529c55b01151a98a25efbb41cf7fc4438841bed1781f84"
+      },
+      "baked": {
+        "bytes": 7464,
+        "sha256": "b864911be6627b66a19214146f67bfae85b8d2c7a51d2431e55d4db23549f094",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "0474ad51f9d207a6480a509b598b1ea5152d99d4c32efae9f4ec1b6b72ec2a70",
+        "geometry": "61bb7fdde5b7412268c0edc10dc69014786e7a62362018edbe46631302d4bae2",
+        "motion": {
+          "samples": 48,
+          "sha256": "437174846e98be17cf11cae9fb9f0b7e2824399ad1b4f5fa567f66ffc0b8afc0",
+          "maxMatrixError": 1.88e-7,
+          "maxVertexErrorMetres": 2.03e-7
+        }
+      }
+    },
+    {
+      "name": "1-signal-three-revised",
+      "model": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 6.7e-8,
+        "passed": true
+      },
+      "turn": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 6.7e-8,
+        "passed": true,
+        "maxVertexErrorMetres": 6.41e-7,
+        "worstFrame": 35,
+        "frames": 48
+      },
+      "digests": {
+        "model": "a4879904e19069ed7732c5e8d1312beff16dd1810e163834a892f18e701946ae",
+        "turn": "17665441c236b852d552875f47c4cdc11585f686d1318502db429db6e9f9fd3b"
+      },
+      "baked": {
+        "bytes": 7464,
+        "sha256": "dea90841a9fe8ac253a0be9ed83d0a62cbe0a524d546c88a835be78721fb1509",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "0474ad51f9d207a6480a509b598b1ea5152d99d4c32efae9f4ec1b6b72ec2a70",
+        "geometry": "61bb7fdde5b7412268c0edc10dc69014786e7a62362018edbe46631302d4bae2",
+        "motion": {
+          "samples": 48,
+          "sha256": "437174846e98be17cf11cae9fb9f0b7e2824399ad1b4f5fa567f66ffc0b8afc0",
+          "maxMatrixError": 1.88e-7,
+          "maxVertexErrorMetres": 2.03e-7
+        }
+      }
+    }
+  ]
+}

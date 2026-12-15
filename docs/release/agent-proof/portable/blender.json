@@ -1,0 +1,401 @@
+{
+  "blender": "4.3.2",
+  "trials": [
+    {
+      "name": "1-buoy-riffglass-initial",
+      "model": {
+        "triangles": 732,
+        "parts": 4,
+        "maxBoundsErrorMetres": 5.7e-8,
+        "passed": true
+      },
+      "turn": {
+        "triangles": 732,
+        "parts": 4,
+        "maxBoundsErrorMetres": 5.7e-8,
+        "passed": true,
+        "maxVertexErrorMetres": 4.13e-7,
+        "worstFrame": 35,
+        "frames": 48
+      },
+      "digests": {
+        "model": "9d5e4fbdcdb229d869e9926acb5a9d467c3f44aa1ef9f45130aa5fe96bfba2d0",
+        "turn": "6c76ac4b700f76518117d6a0e41ff0578de96ac8a955fa747d04d37f85139903"
+      }
+    },
+    {
+      "name": "1-buoy-riffglass-revised",
+      "model": {
+        "triangles": 732,
+        "parts": 4,
+        "maxBoundsErrorMetres": 5.7e-8,
+        "passed": true
+      },
+      "turn": {
+        "triangles": 732,
+        "parts": 4,
+        "maxBoundsErrorMetres": 5.7e-8,
+        "passed": true,
+        "maxVertexErrorMetres": 4.13e-7,
+        "worstFrame": 35,
+        "frames": 48
+      },
+      "digests": {
+        "model": "16eda2dcd1391a8f031fd2df42420717fb3e474a91e7518a4334522b69b8e58d",
+        "turn": "3b6eb3024b4fe75359ec7df623a88f5590e6e04ee26019e5bafe3cd927d040cb"
+      }
+    },
+    {
+      "name": "1-buoy-three-initial",
+      "model": {
+        "triangles": 732,
+        "parts": 4,
+        "maxBoundsErrorMetres": 6.2e-8,
+        "passed": true
+      },
+      "turn": {
+        "triangles": 732,
+        "parts": 4,
+        "maxBoundsErrorMetres": 6.2e-8,
+        "passed": false,
+        "maxVertexErrorMetres": 0.010545139,
+        "worstFrame": 45,
+        "frames": 48
+      },
+      "digests": {
+        "model": "73c093f990794072e93798f9a4417d87240ed52c8a4deda8a1c983f9ac7bedcd",
+        "turn": "4277d19fef1a4b25c1b9313a6b381de2486ac8bcbbc2ae357974ca6cf6232dc7"
+      }
+    },
+    {
+      "name": "1-buoy-three-revised",
+      "model": {
+        "triangles": 732,
+        "parts": 4,
+        "maxBoundsErrorMetres": 6.2e-8,
+        "passed": true
+      },
+      "turn": {
+        "triangles": 732,
+        "parts": 4,
+        "maxBoundsErrorMetres": 6.2e-8,
+        "passed": false,
+        "maxVertexErrorMetres": 0.010545139,
+        "worstFrame": 45,
+        "frames": 48
+      },
+      "digests": {
+        "model": "97666534b766118f2cc95260ec5f2f3e72d604b34907c5ad6fe3af51f24e7316",
+        "turn": "70da5ef507b2845ad147237c754fb9d68968298a26b2ce2e8e8a1431e6f718bd"
+      }
+    },
+    {
+      "name": "1-buoy-blender-initial",
+      "model": {
+        "triangles": 732,
+        "parts": 4,
+        "maxBoundsErrorMetres": 1.41e-7,
+        "passed": true
+      },
+      "turn": {
+        "triangles": 732,
+        "parts": 4,
+        "maxBoundsErrorMetres": 1.41e-7,
+        "passed": true,
+        "maxVertexErrorMetres": 6.42e-7,
+        "worstFrame": 35,
+        "frames": 48
+      },
+      "digests": {
+        "model": "2838a033585e2bc2e6121e6a6fd788cbb5e52b9d3384e21e3b8aaa1b8bd7a90a",
+        "turn": "913d0a9b78cca5ad819677d1d4c657be38a504237b00f71a2b5457edb54da83c"
+      }
+    },
+    {
+      "name": "1-buoy-blender-revised",
+      "model": {
+        "triangles": 732,
+        "parts": 4,
+        "maxBoundsErrorMetres": 1.41e-7,
+        "passed": true
+      },
+      "turn": {
+        "triangles": 732,
+        "parts": 4,
+        "maxBoundsErrorMetres": 1.41e-7,
+        "passed": true,
+        "maxVertexErrorMetres": 6.42e-7,
+        "worstFrame": 35,
+        "frames": 48
+      },
+      "digests": {
+        "model": "1a37c039e3d95da2cb2e78c80b8174829efa6233ee31cf7a1184489fd593d3e1",
+        "turn": "c4ec6f9e313fdc02b95a8da944cdbe310532db3cdf2f6b690606eeaff20c9dbd"
+      }
+    },
+    {
+      "name": "1-stool-riffglass-initial",
+      "model": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 2.9e-8,
+        "passed": true
+      },
+      "turn": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 2.9e-8,
+        "passed": true,
+        "maxVertexErrorMetres": 5.79e-7,
+        "worstFrame": 35,
+        "frames": 48
+      },
+      "digests": {
+        "model": "14eace4d90c804db71b33a307e08cf1bf58efd05f7c56360a570039bf9eb6003",
+        "turn": "d44f4c81e535e451a9677edf9456b37a9e0235f069876188aabf5e5565d7c995"
+      }
+    },
+    {
+      "name": "1-stool-riffglass-revised",
+      "model": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 2.9e-8,
+        "passed": true
+      },
+      "turn": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 2.9e-8,
+        "passed": true,
+        "maxVertexErrorMetres": 5.79e-7,
+        "worstFrame": 35,
+        "frames": 48
+      },
+      "digests": {
+        "model": "c8e5f70ed0f08880e04fd11f76c78cf320fd082e2a1eeb358b7b3c2709ee6ff8",
+        "turn": "7e2ec982f1016e04b1b92dd1c24b5a2a2c45deab4951a1cb1f8efc9821070758"
+      }
+    },
+    {
+      "name": "1-stool-three-initial",
+      "model": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 3.1e-8,
+        "passed": true
+      },
+      "turn": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 3.1e-8,
+        "passed": false,
+        "maxVertexErrorMetres": 0.014719712,
+        "worstFrame": 45,
+        "frames": 48
+      },
+      "digests": {
+        "model": "3829660c5b414c492365f2261a02fc032b7ad93786132e4be106e4ffbc1ab3e3",
+        "turn": "2cedafbf94247fc91350a1a761823ff9e0c0130ce0e38afd3443deb975a55896"
+      }
+    },
+    {
+      "name": "1-stool-three-revised",
+      "model": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 3.1e-8,
+        "passed": true
+      },
+      "turn": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 3.1e-8,
+        "passed": false,
+        "maxVertexErrorMetres": 0.014719712,
+        "worstFrame": 45,
+        "frames": 48
+      },
+      "digests": {
+        "model": "f54a94f0f96754a39f5f22db4491c450f7efcfda42e82bff4f4a4d1aaaff803a",
+        "turn": "651299f1d5453411b00df90033d78072bbf5cc81d81342a82da12667ae00f50a"
+      }
+    },
+    {
+      "name": "1-stool-blender-initial",
+      "model": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 3.1e-8,
+        "passed": true
+      },
+      "turn": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 3.1e-8,
+        "passed": true,
+        "maxVertexErrorMetres": 8.97e-7,
+        "worstFrame": 35,
+        "frames": 48
+      },
+      "digests": {
+        "model": "21937d702cbe4b32075fa3b9629ae7db13348e9082c633a2669b8df6822f318a",
+        "turn": "e8153885ab08bbaf7a787e4120eb889e60625015a5d24e0203fbf3d444e59bd6"
+      }
+    },
+    {
+      "name": "1-stool-blender-revised",
+      "model": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 3.1e-8,
+        "passed": true
+      },
+      "turn": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 3.1e-8,
+        "passed": true,
+        "maxVertexErrorMetres": 8.97e-7,
+        "worstFrame": 35,
+        "frames": 48
+      },
+      "digests": {
+        "model": "403d61d17688e91742f66c450e774058022d83efc5607c96034d9674357aa623",
+        "turn": "ab47f0189d99c2712cebb0a0d3717e4b9bd62757e4e2d446b96d0dfc3b28e091"
+      }
+    },
+    {
+      "name": "1-signal-riffglass-initial",
+      "model": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 6.7e-8,
+        "passed": true
+      },
+      "turn": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 6.7e-8,
+        "passed": true,
+        "maxVertexErrorMetres": 6.44e-7,
+        "worstFrame": 35,
+        "frames": 48
+      },
+      "digests": {
+        "model": "f179167d06b8e03d01d2563bac83314e2375d52edab65958fa0483f6fa55c722",
+        "turn": "52590b632e32cd6f74cdfea3107d46a1f15502a3b4ec88495a7b2893b497f344"
+      }
+    },
+    {
+      "name": "1-signal-riffglass-revised",
+      "model": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 6.7e-8,
+        "passed": true
+      },
+      "turn": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 6.7e-8,
+        "passed": true,
+        "maxVertexErrorMetres": 6.44e-7,
+        "worstFrame": 35,
+        "frames": 48
+      },
+      "digests": {
+        "model": "1967ec85ae70fd418aee04e7231fe925abbc92efc47499ac1deaa32cd4721f8e",
+        "turn": "926ae6e223cf270a3602210652d54f3214791024be0cb8238c6b839a7965a7ac"
+      }
+    },
+    {
+      "name": "1-signal-three-initial",
+      "model": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 6.7e-8,
+        "passed": true
+      },
+      "turn": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 6.7e-8,
+        "passed": false,
+        "maxVertexErrorMetres": 0.016986772,
+        "worstFrame": 45,
+        "frames": 48
+      },
+      "digests": {
+        "model": "2c7cd17cf8aceb4acd2bd460467e73c8d0ad6b2a4aa965c69c6f264dc9ecbd31",
+        "turn": "5758b640aa3000b1f5529c55b01151a98a25efbb41cf7fc4438841bed1781f84"
+      }
+    },
+    {
+      "name": "1-signal-three-revised",
+      "model": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 6.7e-8,
+        "passed": true
+      },
+      "turn": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 6.7e-8,
+        "passed": false,
+        "maxVertexErrorMetres": 0.016986772,
+        "worstFrame": 45,
+        "frames": 48
+      },
+      "digests": {
+        "model": "a4879904e19069ed7732c5e8d1312beff16dd1810e163834a892f18e701946ae",
+        "turn": "17665441c236b852d552875f47c4cdc11585f686d1318502db429db6e9f9fd3b"
+      }
+    },
+    {
+      "name": "1-signal-blender-initial",
+      "model": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 6.7e-8,
+        "passed": true
+      },
+      "turn": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 6.7e-8,
+        "passed": true,
+        "maxVertexErrorMetres": 0.000001031,
+        "worstFrame": 35,
+        "frames": 48
+      },
+      "digests": {
+        "model": "9326c6efefed82fc74066d1c37fad4f63f3ad91e0b48d1f5b3a3efcb161b4f87",
+        "turn": "8c429cba94fe15f324295648addb490fea39e615e232882280fb02d74efeb013"
+      }
+    },
+    {
+      "name": "1-signal-blender-revised",
+      "model": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 6.7e-8,
+        "passed": true
+      },
+      "turn": {
+        "triangles": 36,
+        "parts": 3,
+        "maxBoundsErrorMetres": 6.7e-8,
+        "passed": true,
+        "maxVertexErrorMetres": 0.000001031,
+        "worstFrame": 35,
+        "frames": 48
+      },
+      "digests": {
+        "model": "75bd32c962eb7eea57373f7b635311763006085de3b153f7e0e15d59008ad8df",
+        "turn": "95e21b49e2dccad6498af6a9187e7090cd127ea1d57a27db0702e6e6c636a182"
+      }
+    }
+  ]
+}

@@ -1,0 +1,2543 @@
+{
+  "schema": "riffglass.portable/1",
+  "protocol": {
+    "PROTOCOL.md": "06252f58d162284388d2a443a83512bc9e23166b4e060ce9da73eab1148981e7",
+    "fixtures.json": "333252f815041275276c9243fe4db306db3b46a5c5c30baf39297d20b6ce419a",
+    "../briefs.json": "72124b49a4c80258ffe66341fac7166ad25679cfdc781fc63d892ac86f53a6c7"
+  },
+  "environment": {
+    "node": "v24.22.3",
+    "platform": "linux",
+    "kernel": "6.18.64",
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "cpus": 1,
+    "riffglass": "0.1.0",
+    "three": "0.187.0",
+    "playwright": "1.65.1",
+    "validator": "2.0.0-dev.3.10",
+    "blender": "Blender 4.3.2",
+    "ffmpeg": "ffmpeg version 7.1.5-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers",
+    "ffprobe": "ffprobe version 7.1.5-0+deb13u1 Copyright (c) 2007-2026 the FFmpeg developers",
+    "viewer": {
+      "name": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "samples": 4,
+      "chromium": "159.0.8154.6"
+    }
+  },
+  "sources": {
+    "tokenizer": "js-tiktoken 1.0.21 o200k_base",
+    "commonCode": {
+      "adapter.mjs": {
+        "bytes": 1803,
+        "tokens": 493,
+        "sha256": "f0c3f8c1a3911046fc14c77af80187b4dd766091a4ef6e1f7562bb9009084f29"
+      },
+      "input.mjs": {
+        "bytes": 4556,
+        "tokens": 1378,
+        "sha256": "4826ec79b85baefa303a4365a52f1bd8233f8753fbaeb43396246dadfafa4204"
+      },
+      "inspect.mjs": {
+        "bytes": 9380,
+        "tokens": 2488,
+        "sha256": "a3b0db8e56d1232f89281c4c443d6adf92a8f421022440ffe67f5709fece178f"
+      },
+      "movie.mjs": {
+        "bytes": 4194,
+        "tokens": 1307,
+        "sha256": "472c877477429c3fafbad41068d17a3d4d5c8cea486a4191060332581fc540d2"
+      },
+      "viewer.mjs": {
+        "bytes": 5640,
+        "tokens": 1516,
+        "sha256": "58c720c2641fa043333912180affc709bdb051a4f2ed8cf1b68bd72364b14ec8"
+      },
+      "run.mjs": {
+        "bytes": 7295,
+        "tokens": 1884,
+        "sha256": "5ec4fec220ac64ea397b11664d9c07a7bb1d50fd3929c00652d30f7b1136c26b"
+      }
+    },
+    "adapters": {
+      "riffglass.mjs": {
+        "bytes": 494,
+        "tokens": 125,
+        "sha256": "c0875e117aa54e37714c44b27173608383e8bd7f05a33eee0942c8924302e384"
+      },
+      "three.mjs": {
+        "bytes": 1502,
+        "tokens": 415,
+        "sha256": "be05a1c21196875b155a47a296c9122d8fdc93e3e2bc3280fd9485479c4efe6d"
+      },
+      "blender.py": {
+        "bytes": 2068,
+        "tokens": 571,
+        "sha256": "3c63d0934eb59334e45df2c5a357dcd027e1401d753ad3c8e5451c8237a4ed7b"
+      }
+    },
+    "shippedRiffglassPlanCompiler": {
+      "../../../src/model-plan.mjs": {
+        "bytes": 8507,
+        "tokens": 2515,
+        "sha256": "bf356e94daa1798f4d998e7896d90c4d90f4b805727dd84d8be74eb781a4bba5"
+      }
+    },
+    "payloads": {
+      "buoy": {
+        "initial": {
+          "bytes": 353,
+          "tokens": 154,
+          "sha256": "72579c77cfd3684acd4627a383d7593ea3681de456d64a4e853ecfb93554c506"
+        },
+        "edit": {
+          "bytes": 30,
+          "tokens": 13,
+          "sha256": "45858c871b24af15982b5ac7739726f396b2e81421de69256ffcd424d5d42003"
+        },
+        "revised": {
+          "bytes": 353,
+          "tokens": 155,
+          "sha256": "ad4216d5239632540d9c43e2d213812b4a1315e63c7c761e2ee694c9c4c09e52"
+        }
+      },
+      "stool": {
+        "initial": {
+          "bytes": 280,
+          "tokens": 128,
+          "sha256": "70d2b10fe89381622a25ece750ed27392f295040c91e931a33215dcaa396359f"
+        },
+        "edit": {
+          "bytes": 31,
+          "tokens": 12,
+          "sha256": "4f0653fcfd4a7f616e7875a0b988fdf3abb319e2e56cd64f4bd4f2ab9c8c6015"
+        },
+        "revised": {
+          "bytes": 280,
+          "tokens": 127,
+          "sha256": "b55eae2a22056d2b94ddd522af83a9845e994b48ddac6bda6bd26d065c75a560"
+        }
+      },
+      "signal": {
+        "initial": {
+          "bytes": 276,
+          "tokens": 127,
+          "sha256": "0ac42df993eaa42c7d6255e9a45b75c076a289f7a0813d4b5e2936f343b65222"
+        },
+        "edit": {
+          "bytes": 32,
+          "tokens": 13,
+          "sha256": "9e143d2b09e0d31f9fc0211ae65b185e7fdb227ccdc3e64faaaf9ea2ed4fd9fc"
+        },
+        "revised": {
+          "bytes": 276,
+          "tokens": 127,
+          "sha256": "acfec90b70ff832d3bd2ee63d9e41145b4d995f67d70b3c3c28f8c8296061d55"
+        }
+      }
+    }
+  },
+  "trials": [
+    {
+      "path": "1-buoy-riffglass-initial",
+      "block": 1,
+      "brief": "buoy",
+      "engine": "riffglass",
+      "variant": "initial",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 2340,
+        "inspect": 577,
+        "viewer": 4589,
+        "encode": 933,
+        "decode": 1780,
+        "total": 10269
+      },
+      "generated": {
+        "bytes": 1234,
+        "tokens": 446,
+        "sha256": "932b9153a6468f800b31547de7f113afa9d1402fd6298a16f19692fa7055f8d3"
+      },
+      "rest": {
+        "bytes": 18412,
+        "sha256": "9d5e4fbdcdb229d869e9926acb5a9d467c3f44aa1ef9f45130aa5fe96bfba2d0",
+        "triangles": 732,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "00e200c9bcbd419e6298770b23c3b9f5ae9a0fec58a12bf1ffde7e9010157dec",
+        "geometry": "2bcd00dee34096826399aa22a494c90b4a937af6fc44e4006be62f59b0d25366"
+      },
+      "turn": {
+        "bytes": 20860,
+        "sha256": "6c76ac4b700f76518117d6a0e41ff0578de96ac8a955fa747d04d37f85139903",
+        "triangles": 732,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "00e200c9bcbd419e6298770b23c3b9f5ae9a0fec58a12bf1ffde7e9010157dec",
+        "geometry": "2bcd00dee34096826399aa22a494c90b4a937af6fc44e4006be62f59b0d25366",
+        "motion": {
+          "samples": 48,
+          "sha256": "155faa8439c1ffe88c7d59ca7983480eb82098e926782b2971542eede4609b61",
+          "maxMatrixError": 1.88e-7,
+          "maxVertexErrorMetres": 1.26e-7
+        }
+      },
+      "framing": {
+        "minCoverage": 0.161493,
+        "minMargin": 0.061111,
+        "rgb": "20c963da510acb34ddef46b126445e7222c77a269416bbd012fbe60b188f7cd4"
+      },
+      "mp4": {
+        "bytes": 20356,
+        "sha256": "811789f2555da97475505dfdb6576d441ee9dae8d68627c8d7692fa44b50e34c",
+        "decoded": "f1fdbf39dc933bcfec809a18f33c10e3386799a9a500eb44214885a95d7a8c45",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.998062,
+        "meanSSIM": 0.9985245
+      }
+    },
+    {
+      "path": "1-buoy-riffglass-revised",
+      "block": 1,
+      "brief": "buoy",
+      "engine": "riffglass",
+      "variant": "revised",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 1735,
+        "inspect": 406,
+        "viewer": 4449,
+        "encode": 1704,
+        "decode": 1832,
+        "total": 10176
+      },
+      "generated": {
+        "bytes": 1234,
+        "tokens": 447,
+        "sha256": "81c89fe7c5b309611bcdee1364debd23f8f26c27c1edee6014d459ab073921fb"
+      },
+      "rest": {
+        "bytes": 18412,
+        "sha256": "16eda2dcd1391a8f031fd2df42420717fb3e474a91e7518a4334522b69b8e58d",
+        "triangles": 732,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "00e200c9bcbd419e6298770b23c3b9f5ae9a0fec58a12bf1ffde7e9010157dec",
+        "geometry": "2bcd00dee34096826399aa22a494c90b4a937af6fc44e4006be62f59b0d25366"
+      },
+      "turn": {
+        "bytes": 20860,
+        "sha256": "3b6eb3024b4fe75359ec7df623a88f5590e6e04ee26019e5bafe3cd927d040cb",
+        "triangles": 732,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "00e200c9bcbd419e6298770b23c3b9f5ae9a0fec58a12bf1ffde7e9010157dec",
+        "geometry": "2bcd00dee34096826399aa22a494c90b4a937af6fc44e4006be62f59b0d25366",
+        "motion": {
+          "samples": 48,
+          "sha256": "155faa8439c1ffe88c7d59ca7983480eb82098e926782b2971542eede4609b61",
+          "maxMatrixError": 1.88e-7,
+          "maxVertexErrorMetres": 1.26e-7
+        }
+      },
+      "framing": {
+        "minCoverage": 0.161493,
+        "minMargin": 0.061111,
+        "rgb": "fe71b76bb96b9149e27dd9ee177053760ffda204f6a6c8c26c666dfef8d62b1c"
+      },
+      "mp4": {
+        "bytes": 20401,
+        "sha256": "2a411db391a3eeed615be4e2c292e4ea7ac73a83574747050a8540e74ce2617f",
+        "decoded": "b26f6e4fee90cc471391291c0664638c47f5f659a95a1237a9594ecc253b131c",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.998021,
+        "meanSSIM": 0.9985188
+      }
+    },
+    {
+      "path": "1-buoy-three-initial",
+      "block": 1,
+      "brief": "buoy",
+      "engine": "three",
+      "variant": "initial",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 372,
+        "inspect": 318,
+        "viewer": 4077,
+        "encode": 1533,
+        "decode": 1331,
+        "total": 7673
+      },
+      "rest": {
+        "bytes": 29704,
+        "sha256": "73c093f990794072e93798f9a4417d87240ed52c8a4deda8a1c983f9ac7bedcd",
+        "triangles": 732,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "4ed5099c581bba959434e04981f6bb69f1bc5aa4b20b1832434221cf18bf50b7",
+        "geometry": "9c40ee731ac8a931b8e809e67e5056f471170810e9516ec67cf72e2ead1a65be"
+      },
+      "turn": {
+        "bytes": 30240,
+        "sha256": "4277d19fef1a4b25c1b9313a6b381de2486ac8bcbbc2ae357974ca6cf6232dc7",
+        "triangles": 732,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "4ed5099c581bba959434e04981f6bb69f1bc5aa4b20b1832434221cf18bf50b7",
+        "geometry": "9c40ee731ac8a931b8e809e67e5056f471170810e9516ec67cf72e2ead1a65be",
+        "motion": {
+          "samples": 48,
+          "sha256": "4da30bad97197aa184a78126bee08203ef3273bcda046086b4ea2b52bebf5fb0",
+          "maxMatrixError": 3.4e-8,
+          "maxVertexErrorMetres": 3.2e-8
+        }
+      },
+      "framing": {
+        "minCoverage": 0.161493,
+        "minMargin": 0.061111,
+        "rgb": "d785f8edcfef54c342600b6b527b786483164d0dbc21b14d7c54cf604092f7d2"
+      },
+      "mp4": {
+        "bytes": 20591,
+        "sha256": "0e86b3397ac19c2798e9d845627c6d6930fdc1b787db0bb5aed55ac05faf8081",
+        "decoded": "71d6c34fe8070579b6b8c921a6f0b8fb8f583fa925ff71e84b796c535570ab9a",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.998046,
+        "meanSSIM": 0.9985352
+      }
+    },
+    {
+      "path": "1-buoy-three-revised",
+      "block": 1,
+      "brief": "buoy",
+      "engine": "three",
+      "variant": "revised",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 643,
+        "inspect": 589,
+        "viewer": 4683,
+        "encode": 1318,
+        "decode": 1505,
+        "total": 8806
+      },
+      "rest": {
+        "bytes": 29704,
+        "sha256": "97666534b766118f2cc95260ec5f2f3e72d604b34907c5ad6fe3af51f24e7316",
+        "triangles": 732,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "4ed5099c581bba959434e04981f6bb69f1bc5aa4b20b1832434221cf18bf50b7",
+        "geometry": "9c40ee731ac8a931b8e809e67e5056f471170810e9516ec67cf72e2ead1a65be"
+      },
+      "turn": {
+        "bytes": 30240,
+        "sha256": "70da5ef507b2845ad147237c754fb9d68968298a26b2ce2e8e8a1431e6f718bd",
+        "triangles": 732,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "4ed5099c581bba959434e04981f6bb69f1bc5aa4b20b1832434221cf18bf50b7",
+        "geometry": "9c40ee731ac8a931b8e809e67e5056f471170810e9516ec67cf72e2ead1a65be",
+        "motion": {
+          "samples": 48,
+          "sha256": "4da30bad97197aa184a78126bee08203ef3273bcda046086b4ea2b52bebf5fb0",
+          "maxMatrixError": 3.4e-8,
+          "maxVertexErrorMetres": 3.2e-8
+        }
+      },
+      "framing": {
+        "minCoverage": 0.161493,
+        "minMargin": 0.061111,
+        "rgb": "c4f398d434adcf8d36712a767090c67b2585e60c475677392f38017bffe734e6"
+      },
+      "mp4": {
+        "bytes": 20394,
+        "sha256": "724d6b6f4e8c7d219ee714df719057c20605974b02930f7eb2e0c7199756b0d7",
+        "decoded": "e2e87255e88d120a279c72ad78541d175292653694ac6b0178de8ef139ac117a",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.998009,
+        "meanSSIM": 0.9985
+      }
+    },
+    {
+      "path": "1-buoy-blender-initial",
+      "block": 1,
+      "brief": "buoy",
+      "engine": "blender",
+      "variant": "initial",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 10525,
+        "inspect": 253,
+        "viewer": 4956,
+        "encode": 849,
+        "decode": 1119,
+        "total": 17724
+      },
+      "rest": {
+        "bytes": 25544,
+        "sha256": "2838a033585e2bc2e6121e6a6fd788cbb5e52b9d3384e21e3b8aaa1b8bd7a90a",
+        "triangles": 732,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "4d7b6ee53878326bf180e4884f63e78b5543632bebd498846efab59587fd56b5",
+        "geometry": "10df407617650a1fefd04b176373b645de9d23c282989e3e4589088eaf78d96e"
+      },
+      "turn": {
+        "bytes": 26940,
+        "sha256": "913d0a9b78cca5ad819677d1d4c657be38a504237b00f71a2b5457edb54da83c",
+        "triangles": 732,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "4d7b6ee53878326bf180e4884f63e78b5543632bebd498846efab59587fd56b5",
+        "geometry": "10df407617650a1fefd04b176373b645de9d23c282989e3e4589088eaf78d96e",
+        "motion": {
+          "samples": 48,
+          "sha256": "a2a184d8ea3448a087fece625d8c65c52e2a4b587a979b1e8e2463c6a40f8771",
+          "maxMatrixError": 4.66e-7,
+          "maxVertexErrorMetres": 3.6e-7
+        }
+      },
+      "framing": {
+        "minCoverage": 0.161493,
+        "minMargin": 0.061111,
+        "rgb": "11924c464e49e397a7b58d9b01de7788c7348b42a38819c539ec57f8df391e7c"
+      },
+      "mp4": {
+        "bytes": 20855,
+        "sha256": "858b4946dc995b552b6d68a62b2085fdc7a30af06fc1272ec71d663ddec6e3da",
+        "decoded": "ef1243664c8b0967d15703bb629f5f7c4386a73ba76444f6ea1b1d59378d84e7",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.998139,
+        "meanSSIM": 0.9985273
+      }
+    },
+    {
+      "path": "1-buoy-blender-revised",
+      "block": 1,
+      "brief": "buoy",
+      "engine": "blender",
+      "variant": "revised",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 5881,
+        "inspect": 222,
+        "viewer": 5300,
+        "encode": 1092,
+        "decode": 2300,
+        "total": 14849
+      },
+      "rest": {
+        "bytes": 25548,
+        "sha256": "1a37c039e3d95da2cb2e78c80b8174829efa6233ee31cf7a1184489fd593d3e1",
+        "triangles": 732,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "4d7b6ee53878326bf180e4884f63e78b5543632bebd498846efab59587fd56b5",
+        "geometry": "10df407617650a1fefd04b176373b645de9d23c282989e3e4589088eaf78d96e"
+      },
+      "turn": {
+        "bytes": 26944,
+        "sha256": "c4ec6f9e313fdc02b95a8da944cdbe310532db3cdf2f6b690606eeaff20c9dbd",
+        "triangles": 732,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "4d7b6ee53878326bf180e4884f63e78b5543632bebd498846efab59587fd56b5",
+        "geometry": "10df407617650a1fefd04b176373b645de9d23c282989e3e4589088eaf78d96e",
+        "motion": {
+          "samples": 48,
+          "sha256": "a2a184d8ea3448a087fece625d8c65c52e2a4b587a979b1e8e2463c6a40f8771",
+          "maxMatrixError": 4.66e-7,
+          "maxVertexErrorMetres": 3.6e-7
+        }
+      },
+      "framing": {
+        "minCoverage": 0.161493,
+        "minMargin": 0.061111,
+        "rgb": "de943c31f6e76a654c4c75c496f3ae7a621518e70d1a18aa076fa6b634d80a04"
+      },
+      "mp4": {
+        "bytes": 20771,
+        "sha256": "85b8b52260caf755d92668dd62ce17ad2f30ea88caa001eb74da8ca86e072b08",
+        "decoded": "d3593e6cae3a6b827e0f8faeece1a442e4f1391a011b7878262632653fc81f21",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.998074,
+        "meanSSIM": 0.998485
+      }
+    },
+    {
+      "path": "1-stool-three-initial",
+      "block": 1,
+      "brief": "stool",
+      "engine": "three",
+      "variant": "initial",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 426,
+        "inspect": 282,
+        "viewer": 3696,
+        "encode": 1298,
+        "decode": 1231,
+        "total": 6968
+      },
+      "rest": {
+        "bytes": 6028,
+        "sha256": "3829660c5b414c492365f2261a02fc032b7ad93786132e4be106e4ffbc1ab3e3",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "c629fc230a5a59a56e4ecef75f3068c283749dccff9d45abaaafacea8ae39fe2",
+        "geometry": "275a0571c5d71e3f16d410918ef69a62579e3cb9ed9d0dfecd8b39aecef120cf"
+      },
+      "turn": {
+        "bytes": 6560,
+        "sha256": "2cedafbf94247fc91350a1a761823ff9e0c0130ce0e38afd3443deb975a55896",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "c629fc230a5a59a56e4ecef75f3068c283749dccff9d45abaaafacea8ae39fe2",
+        "geometry": "275a0571c5d71e3f16d410918ef69a62579e3cb9ed9d0dfecd8b39aecef120cf",
+        "motion": {
+          "samples": 48,
+          "sha256": "15b32ea861ad44c3e686a5cdb5f838721f7f7241e3d74c3922c631fa7e61e0f5",
+          "maxMatrixError": 3.4e-8,
+          "maxVertexErrorMetres": 4.5e-8
+        }
+      },
+      "framing": {
+        "minCoverage": 0.200538,
+        "minMargin": 0.061111,
+        "rgb": "36bbf1dcf574f3178eb893e714f5bf49e377878674ad5c642fbace506a07156e"
+      },
+      "mp4": {
+        "bytes": 66281,
+        "sha256": "8b2fec7bc532b33ea873e7402c942d33ee0e574f5f0759dfde18474d0501674a",
+        "decoded": "c11438fef3aaaf4891c3d7eb9a95a7bbf49899734ad0e3191aac0abfe4273c52",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.997036,
+        "meanSSIM": 0.9975802
+      }
+    },
+    {
+      "path": "1-stool-three-revised",
+      "block": 1,
+      "brief": "stool",
+      "engine": "three",
+      "variant": "revised",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 576,
+        "inspect": 669,
+        "viewer": 2908,
+        "encode": 1501,
+        "decode": 1182,
+        "total": 6854
+      },
+      "rest": {
+        "bytes": 6028,
+        "sha256": "f54a94f0f96754a39f5f22db4491c450f7efcfda42e82bff4f4a4d1aaaff803a",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "c629fc230a5a59a56e4ecef75f3068c283749dccff9d45abaaafacea8ae39fe2",
+        "geometry": "275a0571c5d71e3f16d410918ef69a62579e3cb9ed9d0dfecd8b39aecef120cf"
+      },
+      "turn": {
+        "bytes": 6560,
+        "sha256": "651299f1d5453411b00df90033d78072bbf5cc81d81342a82da12667ae00f50a",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "c629fc230a5a59a56e4ecef75f3068c283749dccff9d45abaaafacea8ae39fe2",
+        "geometry": "275a0571c5d71e3f16d410918ef69a62579e3cb9ed9d0dfecd8b39aecef120cf",
+        "motion": {
+          "samples": 48,
+          "sha256": "15b32ea861ad44c3e686a5cdb5f838721f7f7241e3d74c3922c631fa7e61e0f5",
+          "maxMatrixError": 3.4e-8,
+          "maxVertexErrorMetres": 4.5e-8
+        }
+      },
+      "framing": {
+        "minCoverage": 0.200538,
+        "minMargin": 0.061111,
+        "rgb": "6914d985445377ca325cb7d1bb18269238522e4b7551abc577717b8643789f2b"
+      },
+      "mp4": {
+        "bytes": 61217,
+        "sha256": "460b4a16aa66689b296e1defd356058149eedae0598ff174b9c010819f860180",
+        "decoded": "3154e5633d114d2bb5e18f18fcab02ffaa9df391fbf963ed8cd07c0bbe156028",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.996878,
+        "meanSSIM": 0.997512
+      }
+    },
+    {
+      "path": "1-stool-blender-initial",
+      "block": 1,
+      "brief": "stool",
+      "engine": "blender",
+      "variant": "initial",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 10471,
+        "inspect": 139,
+        "viewer": 3095,
+        "encode": 1099,
+        "decode": 1029,
+        "total": 15842
+      },
+      "rest": {
+        "bytes": 5408,
+        "sha256": "21937d702cbe4b32075fa3b9629ae7db13348e9082c633a2669b8df6822f318a",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "6b4d63d365665e249e2bc06681e7372377767a8f2a9d23be94f3b822efcd2f81",
+        "geometry": "eaa3be63f08869b7cd67aed8c7e745f9a9be2da4c3e1d73d2e060babf4624d24"
+      },
+      "turn": {
+        "bytes": 6804,
+        "sha256": "e8153885ab08bbaf7a787e4120eb889e60625015a5d24e0203fbf3d444e59bd6",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "6b4d63d365665e249e2bc06681e7372377767a8f2a9d23be94f3b822efcd2f81",
+        "geometry": "eaa3be63f08869b7cd67aed8c7e745f9a9be2da4c3e1d73d2e060babf4624d24",
+        "motion": {
+          "samples": 48,
+          "sha256": "8f5d91464b2caf362a36dfb599eb9d2ecfb3761bade7b4b02f577bdb988d4a23",
+          "maxMatrixError": 4.66e-7,
+          "maxVertexErrorMetres": 5.03e-7
+        }
+      },
+      "framing": {
+        "minCoverage": 0.200538,
+        "minMargin": 0.061111,
+        "rgb": "f8f1923c0d96d2e2476242ef7563bb1ab65471860205cb4913e6b6366fb47a0c"
+      },
+      "mp4": {
+        "bytes": 67405,
+        "sha256": "4dd2b76fde3e03d156c2d65260d088083060b8c0200829c38cb41a2530dd1b32",
+        "decoded": "0f075b594df65b0de85e1b707e8bf8e92235fd0e092f31f38b7a8c83d56dfa3a",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.996881,
+        "meanSSIM": 0.997491
+      }
+    },
+    {
+      "path": "1-stool-blender-revised",
+      "block": 1,
+      "brief": "stool",
+      "engine": "blender",
+      "variant": "revised",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 3741,
+        "inspect": 113,
+        "viewer": 3239,
+        "encode": 1131,
+        "decode": 1008,
+        "total": 9255
+      },
+      "rest": {
+        "bytes": 5408,
+        "sha256": "403d61d17688e91742f66c450e774058022d83efc5607c96034d9674357aa623",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "6b4d63d365665e249e2bc06681e7372377767a8f2a9d23be94f3b822efcd2f81",
+        "geometry": "eaa3be63f08869b7cd67aed8c7e745f9a9be2da4c3e1d73d2e060babf4624d24"
+      },
+      "turn": {
+        "bytes": 6804,
+        "sha256": "ab47f0189d99c2712cebb0a0d3717e4b9bd62757e4e2d446b96d0dfc3b28e091",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "6b4d63d365665e249e2bc06681e7372377767a8f2a9d23be94f3b822efcd2f81",
+        "geometry": "eaa3be63f08869b7cd67aed8c7e745f9a9be2da4c3e1d73d2e060babf4624d24",
+        "motion": {
+          "samples": 48,
+          "sha256": "8f5d91464b2caf362a36dfb599eb9d2ecfb3761bade7b4b02f577bdb988d4a23",
+          "maxMatrixError": 4.66e-7,
+          "maxVertexErrorMetres": 5.03e-7
+        }
+      },
+      "framing": {
+        "minCoverage": 0.200538,
+        "minMargin": 0.061111,
+        "rgb": "4c5f085ab77a2459ad85aea79458dccb4f27efd549692855a686b36c40ee1054"
+      },
+      "mp4": {
+        "bytes": 62327,
+        "sha256": "2af635ca67905fd219fe36936d43f039f2e71f4e1b983395e82cbb7a62eecfb5",
+        "decoded": "6fd811fee33402cf0f9dd59e84def6ce8e139515822d3ae95c3696df787048ab",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.996664,
+        "meanSSIM": 0.9974299
+      }
+    },
+    {
+      "path": "1-stool-riffglass-initial",
+      "block": 1,
+      "brief": "stool",
+      "engine": "riffglass",
+      "variant": "initial",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 684,
+        "inspect": 151,
+        "viewer": 1958,
+        "encode": 676,
+        "decode": 440,
+        "total": 3929
+      },
+      "generated": {
+        "bytes": 1054,
+        "tokens": 389,
+        "sha256": "3f4a471ad4e56bbc58c77e8a363fe2609dd0b15898c27ba272e92eca7d85871c"
+      },
+      "rest": {
+        "bytes": 3840,
+        "sha256": "14eace4d90c804db71b33a307e08cf1bf58efd05f7c56360a570039bf9eb6003",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "f37643267b6a4bae97ed1d7b05625c7ae4e1167159f85d016c59a1c92f5a89f4",
+        "geometry": "338c515569c8e9e9979284827d82f640387898599b58df4c88c4c9315494690d"
+      },
+      "turn": {
+        "bytes": 6284,
+        "sha256": "d44f4c81e535e451a9677edf9456b37a9e0235f069876188aabf5e5565d7c995",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "f37643267b6a4bae97ed1d7b05625c7ae4e1167159f85d016c59a1c92f5a89f4",
+        "geometry": "338c515569c8e9e9979284827d82f640387898599b58df4c88c4c9315494690d",
+        "motion": {
+          "samples": 48,
+          "sha256": "ebee621b5806dfdcbe7c048eee171d77fc32a284101558387ff96c86e980a11e",
+          "maxMatrixError": 1.88e-7,
+          "maxVertexErrorMetres": 1.76e-7
+        }
+      },
+      "framing": {
+        "minCoverage": 0.200538,
+        "minMargin": 0.061111,
+        "rgb": "96fb9614a154bed6ef425f0f3ec22547d459bbc62966973660dc0702df15c05b"
+      },
+      "mp4": {
+        "bytes": 66475,
+        "sha256": "25ecdfd4f42b1f72f52cd04e82615b3bcd357c596d99af4f197d58d341b346a1",
+        "decoded": "97f41217f82652bbff43790c0f8a0afea93eee06086ee5c42a43b4602f374c39",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.997051,
+        "meanSSIM": 0.9975799
+      }
+    },
+    {
+      "path": "1-stool-riffglass-revised",
+      "block": 1,
+      "brief": "stool",
+      "engine": "riffglass",
+      "variant": "revised",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 580,
+        "inspect": 99,
+        "viewer": 2765,
+        "encode": 900,
+        "decode": 1049,
+        "total": 5403
+      },
+      "generated": {
+        "bytes": 1054,
+        "tokens": 388,
+        "sha256": "3aed01aa1333145a78c2adc4e755fd80fd4c34d00a6223bcb36bfbbd3ffaf273"
+      },
+      "rest": {
+        "bytes": 3840,
+        "sha256": "c8e5f70ed0f08880e04fd11f76c78cf320fd082e2a1eeb358b7b3c2709ee6ff8",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "f37643267b6a4bae97ed1d7b05625c7ae4e1167159f85d016c59a1c92f5a89f4",
+        "geometry": "338c515569c8e9e9979284827d82f640387898599b58df4c88c4c9315494690d"
+      },
+      "turn": {
+        "bytes": 6284,
+        "sha256": "7e2ec982f1016e04b1b92dd1c24b5a2a2c45deab4951a1cb1f8efc9821070758",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "f37643267b6a4bae97ed1d7b05625c7ae4e1167159f85d016c59a1c92f5a89f4",
+        "geometry": "338c515569c8e9e9979284827d82f640387898599b58df4c88c4c9315494690d",
+        "motion": {
+          "samples": 48,
+          "sha256": "ebee621b5806dfdcbe7c048eee171d77fc32a284101558387ff96c86e980a11e",
+          "maxMatrixError": 1.88e-7,
+          "maxVertexErrorMetres": 1.76e-7
+        }
+      },
+      "framing": {
+        "minCoverage": 0.200538,
+        "minMargin": 0.061111,
+        "rgb": "c66615e1cd814dd30089332d75f946c3b49da49909d6070b17dc204e2ce33441"
+      },
+      "mp4": {
+        "bytes": 61152,
+        "sha256": "840f43e340485027e2be0850668efaee62bff19d603c539f5811bceb6400e0d8",
+        "decoded": "7176f6e56c5b50a693c8a18b025e277aa736f3a302c87ca0efc05e33aa4c7e6f",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.996929,
+        "meanSSIM": 0.997516
+      }
+    },
+    {
+      "path": "1-signal-blender-initial",
+      "block": 1,
+      "brief": "signal",
+      "engine": "blender",
+      "variant": "initial",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 5278,
+        "inspect": 109,
+        "viewer": 3627,
+        "encode": 1282,
+        "decode": 1706,
+        "total": 12051
+      },
+      "rest": {
+        "bytes": 5404,
+        "sha256": "9326c6efefed82fc74066d1c37fad4f63f3ad91e0b48d1f5b3a3efcb161b4f87",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "3da252b825b97471170d769aa31a94464ae834b4d5405cce4a16a8a674d8d08d",
+        "geometry": "e78ebf91275cd2623037a11b8c496c0c531846222f58c8e56ae52bb06cfb6ab0"
+      },
+      "turn": {
+        "bytes": 6800,
+        "sha256": "8c429cba94fe15f324295648addb490fea39e615e232882280fb02d74efeb013",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "3da252b825b97471170d769aa31a94464ae834b4d5405cce4a16a8a674d8d08d",
+        "geometry": "e78ebf91275cd2623037a11b8c496c0c531846222f58c8e56ae52bb06cfb6ab0",
+        "motion": {
+          "samples": 48,
+          "sha256": "d009804ac4b2cac6b73d56667727d91a6643321fb4da3d3380d868778286f109",
+          "maxMatrixError": 4.66e-7,
+          "maxVertexErrorMetres": 5.8e-7
+        }
+      },
+      "framing": {
+        "minCoverage": 0.038507,
+        "minMargin": 0.077778,
+        "rgb": "8bff0dccaf6b14cb4dac441a33a7c631d164773be63036ee4d5644baa09dafc1"
+      },
+      "mp4": {
+        "bytes": 34071,
+        "sha256": "133102104e913459aed8fb3a1500ce0498c1b4e5c26a18ac473bdd6e75bfa5cb",
+        "decoded": "cac61effc70f2904e645b5cee4a1f6976fd51e82462f32fa51dc8fd3c136f0a7",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.997784,
+        "meanSSIM": 0.9981476
+      }
+    },
+    {
+      "path": "1-signal-blender-revised",
+      "block": 1,
+      "brief": "signal",
+      "engine": "blender",
+      "variant": "revised",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 9536,
+        "inspect": 157,
+        "viewer": 3552,
+        "encode": 972,
+        "decode": 1106,
+        "total": 15338
+      },
+      "rest": {
+        "bytes": 5404,
+        "sha256": "75bd32c962eb7eea57373f7b635311763006085de3b153f7e0e15d59008ad8df",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "3da252b825b97471170d769aa31a94464ae834b4d5405cce4a16a8a674d8d08d",
+        "geometry": "e78ebf91275cd2623037a11b8c496c0c531846222f58c8e56ae52bb06cfb6ab0"
+      },
+      "turn": {
+        "bytes": 6800,
+        "sha256": "95e21b49e2dccad6498af6a9187e7090cd127ea1d57a27db0702e6e6c636a182",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "3da252b825b97471170d769aa31a94464ae834b4d5405cce4a16a8a674d8d08d",
+        "geometry": "e78ebf91275cd2623037a11b8c496c0c531846222f58c8e56ae52bb06cfb6ab0",
+        "motion": {
+          "samples": 48,
+          "sha256": "d009804ac4b2cac6b73d56667727d91a6643321fb4da3d3380d868778286f109",
+          "maxMatrixError": 4.66e-7,
+          "maxVertexErrorMetres": 5.8e-7
+        }
+      },
+      "framing": {
+        "minCoverage": 0.038507,
+        "minMargin": 0.077778,
+        "rgb": "86bcdcd81d71cc7cd756cf58c03483c7f8dc2bf3913464b7753af4182bf6d42e"
+      },
+      "mp4": {
+        "bytes": 31590,
+        "sha256": "162de6bc0d47d828fa8de285cede54d4ddd76095b2e661369afec208a52cdc98",
+        "decoded": "c8cd453d3d387747718fb16a5e4c38d03991d6823c210eb6e62a54f9d8cb0a0d",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.997661,
+        "meanSSIM": 0.9980758
+      }
+    },
+    {
+      "path": "1-signal-riffglass-initial",
+      "block": 1,
+      "brief": "signal",
+      "engine": "riffglass",
+      "variant": "initial",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 1136,
+        "inspect": 139,
+        "viewer": 3120,
+        "encode": 952,
+        "decode": 1236,
+        "total": 6637
+      },
+      "generated": {
+        "bytes": 1058,
+        "tokens": 389,
+        "sha256": "604d84e360bd4728856e4b6f19afb2d8d076b58e0252233881cfb1e006b9fd8d"
+      },
+      "rest": {
+        "bytes": 3868,
+        "sha256": "f179167d06b8e03d01d2563bac83314e2375d52edab65958fa0483f6fa55c722",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "cdaa5a1eeca4feec8ce0bdeea55e6873c521d8e63a18633a0881407a10b6fc44",
+        "geometry": "88d422d3a34281378ae9f30a1900de6cb22c0e9e1ee0ff0118cc767ac26771df"
+      },
+      "turn": {
+        "bytes": 6308,
+        "sha256": "52590b632e32cd6f74cdfea3107d46a1f15502a3b4ec88495a7b2893b497f344",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "cdaa5a1eeca4feec8ce0bdeea55e6873c521d8e63a18633a0881407a10b6fc44",
+        "geometry": "88d422d3a34281378ae9f30a1900de6cb22c0e9e1ee0ff0118cc767ac26771df",
+        "motion": {
+          "samples": 48,
+          "sha256": "ebee621b5806dfdcbe7c048eee171d77fc32a284101558387ff96c86e980a11e",
+          "maxMatrixError": 1.88e-7,
+          "maxVertexErrorMetres": 2.03e-7
+        }
+      },
+      "framing": {
+        "minCoverage": 0.038507,
+        "minMargin": 0.077778,
+        "rgb": "45586b1979d3966ee5b2d12ff2066a18c1eb0e7701df3e7ec458cd7e2e92b1d5"
+      },
+      "mp4": {
+        "bytes": 33918,
+        "sha256": "8ec2f7aa913afed299fcaff8638d540099f0778eadc8f2fe611345179b908166",
+        "decoded": "e9dd4ae9a882b809e3945e969839a2d38d501763e8d8acec72ec1d9157c4e994",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.997815,
+        "meanSSIM": 0.9981664
+      }
+    },
+    {
+      "path": "1-signal-riffglass-revised",
+      "block": 1,
+      "brief": "signal",
+      "engine": "riffglass",
+      "variant": "revised",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 1604,
+        "inspect": 212,
+        "viewer": 2912,
+        "encode": 1402,
+        "decode": 1962,
+        "total": 8117
+      },
+      "generated": {
+        "bytes": 1058,
+        "tokens": 389,
+        "sha256": "8bfa4f7e0a2b55536a5341444312119b7cb035a69eacbfc8e747e872df849cbf"
+      },
+      "rest": {
+        "bytes": 3868,
+        "sha256": "1967ec85ae70fd418aee04e7231fe925abbc92efc47499ac1deaa32cd4721f8e",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "cdaa5a1eeca4feec8ce0bdeea55e6873c521d8e63a18633a0881407a10b6fc44",
+        "geometry": "88d422d3a34281378ae9f30a1900de6cb22c0e9e1ee0ff0118cc767ac26771df"
+      },
+      "turn": {
+        "bytes": 6308,
+        "sha256": "926ae6e223cf270a3602210652d54f3214791024be0cb8238c6b839a7965a7ac",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "cdaa5a1eeca4feec8ce0bdeea55e6873c521d8e63a18633a0881407a10b6fc44",
+        "geometry": "88d422d3a34281378ae9f30a1900de6cb22c0e9e1ee0ff0118cc767ac26771df",
+        "motion": {
+          "samples": 48,
+          "sha256": "ebee621b5806dfdcbe7c048eee171d77fc32a284101558387ff96c86e980a11e",
+          "maxMatrixError": 1.88e-7,
+          "maxVertexErrorMetres": 2.03e-7
+        }
+      },
+      "framing": {
+        "minCoverage": 0.038507,
+        "minMargin": 0.077778,
+        "rgb": "83544d6932dfb46832eefb6001211e4d3d1fa6e6146c2801e1ce2e4ba62725e7"
+      },
+      "mp4": {
+        "bytes": 31087,
+        "sha256": "5d315e284b067a2de89d96c95ebda50e6beec0fd9a9bfeb6ae23150a9c0f3f62",
+        "decoded": "def668420edd9bbac4cd139b37c1334978d256d6590003860a8c8d315cbd1261",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.997853,
+        "meanSSIM": 0.9980953
+      }
+    },
+    {
+      "path": "1-signal-three-initial",
+      "block": 1,
+      "brief": "signal",
+      "engine": "three",
+      "variant": "initial",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 583,
+        "inspect": 74,
+        "viewer": 4088,
+        "encode": 1509,
+        "decode": 1755,
+        "total": 8043
+      },
+      "rest": {
+        "bytes": 6048,
+        "sha256": "2c7cd17cf8aceb4acd2bd460467e73c8d0ad6b2a4aa965c69c6f264dc9ecbd31",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "0474ad51f9d207a6480a509b598b1ea5152d99d4c32efae9f4ec1b6b72ec2a70",
+        "geometry": "61bb7fdde5b7412268c0edc10dc69014786e7a62362018edbe46631302d4bae2"
+      },
+      "turn": {
+        "bytes": 6580,
+        "sha256": "5758b640aa3000b1f5529c55b01151a98a25efbb41cf7fc4438841bed1781f84",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "0474ad51f9d207a6480a509b598b1ea5152d99d4c32efae9f4ec1b6b72ec2a70",
+        "geometry": "61bb7fdde5b7412268c0edc10dc69014786e7a62362018edbe46631302d4bae2",
+        "motion": {
+          "samples": 48,
+          "sha256": "2ce8dccd3a6b362ac7a360b54da721544134a7398d7ed5c47c44cbb826f48423",
+          "maxMatrixError": 3.4e-8,
+          "maxVertexErrorMetres": 5.2e-8
+        }
+      },
+      "framing": {
+        "minCoverage": 0.038507,
+        "minMargin": 0.077778,
+        "rgb": "0d07dded9066ef4047c2affaf98b3ca11c8a1895015bda9e062cefe4516ccff3"
+      },
+      "mp4": {
+        "bytes": 33972,
+        "sha256": "95c0b945fa0ea311a5e878e4a9d9c391310a35d4afe314d08160f9da5e86e0d2",
+        "decoded": "87541c37f53bac05aa6331a08deddc2e45ee97102b4154de1e6480b473c3b8ea",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.99778,
+        "meanSSIM": 0.9981759
+      }
+    },
+    {
+      "path": "1-signal-three-revised",
+      "block": 1,
+      "brief": "signal",
+      "engine": "three",
+      "variant": "revised",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 533,
+        "inspect": 139,
+        "viewer": 2165,
+        "encode": 608,
+        "decode": 413,
+        "total": 3867
+      },
+      "rest": {
+        "bytes": 6044,
+        "sha256": "a4879904e19069ed7732c5e8d1312beff16dd1810e163834a892f18e701946ae",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "0474ad51f9d207a6480a509b598b1ea5152d99d4c32efae9f4ec1b6b72ec2a70",
+        "geometry": "61bb7fdde5b7412268c0edc10dc69014786e7a62362018edbe46631302d4bae2"
+      },
+      "turn": {
+        "bytes": 6580,
+        "sha256": "17665441c236b852d552875f47c4cdc11585f686d1318502db429db6e9f9fd3b",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "0474ad51f9d207a6480a509b598b1ea5152d99d4c32efae9f4ec1b6b72ec2a70",
+        "geometry": "61bb7fdde5b7412268c0edc10dc69014786e7a62362018edbe46631302d4bae2",
+        "motion": {
+          "samples": 48,
+          "sha256": "2ce8dccd3a6b362ac7a360b54da721544134a7398d7ed5c47c44cbb826f48423",
+          "maxMatrixError": 3.4e-8,
+          "maxVertexErrorMetres": 5.2e-8
+        }
+      },
+      "framing": {
+        "minCoverage": 0.038507,
+        "minMargin": 0.077778,
+        "rgb": "0e2ee55b9a039b71c922ae19b2f6143e5e230a89d0662147610ce2b47e5e4977"
+      },
+      "mp4": {
+        "bytes": 31100,
+        "sha256": "1046b368910f9dcdd66010e62b6ff9064a0f6467233781460975a6cafb640237",
+        "decoded": "d0420975b7873f168bb5be9a5b9be5023bb36f9fad06e4c74685741994bfc60f",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.997733,
+        "meanSSIM": 0.9980774
+      }
+    },
+    {
+      "path": "2-buoy-riffglass-initial",
+      "block": 2,
+      "brief": "buoy",
+      "engine": "riffglass",
+      "variant": "initial",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 1582,
+        "inspect": 323,
+        "viewer": 4167,
+        "encode": 1122,
+        "decode": 971,
+        "total": 8178
+      },
+      "generated": {
+        "bytes": 1234,
+        "tokens": 446,
+        "sha256": "932b9153a6468f800b31547de7f113afa9d1402fd6298a16f19692fa7055f8d3"
+      },
+      "rest": {
+        "bytes": 18412,
+        "sha256": "9d5e4fbdcdb229d869e9926acb5a9d467c3f44aa1ef9f45130aa5fe96bfba2d0",
+        "triangles": 732,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "00e200c9bcbd419e6298770b23c3b9f5ae9a0fec58a12bf1ffde7e9010157dec",
+        "geometry": "2bcd00dee34096826399aa22a494c90b4a937af6fc44e4006be62f59b0d25366"
+      },
+      "turn": {
+        "bytes": 20860,
+        "sha256": "6c76ac4b700f76518117d6a0e41ff0578de96ac8a955fa747d04d37f85139903",
+        "triangles": 732,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "00e200c9bcbd419e6298770b23c3b9f5ae9a0fec58a12bf1ffde7e9010157dec",
+        "geometry": "2bcd00dee34096826399aa22a494c90b4a937af6fc44e4006be62f59b0d25366",
+        "motion": {
+          "samples": 48,
+          "sha256": "155faa8439c1ffe88c7d59ca7983480eb82098e926782b2971542eede4609b61",
+          "maxMatrixError": 1.88e-7,
+          "maxVertexErrorMetres": 1.26e-7
+        }
+      },
+      "framing": {
+        "minCoverage": 0.161493,
+        "minMargin": 0.061111,
+        "rgb": "20c963da510acb34ddef46b126445e7222c77a269416bbd012fbe60b188f7cd4"
+      },
+      "mp4": {
+        "bytes": 20356,
+        "sha256": "811789f2555da97475505dfdb6576d441ee9dae8d68627c8d7692fa44b50e34c",
+        "decoded": "f1fdbf39dc933bcfec809a18f33c10e3386799a9a500eb44214885a95d7a8c45",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.998062,
+        "meanSSIM": 0.9985245
+      }
+    },
+    {
+      "path": "2-buoy-riffglass-revised",
+      "block": 2,
+      "brief": "buoy",
+      "engine": "riffglass",
+      "variant": "revised",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 1696,
+        "inspect": 255,
+        "viewer": 3740,
+        "encode": 1028,
+        "decode": 1384,
+        "total": 8108
+      },
+      "generated": {
+        "bytes": 1234,
+        "tokens": 447,
+        "sha256": "81c89fe7c5b309611bcdee1364debd23f8f26c27c1edee6014d459ab073921fb"
+      },
+      "rest": {
+        "bytes": 18412,
+        "sha256": "16eda2dcd1391a8f031fd2df42420717fb3e474a91e7518a4334522b69b8e58d",
+        "triangles": 732,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "00e200c9bcbd419e6298770b23c3b9f5ae9a0fec58a12bf1ffde7e9010157dec",
+        "geometry": "2bcd00dee34096826399aa22a494c90b4a937af6fc44e4006be62f59b0d25366"
+      },
+      "turn": {
+        "bytes": 20860,
+        "sha256": "3b6eb3024b4fe75359ec7df623a88f5590e6e04ee26019e5bafe3cd927d040cb",
+        "triangles": 732,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "00e200c9bcbd419e6298770b23c3b9f5ae9a0fec58a12bf1ffde7e9010157dec",
+        "geometry": "2bcd00dee34096826399aa22a494c90b4a937af6fc44e4006be62f59b0d25366",
+        "motion": {
+          "samples": 48,
+          "sha256": "155faa8439c1ffe88c7d59ca7983480eb82098e926782b2971542eede4609b61",
+          "maxMatrixError": 1.88e-7,
+          "maxVertexErrorMetres": 1.26e-7
+        }
+      },
+      "framing": {
+        "minCoverage": 0.161493,
+        "minMargin": 0.061111,
+        "rgb": "fe71b76bb96b9149e27dd9ee177053760ffda204f6a6c8c26c666dfef8d62b1c"
+      },
+      "mp4": {
+        "bytes": 20401,
+        "sha256": "2a411db391a3eeed615be4e2c292e4ea7ac73a83574747050a8540e74ce2617f",
+        "decoded": "b26f6e4fee90cc471391291c0664638c47f5f659a95a1237a9594ecc253b131c",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.998021,
+        "meanSSIM": 0.9985188
+      }
+    },
+    {
+      "path": "2-buoy-three-initial",
+      "block": 2,
+      "brief": "buoy",
+      "engine": "three",
+      "variant": "initial",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 447,
+        "inspect": 404,
+        "viewer": 6548,
+        "encode": 1410,
+        "decode": 1905,
+        "total": 10715
+      },
+      "rest": {
+        "bytes": 29704,
+        "sha256": "73c093f990794072e93798f9a4417d87240ed52c8a4deda8a1c983f9ac7bedcd",
+        "triangles": 732,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "4ed5099c581bba959434e04981f6bb69f1bc5aa4b20b1832434221cf18bf50b7",
+        "geometry": "9c40ee731ac8a931b8e809e67e5056f471170810e9516ec67cf72e2ead1a65be"
+      },
+      "turn": {
+        "bytes": 30240,
+        "sha256": "4277d19fef1a4b25c1b9313a6b381de2486ac8bcbbc2ae357974ca6cf6232dc7",
+        "triangles": 732,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "4ed5099c581bba959434e04981f6bb69f1bc5aa4b20b1832434221cf18bf50b7",
+        "geometry": "9c40ee731ac8a931b8e809e67e5056f471170810e9516ec67cf72e2ead1a65be",
+        "motion": {
+          "samples": 48,
+          "sha256": "4da30bad97197aa184a78126bee08203ef3273bcda046086b4ea2b52bebf5fb0",
+          "maxMatrixError": 3.4e-8,
+          "maxVertexErrorMetres": 3.2e-8
+        }
+      },
+      "framing": {
+        "minCoverage": 0.161493,
+        "minMargin": 0.061111,
+        "rgb": "d785f8edcfef54c342600b6b527b786483164d0dbc21b14d7c54cf604092f7d2"
+      },
+      "mp4": {
+        "bytes": 20591,
+        "sha256": "0e86b3397ac19c2798e9d845627c6d6930fdc1b787db0bb5aed55ac05faf8081",
+        "decoded": "71d6c34fe8070579b6b8c921a6f0b8fb8f583fa925ff71e84b796c535570ab9a",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.998046,
+        "meanSSIM": 0.9985352
+      }
+    },
+    {
+      "path": "2-buoy-three-revised",
+      "block": 2,
+      "brief": "buoy",
+      "engine": "three",
+      "variant": "revised",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 666,
+        "inspect": 337,
+        "viewer": 4150,
+        "encode": 1180,
+        "decode": 1654,
+        "total": 7988
+      },
+      "rest": {
+        "bytes": 29704,
+        "sha256": "97666534b766118f2cc95260ec5f2f3e72d604b34907c5ad6fe3af51f24e7316",
+        "triangles": 732,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "4ed5099c581bba959434e04981f6bb69f1bc5aa4b20b1832434221cf18bf50b7",
+        "geometry": "9c40ee731ac8a931b8e809e67e5056f471170810e9516ec67cf72e2ead1a65be"
+      },
+      "turn": {
+        "bytes": 30240,
+        "sha256": "70da5ef507b2845ad147237c754fb9d68968298a26b2ce2e8e8a1431e6f718bd",
+        "triangles": 732,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "4ed5099c581bba959434e04981f6bb69f1bc5aa4b20b1832434221cf18bf50b7",
+        "geometry": "9c40ee731ac8a931b8e809e67e5056f471170810e9516ec67cf72e2ead1a65be",
+        "motion": {
+          "samples": 48,
+          "sha256": "4da30bad97197aa184a78126bee08203ef3273bcda046086b4ea2b52bebf5fb0",
+          "maxMatrixError": 3.4e-8,
+          "maxVertexErrorMetres": 3.2e-8
+        }
+      },
+      "framing": {
+        "minCoverage": 0.161493,
+        "minMargin": 0.061111,
+        "rgb": "c4f398d434adcf8d36712a767090c67b2585e60c475677392f38017bffe734e6"
+      },
+      "mp4": {
+        "bytes": 20394,
+        "sha256": "724d6b6f4e8c7d219ee714df719057c20605974b02930f7eb2e0c7199756b0d7",
+        "decoded": "e2e87255e88d120a279c72ad78541d175292653694ac6b0178de8ef139ac117a",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.998009,
+        "meanSSIM": 0.9985
+      }
+    },
+    {
+      "path": "2-buoy-blender-initial",
+      "block": 2,
+      "brief": "buoy",
+      "engine": "blender",
+      "variant": "initial",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 9716,
+        "inspect": 404,
+        "viewer": 4934,
+        "encode": 891,
+        "decode": 1448,
+        "total": 17394
+      },
+      "rest": {
+        "bytes": 25544,
+        "sha256": "d6bf686cca5bdbe9a06cb1975d0d38f0d8b4143cac7806ffdee188eb86ec8c16",
+        "triangles": 732,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "4d7b6ee53878326bf180e4884f63e78b5543632bebd498846efab59587fd56b5",
+        "geometry": "10df407617650a1fefd04b176373b645de9d23c282989e3e4589088eaf78d96e"
+      },
+      "turn": {
+        "bytes": 26940,
+        "sha256": "d65cfe74b82e07502913f15b963a298b8d83524179045399d95431360eb64901",
+        "triangles": 732,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "4d7b6ee53878326bf180e4884f63e78b5543632bebd498846efab59587fd56b5",
+        "geometry": "10df407617650a1fefd04b176373b645de9d23c282989e3e4589088eaf78d96e",
+        "motion": {
+          "samples": 48,
+          "sha256": "a2a184d8ea3448a087fece625d8c65c52e2a4b587a979b1e8e2463c6a40f8771",
+          "maxMatrixError": 4.66e-7,
+          "maxVertexErrorMetres": 3.6e-7
+        }
+      },
+      "framing": {
+        "minCoverage": 0.161493,
+        "minMargin": 0.061111,
+        "rgb": "11924c464e49e397a7b58d9b01de7788c7348b42a38819c539ec57f8df391e7c"
+      },
+      "mp4": {
+        "bytes": 20855,
+        "sha256": "858b4946dc995b552b6d68a62b2085fdc7a30af06fc1272ec71d663ddec6e3da",
+        "decoded": "ef1243664c8b0967d15703bb629f5f7c4386a73ba76444f6ea1b1d59378d84e7",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.998139,
+        "meanSSIM": 0.9985273
+      }
+    },
+    {
+      "path": "2-buoy-blender-revised",
+      "block": 2,
+      "brief": "buoy",
+      "engine": "blender",
+      "variant": "revised",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 11602,
+        "inspect": 352,
+        "viewer": 6810,
+        "encode": 880,
+        "decode": 1749,
+        "total": 21395
+      },
+      "rest": {
+        "bytes": 25548,
+        "sha256": "a5f7b5e243e62e66ca9604f890896a5dbc0897193c75b807c4f03f9070deee43",
+        "triangles": 732,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "4d7b6ee53878326bf180e4884f63e78b5543632bebd498846efab59587fd56b5",
+        "geometry": "10df407617650a1fefd04b176373b645de9d23c282989e3e4589088eaf78d96e"
+      },
+      "turn": {
+        "bytes": 26944,
+        "sha256": "f8b1ac2cd63d9c2123cb14389047f602027e0fc556bc7618153f0ee6db223482",
+        "triangles": 732,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "4d7b6ee53878326bf180e4884f63e78b5543632bebd498846efab59587fd56b5",
+        "geometry": "10df407617650a1fefd04b176373b645de9d23c282989e3e4589088eaf78d96e",
+        "motion": {
+          "samples": 48,
+          "sha256": "a2a184d8ea3448a087fece625d8c65c52e2a4b587a979b1e8e2463c6a40f8771",
+          "maxMatrixError": 4.66e-7,
+          "maxVertexErrorMetres": 3.6e-7
+        }
+      },
+      "framing": {
+        "minCoverage": 0.161493,
+        "minMargin": 0.061111,
+        "rgb": "de943c31f6e76a654c4c75c496f3ae7a621518e70d1a18aa076fa6b634d80a04"
+      },
+      "mp4": {
+        "bytes": 20771,
+        "sha256": "85b8b52260caf755d92668dd62ce17ad2f30ea88caa001eb74da8ca86e072b08",
+        "decoded": "d3593e6cae3a6b827e0f8faeece1a442e4f1391a011b7878262632653fc81f21",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.998074,
+        "meanSSIM": 0.998485
+      }
+    },
+    {
+      "path": "2-stool-three-initial",
+      "block": 2,
+      "brief": "stool",
+      "engine": "three",
+      "variant": "initial",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 348,
+        "inspect": 130,
+        "viewer": 2930,
+        "encode": 1184,
+        "decode": 714,
+        "total": 5307
+      },
+      "rest": {
+        "bytes": 6028,
+        "sha256": "3829660c5b414c492365f2261a02fc032b7ad93786132e4be106e4ffbc1ab3e3",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "c629fc230a5a59a56e4ecef75f3068c283749dccff9d45abaaafacea8ae39fe2",
+        "geometry": "275a0571c5d71e3f16d410918ef69a62579e3cb9ed9d0dfecd8b39aecef120cf"
+      },
+      "turn": {
+        "bytes": 6560,
+        "sha256": "2cedafbf94247fc91350a1a761823ff9e0c0130ce0e38afd3443deb975a55896",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "c629fc230a5a59a56e4ecef75f3068c283749dccff9d45abaaafacea8ae39fe2",
+        "geometry": "275a0571c5d71e3f16d410918ef69a62579e3cb9ed9d0dfecd8b39aecef120cf",
+        "motion": {
+          "samples": 48,
+          "sha256": "15b32ea861ad44c3e686a5cdb5f838721f7f7241e3d74c3922c631fa7e61e0f5",
+          "maxMatrixError": 3.4e-8,
+          "maxVertexErrorMetres": 4.5e-8
+        }
+      },
+      "framing": {
+        "minCoverage": 0.200538,
+        "minMargin": 0.061111,
+        "rgb": "36bbf1dcf574f3178eb893e714f5bf49e377878674ad5c642fbace506a07156e"
+      },
+      "mp4": {
+        "bytes": 66281,
+        "sha256": "8b2fec7bc532b33ea873e7402c942d33ee0e574f5f0759dfde18474d0501674a",
+        "decoded": "c11438fef3aaaf4891c3d7eb9a95a7bbf49899734ad0e3191aac0abfe4273c52",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.997036,
+        "meanSSIM": 0.9975802
+      }
+    },
+    {
+      "path": "2-stool-three-revised",
+      "block": 2,
+      "brief": "stool",
+      "engine": "three",
+      "variant": "revised",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 204,
+        "inspect": 90,
+        "viewer": 3178,
+        "encode": 836,
+        "decode": 544,
+        "total": 4853
+      },
+      "rest": {
+        "bytes": 6028,
+        "sha256": "f54a94f0f96754a39f5f22db4491c450f7efcfda42e82bff4f4a4d1aaaff803a",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "c629fc230a5a59a56e4ecef75f3068c283749dccff9d45abaaafacea8ae39fe2",
+        "geometry": "275a0571c5d71e3f16d410918ef69a62579e3cb9ed9d0dfecd8b39aecef120cf"
+      },
+      "turn": {
+        "bytes": 6560,
+        "sha256": "651299f1d5453411b00df90033d78072bbf5cc81d81342a82da12667ae00f50a",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "c629fc230a5a59a56e4ecef75f3068c283749dccff9d45abaaafacea8ae39fe2",
+        "geometry": "275a0571c5d71e3f16d410918ef69a62579e3cb9ed9d0dfecd8b39aecef120cf",
+        "motion": {
+          "samples": 48,
+          "sha256": "15b32ea861ad44c3e686a5cdb5f838721f7f7241e3d74c3922c631fa7e61e0f5",
+          "maxMatrixError": 3.4e-8,
+          "maxVertexErrorMetres": 4.5e-8
+        }
+      },
+      "framing": {
+        "minCoverage": 0.200538,
+        "minMargin": 0.061111,
+        "rgb": "6914d985445377ca325cb7d1bb18269238522e4b7551abc577717b8643789f2b"
+      },
+      "mp4": {
+        "bytes": 61217,
+        "sha256": "460b4a16aa66689b296e1defd356058149eedae0598ff174b9c010819f860180",
+        "decoded": "3154e5633d114d2bb5e18f18fcab02ffaa9df391fbf963ed8cd07c0bbe156028",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.996878,
+        "meanSSIM": 0.997512
+      }
+    },
+    {
+      "path": "2-stool-blender-initial",
+      "block": 2,
+      "brief": "stool",
+      "engine": "blender",
+      "variant": "initial",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 6289,
+        "inspect": 126,
+        "viewer": 3227,
+        "encode": 672,
+        "decode": 418,
+        "total": 10733
+      },
+      "rest": {
+        "bytes": 5408,
+        "sha256": "21937d702cbe4b32075fa3b9629ae7db13348e9082c633a2669b8df6822f318a",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "6b4d63d365665e249e2bc06681e7372377767a8f2a9d23be94f3b822efcd2f81",
+        "geometry": "eaa3be63f08869b7cd67aed8c7e745f9a9be2da4c3e1d73d2e060babf4624d24"
+      },
+      "turn": {
+        "bytes": 6804,
+        "sha256": "e8153885ab08bbaf7a787e4120eb889e60625015a5d24e0203fbf3d444e59bd6",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "6b4d63d365665e249e2bc06681e7372377767a8f2a9d23be94f3b822efcd2f81",
+        "geometry": "eaa3be63f08869b7cd67aed8c7e745f9a9be2da4c3e1d73d2e060babf4624d24",
+        "motion": {
+          "samples": 48,
+          "sha256": "8f5d91464b2caf362a36dfb599eb9d2ecfb3761bade7b4b02f577bdb988d4a23",
+          "maxMatrixError": 4.66e-7,
+          "maxVertexErrorMetres": 5.03e-7
+        }
+      },
+      "framing": {
+        "minCoverage": 0.200538,
+        "minMargin": 0.061111,
+        "rgb": "f8f1923c0d96d2e2476242ef7563bb1ab65471860205cb4913e6b6366fb47a0c"
+      },
+      "mp4": {
+        "bytes": 67405,
+        "sha256": "4dd2b76fde3e03d156c2d65260d088083060b8c0200829c38cb41a2530dd1b32",
+        "decoded": "0f075b594df65b0de85e1b707e8bf8e92235fd0e092f31f38b7a8c83d56dfa3a",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.996881,
+        "meanSSIM": 0.997491
+      }
+    },
+    {
+      "path": "2-stool-blender-revised",
+      "block": 2,
+      "brief": "stool",
+      "engine": "blender",
+      "variant": "revised",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 11755,
+        "inspect": 256,
+        "viewer": 3146,
+        "encode": 897,
+        "decode": 1512,
+        "total": 17568
+      },
+      "rest": {
+        "bytes": 5408,
+        "sha256": "403d61d17688e91742f66c450e774058022d83efc5607c96034d9674357aa623",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "6b4d63d365665e249e2bc06681e7372377767a8f2a9d23be94f3b822efcd2f81",
+        "geometry": "eaa3be63f08869b7cd67aed8c7e745f9a9be2da4c3e1d73d2e060babf4624d24"
+      },
+      "turn": {
+        "bytes": 6804,
+        "sha256": "ab47f0189d99c2712cebb0a0d3717e4b9bd62757e4e2d446b96d0dfc3b28e091",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "6b4d63d365665e249e2bc06681e7372377767a8f2a9d23be94f3b822efcd2f81",
+        "geometry": "eaa3be63f08869b7cd67aed8c7e745f9a9be2da4c3e1d73d2e060babf4624d24",
+        "motion": {
+          "samples": 48,
+          "sha256": "8f5d91464b2caf362a36dfb599eb9d2ecfb3761bade7b4b02f577bdb988d4a23",
+          "maxMatrixError": 4.66e-7,
+          "maxVertexErrorMetres": 5.03e-7
+        }
+      },
+      "framing": {
+        "minCoverage": 0.200538,
+        "minMargin": 0.061111,
+        "rgb": "4c5f085ab77a2459ad85aea79458dccb4f27efd549692855a686b36c40ee1054"
+      },
+      "mp4": {
+        "bytes": 62327,
+        "sha256": "2af635ca67905fd219fe36936d43f039f2e71f4e1b983395e82cbb7a62eecfb5",
+        "decoded": "6fd811fee33402cf0f9dd59e84def6ce8e139515822d3ae95c3696df787048ab",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.996664,
+        "meanSSIM": 0.9974299
+      }
+    },
+    {
+      "path": "2-stool-riffglass-initial",
+      "block": 2,
+      "brief": "stool",
+      "engine": "riffglass",
+      "variant": "initial",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 1725,
+        "inspect": 204,
+        "viewer": 2741,
+        "encode": 931,
+        "decode": 2074,
+        "total": 7693
+      },
+      "generated": {
+        "bytes": 1054,
+        "tokens": 389,
+        "sha256": "3f4a471ad4e56bbc58c77e8a363fe2609dd0b15898c27ba272e92eca7d85871c"
+      },
+      "rest": {
+        "bytes": 3840,
+        "sha256": "14eace4d90c804db71b33a307e08cf1bf58efd05f7c56360a570039bf9eb6003",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "f37643267b6a4bae97ed1d7b05625c7ae4e1167159f85d016c59a1c92f5a89f4",
+        "geometry": "338c515569c8e9e9979284827d82f640387898599b58df4c88c4c9315494690d"
+      },
+      "turn": {
+        "bytes": 6284,
+        "sha256": "d44f4c81e535e451a9677edf9456b37a9e0235f069876188aabf5e5565d7c995",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "f37643267b6a4bae97ed1d7b05625c7ae4e1167159f85d016c59a1c92f5a89f4",
+        "geometry": "338c515569c8e9e9979284827d82f640387898599b58df4c88c4c9315494690d",
+        "motion": {
+          "samples": 48,
+          "sha256": "ebee621b5806dfdcbe7c048eee171d77fc32a284101558387ff96c86e980a11e",
+          "maxMatrixError": 1.88e-7,
+          "maxVertexErrorMetres": 1.76e-7
+        }
+      },
+      "framing": {
+        "minCoverage": 0.200538,
+        "minMargin": 0.061111,
+        "rgb": "96fb9614a154bed6ef425f0f3ec22547d459bbc62966973660dc0702df15c05b"
+      },
+      "mp4": {
+        "bytes": 66475,
+        "sha256": "25ecdfd4f42b1f72f52cd04e82615b3bcd357c596d99af4f197d58d341b346a1",
+        "decoded": "97f41217f82652bbff43790c0f8a0afea93eee06086ee5c42a43b4602f374c39",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.997051,
+        "meanSSIM": 0.9975799
+      }
+    },
+    {
+      "path": "2-stool-riffglass-revised",
+      "block": 2,
+      "brief": "stool",
+      "engine": "riffglass",
+      "variant": "revised",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 847,
+        "inspect": 551,
+        "viewer": 2545,
+        "encode": 1040,
+        "decode": 1250,
+        "total": 6235
+      },
+      "generated": {
+        "bytes": 1054,
+        "tokens": 388,
+        "sha256": "3aed01aa1333145a78c2adc4e755fd80fd4c34d00a6223bcb36bfbbd3ffaf273"
+      },
+      "rest": {
+        "bytes": 3840,
+        "sha256": "c8e5f70ed0f08880e04fd11f76c78cf320fd082e2a1eeb358b7b3c2709ee6ff8",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "f37643267b6a4bae97ed1d7b05625c7ae4e1167159f85d016c59a1c92f5a89f4",
+        "geometry": "338c515569c8e9e9979284827d82f640387898599b58df4c88c4c9315494690d"
+      },
+      "turn": {
+        "bytes": 6284,
+        "sha256": "7e2ec982f1016e04b1b92dd1c24b5a2a2c45deab4951a1cb1f8efc9821070758",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "f37643267b6a4bae97ed1d7b05625c7ae4e1167159f85d016c59a1c92f5a89f4",
+        "geometry": "338c515569c8e9e9979284827d82f640387898599b58df4c88c4c9315494690d",
+        "motion": {
+          "samples": 48,
+          "sha256": "ebee621b5806dfdcbe7c048eee171d77fc32a284101558387ff96c86e980a11e",
+          "maxMatrixError": 1.88e-7,
+          "maxVertexErrorMetres": 1.76e-7
+        }
+      },
+      "framing": {
+        "minCoverage": 0.200538,
+        "minMargin": 0.061111,
+        "rgb": "c66615e1cd814dd30089332d75f946c3b49da49909d6070b17dc204e2ce33441"
+      },
+      "mp4": {
+        "bytes": 61152,
+        "sha256": "840f43e340485027e2be0850668efaee62bff19d603c539f5811bceb6400e0d8",
+        "decoded": "7176f6e56c5b50a693c8a18b025e277aa736f3a302c87ca0efc05e33aa4c7e6f",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.996929,
+        "meanSSIM": 0.997516
+      }
+    },
+    {
+      "path": "2-signal-blender-initial",
+      "block": 2,
+      "brief": "signal",
+      "engine": "blender",
+      "variant": "initial",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 13554,
+        "inspect": 132,
+        "viewer": 4470,
+        "encode": 1845,
+        "decode": 2085,
+        "total": 22087
+      },
+      "rest": {
+        "bytes": 5404,
+        "sha256": "9326c6efefed82fc74066d1c37fad4f63f3ad91e0b48d1f5b3a3efcb161b4f87",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "3da252b825b97471170d769aa31a94464ae834b4d5405cce4a16a8a674d8d08d",
+        "geometry": "e78ebf91275cd2623037a11b8c496c0c531846222f58c8e56ae52bb06cfb6ab0"
+      },
+      "turn": {
+        "bytes": 6800,
+        "sha256": "8c429cba94fe15f324295648addb490fea39e615e232882280fb02d74efeb013",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "3da252b825b97471170d769aa31a94464ae834b4d5405cce4a16a8a674d8d08d",
+        "geometry": "e78ebf91275cd2623037a11b8c496c0c531846222f58c8e56ae52bb06cfb6ab0",
+        "motion": {
+          "samples": 48,
+          "sha256": "d009804ac4b2cac6b73d56667727d91a6643321fb4da3d3380d868778286f109",
+          "maxMatrixError": 4.66e-7,
+          "maxVertexErrorMetres": 5.8e-7
+        }
+      },
+      "framing": {
+        "minCoverage": 0.038507,
+        "minMargin": 0.077778,
+        "rgb": "8bff0dccaf6b14cb4dac441a33a7c631d164773be63036ee4d5644baa09dafc1"
+      },
+      "mp4": {
+        "bytes": 34071,
+        "sha256": "133102104e913459aed8fb3a1500ce0498c1b4e5c26a18ac473bdd6e75bfa5cb",
+        "decoded": "cac61effc70f2904e645b5cee4a1f6976fd51e82462f32fa51dc8fd3c136f0a7",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.997784,
+        "meanSSIM": 0.9981476
+      }
+    },
+    {
+      "path": "2-signal-blender-revised",
+      "block": 2,
+      "brief": "signal",
+      "engine": "blender",
+      "variant": "revised",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 17220,
+        "inspect": 307,
+        "viewer": 3929,
+        "encode": 2332,
+        "decode": 1951,
+        "total": 25789
+      },
+      "rest": {
+        "bytes": 5404,
+        "sha256": "75bd32c962eb7eea57373f7b635311763006085de3b153f7e0e15d59008ad8df",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "3da252b825b97471170d769aa31a94464ae834b4d5405cce4a16a8a674d8d08d",
+        "geometry": "e78ebf91275cd2623037a11b8c496c0c531846222f58c8e56ae52bb06cfb6ab0"
+      },
+      "turn": {
+        "bytes": 6800,
+        "sha256": "95e21b49e2dccad6498af6a9187e7090cd127ea1d57a27db0702e6e6c636a182",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "3da252b825b97471170d769aa31a94464ae834b4d5405cce4a16a8a674d8d08d",
+        "geometry": "e78ebf91275cd2623037a11b8c496c0c531846222f58c8e56ae52bb06cfb6ab0",
+        "motion": {
+          "samples": 48,
+          "sha256": "d009804ac4b2cac6b73d56667727d91a6643321fb4da3d3380d868778286f109",
+          "maxMatrixError": 4.66e-7,
+          "maxVertexErrorMetres": 5.8e-7
+        }
+      },
+      "framing": {
+        "minCoverage": 0.038507,
+        "minMargin": 0.077778,
+        "rgb": "86bcdcd81d71cc7cd756cf58c03483c7f8dc2bf3913464b7753af4182bf6d42e"
+      },
+      "mp4": {
+        "bytes": 31590,
+        "sha256": "162de6bc0d47d828fa8de285cede54d4ddd76095b2e661369afec208a52cdc98",
+        "decoded": "c8cd453d3d387747718fb16a5e4c38d03991d6823c210eb6e62a54f9d8cb0a0d",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.997661,
+        "meanSSIM": 0.9980758
+      }
+    },
+    {
+      "path": "2-signal-riffglass-initial",
+      "block": 2,
+      "brief": "signal",
+      "engine": "riffglass",
+      "variant": "initial",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 2532,
+        "inspect": 386,
+        "viewer": 4788,
+        "encode": 1875,
+        "decode": 1889,
+        "total": 11782
+      },
+      "generated": {
+        "bytes": 1058,
+        "tokens": 389,
+        "sha256": "604d84e360bd4728856e4b6f19afb2d8d076b58e0252233881cfb1e006b9fd8d"
+      },
+      "rest": {
+        "bytes": 3868,
+        "sha256": "f179167d06b8e03d01d2563bac83314e2375d52edab65958fa0483f6fa55c722",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "cdaa5a1eeca4feec8ce0bdeea55e6873c521d8e63a18633a0881407a10b6fc44",
+        "geometry": "88d422d3a34281378ae9f30a1900de6cb22c0e9e1ee0ff0118cc767ac26771df"
+      },
+      "turn": {
+        "bytes": 6308,
+        "sha256": "52590b632e32cd6f74cdfea3107d46a1f15502a3b4ec88495a7b2893b497f344",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "cdaa5a1eeca4feec8ce0bdeea55e6873c521d8e63a18633a0881407a10b6fc44",
+        "geometry": "88d422d3a34281378ae9f30a1900de6cb22c0e9e1ee0ff0118cc767ac26771df",
+        "motion": {
+          "samples": 48,
+          "sha256": "ebee621b5806dfdcbe7c048eee171d77fc32a284101558387ff96c86e980a11e",
+          "maxMatrixError": 1.88e-7,
+          "maxVertexErrorMetres": 2.03e-7
+        }
+      },
+      "framing": {
+        "minCoverage": 0.038507,
+        "minMargin": 0.077778,
+        "rgb": "45586b1979d3966ee5b2d12ff2066a18c1eb0e7701df3e7ec458cd7e2e92b1d5"
+      },
+      "mp4": {
+        "bytes": 33918,
+        "sha256": "8ec2f7aa913afed299fcaff8638d540099f0778eadc8f2fe611345179b908166",
+        "decoded": "e9dd4ae9a882b809e3945e969839a2d38d501763e8d8acec72ec1d9157c4e994",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.997815,
+        "meanSSIM": 0.9981664
+      }
+    },
+    {
+      "path": "2-signal-riffglass-revised",
+      "block": 2,
+      "brief": "signal",
+      "engine": "riffglass",
+      "variant": "revised",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 2120,
+        "inspect": 241,
+        "viewer": 3523,
+        "encode": 1523,
+        "decode": 1321,
+        "total": 8802
+      },
+      "generated": {
+        "bytes": 1058,
+        "tokens": 389,
+        "sha256": "8bfa4f7e0a2b55536a5341444312119b7cb035a69eacbfc8e747e872df849cbf"
+      },
+      "rest": {
+        "bytes": 3868,
+        "sha256": "1967ec85ae70fd418aee04e7231fe925abbc92efc47499ac1deaa32cd4721f8e",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "cdaa5a1eeca4feec8ce0bdeea55e6873c521d8e63a18633a0881407a10b6fc44",
+        "geometry": "88d422d3a34281378ae9f30a1900de6cb22c0e9e1ee0ff0118cc767ac26771df"
+      },
+      "turn": {
+        "bytes": 6308,
+        "sha256": "926ae6e223cf270a3602210652d54f3214791024be0cb8238c6b839a7965a7ac",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "cdaa5a1eeca4feec8ce0bdeea55e6873c521d8e63a18633a0881407a10b6fc44",
+        "geometry": "88d422d3a34281378ae9f30a1900de6cb22c0e9e1ee0ff0118cc767ac26771df",
+        "motion": {
+          "samples": 48,
+          "sha256": "ebee621b5806dfdcbe7c048eee171d77fc32a284101558387ff96c86e980a11e",
+          "maxMatrixError": 1.88e-7,
+          "maxVertexErrorMetres": 2.03e-7
+        }
+      },
+      "framing": {
+        "minCoverage": 0.038507,
+        "minMargin": 0.077778,
+        "rgb": "83544d6932dfb46832eefb6001211e4d3d1fa6e6146c2801e1ce2e4ba62725e7"
+      },
+      "mp4": {
+        "bytes": 31087,
+        "sha256": "5d315e284b067a2de89d96c95ebda50e6beec0fd9a9bfeb6ae23150a9c0f3f62",
+        "decoded": "def668420edd9bbac4cd139b37c1334978d256d6590003860a8c8d315cbd1261",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.997853,
+        "meanSSIM": 0.9980953
+      }
+    },
+    {
+      "path": "2-signal-three-initial",
+      "block": 2,
+      "brief": "signal",
+      "engine": "three",
+      "variant": "initial",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 512,
+        "inspect": 185,
+        "viewer": 2909,
+        "encode": 1741,
+        "decode": 1781,
+        "total": 7128
+      },
+      "rest": {
+        "bytes": 6048,
+        "sha256": "2c7cd17cf8aceb4acd2bd460467e73c8d0ad6b2a4aa965c69c6f264dc9ecbd31",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "0474ad51f9d207a6480a509b598b1ea5152d99d4c32efae9f4ec1b6b72ec2a70",
+        "geometry": "61bb7fdde5b7412268c0edc10dc69014786e7a62362018edbe46631302d4bae2"
+      },
+      "turn": {
+        "bytes": 6580,
+        "sha256": "5758b640aa3000b1f5529c55b01151a98a25efbb41cf7fc4438841bed1781f84",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "0474ad51f9d207a6480a509b598b1ea5152d99d4c32efae9f4ec1b6b72ec2a70",
+        "geometry": "61bb7fdde5b7412268c0edc10dc69014786e7a62362018edbe46631302d4bae2",
+        "motion": {
+          "samples": 48,
+          "sha256": "2ce8dccd3a6b362ac7a360b54da721544134a7398d7ed5c47c44cbb826f48423",
+          "maxMatrixError": 3.4e-8,
+          "maxVertexErrorMetres": 5.2e-8
+        }
+      },
+      "framing": {
+        "minCoverage": 0.038507,
+        "minMargin": 0.077778,
+        "rgb": "0d07dded9066ef4047c2affaf98b3ca11c8a1895015bda9e062cefe4516ccff3"
+      },
+      "mp4": {
+        "bytes": 33972,
+        "sha256": "95c0b945fa0ea311a5e878e4a9d9c391310a35d4afe314d08160f9da5e86e0d2",
+        "decoded": "87541c37f53bac05aa6331a08deddc2e45ee97102b4154de1e6480b473c3b8ea",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.99778,
+        "meanSSIM": 0.9981759
+      }
+    },
+    {
+      "path": "2-signal-three-revised",
+      "block": 2,
+      "brief": "signal",
+      "engine": "three",
+      "variant": "revised",
+      "exported": true,
+      "passed": true,
+      "ms": {
+        "adapter": 415,
+        "inspect": 169,
+        "viewer": 3280,
+        "encode": 1979,
+        "decode": 2364,
+        "total": 8209
+      },
+      "rest": {
+        "bytes": 6044,
+        "sha256": "a4879904e19069ed7732c5e8d1312beff16dd1810e163834a892f18e701946ae",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "0474ad51f9d207a6480a509b598b1ea5152d99d4c32efae9f4ec1b6b72ec2a70",
+        "geometry": "61bb7fdde5b7412268c0edc10dc69014786e7a62362018edbe46631302d4bae2"
+      },
+      "turn": {
+        "bytes": 6580,
+        "sha256": "17665441c236b852d552875f47c4cdc11585f686d1318502db429db6e9f9fd3b",
+        "triangles": 36,
+        "errors": 0,
+        "warnings": 0,
+        "surface": "0474ad51f9d207a6480a509b598b1ea5152d99d4c32efae9f4ec1b6b72ec2a70",
+        "geometry": "61bb7fdde5b7412268c0edc10dc69014786e7a62362018edbe46631302d4bae2",
+        "motion": {
+          "samples": 48,
+          "sha256": "2ce8dccd3a6b362ac7a360b54da721544134a7398d7ed5c47c44cbb826f48423",
+          "maxMatrixError": 3.4e-8,
+          "maxVertexErrorMetres": 5.2e-8
+        }
+      },
+      "framing": {
+        "minCoverage": 0.038507,
+        "minMargin": 0.077778,
+        "rgb": "0e2ee55b9a039b71c922ae19b2f6143e5e230a89d0662147610ce2b47e5e4977"
+      },
+      "mp4": {
+        "bytes": 31100,
+        "sha256": "1046b368910f9dcdd66010e62b6ff9064a0f6467233781460975a6cafb640237",
+        "decoded": "d0420975b7873f168bb5be9a5b9be5023bb36f9fad06e4c74685741994bfc60f",
+        "frames": 48,
+        "rate": 24,
+        "seconds": 2,
+        "width": 320,
+        "height": 180,
+        "samples": 96256,
+        "minSSIM": 0.997733,
+        "meanSSIM": 0.9980774
+      }
+    }
+  ],
+  "repeats": [
+    {
+      "first": "1-buoy-riffglass-initial",
+      "second": "2-buoy-riffglass-initial",
+      "matched": true,
+      "matches": {
+        "model": true,
+        "animation": true,
+        "sourceFrames": true,
+        "movie": true,
+        "decodedFrames": true
+      }
+    },
+    {
+      "first": "1-buoy-riffglass-revised",
+      "second": "2-buoy-riffglass-revised",
+      "matched": true,
+      "matches": {
+        "model": true,
+        "animation": true,
+        "sourceFrames": true,
+        "movie": true,
+        "decodedFrames": true
+      }
+    },
+    {
+      "first": "1-buoy-three-initial",
+      "second": "2-buoy-three-initial",
+      "matched": true,
+      "matches": {
+        "model": true,
+        "animation": true,
+        "sourceFrames": true,
+        "movie": true,
+        "decodedFrames": true
+      }
+    },
+    {
+      "first": "1-buoy-three-revised",
+      "second": "2-buoy-three-revised",
+      "matched": true,
+      "matches": {
+        "model": true,
+        "animation": true,
+        "sourceFrames": true,
+        "movie": true,
+        "decodedFrames": true
+      }
+    },
+    {
+      "first": "1-buoy-blender-initial",
+      "second": "2-buoy-blender-initial",
+      "matched": false,
+      "matches": {
+        "model": false,
+        "animation": false,
+        "sourceFrames": true,
+        "movie": true,
+        "decodedFrames": true
+      }
+    },
+    {
+      "first": "1-buoy-blender-revised",
+      "second": "2-buoy-blender-revised",
+      "matched": false,
+      "matches": {
+        "model": false,
+        "animation": false,
+        "sourceFrames": true,
+        "movie": true,
+        "decodedFrames": true
+      }
+    },
+    {
+      "first": "1-stool-three-initial",
+      "second": "2-stool-three-initial",
+      "matched": true,
+      "matches": {
+        "model": true,
+        "animation": true,
+        "sourceFrames": true,
+        "movie": true,
+        "decodedFrames": true
+      }
+    },
+    {
+      "first": "1-stool-three-revised",
+      "second": "2-stool-three-revised",
+      "matched": true,
+      "matches": {
+        "model": true,
+        "animation": true,
+        "sourceFrames": true,
+        "movie": true,
+        "decodedFrames": true
+      }
+    },
+    {
+      "first": "1-stool-blender-initial",
+      "second": "2-stool-blender-initial",
+      "matched": true,
+      "matches": {
+        "model": true,
+        "animation": true,
+        "sourceFrames": true,
+        "movie": true,
+        "decodedFrames": true
+      }
+    },
+    {
+      "first": "1-stool-blender-revised",
+      "second": "2-stool-blender-revised",
+      "matched": true,
+      "matches": {
+        "model": true,
+        "animation": true,
+        "sourceFrames": true,
+        "movie": true,
+        "decodedFrames": true
+      }
+    },
+    {
+      "first": "1-stool-riffglass-initial",
+      "second": "2-stool-riffglass-initial",
+      "matched": true,
+      "matches": {
+        "model": true,
+        "animation": true,
+        "sourceFrames": true,
+        "movie": true,
+        "decodedFrames": true
+      }
+    },
+    {
+      "first": "1-stool-riffglass-revised",
+      "second": "2-stool-riffglass-revised",
+      "matched": true,
+      "matches": {
+        "model": true,
+        "animation": true,
+        "sourceFrames": true,
+        "movie": true,
+        "decodedFrames": true
+      }
+    },
+    {
+      "first": "1-signal-blender-initial",
+      "second": "2-signal-blender-initial",
+      "matched": true,
+      "matches": {
+        "model": true,
+        "animation": true,
+        "sourceFrames": true,
+        "movie": true,
+        "decodedFrames": true
+      }
+    },
+    {
+      "first": "1-signal-blender-revised",
+      "second": "2-signal-blender-revised",
+      "matched": true,
+      "matches": {
+        "model": true,
+        "animation": true,
+        "sourceFrames": true,
+        "movie": true,
+        "decodedFrames": true
+      }
+    },
+    {
+      "first": "1-signal-riffglass-initial",
+      "second": "2-signal-riffglass-initial",
+      "matched": true,
+      "matches": {
+        "model": true,
+        "animation": true,
+        "sourceFrames": true,
+        "movie": true,
+        "decodedFrames": true
+      }
+    },
+    {
+      "first": "1-signal-riffglass-revised",
+      "second": "2-signal-riffglass-revised",
+      "matched": true,
+      "matches": {
+        "model": true,
+        "animation": true,
+        "sourceFrames": true,
+        "movie": true,
+        "decodedFrames": true
+      }
+    },
+    {
+      "first": "1-signal-three-initial",
+      "second": "2-signal-three-initial",
+      "matched": true,
+      "matches": {
+        "model": true,
+        "animation": true,
+        "sourceFrames": true,
+        "movie": true,
+        "decodedFrames": true
+      }
+    },
+    {
+      "first": "1-signal-three-revised",
+      "second": "2-signal-three-revised",
+      "matched": true,
+      "matches": {
+        "model": true,
+        "animation": true,
+        "sourceFrames": true,
+        "movie": true,
+        "decodedFrames": true
+      }
+    }
+  ]
+}
