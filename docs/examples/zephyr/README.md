@@ -8,7 +8,7 @@ A paper glider, a desk fan and three brass hoops. Fly the afternoon post over th
 
 ## Inside the film
 
-At frames 48, 108 and 168 the glider crosses a hoop on a chime. At frame 204 it reaches the desk one beat early. The [project at render time](https://github.com/vaishakh3/riffglass/tree/b05a028731ba54b7d471f4b97c5150ec33c42387/docs/examples/zephyr) includes the exact controls for that 1,484-point flight.
+At frames 48, 108 and 168 the glider crosses a hoop on a chime. At frame 204 it reaches the desk one beat early. The [recorded inputs](flight.json) reproduce that 1,484-point flight. The film used source revision `b05a028731ba54b7d471f4b97c5150ec33c42387`.
 
 The [encoded film check](https://github.com/vaishakh3/riffglass/blob/main/docs/benchmarks/films/FirstClass.json) compared all 240 frames with the source images. Mean SSIM was 0.996221, with a minimum of 0.994179 at frame 95. The 48 kHz mix and decoded audio matched in duration at 480,000 stereo sample pairs. The decoded result measured −16.01 LUFS with a true peak of −2.62 dBTP. These numbers describe encoding fidelity.
 
