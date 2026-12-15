@@ -1,0 +1,78 @@
+{
+  "schema": "riffglass.briefs/1",
+  "trials": {
+    "pilot": ["buoy", "stool", "signal"],
+    "seeds": [17, 43, 83],
+    "temperature": 0.25,
+    "topK": 40,
+    "topP": 0.95,
+    "attempts": 2,
+    "inputTokensPerAttempt": 6000,
+    "outputTokensPerAttempt": 1200,
+    "context": 8192,
+    "secondsPerAttempt": 900,
+    "checkSeconds": 90,
+    "checkerHeapMiB": 512,
+    "sourceBytes": 16384,
+    "maxParts": 24,
+    "triangles": 20000,
+    "size": "320x180",
+    "shots": [0, 0.25, 0.5, 0.75, 0.975]
+  },
+  "contract": "Deliver a self-contained, editable model called Model in model.glb. Use 3 to 24 simple solid parts in metres, Y up, 20,000 triangles maximum. Every requested color must appear on its own part. Keep the figure near the origin. Show this exact mesh as one object with ID product in a 3D film called Film in film.mp4, one shot, one complete steady positive yaw turn, static camera, 2 seconds at 24 fps. Fit the entire object comfortably in a 16:9 picture. Deliver the source. The host builds the GLB and encodes and verifies the MP4 for you.",
+  "simple": [
+    {
+      "id": "buoy",
+      "brief": "Design a ceramic harbor float. Stack a broad teal cylinder (#138a88), a narrower ivory cylinder (#f7e7bc) and a small red sphere (#d84336) in that order from bottom to top. Put a small ivory box off to one side of the teal body so the turn is visible. Overall height between 1 and 2 metres.",
+      "height": [1,2],
+      "parts": [
+        ["cylinder","#138a88"], ["cylinder","#f7e7bc"], ["sphere","#d84336"], ["box","#f7e7bc"]
+      ],
+      "tests": ["ascending", "taper", "side-tab"]
+    },
+    {
+      "id": "stool",
+      "brief": "Make a low workshop bench with a flat honey yellow box seat (#e7ad37) and two dark blue box supports (#203d73) below it, one left and one right, separated by clear space. Width greater than height. Overall height between 0.4 and 1 metre.",
+      "height": [0.4,1],
+      "parts": [
+        ["box","#e7ad37"], ["box","#203d73"], ["box","#203d73"]
+      ],
+      "tests": ["bench"]
+    },
+    {
+      "id": "signal",
+      "brief": "Create a playful wayfinding sign. Use a wide navy box base (#172c4d), a tall thin silver box post (#bccdd2) rising from it and an orange box signboard (#f56b31) high on the post. Offset the signboard toward the right. Overall height between 1.5 and 3 metres.",
+      "height": [1.5,3],
+      "parts": [
+        ["box","#172c4d"], ["box","#bccdd2"], ["box","#f56b31"]
+      ],
+      "tests": ["ascending", "sign"]
+    }
+  ],
+  "future": [
+    {
+      "id": "home-stretch",
+      "difficulty": "intermediate",
+      "brief": "A green pedal cart has a cream stripe, four rotating wheels and a rider seat. Export a reusable vehicle and drive it past three orange track gates.",
+      "requires": ["named rolling wheel parts", "textured body and collision bounds", "GLB matched within 1 mm in Three.js and Blender", "all three gates passed in a repeatable input run"]
+    },
+    {
+      "id": "winter-tea",
+      "difficulty": "intermediate",
+      "brief": "A silver tea tin on a dark wood counter under a window. Change the morning shot to a wider evening shot without rebuilding the tin.",
+      "requires": ["two labeled shots", "unchanged tin GLB and part keys", "verified wider angle and darker light", "compare decoded films and changed files"]
+    },
+    {
+      "id": "ferry",
+      "difficulty": "advanced",
+      "brief": "Create a playable inlet with three stilt houses, a footbridge and a ferry. Make a short film around the recorded arrival.",
+      "requires": ["three distinct houses and a crossing", "two levels of detail", "saved run with arrival event", "two camera cuts on the same take", "verified 12 second movie and landing sound within one frame"]
+    },
+    {
+      "id": "escapement",
+      "difficulty": "advanced",
+      "brief": "A desk clock with a visible ticking arm, a hinged hatch and a singing brass bird. Animate the hatch, then the bird.",
+      "requires": ["clock face and moving second hand", "hinge opens before beak motion", "GLB with animated joints", "independent pose samples within 1 mm", "blind review of contacts and camera composition"]
+    }
+  ]
+}
