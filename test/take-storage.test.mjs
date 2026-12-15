@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -216,7 +216,8 @@ export Evening to "evening.mp4" at 24fps
 });
 
 test('CLI file handling rejects traversal, object stores and existing outputs', t => {
-  const dir = mkdtempSync(join(tmpdir(), 'riffglass-storage-files-'));
+  // Match the CLI's canonical project root even when macOS aliases the temporary directory.
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'riffglass-storage-files-')));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   writeFileSync(join(dir, 'source.take'), json(stage()));
   const store = (input, output, pack = true) => storeTakeFile(dir, input, output, pack);
