@@ -1,0 +1,502 @@
+{
+  "review": "Manual correction excluded from pilot results",
+  "task": "stool",
+  "seed": 17,
+  "brief": "Make a low workshop bench with a flat honey yellow box seat (#e7ad37) and two dark blue box supports (#203d73) below it, one left and one right, separated by clear space. Width greater than height. Overall height between 0.4 and 1 metre.",
+  "parts": [
+    "seat",
+    "support_left",
+    "support_right"
+  ],
+  "draft": {
+    "mode": "replace",
+    "path": "main.rg",
+    "expectedSha256": "4b3679edada143dabc3a8b2cfa3091ef898afeb0b4507d56becd7d50e99f9296",
+    "declaration": "part_seat",
+    "find": "box(0.2m, 0.4m, 0.05m).at(0m, 0.4m, 0m)",
+    "text": "box(1.08m, 0.065m, 0.36m).at(0m, 0.4325m, 0m)",
+    "also": [
+      {
+        "declaration": "part_support_left",
+        "find": "box(0.05m, 0.4m, 0.05m).at(-0.2m, 0.4m, 0m)",
+        "text": "box(0.075m, 0.4m, 0.31m).place(part_seat, \"below\", alignX = -0.76)"
+      },
+      {
+        "declaration": "part_support_right",
+        "find": "box(0.05m, 0.4m, 0.05m).at(0.2m, 0.4m, 0m)",
+        "text": "box(0.075m, 0.4m, 0.31m).place(part_seat, \"below\", alignX = 0.76)"
+      }
+    ]
+  },
+  "calls": [
+    {
+      "tool": "inspect",
+      "image": "contact-before",
+      "requestBytes": 34,
+      "replyTextBytes": 1710
+    },
+    {
+      "tool": "source_read",
+      "requestBytes": 44,
+      "replyTextBytes": 306
+    },
+    {
+      "tool": "source_read",
+      "requestBytes": 52,
+      "replyTextBytes": 342
+    },
+    {
+      "tool": "source_read",
+      "requestBytes": 53,
+      "replyTextBytes": 347
+    },
+    {
+      "tool": "inspect",
+      "requestBytes": 86,
+      "replyTextBytes": 892
+    },
+    {
+      "tool": "inspect",
+      "requestBytes": 87,
+      "replyTextBytes": 890
+    },
+    {
+      "tool": "inspect",
+      "image": "contact-after",
+      "requestBytes": 634,
+      "replyTextBytes": 1936
+    },
+    {
+      "tool": "patch_apply",
+      "requestBytes": 696,
+      "replyTextBytes": 373
+    }
+  ],
+  "before": {
+    "sheet": "2078f7817ac8d8f74f7e5bef61035602885ba8a635ce9b02f6892219689beaba",
+    "fingerprint": "7a6a2e9a19f7a1ed657fd7967d98ed6e0342fb20f5577abbc81275227cbed855",
+    "unsampled": [],
+    "bounds": [
+      [
+        -0.225,
+        0.225
+      ],
+      [
+        0.2,
+        0.6000000000000001
+      ],
+      [
+        -0.025,
+        0.025
+      ]
+    ],
+    "contacts": {
+      "units": "m",
+      "total": 3,
+      "checked": 3,
+      "separatedByBounds": 0,
+      "unchecked": 0,
+      "counts": {
+        "gap": 3
+      },
+      "tests": 316,
+      "shown": [
+        {
+          "parts": [
+            "seat",
+            "support_left"
+          ],
+          "tolerance": 4.06201920232e-8,
+          "distance": 0.075,
+          "point": [
+            -0.1,
+            0.2,
+            -0.025
+          ],
+          "delta": [
+            -0.075,
+            0,
+            0
+          ],
+          "kind": "gap"
+        },
+        {
+          "parts": [
+            "seat",
+            "support_right"
+          ],
+          "tolerance": 4.06201920232e-8,
+          "distance": 0.075,
+          "point": [
+            0.1,
+            0.2,
+            -0.025
+          ],
+          "delta": [
+            0.075,
+            0,
+            0
+          ],
+          "kind": "gap"
+        },
+        {
+          "parts": [
+            "support_left",
+            "support_right"
+          ],
+          "tolerance": 4.06201920232e-8,
+          "distance": 0.35,
+          "point": [
+            -0.175,
+            0.2,
+            -0.025
+          ],
+          "delta": [
+            0.35,
+            0,
+            0
+          ],
+          "kind": "gap"
+        }
+      ],
+      "surfaceGroups": [
+        [
+          0
+        ],
+        [
+          1
+        ],
+        [
+          2
+        ]
+      ]
+    },
+    "glb": {
+      "bytes": 5168,
+      "sha256": "df720bded22d31749cf0f691dd39313c75ecdaab9e3fd8e798987b419682715e",
+      "triangles": 36,
+      "errors": 0,
+      "warnings": 0
+    },
+    "distances": [
+      {
+        "parts": [
+          "seat",
+          "support_left"
+        ],
+        "gap": 0.07499999552965164
+      },
+      {
+        "parts": [
+          "seat",
+          "support_right"
+        ],
+        "gap": 0.07499999552965164
+      },
+      {
+        "parts": [
+          "support_left",
+          "support_right"
+        ],
+        "gap": 0.3499999940395355
+      }
+    ]
+  },
+  "after": {
+    "sheet": "7cb3d7314664fa2478e02c66e513252f40705878d721e06fe329e69fd5cea059",
+    "fingerprint": "77ca71f69d966cfe693de84f07414c2c0f27d83c666dad5dcbd2f9f854f4e59a",
+    "unsampled": [],
+    "bounds": [
+      [
+        -0.54,
+        0.54
+      ],
+      [
+        0,
+        0.46499999999999997
+      ],
+      [
+        -0.18,
+        0.18
+      ]
+    ],
+    "contacts": {
+      "units": "m",
+      "total": 3,
+      "checked": 3,
+      "separatedByBounds": 0,
+      "unchecked": 0,
+      "counts": {
+        "touch": 2,
+        "gap": 1
+      },
+      "tests": 208,
+      "shown": [
+        {
+          "parts": [
+            "support_left",
+            "support_right"
+          ],
+          "tolerance": 5.11590656678e-8,
+          "distance": 0.6888,
+          "point": [
+            -0.3444,
+            0,
+            -0.155
+          ],
+          "delta": [
+            0.6888,
+            0,
+            0
+          ],
+          "kind": "gap"
+        },
+        {
+          "parts": [
+            "seat",
+            "support_left"
+          ],
+          "tolerance": 5.11590656678e-8,
+          "distance": 0,
+          "point": [
+            -0.4194,
+            0.4,
+            -0.155
+          ],
+          "touchAxes": [
+            "y"
+          ],
+          "kind": "touch"
+        },
+        {
+          "parts": [
+            "seat",
+            "support_right"
+          ],
+          "tolerance": 5.11590656678e-8,
+          "distance": 0,
+          "point": [
+            0.3444,
+            0.4,
+            -0.155
+          ],
+          "touchAxes": [
+            "y"
+          ],
+          "kind": "touch"
+        }
+      ],
+      "surfaceGroups": [
+        [
+          0,
+          1,
+          2
+        ]
+      ]
+    },
+    "glb": {
+      "bytes": 5168,
+      "sha256": "ff1c98217ac892b820db878f30a11bd68343ae24a7301d07c83d7bd01653c196",
+      "triangles": 36,
+      "errors": 0,
+      "warnings": 0
+    },
+    "distances": [
+      {
+        "parts": [
+          "support_left",
+          "support_right"
+        ],
+        "gap": 0.6887999773025513
+      },
+      {
+        "parts": [
+          "seat",
+          "support_left"
+        ],
+        "gap": 0
+      },
+      {
+        "parts": [
+          "seat",
+          "support_right"
+        ],
+        "gap": 0
+      }
+    ]
+  },
+  "result": {
+    "compiled": true,
+    "evaluated": true,
+    "asset": true,
+    "motion": true,
+    "passed": true,
+    "errors": [],
+    "source": {
+      "bytes": 1174,
+      "sha256": "6736a78c1703969716c0c4a90be28870fd1d89aca30280faef3de8e839044f00"
+    },
+    "geometry": {
+      "bounds": [
+        [
+          -0.54,
+          0.54
+        ],
+        [
+          0,
+          0.46499999999999997
+        ],
+        [
+          -0.18,
+          0.18
+        ]
+      ],
+      "triangles": 36,
+      "parts": [
+        {
+          "shape": "box",
+          "color": "#e7ad37",
+          "at": [
+            0,
+            0.4325,
+            0
+          ],
+          "size": [
+            1.08,
+            0.065,
+            0.36
+          ]
+        },
+        {
+          "shape": "box",
+          "color": "#203d73",
+          "at": [
+            -0.3819,
+            0.2,
+            0
+          ],
+          "size": [
+            0.075,
+            0.4,
+            0.31
+          ]
+        },
+        {
+          "shape": "box",
+          "color": "#203d73",
+          "at": [
+            0.3819,
+            0.2,
+            0
+          ],
+          "size": [
+            0.075,
+            0.4,
+            0.31
+          ]
+        }
+      ]
+    },
+    "samples": [
+      {
+        "frame": 0,
+        "yaw": 0,
+        "expected": 0,
+        "rect": [
+          0.16075,
+          0.258641,
+          0.83925,
+          0.769112
+        ],
+        "coverage": 0.113514,
+        "flags": [],
+        "sha256": "259c949676a273e72f1c3d938f0399dc7b8ac3560c2c84b20abd8dccc8daa973"
+      },
+      {
+        "frame": 12,
+        "yaw": 90,
+        "expected": 90,
+        "rect": [
+          0.353983,
+          0.238547,
+          0.646017,
+          0.885321
+        ],
+        "coverage": 0.153015,
+        "flags": [],
+        "sha256": "eabcdca501adf440f0b6c1760e423a3eabc977d60a0448b6bc98ad54bf767226"
+      },
+      {
+        "frame": 24,
+        "yaw": 180,
+        "expected": 180,
+        "rect": [
+          0.16075,
+          0.258641,
+          0.83925,
+          0.769112
+        ],
+        "coverage": 0.113514,
+        "flags": [],
+        "sha256": "259c949676a273e72f1c3d938f0399dc7b8ac3560c2c84b20abd8dccc8daa973"
+      },
+      {
+        "frame": 36,
+        "yaw": 270,
+        "expected": 270,
+        "rect": [
+          0.353983,
+          0.238547,
+          0.646017,
+          0.885321
+        ],
+        "coverage": 0.153015,
+        "flags": [],
+        "sha256": "eabcdca501adf440f0b6c1760e423a3eabc977d60a0448b6bc98ad54bf767226"
+      },
+      {
+        "frame": 46,
+        "yaw": 345,
+        "expected": 345,
+        "rect": [
+          0.172937,
+          0.250375,
+          0.825689,
+          0.809976
+        ],
+        "coverage": 0.125988,
+        "flags": [],
+        "sha256": "83ae321f7476014e2ba56e6dbfe2236d958af6217f20cfc588aac6582631fe11"
+      }
+    ],
+    "glb": {
+      "bytes": 3912,
+      "sha256": "3886c238cd165a353639425547264a4880c7a3ac9dc73d810be5a5315d03a049",
+      "triangles": 36,
+      "errors": 0,
+      "warnings": 0
+    },
+    "mp4": {
+      "bytes": 41372,
+      "sha256": "376c838ed6b98b0068c5286ee08307a4f619a3e9da7033afa16b1f0bbb395c08",
+      "frames": 48,
+      "range": [
+        0,
+        48
+      ],
+      "width": 320,
+      "height": 180,
+      "rate": "24",
+      "codec": "h264",
+      "pixelFormat": "yuv420p",
+      "color": "bt709",
+      "rangeMode": "limited",
+      "meanSSIM": 0.998405,
+      "frameDigest": "c33784e4debc46eb6dbe8bbbf7d6c14a37d536737f09c1795fa09d3e4f814a64",
+      "samples": 96000,
+      "comparedSamples": 96000,
+      "warnings": []
+    },
+    "maxRssKiB": 179564
+  }
+}

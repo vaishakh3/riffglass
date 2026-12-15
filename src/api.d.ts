@@ -281,6 +281,8 @@ export interface InspectionOptions {
   size?: string;
   /** Mesh views. Choose up to eight distinct directions. */
   views?: readonly InspectionAngle[];
+  /** Bounded mesh surface checks. Give two part keys to focus on one pair. */
+  contacts?: true | readonly [string, string];
   /** Absolute zero-based film frames. Preserves order. */
   frames?: readonly number[];
   /** Auto-select 2–8 tiles. Mutually exclusive with frames. */
@@ -302,6 +304,33 @@ export interface InspectionTile {
   pose?: { position: Vector3; yaw: number; scale: number; spin?: number[] };
   subject?: FramingSample['subject'] & { blockersTotal?: number };
 }
+export type ContactKind = 'crossing' | 'coincident' | 'inside' | 'clearance' | 'gap' | 'touch';
+export interface PartContact {
+  parts: [string, string];
+  kind: ContactKind;
+  /** Minimum surface distance and contact tolerance, in metres. */
+  distance: number; tolerance: number;
+  /** Point on the first surface and offset from it to the second surface. */
+  point: Vector3; delta?: Vector3;
+  /** Which of the two witnesses showed nonzero winding in the other group. */
+  witness?: 0 | 1;
+  /** World bounds that meet at opposite extremes within tolerance. */
+  touchAxes?: ('x' | 'y' | 'z')[];
+}
+export interface PartContactReport {
+  units: 'm'; total: number;
+  /** Exact surface measurements, bounds-only separations and remaining pairs respectively. */
+  checked: number; separatedByBounds: number; unchecked: number;
+  /** Only pairs with a surface measurement contribute to counts. */
+  counts: Partial<Record<ContactKind, number>>;
+  /** Up to twelve pairs. Use a focused request for a pair omitted from the summary. */
+  shown: PartContact[];
+  /** Number of triangle pairs examined. */
+  tests: number;
+  /** Sets of report.parts indices. Only in summaries with zero unchecked pairs. */
+  surfaceGroups?: number[][];
+  limited?: ('parts' | 'pairs' | 'triangles' | 'work')[];
+}
 export interface InspectionReport {
   target: string; type: 'Mesh' | 'Video'; fingerprint: string; sha256: string;
   quality: 'layout' | 'studio';
@@ -309,6 +338,7 @@ export interface InspectionReport {
   grid: [number, number]; tiles: InspectionTile[]; distinctImages: number; flagged: number;
   bounds?: [number, number][]; pieces?: number; triangles?: number; parts?: string[]; partsTotal?: number;
   unsampledParts?: number[]; unsampledPartsTotal?: number;
+  contacts?: PartContactReport;
   frames?: number; fps?: string; duration?: string; range?: [number, number];
   cuts?: number; eventFrames?: number; eventFraction?: string; keyFrames?: number; probes?: number; probeShadowLimit?: number; markerLimit?: number;
   subject?: string; margin?: number;

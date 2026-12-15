@@ -21,6 +21,16 @@ The first sheet is `radio/build/_inspection/Model.png`. Use `--out build/_inspec
 - `parts` lists unique named groups or generated piece numbers. `partIndices` and `unsampledParts` use zero-based indices into that order. The first 128 labels, first 64 hits per tile and first 64 misses are listed. A corresponding `Total` field indicates truncation.
 - A part can be visible on the asset and missing from every film sample. A miss can indicate a thin feature, an occluder, clipping or an enclosed solid. Zoom in or use more angles before deciding.
 
+## Measure a joint
+
+Add `--contacts` to a mesh inspection to check nearby surfaces. Use `--pair` to focus on one joint. Both keep the same PNG and return advisory measurements in metres. The [part contact guide](part-contacts.md) covers deliberate overlaps, partial results, a reviewed repair and independent geometry checks.
+
+```sh
+node bin/riffglass.mjs inspect Cabinet --project docs/examples/workshop --pair case,drawer3/tray --views quarter --json
+```
+
+The drawer fits inside the case with 1.5 mm of clearance. The SDK and `riffglass_inspect` accept `contacts: true` or `contacts: ["case", "drawer3/tray"]`. Use the same pair before and after an unsaved patch. An omitted pair in the summary means the distance still needs a focused check.
+
 ## Find a moment
 
 Run the [Aphelion capture](examples/aphelion/README.md) first. From the same project directory, inspect all six contacts, then isolate the last shot that contains a contact.

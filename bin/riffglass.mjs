@@ -67,6 +67,8 @@ Options:
   --frames <indices>     Inspect these absolute film frames in order, such as 0,12,24
   --event-fraction <key> Use this inspection event field as time within a tick, from 0 to 1
   --views <angles>       Inspect these mesh views, such as front,quarter,right,back
+  --contacts             Measure gaps and intersections between mesh parts
+  --pair <partA,partB>   Measure two mesh parts by exact key or piece number
   --rate <fps>           Set the exact sequence rate, such as 24 or 30000/1001
   --frame <index>        Sample one zero-based video frame
   --range <start:end>    Sample a half-open frame range as PNG; for trace, print ticks start to end, counted from 1
@@ -146,6 +148,7 @@ try {
       'png-only': { type: 'boolean' }, renderer: { type: 'string' }, chrome: { type: 'string' },
       'audio-only': { type: 'boolean' }, stems: { type: 'boolean' }, loudness: { type: 'string' },
       profile: { type: 'string' }, runtime: { type: 'string' }, offline: { type: 'boolean' },
+      contacts: { type: 'boolean' }, pair: { type: 'string' },
       frames: { type: 'string' }, views: { type: 'string' }, 'event-fraction': { type: 'string' }, first: { type: 'string' }, count: { type: 'string' }, rate: { type: 'string' },
       authoring: { type: 'boolean' }, 'allow-write': { type: 'boolean' }, 'allow-jobs': { type: 'boolean' }, 'allow-gpu': { type: 'boolean' },
       template: { type: 'string' }, offset: { type: 'string' }, 'dry-run': { type: 'boolean' },
@@ -195,6 +198,10 @@ try {
       throw new Diagnostic('RG000', '--port is available for studio and mcp --transport http and accepts 0–65535.');
     }
     if (command !== 'init' && values.template !== undefined) throw new Diagnostic('RG000', '--template is only available for init.');
+    if ((values.contacts || values.pair !== undefined) && command !== 'inspect') {
+      throw new Diagnostic('RG000', '--contacts and --pair are only available for inspect.');
+    }
+    if (values.contacts && values.pair !== undefined) throw new Diagnostic('RG000', 'Choose --contacts or --pair.');
     if ((values.frames !== undefined || values.views !== undefined || values['event-fraction'] !== undefined) && command !== 'inspect') {
       throw new Diagnostic('RG000', '--frames, --views and --event-fraction are only available for inspect.');
     }
@@ -445,12 +452,21 @@ try {
           const output = values.out ?? `build/_inspection/${name}.png`;
           if (!/^build\/_inspection\/[A-Za-z0-9_-][A-Za-z0-9_.-]*\.png$/.test(output)) throw new Diagnostic('RG401', 'Choose a project-relative build/_inspection/name.png output.');
           const opts = Object.fromEntries(Object.entries({
+            contacts: values.pair?.split(',') ?? values.contacts,
             size, subject, shot, eventFraction: values['event-fraction'], frames: frames?.split(',').map(Number), views: views?.split(','),
             count: count === undefined ? undefined : Number(count), margin: margin === undefined ? undefined : Number(margin),
           }).filter(([, v]) => v !== undefined));
           const { png, report: data } = inspectTarget(project, project.target(name), opts);
           project.write(output, png);
-          report({ ...data, output }, `${output} · ${data.tiles.length} tiles · ${data.distinctImages} distinct · ${data.flagged} flagged`);
+          const lines = [`${output} · ${data.tiles.length} tiles · ${data.distinctImages} distinct · ${data.flagged} flagged`];
+          if (data.contacts) {
+            const { checked, total, separatedByBounds, unchecked, shown, limited } = data.contacts;
+            const note = limited ? ' · limited by ' + limited.join(', ') : '';
+            lines.push(`Surface checks · ${checked}/${total} pairs measured · ${shown.length} shown${note}`);
+            if (separatedByBounds || unchecked) lines.push(`${separatedByBounds} separated by bounds · ${unchecked} unchecked`);
+            for (const { parts, kind, distance } of shown) lines.push(`${parts.join(' ↔ ')} · ${kind} · ${distance} m`);
+          }
+          report({ ...data, output }, lines.join('\n'));
           break;
         }
         case 'framing': {

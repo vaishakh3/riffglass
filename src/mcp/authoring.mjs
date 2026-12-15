@@ -13,7 +13,7 @@ export const authoringTools = new Map(Object.entries({
   fixes: 'Find compiler-checked fixes for source or a draft.',
   control_preview: 'Try a control value from check. Optional frame PNG.',
   control_apply: 'Set one control on the checked revision.',
-  inspect: 'PNG of mesh views or video frames. Omit frames for highlights. Give subject for pose and visibility. Tile size 64–320 even. draft tries an unsaved patch.',
+  inspect: 'PNG. Mesh contacts true or [partA, partB] measures gaps and crossings. Video frames or highlights with subject visibility. size 64–320 even. draft tries a patch.',
   preview_frame: 'PNG at zero-based frame. Default authored, layout is fastest.',
   initialize: 'Create project in selected directory. Never overwrites.',
   job_start: 'Start build, render or verify-film on the returned manifest. Pass id to job_wait.',

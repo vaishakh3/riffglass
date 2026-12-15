@@ -1,0 +1,4119 @@
+{
+  "review": "Saved final plans only, paired warm calls in alternating order. No new pilot scores.",
+  "machine": {
+    "node": "v24.22.3",
+    "platform": "linux",
+    "arch": "x64",
+    "model": "AMD EPYC 7763 64-Core Processor"
+  },
+  "inputs": {
+    "pilot-1": "4e5e86f2d8bd9e7902710a939d82fbb2d53da11ec5c30342f9b46f48df36efd3",
+    "placement": "485ecbd168dff7c26ef99b0c9bb0071784c17354a6bf1ec9007b87632f4decff"
+  },
+  "excluded": [
+    {
+      "sourceFile": "placement",
+      "task": "buoy",
+      "seed": 83,
+      "mode": "relative"
+    },
+    {
+      "sourceFile": "placement",
+      "task": "stool",
+      "seed": 43,
+      "mode": "relative"
+    },
+    {
+      "sourceFile": "placement",
+      "task": "signal",
+      "seed": 83,
+      "mode": "absolute"
+    }
+  ],
+  "reference": {
+    "three": "187",
+    "seed": 3705,
+    "triangle": {
+      "pairs": 5000,
+      "crossings": 1408,
+      "maxDistanceError": 4.998501612618611e-13,
+      "maxWitnessError": 1.0974832154175829e-12
+    },
+    "rotatedBox": {
+      "pairs": 5000,
+      "crossings": 2650,
+      "maxDistanceError": 4.966027589148325e-12,
+      "maxWitnessError": 9.656719868189612e-12
+    }
+  },
+  "summary": {
+    "plans": 24,
+    "fullyChecked": 17,
+    "allRelations": 22,
+    "pairs": 1995,
+    "measured": 877,
+    "separatedByBounds": 871,
+    "unchecked": 247,
+    "sixViewMisses": 26,
+    "pngBytes": {
+      "median": 11887,
+      "p95": 24717,
+      "max": 39715
+    },
+    "extraReportBytes": {
+      "median": 630.5,
+      "p95": 1952,
+      "max": 2077
+    },
+    "baseline": {
+      "wallMs": {
+        "median": 695.983,
+        "p95": 2127.247,
+        "max": 2661.445
+      },
+      "cpuMs": {
+        "median": 365.577,
+        "p95": 934.154,
+        "max": 1114.624
+      }
+    },
+    "enhanced": {
+      "wallMs": {
+        "median": 794.593,
+        "p95": 2452.2,
+        "max": 2822.905
+      },
+      "cpuMs": {
+        "median": 448.241,
+        "p95": 1020.891,
+        "max": 1058.902
+      }
+    },
+    "geometryOnly": {
+      "wallMs": {
+        "median": 6.237,
+        "p95": 535.794,
+        "max": 1215.196
+      },
+      "cpuMs": {
+        "median": 8.396,
+        "p95": 485.388,
+        "max": 531.158
+      }
+    }
+  },
+  "rows": [
+    {
+      "sourceFile": "pilot-1",
+      "task": "buoy",
+      "seed": 17,
+      "mode": "plan",
+      "source": "252bc746b45a7ea6b8025c87f5ff3cb538c40be95b1cf71c25768b3c658db24b",
+      "sheet": "7a2213b870d6a188f53649ccfd768748b48420690757e868e16293016b4f7371",
+      "parts": [
+        "product",
+        "product1",
+        "product2",
+        "product3"
+      ],
+      "unsampled": [],
+      "triangles": 732,
+      "bytes": {
+        "png": 24717,
+        "report": 1106,
+        "added": 1121
+      },
+      "baseline": {
+        "wallMs": 2127.247,
+        "cpuMs": 755.884
+      },
+      "enhanced": {
+        "wallMs": 2071.659,
+        "cpuMs": 871.166
+      },
+      "geometryOnly": {
+        "wallMs": 83.776,
+        "cpuMs": 43.42
+      },
+      "contacts": {
+        "units": "m",
+        "total": 6,
+        "checked": 6,
+        "separatedByBounds": 0,
+        "unchecked": 0,
+        "counts": {
+          "gap": 6
+        },
+        "tests": 3008,
+        "shown": [
+          {
+            "parts": [
+              "product2",
+              "product3"
+            ],
+            "tolerance": 6.92820323028e-8,
+            "distance": 0.05,
+            "point": [
+              -0.5,
+              0.5,
+              -0.2
+            ],
+            "delta": [
+              0,
+              0,
+              -0.05
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "product",
+              "product1"
+            ],
+            "tolerance": 4.25571508549e-7,
+            "distance": 0.0555555,
+            "point": [
+              -2,
+              -0.222222,
+              1.83697019872103e-16
+            ],
+            "delta": [
+              0,
+              0.0555555,
+              0
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "product1",
+              "product3"
+            ],
+            "tolerance": 8.66025403784e-8,
+            "distance": 0.0833335,
+            "point": [
+              -0.75,
+              0.1666665,
+              -0.25
+            ],
+            "delta": [
+              1.11022302463e-16,
+              0.0833335,
+              -2.22044604925e-16
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "product1",
+              "product2"
+            ],
+            "tolerance": 6.92820323028e-8,
+            "distance": 0.1333335,
+            "point": [
+              -0.5,
+              0.1666665,
+              0
+            ],
+            "delta": [
+              0,
+              0.1333335,
+              0
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "product",
+              "product3"
+            ],
+            "tolerance": 8.66025403784e-8,
+            "distance": 0.472222,
+            "point": [
+              -0.75,
+              -0.222222,
+              -0.25
+            ],
+            "delta": [
+              1.11022302463e-16,
+              0.472222,
+              -2.22044604925e-16
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "product",
+              "product2"
+            ],
+            "tolerance": 6.92820323028e-8,
+            "distance": 0.522222,
+            "point": [
+              -0.5,
+              -0.222222,
+              0
+            ],
+            "delta": [
+              0,
+              0.522222,
+              0
+            ],
+            "kind": "gap"
+          }
+        ],
+        "surfaceGroups": [
+          [
+            0
+          ],
+          [
+            1
+          ],
+          [
+            2
+          ],
+          [
+            3
+          ]
+        ]
+      }
+    },
+    {
+      "sourceFile": "pilot-1",
+      "task": "buoy",
+      "seed": 43,
+      "mode": "plan",
+      "source": "43c319b89bcb1bf173ee66fdd004253136ada0f18087460a79bed77affa6587c",
+      "sheet": "d6eeeb91c02a6ae18a4ff03e742bccc943d25d7932e1daa9dc091379f931f6a4",
+      "parts": [
+        "float1",
+        "box1",
+        "float2"
+      ],
+      "unsampled": [],
+      "triangles": 288,
+      "bytes": {
+        "png": 14964,
+        "report": 1059,
+        "added": 590
+      },
+      "baseline": {
+        "wallMs": 736.469,
+        "cpuMs": 292.207
+      },
+      "enhanced": {
+        "wallMs": 1029.05,
+        "cpuMs": 378.999
+      },
+      "geometryOnly": {
+        "wallMs": 38.125,
+        "cpuMs": 34.824
+      },
+      "contacts": {
+        "units": "m",
+        "total": 3,
+        "checked": 3,
+        "separatedByBounds": 0,
+        "unchecked": 0,
+        "counts": {
+          "coincident": 2,
+          "crossing": 1
+        },
+        "tests": 3623,
+        "shown": [
+          {
+            "parts": [
+              "float1",
+              "float2"
+            ],
+            "tolerance": 4.25e-7,
+            "distance": 0,
+            "point": [
+              -1.40259149626993,
+              -0.413619492292875,
+              0.5
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "float1",
+              "box1"
+            ],
+            "tolerance": 1.43614066163e-7,
+            "distance": 0,
+            "point": [
+              -0.241626587736528,
+              -0.625,
+              0.18525635094611
+            ],
+            "kind": "coincident"
+          },
+          {
+            "parts": [
+              "box1",
+              "float2"
+            ],
+            "tolerance": 1.43614066163e-7,
+            "distance": 0,
+            "point": [
+              -0.259141523121373,
+              -0.625,
+              0.149352125932518
+            ],
+            "kind": "coincident"
+          }
+        ],
+        "surfaceGroups": [
+          [
+            0,
+            1,
+            2
+          ]
+        ]
+      }
+    },
+    {
+      "sourceFile": "pilot-1",
+      "task": "buoy",
+      "seed": 83,
+      "mode": "plan",
+      "source": "3cffe38c706239de80157f84667fb57f9dba1dabcaa5632682094e656d652dd9",
+      "sheet": "461b684370c510c467badd0bd66cb584c22a1d293801498204f81aa92f14583c",
+      "parts": [
+        "product",
+        "product1",
+        "product2",
+        "product3"
+      ],
+      "unsampled": [],
+      "triangles": 732,
+      "bytes": {
+        "png": 23764,
+        "report": 1104,
+        "added": 1087
+      },
+      "baseline": {
+        "wallMs": 1999.183,
+        "cpuMs": 934.154
+      },
+      "enhanced": {
+        "wallMs": 2822.905,
+        "cpuMs": 978.749
+      },
+      "geometryOnly": {
+        "wallMs": 41.649,
+        "cpuMs": 27.992
+      },
+      "contacts": {
+        "units": "m",
+        "total": 6,
+        "checked": 6,
+        "separatedByBounds": 0,
+        "unchecked": 0,
+        "counts": {
+          "crossing": 4,
+          "gap": 2
+        },
+        "tests": 1819,
+        "shown": [
+          {
+            "parts": [
+              "product",
+              "product3"
+            ],
+            "tolerance": 8.66025403784e-8,
+            "distance": 0,
+            "point": [
+              -2.04107595750092e-17,
+              0.277778,
+              -0.111111
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "product1",
+              "product2"
+            ],
+            "tolerance": 8.66025403784e-8,
+            "distance": 0,
+            "point": [
+              -0.150888347648319,
+              0.777778,
+              -0.196641523121373
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "product1",
+              "product3"
+            ],
+            "tolerance": 8.66025403784e-8,
+            "distance": 0,
+            "point": [
+              -1.5308023757002e-17,
+              0.333334,
+              -0.0833330000000001
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "product2",
+              "product3"
+            ],
+            "tolerance": 8.66025403784e-8,
+            "distance": 0,
+            "point": [
+              -5.94303590893456e-18,
+              0.532037271713866,
+              -0.0323523806378151
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "product",
+              "product1"
+            ],
+            "tolerance": 3.14285387333e-7,
+            "distance": 0.055556,
+            "point": [
+              -0.777817459305203,
+              0.277778,
+              -0.777817459305202
+            ],
+            "delta": [
+              0,
+              0.055556,
+              0
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "product",
+              "product2"
+            ],
+            "tolerance": 8.66025403784e-8,
+            "distance": 0.25,
+            "point": [
+              0,
+              0.277778,
+              0
+            ],
+            "delta": [
+              0,
+              0.25,
+              0
+            ],
+            "kind": "gap"
+          }
+        ],
+        "surfaceGroups": [
+          [
+            0,
+            1,
+            2,
+            3
+          ]
+        ]
+      }
+    },
+    {
+      "sourceFile": "pilot-1",
+      "task": "stool",
+      "seed": 17,
+      "mode": "plan",
+      "source": "4b3679edada143dabc3a8b2cfa3091ef898afeb0b4507d56becd7d50e99f9296",
+      "sheet": "2078f7817ac8d8f74f7e5bef61035602885ba8a635ce9b02f6892219689beaba",
+      "parts": [
+        "seat",
+        "support_left",
+        "support_right"
+      ],
+      "unsampled": [],
+      "triangles": 36,
+      "bytes": {
+        "png": 12758,
+        "report": 1093,
+        "added": 581
+      },
+      "baseline": {
+        "wallMs": 691.908,
+        "cpuMs": 268.374
+      },
+      "enhanced": {
+        "wallMs": 792.587,
+        "cpuMs": 304.618
+      },
+      "geometryOnly": {
+        "wallMs": 1.049,
+        "cpuMs": 1.082
+      },
+      "contacts": {
+        "units": "m",
+        "total": 3,
+        "checked": 3,
+        "separatedByBounds": 0,
+        "unchecked": 0,
+        "counts": {
+          "gap": 3
+        },
+        "tests": 316,
+        "shown": [
+          {
+            "parts": [
+              "seat",
+              "support_left"
+            ],
+            "tolerance": 4.06201920232e-8,
+            "distance": 0.075,
+            "point": [
+              -0.1,
+              0.2,
+              -0.025
+            ],
+            "delta": [
+              -0.075,
+              0,
+              0
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "seat",
+              "support_right"
+            ],
+            "tolerance": 4.06201920232e-8,
+            "distance": 0.075,
+            "point": [
+              0.1,
+              0.2,
+              -0.025
+            ],
+            "delta": [
+              0.075,
+              0,
+              0
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "support_left",
+              "support_right"
+            ],
+            "tolerance": 4.06201920232e-8,
+            "distance": 0.35,
+            "point": [
+              -0.175,
+              0.2,
+              -0.025
+            ],
+            "delta": [
+              0.35,
+              0,
+              0
+            ],
+            "kind": "gap"
+          }
+        ],
+        "surfaceGroups": [
+          [
+            0
+          ],
+          [
+            1
+          ],
+          [
+            2
+          ]
+        ]
+      }
+    },
+    {
+      "sourceFile": "pilot-1",
+      "task": "stool",
+      "seed": 43,
+      "mode": "plan",
+      "source": "de4e7eaecd621d51e489c2a91bc4fc80ad0d71c4867f447761a6ea45d35e653c",
+      "sheet": "bac418a4773d7dcf94ceddbc08110792a603d4ce3b7e9bddd33ff9792dc08cf4",
+      "parts": [
+        "seat",
+        "support_left",
+        "support_right"
+      ],
+      "unsampled": [],
+      "triangles": 36,
+      "bytes": {
+        "png": 16915,
+        "report": 1079,
+        "added": 585
+      },
+      "baseline": {
+        "wallMs": 1006.195,
+        "cpuMs": 400.193
+      },
+      "enhanced": {
+        "wallMs": 1096.485,
+        "cpuMs": 465.564
+      },
+      "geometryOnly": {
+        "wallMs": 2.327,
+        "cpuMs": 4.114
+      },
+      "contacts": {
+        "units": "m",
+        "total": 3,
+        "checked": 3,
+        "separatedByBounds": 0,
+        "unchecked": 0,
+        "counts": {
+          "coincident": 2,
+          "gap": 1
+        },
+        "tests": 268,
+        "shown": [
+          {
+            "parts": [
+              "seat",
+              "support_left"
+            ],
+            "tolerance": 3.08220700148e-8,
+            "distance": 0,
+            "point": [
+              -0.09875,
+              0.35,
+              -0.020625
+            ],
+            "kind": "coincident"
+          },
+          {
+            "parts": [
+              "seat",
+              "support_right"
+            ],
+            "tolerance": 3.08220700148e-8,
+            "distance": 0,
+            "point": [
+              0.11125,
+              0.35,
+              -0.00229166666666667
+            ],
+            "kind": "coincident"
+          },
+          {
+            "parts": [
+              "support_left",
+              "support_right"
+            ],
+            "tolerance": 3.08220700148e-8,
+            "distance": 0.15,
+            "point": [
+              -0.075,
+              0.35,
+              -0.025
+            ],
+            "delta": [
+              0.15,
+              0,
+              0
+            ],
+            "kind": "gap"
+          }
+        ],
+        "surfaceGroups": [
+          [
+            0,
+            1,
+            2
+          ]
+        ]
+      }
+    },
+    {
+      "sourceFile": "pilot-1",
+      "task": "stool",
+      "seed": 83,
+      "mode": "plan",
+      "source": "5d30f14918a3b3d9bad940b3cb06a1b3b639cf1f408e2f14b7343036df8242bc",
+      "sheet": "2dbf498824b500943271a4c7a09c32289bdb374239e016b265b4dde4ae85a477",
+      "parts": [
+        "seat",
+        "support_left",
+        "support_right"
+      ],
+      "unsampled": [],
+      "triangles": 36,
+      "bytes": {
+        "png": 14945,
+        "report": 1077,
+        "added": 557
+      },
+      "baseline": {
+        "wallMs": 870.862,
+        "cpuMs": 320.748
+      },
+      "enhanced": {
+        "wallMs": 796.6,
+        "cpuMs": 329.274
+      },
+      "geometryOnly": {
+        "wallMs": 0.907,
+        "cpuMs": 0.924
+      },
+      "contacts": {
+        "units": "m",
+        "total": 3,
+        "checked": 3,
+        "separatedByBounds": 0,
+        "unchecked": 0,
+        "counts": {
+          "crossing": 2,
+          "gap": 1
+        },
+        "tests": 138,
+        "shown": [
+          {
+            "parts": [
+              "seat",
+              "support_left"
+            ],
+            "tolerance": 4.06201920232e-8,
+            "distance": 0,
+            "point": [
+              -0.075,
+              0.1,
+              -0.01875
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "seat",
+              "support_right"
+            ],
+            "tolerance": 4.06201920232e-8,
+            "distance": 0,
+            "point": [
+              0.125,
+              0.1,
+              -0.01875
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "support_left",
+              "support_right"
+            ],
+            "tolerance": 4.06201920232e-8,
+            "distance": 0.15,
+            "point": [
+              -0.075,
+              0,
+              -0.025
+            ],
+            "delta": [
+              0.15,
+              0,
+              0
+            ],
+            "kind": "gap"
+          }
+        ],
+        "surfaceGroups": [
+          [
+            0,
+            1,
+            2
+          ]
+        ]
+      }
+    },
+    {
+      "sourceFile": "pilot-1",
+      "task": "signal",
+      "seed": 17,
+      "mode": "plan",
+      "source": "b7c7228b7a8d34ff843c355afde5917d1bc567cd4092e5c636399c32ea9346e7",
+      "sheet": "50a5d1123b1ca4c144b5dc32ff6be4104dd8f4f7b61391a9c3869cd7e2aaef4e",
+      "parts": [
+        "base",
+        "post",
+        "signboard"
+      ],
+      "unsampled": [],
+      "triangles": 36,
+      "bytes": {
+        "png": 8532,
+        "report": 1066,
+        "added": 541
+      },
+      "baseline": {
+        "wallMs": 627.001,
+        "cpuMs": 349.987
+      },
+      "enhanced": {
+        "wallMs": 666.566,
+        "cpuMs": 266.657
+      },
+      "geometryOnly": {
+        "wallMs": 5.646,
+        "cpuMs": 3.865
+      },
+      "contacts": {
+        "units": "m",
+        "total": 3,
+        "checked": 3,
+        "separatedByBounds": 0,
+        "unchecked": 0,
+        "counts": {
+          "touch": 3
+        },
+        "tests": 268,
+        "shown": [
+          {
+            "parts": [
+              "base",
+              "post"
+            ],
+            "tolerance": 1.22474487139e-7,
+            "distance": 0,
+            "point": [
+              0.25,
+              0.25,
+              -0.5
+            ],
+            "touchAxes": [
+              "x"
+            ],
+            "kind": "touch"
+          },
+          {
+            "parts": [
+              "base",
+              "signboard"
+            ],
+            "tolerance": 1.87082869339e-7,
+            "distance": 0,
+            "point": [
+              -0.25,
+              0.25,
+              -0.5
+            ],
+            "touchAxes": [
+              "y"
+            ],
+            "kind": "touch"
+          },
+          {
+            "parts": [
+              "post",
+              "signboard"
+            ],
+            "tolerance": 1.22474487139e-7,
+            "distance": 0,
+            "point": [
+              0.25,
+              0.25,
+              -0.5
+            ],
+            "touchAxes": [
+              "y"
+            ],
+            "kind": "touch"
+          }
+        ],
+        "surfaceGroups": [
+          [
+            0,
+            1,
+            2
+          ]
+        ]
+      }
+    },
+    {
+      "sourceFile": "pilot-1",
+      "task": "signal",
+      "seed": 43,
+      "mode": "plan",
+      "source": "5c76984753cd9e42ea9e6bf06c165aefeacfcdef42b4eb8b39de60a6b5f39a9e",
+      "sheet": "f729d5ae64a67bbd2153b71dd12187c8732bed6465813a871cb05f7d3c3c141d",
+      "parts": [
+        "base",
+        "post",
+        "signboard"
+      ],
+      "unsampled": [],
+      "triangles": 36,
+      "bytes": {
+        "png": 10461,
+        "report": 1071,
+        "added": 559
+      },
+      "baseline": {
+        "wallMs": 700.058,
+        "cpuMs": 360.521
+      },
+      "enhanced": {
+        "wallMs": 481.572,
+        "cpuMs": 195.404
+      },
+      "geometryOnly": {
+        "wallMs": 2.152,
+        "cpuMs": 3.087
+      },
+      "contacts": {
+        "units": "m",
+        "total": 3,
+        "checked": 3,
+        "separatedByBounds": 0,
+        "unchecked": 0,
+        "counts": {
+          "crossing": 1,
+          "touch": 2
+        },
+        "tests": 165,
+        "shown": [
+          {
+            "parts": [
+              "base",
+              "post"
+            ],
+            "tolerance": 8.66025403784e-8,
+            "distance": 0,
+            "point": [
+              -0.75,
+              0.25,
+              0.166666666666667
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "base",
+              "signboard"
+            ],
+            "tolerance": 8.66025403784e-8,
+            "distance": 0,
+            "point": [
+              -0.25,
+              0.25,
+              -0.25
+            ],
+            "touchAxes": [
+              "x",
+              "y"
+            ],
+            "kind": "touch"
+          },
+          {
+            "parts": [
+              "post",
+              "signboard"
+            ],
+            "tolerance": 8.66025403784e-8,
+            "distance": 0,
+            "point": [
+              -0.25,
+              0.5,
+              -0.25
+            ],
+            "touchAxes": [
+              "x"
+            ],
+            "kind": "touch"
+          }
+        ],
+        "surfaceGroups": [
+          [
+            0,
+            1,
+            2
+          ]
+        ]
+      }
+    },
+    {
+      "sourceFile": "pilot-1",
+      "task": "signal",
+      "seed": 83,
+      "mode": "plan",
+      "source": "1c9f83a87ce4977b6e528cdac84bb48393ffbe1143e483544b89cd242d3b8f11",
+      "sheet": "c700545814efa63379d5d1549f0cfb245452b3cfabf7db0543aa047a3e68522a",
+      "parts": [
+        "base",
+        "post",
+        "signboard"
+      ],
+      "unsampled": [],
+      "triangles": 36,
+      "bytes": {
+        "png": 10753,
+        "report": 1067,
+        "added": 509
+      },
+      "baseline": {
+        "wallMs": 881.31,
+        "cpuMs": 349.647
+      },
+      "enhanced": {
+        "wallMs": 831.539,
+        "cpuMs": 338.046
+      },
+      "geometryOnly": {
+        "wallMs": 0.677,
+        "cpuMs": 0.689
+      },
+      "contacts": {
+        "units": "m",
+        "total": 3,
+        "checked": 3,
+        "separatedByBounds": 0,
+        "unchecked": 0,
+        "counts": {
+          "touch": 1,
+          "crossing": 2
+        },
+        "tests": 102,
+        "shown": [
+          {
+            "parts": [
+              "base",
+              "signboard"
+            ],
+            "tolerance": 1.5e-7,
+            "distance": 0,
+            "point": [
+              0,
+              0.5,
+              0.125
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "post",
+              "signboard"
+            ],
+            "tolerance": 8.66025403784e-8,
+            "distance": 0,
+            "point": [
+              0,
+              0.5,
+              -0.0625
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "base",
+              "post"
+            ],
+            "tolerance": 8.66025403784e-8,
+            "distance": 0,
+            "point": [
+              -0.25,
+              0.5,
+              0.25
+            ],
+            "touchAxes": [
+              "y"
+            ],
+            "kind": "touch"
+          }
+        ],
+        "surfaceGroups": [
+          [
+            0,
+            1,
+            2
+          ]
+        ]
+      }
+    },
+    {
+      "sourceFile": "placement",
+      "task": "buoy",
+      "seed": 17,
+      "mode": "absolute",
+      "source": "428490ef6ef76ddc7df61a86e57efa3a69a3ba32fb9062690865a6b7f4aa4f1d",
+      "sheet": "794e27dad097c09e763010729a0201eb7b6cc84de9f432c7520ca79c209357bb",
+      "parts": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g",
+        "h",
+        "i",
+        "j",
+        "k",
+        "l",
+        "m",
+        "n",
+        "o",
+        "p",
+        "q",
+        "r",
+        "s",
+        "t",
+        "u",
+        "v",
+        "w",
+        "x"
+      ],
+      "unsampled": [],
+      "triangles": 2736,
+      "bytes": {
+        "png": 14244,
+        "report": 1341,
+        "added": 1862
+      },
+      "baseline": {
+        "wallMs": 733.762,
+        "cpuMs": 356.121
+      },
+      "enhanced": {
+        "wallMs": 911.975,
+        "cpuMs": 532.836
+      },
+      "geometryOnly": {
+        "wallMs": 226.702,
+        "cpuMs": 106.905
+      },
+      "contacts": {
+        "units": "m",
+        "total": 276,
+        "checked": 128,
+        "separatedByBounds": 148,
+        "unchecked": 0,
+        "counts": {
+          "crossing": 22,
+          "touch": 9,
+          "gap": 97
+        },
+        "tests": 26214,
+        "shown": [
+          {
+            "parts": [
+              "b",
+              "c"
+            ],
+            "tolerance": 8.66025403784e-8,
+            "distance": 0,
+            "point": [
+              -0.0157807593349521,
+              -0.141096394860419,
+              1.79792242361973
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "c",
+              "d"
+            ],
+            "tolerance": 8.66025403784e-8,
+            "distance": 0,
+            "point": [
+              -0.058786909199437,
+              -0.125303791351307,
+              2.20773944342155
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "d",
+              "e"
+            ],
+            "tolerance": 9.8488578018e-8,
+            "distance": 0,
+            "point": [
+              -0.266767096342674,
+              -0.25,
+              2.57985314364156
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "e",
+              "f"
+            ],
+            "tolerance": 9.8488578018e-8,
+            "distance": 0,
+            "point": [
+              -0.266767096342674,
+              -0.25,
+              3.42014685635844
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "f",
+              "g"
+            ],
+            "tolerance": 9.8488578018e-8,
+            "distance": 0,
+            "point": [
+              -0.266767096342674,
+              -0.25,
+              3.57985314364156
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "g",
+              "h"
+            ],
+            "tolerance": 9.8488578018e-8,
+            "distance": 0,
+            "point": [
+              -0.266767096342675,
+              -0.25,
+              4.42014685635844
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "h",
+              "i"
+            ],
+            "tolerance": 9.8488578018e-8,
+            "distance": 0,
+            "point": [
+              -0.266767096342675,
+              -0.25,
+              4.57985314364156
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "i",
+              "j"
+            ],
+            "tolerance": 9.8488578018e-8,
+            "distance": 0,
+            "point": [
+              -0.266767096342675,
+              -0.25,
+              5.42014685635844
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "j",
+              "k"
+            ],
+            "tolerance": 9.8488578018e-8,
+            "distance": 0,
+            "point": [
+              -0.266767096342675,
+              -0.25,
+              5.57985314364156
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "k",
+              "l"
+            ],
+            "tolerance": 9.8488578018e-8,
+            "distance": 0,
+            "point": [
+              -0.266767096342675,
+              -0.25,
+              6.42014685635844
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "l",
+              "m"
+            ],
+            "tolerance": 9.8488578018e-8,
+            "distance": 0,
+            "point": [
+              -0.266767096342675,
+              -0.25,
+              6.57985314364156
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "m",
+              "n"
+            ],
+            "tolerance": 9.8488578018e-8,
+            "distance": 0,
+            "point": [
+              -0.266767096342675,
+              -0.25,
+              7.42014685635844
+            ],
+            "kind": "crossing"
+          }
+        ],
+        "limited": [
+          "pairs"
+        ],
+        "surfaceGroups": [
+          [
+            0
+          ],
+          [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23
+          ]
+        ]
+      }
+    },
+    {
+      "sourceFile": "placement",
+      "task": "buoy",
+      "seed": 17,
+      "mode": "relative",
+      "source": "c3b7ae94b1d9230a426f95f1b03ec8ae8e0b8f8d04a84d9bf007441df877b9f9",
+      "sheet": "102c46cd2090061fcc3f964aa3f09b4330bb44c9ca4f79361a35509b4f9263e7",
+      "parts": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g",
+        "h",
+        "i",
+        "j",
+        "k",
+        "l",
+        "m",
+        "n",
+        "o",
+        "p",
+        "q",
+        "r",
+        "s",
+        "t",
+        "u",
+        "v",
+        "w",
+        "x"
+      ],
+      "unsampled": [],
+      "triangles": 2736,
+      "bytes": {
+        "png": 11709,
+        "report": 1552,
+        "added": 2077
+      },
+      "baseline": {
+        "wallMs": 585.815,
+        "cpuMs": 307.415
+      },
+      "enhanced": {
+        "wallMs": 1057.759,
+        "cpuMs": 643.326
+      },
+      "geometryOnly": {
+        "wallMs": 302.457,
+        "cpuMs": 169.067
+      },
+      "contacts": {
+        "units": "m",
+        "total": 276,
+        "checked": 86,
+        "separatedByBounds": 190,
+        "unchecked": 0,
+        "counts": {
+          "touch": 23,
+          "gap": 63
+        },
+        "tests": 120000,
+        "shown": [
+          {
+            "parts": [
+              "b",
+              "d"
+            ],
+            "tolerance": 6.88918990158e-9,
+            "distance": 0.0234375,
+            "point": [
+              -0.0140625,
+              0.09140625,
+              1.72215956130097e-18
+            ],
+            "delta": [
+              0,
+              0.0234375,
+              0
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "g",
+              "i"
+            ],
+            "tolerance": 9.66352881004e-9,
+            "distance": 0.05625,
+            "point": [
+              -0.0234375,
+              0.36796875,
+              2.87026593550161e-18
+            ],
+            "delta": [
+              0,
+              0.05625,
+              0
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "e",
+              "g"
+            ],
+            "tolerance": 9.66352881004e-9,
+            "distance": 0.05625,
+            "point": [
+              -0.0234375,
+              0.24140625,
+              2.87026593550161e-18
+            ],
+            "delta": [
+              0,
+              0.05625,
+              0
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "c",
+              "e"
+            ],
+            "tolerance": 4.05949408024e-9,
+            "distance": 0.05625,
+            "point": [
+              0,
+              0.11484375,
+              0
+            ],
+            "delta": [
+              0,
+              0.05625,
+              0
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "a",
+              "c"
+            ],
+            "tolerance": 4.05949408024e-9,
+            "distance": 0.05625,
+            "point": [
+              0,
+              0.03515625,
+              0
+            ],
+            "delta": [
+              0,
+              0.05625,
+              0
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "i",
+              "k"
+            ],
+            "tolerance": 9.66352881004e-9,
+            "distance": 0.05625,
+            "point": [
+              -0.0234375,
+              0.49453125,
+              2.87026593550161e-18
+            ],
+            "delta": [
+              0,
+              0.05625,
+              0
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "k",
+              "m"
+            ],
+            "tolerance": 9.66352881004e-9,
+            "distance": 0.05625,
+            "point": [
+              -0.0234375,
+              0.62109375,
+              2.87026593550161e-18
+            ],
+            "delta": [
+              0,
+              0.05625,
+              0
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "m",
+              "o"
+            ],
+            "tolerance": 9.66352881004e-9,
+            "distance": 0.05625,
+            "point": [
+              -0.0234375,
+              0.74765625,
+              2.87026593550161e-18
+            ],
+            "delta": [
+              0,
+              0.05625,
+              0
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "o",
+              "q"
+            ],
+            "tolerance": 9.66352881004e-9,
+            "distance": 0.05625,
+            "point": [
+              -0.0234375,
+              0.87421875,
+              2.87026593550161e-18
+            ],
+            "delta": [
+              0,
+              0.05625,
+              0
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "q",
+              "s"
+            ],
+            "tolerance": 9.66352881004e-9,
+            "distance": 0.05625,
+            "point": [
+              -0.0234375,
+              1.00078125,
+              2.87026593550161e-18
+            ],
+            "delta": [
+              0,
+              0.05625,
+              0
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "s",
+              "u"
+            ],
+            "tolerance": 9.66352881004e-9,
+            "distance": 0.05625,
+            "point": [
+              -0.0234375,
+              1.12734375,
+              2.87026593550161e-18
+            ],
+            "delta": [
+              0,
+              0.05625,
+              0
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "j",
+              "l"
+            ],
+            "tolerance": 6.88918990158e-9,
+            "distance": 0.0703125,
+            "point": [
+              -0.0140625,
+              0.55078125,
+              1.72215956130097e-18
+            ],
+            "delta": [
+              0,
+              0.0703125,
+              0
+            ],
+            "kind": "gap"
+          }
+        ],
+        "limited": [
+          "pairs",
+          "work"
+        ],
+        "surfaceGroups": [
+          [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23
+          ]
+        ]
+      }
+    },
+    {
+      "sourceFile": "placement",
+      "task": "buoy",
+      "seed": 43,
+      "mode": "relative",
+      "source": "f52487a6ff42995067ea384197091dec6bff8fbcadfb4c208ecd655756eb08ca",
+      "sheet": "7d76996235e2bddff11bb5edf3d01b110bc24061757b35ddad2412a07804bb32",
+      "parts": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g",
+        "h",
+        "i",
+        "j",
+        "k",
+        "l",
+        "m",
+        "n",
+        "o",
+        "p",
+        "q",
+        "r",
+        "s",
+        "t",
+        "u",
+        "v",
+        "w",
+        "x"
+      ],
+      "unsampled": [
+        2,
+        3,
+        5,
+        7,
+        9,
+        11,
+        13,
+        15,
+        17
+      ],
+      "triangles": 2736,
+      "bytes": {
+        "png": 18472,
+        "report": 1396,
+        "added": 1952
+      },
+      "baseline": {
+        "wallMs": 2661.445,
+        "cpuMs": 1114.624
+      },
+      "enhanced": {
+        "wallMs": 2040.728,
+        "cpuMs": 930.996
+      },
+      "geometryOnly": {
+        "wallMs": 1215.196,
+        "cpuMs": 485.388
+      },
+      "contacts": {
+        "units": "m",
+        "total": 276,
+        "checked": 88,
+        "separatedByBounds": 22,
+        "unchecked": 166,
+        "counts": {
+          "touch": 36,
+          "crossing": 8,
+          "coincident": 44
+        },
+        "tests": 120000,
+        "shown": [
+          {
+            "parts": [
+              "c",
+              "d"
+            ],
+            "tolerance": 7.99408065032e-8,
+            "distance": 0,
+            "point": [
+              -0.120621362029386,
+              0.980769230769231,
+              -0.157196819503361
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "c",
+              "f"
+            ],
+            "tolerance": 7.99408065032e-8,
+            "distance": 0,
+            "point": [
+              -0.120621362029386,
+              0.980769230769231,
+              -0.157196819503361
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "c",
+              "h"
+            ],
+            "tolerance": 7.99408065032e-8,
+            "distance": 0,
+            "point": [
+              -0.120621362029386,
+              0.980769230769231,
+              -0.157196819503361
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "c",
+              "j"
+            ],
+            "tolerance": 7.99408065032e-8,
+            "distance": 0,
+            "point": [
+              -0.120621362029386,
+              0.980769230769231,
+              -0.157196819503361
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "c",
+              "l"
+            ],
+            "tolerance": 7.99408065032e-8,
+            "distance": 0,
+            "point": [
+              -0.120621362029386,
+              0.980769230769231,
+              -0.157196819503361
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "c",
+              "n"
+            ],
+            "tolerance": 7.99408065032e-8,
+            "distance": 0,
+            "point": [
+              -0.120621362029386,
+              0.980769230769231,
+              -0.157196819503361
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "c",
+              "p"
+            ],
+            "tolerance": 7.99408065032e-8,
+            "distance": 0,
+            "point": [
+              -0.120621362029386,
+              0.980769230769231,
+              -0.157196819503361
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "c",
+              "r"
+            ],
+            "tolerance": 7.99408065032e-8,
+            "distance": 0,
+            "point": [
+              -0.120621362029386,
+              0.980769230769231,
+              -0.157196819503361
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "d",
+              "e"
+            ],
+            "tolerance": 3.28187599692e-7,
+            "distance": 0,
+            "point": [
+              -0.464271838917903,
+              0.634615384615385,
+              -0.605050840373456
+            ],
+            "kind": "coincident"
+          },
+          {
+            "parts": [
+              "d",
+              "f"
+            ],
+            "tolerance": 3.28187599692e-7,
+            "distance": 0,
+            "point": [
+              -1.14074070241887,
+              0.865384615384615,
+              -0.0995457865778925
+            ],
+            "kind": "coincident"
+          },
+          {
+            "parts": [
+              "d",
+              "g"
+            ],
+            "tolerance": 3.28187599692e-7,
+            "distance": 0,
+            "point": [
+              -0.464271838917903,
+              0.634615384615385,
+              -0.605050840373456
+            ],
+            "kind": "coincident"
+          },
+          {
+            "parts": [
+              "d",
+              "h"
+            ],
+            "tolerance": 3.28187599692e-7,
+            "distance": 0,
+            "point": [
+              -1.14074070241887,
+              0.865384615384615,
+              -0.0995457865778925
+            ],
+            "kind": "coincident"
+          }
+        ],
+        "limited": [
+          "pairs",
+          "work"
+        ]
+      }
+    },
+    {
+      "sourceFile": "placement",
+      "task": "buoy",
+      "seed": 43,
+      "mode": "absolute",
+      "source": "049602500261e8866881fee87993bcc22100d0bd357516e60e274ec88746328d",
+      "sheet": "81d84c4deb5271d21472d216b88669995cfd23a7d337a365b7821c7ea2ca7286",
+      "parts": [
+        "a",
+        "b",
+        "c",
+        "d"
+      ],
+      "unsampled": [],
+      "triangles": 732,
+      "bytes": {
+        "png": 39715,
+        "report": 1158,
+        "added": 1244
+      },
+      "baseline": {
+        "wallMs": 2096.916,
+        "cpuMs": 560.753
+      },
+      "enhanced": {
+        "wallMs": 2452.2,
+        "cpuMs": 896.069
+      },
+      "geometryOnly": {
+        "wallMs": 24.301,
+        "cpuMs": 24.229
+      },
+      "contacts": {
+        "units": "m",
+        "total": 6,
+        "checked": 6,
+        "separatedByBounds": 0,
+        "unchecked": 0,
+        "counts": {
+          "crossing": 1,
+          "gap": 5
+        },
+        "tests": 2113,
+        "shown": [
+          {
+            "parts": [
+              "a",
+              "b"
+            ],
+            "tolerance": 1.74630661021e-7,
+            "distance": 0,
+            "point": [
+              -0.527829752156033,
+              0.381687014410454,
+              0.952055414364927
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "a",
+              "c"
+            ],
+            "tolerance": 9.44754985947e-8,
+            "distance": 0.136363636364,
+            "point": [
+              0,
+              0.409090909090909,
+              0
+            ],
+            "delta": [
+              0,
+              0.136363636364,
+              0
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "a",
+              "d"
+            ],
+            "tolerance": 8.18181818182e-8,
+            "distance": 0.136363636364,
+            "point": [
+              -0.272727272727273,
+              0.409090909090909,
+              0.681818181818182
+            ],
+            "delta": [
+              0,
+              0.136363636364,
+              0
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "b",
+              "d"
+            ],
+            "tolerance": 8.18181818182e-8,
+            "distance": 0.136363636364,
+            "point": [
+              -0.272727272727273,
+              0.409090909090909,
+              0.818181818181818
+            ],
+            "delta": [
+              0,
+              0.136363636364,
+              0
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "b",
+              "c"
+            ],
+            "tolerance": 9.44754985947e-8,
+            "distance": 0.220185430383,
+            "point": [
+              -1.00198374475693e-16,
+              0.409090909090909,
+              0.272727272727273
+            ],
+            "delta": [
+              1.08690496383e-16,
+              0.174684846678,
+              -0.134040397247
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "c",
+              "d"
+            ],
+            "tolerance": 8.18181818182e-8,
+            "distance": 0.409090909091,
+            "point": [
+              1.66997290792821e-17,
+              0.818181818181818,
+              0.272727272727273
+            ],
+            "delta": [
+              -1.66997290793e-17,
+              0,
+              0.409090909091
+            ],
+            "kind": "gap"
+          }
+        ],
+        "surfaceGroups": [
+          [
+            0,
+            1
+          ],
+          [
+            2
+          ],
+          [
+            3
+          ]
+        ]
+      }
+    },
+    {
+      "sourceFile": "placement",
+      "task": "buoy",
+      "seed": 83,
+      "mode": "absolute",
+      "source": "c84f385298ccb55b8fc26916ef878fed507a3d9271c12fbc7d48ef27355c05f8",
+      "sheet": "c0db760339d4ca5bbbd6ba232621b39829a605987245ba6570ffc9db5ec37a1b",
+      "parts": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g",
+        "h",
+        "i",
+        "j",
+        "k",
+        "l",
+        "m",
+        "n",
+        "o",
+        "p",
+        "q",
+        "r",
+        "s",
+        "t",
+        "u",
+        "v",
+        "w",
+        "x"
+      ],
+      "unsampled": [
+        2
+      ],
+      "triangles": 2736,
+      "bytes": {
+        "png": 9166,
+        "report": 1335,
+        "added": 1848
+      },
+      "baseline": {
+        "wallMs": 716.784,
+        "cpuMs": 391.675
+      },
+      "enhanced": {
+        "wallMs": 2171.428,
+        "cpuMs": 1020.891
+      },
+      "geometryOnly": {
+        "wallMs": 535.794,
+        "cpuMs": 531.158
+      },
+      "contacts": {
+        "units": "m",
+        "total": 276,
+        "checked": 128,
+        "separatedByBounds": 148,
+        "unchecked": 0,
+        "counts": {
+          "coincident": 21,
+          "crossing": 5,
+          "touch": 23,
+          "gap": 79
+        },
+        "tests": 70125,
+        "shown": [
+          {
+            "parts": [
+              "a",
+              "c"
+            ],
+            "tolerance": 2.59807621135e-7,
+            "distance": 0,
+            "point": [
+              -0.310031925346048,
+              -0.674203896135966,
+              2.95918352269636
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "b",
+              "c"
+            ],
+            "tolerance": 2.59807621135e-7,
+            "distance": 0,
+            "point": [
+              -0.310031925346048,
+              -0.674203896135966,
+              2.95918352269636
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "c",
+              "d"
+            ],
+            "tolerance": 2.59807621135e-7,
+            "distance": 0,
+            "point": [
+              -0.365730778628444,
+              -0.650732796535278,
+              3.04814937045102
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "c",
+              "e"
+            ],
+            "tolerance": 2.59807621135e-7,
+            "distance": 0,
+            "point": [
+              -0.310031925346048,
+              -0.674203896135966,
+              3.04081647730364
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "e",
+              "g"
+            ],
+            "tolerance": 4.5e-7,
+            "distance": 0,
+            "point": [
+              -1.44982204611185,
+              0.736304779007097,
+              8.61886060038592
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "a",
+              "b"
+            ],
+            "tolerance": 4.5e-7,
+            "distance": 0,
+            "point": [
+              -1.37730048044194,
+              -0.75,
+              1.26492804474615
+            ],
+            "kind": "coincident"
+          },
+          {
+            "parts": [
+              "d",
+              "e"
+            ],
+            "tolerance": 4.5e-7,
+            "distance": 0,
+            "point": [
+              -0.258819045102521,
+              0.5,
+              3.03407417371093
+            ],
+            "kind": "coincident"
+          },
+          {
+            "parts": [
+              "e",
+              "f"
+            ],
+            "tolerance": 4.5e-7,
+            "distance": 0,
+            "point": [
+              -1.37730048044194,
+              -0.75,
+              7.26492804474615
+            ],
+            "kind": "coincident"
+          },
+          {
+            "parts": [
+              "f",
+              "g"
+            ],
+            "tolerance": 4.5e-7,
+            "distance": 0,
+            "point": [
+              -1.10355339059327,
+              -0.75,
+              8.42054068870105
+            ],
+            "kind": "coincident"
+          },
+          {
+            "parts": [
+              "g",
+              "h"
+            ],
+            "tolerance": 4.5e-7,
+            "distance": 0,
+            "point": [
+              -1.10355339059327,
+              -0.75,
+              9.92054068870105
+            ],
+            "kind": "coincident"
+          },
+          {
+            "parts": [
+              "h",
+              "i"
+            ],
+            "tolerance": 4.5e-7,
+            "distance": 0,
+            "point": [
+              -1.10355339059327,
+              -0.75,
+              11.4205406887011
+            ],
+            "kind": "coincident"
+          },
+          {
+            "parts": [
+              "i",
+              "j"
+            ],
+            "tolerance": 4.5e-7,
+            "distance": 0,
+            "point": [
+              -1.10355339059327,
+              -0.75,
+              12.9205406887011
+            ],
+            "kind": "coincident"
+          }
+        ],
+        "limited": [
+          "pairs"
+        ],
+        "surfaceGroups": [
+          [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23
+          ]
+        ]
+      }
+    },
+    {
+      "sourceFile": "placement",
+      "task": "stool",
+      "seed": 17,
+      "mode": "relative",
+      "source": "ddaa99b89a72ffc31b38913f841cb6e4588617fbdcb44dfe3f31a7dc60ff9dbc",
+      "sheet": "866a0b08ffb20b195e29549d54dba1fa835c31126eba789757be3aef23afbabe",
+      "parts": [
+        "a",
+        "b",
+        "c"
+      ],
+      "unsampled": [],
+      "triangles": 36,
+      "bytes": {
+        "png": 11935,
+        "report": 1050,
+        "added": 544
+      },
+      "baseline": {
+        "wallMs": 450.676,
+        "cpuMs": 385.735
+      },
+      "enhanced": {
+        "wallMs": 649.402,
+        "cpuMs": 517.624
+      },
+      "geometryOnly": {
+        "wallMs": 98.185,
+        "cpuMs": 93.377
+      },
+      "contacts": {
+        "units": "m",
+        "total": 3,
+        "checked": 3,
+        "separatedByBounds": 0,
+        "unchecked": 0,
+        "counts": {
+          "touch": 2,
+          "coincident": 1
+        },
+        "tests": 312,
+        "shown": [
+          {
+            "parts": [
+              "b",
+              "c"
+            ],
+            "tolerance": 8.66025403784e-8,
+            "distance": 0,
+            "point": [
+              -0.25,
+              0.416666666666667,
+              0.0833333333333333
+            ],
+            "kind": "coincident"
+          },
+          {
+            "parts": [
+              "a",
+              "b"
+            ],
+            "tolerance": 8.66025403784e-8,
+            "distance": 0,
+            "point": [
+              -0.25,
+              0.25,
+              0.25
+            ],
+            "touchAxes": [
+              "y"
+            ],
+            "kind": "touch"
+          },
+          {
+            "parts": [
+              "a",
+              "c"
+            ],
+            "tolerance": 8.66025403784e-8,
+            "distance": 0,
+            "point": [
+              -0.25,
+              0.25,
+              0.25
+            ],
+            "touchAxes": [
+              "y"
+            ],
+            "kind": "touch"
+          }
+        ],
+        "surfaceGroups": [
+          [
+            0,
+            1,
+            2
+          ]
+        ]
+      }
+    },
+    {
+      "sourceFile": "placement",
+      "task": "stool",
+      "seed": 17,
+      "mode": "absolute",
+      "source": "64c6970715b90bf06fcefd8a48f8d5ff2f45e58ffbefe69e717b3f6cf1ab05e4",
+      "sheet": "1a8e75e6097b1638df607c0df15ac2e13072be4cfec561e49219c1ffab00bea7",
+      "parts": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g",
+        "h",
+        "i",
+        "j",
+        "k",
+        "l",
+        "m",
+        "n",
+        "o",
+        "p",
+        "q",
+        "r",
+        "s",
+        "t",
+        "u",
+        "v",
+        "w",
+        "x"
+      ],
+      "unsampled": [],
+      "triangles": 288,
+      "bytes": {
+        "png": 5347,
+        "report": 1355,
+        "added": 1629
+      },
+      "baseline": {
+        "wallMs": 79.11,
+        "cpuMs": 69.583
+      },
+      "enhanced": {
+        "wallMs": 152.032,
+        "cpuMs": 114.023
+      },
+      "geometryOnly": {
+        "wallMs": 12.887,
+        "cpuMs": 12.906
+      },
+      "contacts": {
+        "units": "m",
+        "total": 276,
+        "checked": 128,
+        "separatedByBounds": 148,
+        "unchecked": 0,
+        "counts": {
+          "touch": 23,
+          "gap": 105
+        },
+        "tests": 15464,
+        "shown": [
+          {
+            "parts": [
+              "a",
+              "c"
+            ],
+            "tolerance": 1.73205080757e-7,
+            "distance": 1,
+            "point": [
+              -0.5,
+              -0.5,
+              0.5
+            ],
+            "delta": [
+              0,
+              0,
+              1
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "b",
+              "d"
+            ],
+            "tolerance": 1.73205080757e-7,
+            "distance": 1,
+            "point": [
+              -0.5,
+              -0.5,
+              1.5
+            ],
+            "delta": [
+              0,
+              0,
+              1
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "c",
+              "e"
+            ],
+            "tolerance": 1.73205080757e-7,
+            "distance": 1,
+            "point": [
+              -0.5,
+              -0.5,
+              2.5
+            ],
+            "delta": [
+              0,
+              0,
+              1
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "d",
+              "f"
+            ],
+            "tolerance": 1.73205080757e-7,
+            "distance": 1,
+            "point": [
+              -0.5,
+              -0.5,
+              3.5
+            ],
+            "delta": [
+              0,
+              0,
+              1
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "e",
+              "g"
+            ],
+            "tolerance": 1.73205080757e-7,
+            "distance": 1,
+            "point": [
+              -0.5,
+              -0.5,
+              4.5
+            ],
+            "delta": [
+              0,
+              0,
+              1
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "f",
+              "h"
+            ],
+            "tolerance": 1.73205080757e-7,
+            "distance": 1,
+            "point": [
+              -0.5,
+              -0.5,
+              5.5
+            ],
+            "delta": [
+              0,
+              0,
+              1
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "g",
+              "i"
+            ],
+            "tolerance": 1.73205080757e-7,
+            "distance": 1,
+            "point": [
+              -0.5,
+              -0.5,
+              6.5
+            ],
+            "delta": [
+              0,
+              0,
+              1
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "h",
+              "j"
+            ],
+            "tolerance": 1.73205080757e-7,
+            "distance": 1,
+            "point": [
+              -0.5,
+              -0.5,
+              7.5
+            ],
+            "delta": [
+              0,
+              0,
+              1
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "i",
+              "k"
+            ],
+            "tolerance": 1.73205080757e-7,
+            "distance": 1,
+            "point": [
+              -0.5,
+              -0.5,
+              8.5
+            ],
+            "delta": [
+              0,
+              0,
+              1
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "j",
+              "l"
+            ],
+            "tolerance": 1.73205080757e-7,
+            "distance": 1,
+            "point": [
+              -0.5,
+              -0.5,
+              9.5
+            ],
+            "delta": [
+              0,
+              0,
+              1
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "k",
+              "m"
+            ],
+            "tolerance": 1.73205080757e-7,
+            "distance": 1,
+            "point": [
+              -0.5,
+              -0.5,
+              10.5
+            ],
+            "delta": [
+              0,
+              0,
+              1
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "l",
+              "n"
+            ],
+            "tolerance": 1.73205080757e-7,
+            "distance": 1,
+            "point": [
+              -0.5,
+              -0.5,
+              11.5
+            ],
+            "delta": [
+              0,
+              0,
+              1
+            ],
+            "kind": "gap"
+          }
+        ],
+        "limited": [
+          "pairs"
+        ],
+        "surfaceGroups": [
+          [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23
+          ]
+        ]
+      }
+    },
+    {
+      "sourceFile": "placement",
+      "task": "stool",
+      "seed": 43,
+      "mode": "absolute",
+      "source": "d47eaf19598f693c4853fb15fa6a0f641efe5a09182008f06f1998d7a68a007c",
+      "sheet": "8c2d945155dd2900d2bccc4bd64a4332021ae0f6065b367a75fd0e8effed5075",
+      "parts": [
+        "a",
+        "b",
+        "c",
+        "d"
+      ],
+      "unsampled": [],
+      "triangles": 48,
+      "bytes": {
+        "png": 23111,
+        "report": 1088,
+        "added": 888
+      },
+      "baseline": {
+        "wallMs": 690.294,
+        "cpuMs": 546.987
+      },
+      "enhanced": {
+        "wallMs": 1368.818,
+        "cpuMs": 1058.902
+      },
+      "geometryOnly": {
+        "wallMs": 1.428,
+        "cpuMs": 1.444
+      },
+      "contacts": {
+        "units": "m",
+        "total": 6,
+        "checked": 6,
+        "separatedByBounds": 0,
+        "unchecked": 0,
+        "counts": {
+          "coincident": 2,
+          "touch": 4
+        },
+        "tests": 572,
+        "shown": [
+          {
+            "parts": [
+              "a",
+              "b"
+            ],
+            "tolerance": 6.92820323028e-8,
+            "distance": 0,
+            "point": [
+              -0.2,
+              0.266666666666667,
+              0.166666666666667
+            ],
+            "kind": "coincident"
+          },
+          {
+            "parts": [
+              "c",
+              "d"
+            ],
+            "tolerance": 6.92820323028e-8,
+            "distance": 0,
+            "point": [
+              -0.2,
+              -0.05,
+              0.475
+            ],
+            "kind": "coincident"
+          },
+          {
+            "parts": [
+              "a",
+              "c"
+            ],
+            "tolerance": 6.92820323028e-8,
+            "distance": 0,
+            "point": [
+              -0.2,
+              -0.2,
+              0.2
+            ],
+            "touchAxes": [
+              "z"
+            ],
+            "kind": "touch"
+          },
+          {
+            "parts": [
+              "a",
+              "d"
+            ],
+            "tolerance": 9.79795897113e-8,
+            "distance": 0,
+            "point": [
+              0.2,
+              -0.4,
+              0.2
+            ],
+            "touchAxes": [
+              "z"
+            ],
+            "kind": "touch"
+          },
+          {
+            "parts": [
+              "b",
+              "c"
+            ],
+            "tolerance": 6.92820323028e-8,
+            "distance": 0,
+            "point": [
+              -0.2,
+              0.2,
+              0.2
+            ],
+            "touchAxes": [
+              "y",
+              "z"
+            ],
+            "kind": "touch"
+          },
+          {
+            "parts": [
+              "b",
+              "d"
+            ],
+            "tolerance": 6.92820323028e-8,
+            "distance": 0,
+            "point": [
+              -0.2,
+              0.2,
+              0.2
+            ],
+            "touchAxes": [
+              "z"
+            ],
+            "kind": "touch"
+          }
+        ],
+        "surfaceGroups": [
+          [
+            0,
+            1,
+            2,
+            3
+          ]
+        ]
+      }
+    },
+    {
+      "sourceFile": "placement",
+      "task": "stool",
+      "seed": 83,
+      "mode": "relative",
+      "source": "c1fc94b46334603c4441242f7707130bc64a396ce031af6438160a380559a436",
+      "sheet": "f64dd7ff5ee43c334ee76d355bab5e2aa02f1b91e7fd33fca910536452cf6a16",
+      "parts": [
+        "a",
+        "b",
+        "c"
+      ],
+      "unsampled": [],
+      "triangles": 36,
+      "bytes": {
+        "png": 8053,
+        "report": 1042,
+        "added": 509
+      },
+      "baseline": {
+        "wallMs": 149.622,
+        "cpuMs": 131.079
+      },
+      "enhanced": {
+        "wallMs": 356.87,
+        "cpuMs": 278.558
+      },
+      "geometryOnly": {
+        "wallMs": 0.594,
+        "cpuMs": 0.605
+      },
+      "contacts": {
+        "units": "m",
+        "total": 3,
+        "checked": 3,
+        "separatedByBounds": 0,
+        "unchecked": 0,
+        "counts": {
+          "touch": 2,
+          "gap": 1
+        },
+        "tests": 276,
+        "shown": [
+          {
+            "parts": [
+              "b",
+              "c"
+            ],
+            "tolerance": 1.73205080757e-7,
+            "distance": 2,
+            "point": [
+              -1,
+              -0.5,
+              -0.5
+            ],
+            "delta": [
+              2,
+              0,
+              0
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "a",
+              "b"
+            ],
+            "tolerance": 1.73205080757e-7,
+            "distance": 0,
+            "point": [
+              -1,
+              -0.5,
+              -0.5
+            ],
+            "touchAxes": [
+              "x"
+            ],
+            "kind": "touch"
+          },
+          {
+            "parts": [
+              "a",
+              "c"
+            ],
+            "tolerance": 1.73205080757e-7,
+            "distance": 0,
+            "point": [
+              1,
+              -0.5,
+              -0.5
+            ],
+            "touchAxes": [
+              "x"
+            ],
+            "kind": "touch"
+          }
+        ],
+        "surfaceGroups": [
+          [
+            0,
+            1,
+            2
+          ]
+        ]
+      }
+    },
+    {
+      "sourceFile": "placement",
+      "task": "stool",
+      "seed": 83,
+      "mode": "absolute",
+      "source": "4306e6b22b7b58dfb3be5f39d0f96343908bd3875709b3fba69952e3fa34956d",
+      "sheet": "f0139df7eff759b6c925a4dc6e7a63c866f761dca443ddb2b23ce70982b92578",
+      "parts": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g",
+        "h",
+        "i",
+        "j",
+        "k",
+        "l",
+        "m",
+        "n",
+        "o",
+        "p",
+        "q",
+        "r",
+        "s",
+        "t",
+        "u",
+        "v",
+        "w",
+        "x"
+      ],
+      "unsampled": [],
+      "triangles": 288,
+      "bytes": {
+        "png": 5131,
+        "report": 1358,
+        "added": 1629
+      },
+      "baseline": {
+        "wallMs": 110.273,
+        "cpuMs": 88.245
+      },
+      "enhanced": {
+        "wallMs": 66.658,
+        "cpuMs": 52.905
+      },
+      "geometryOnly": {
+        "wallMs": 6.829,
+        "cpuMs": 12.679
+      },
+      "contacts": {
+        "units": "m",
+        "total": 276,
+        "checked": 128,
+        "separatedByBounds": 148,
+        "unchecked": 0,
+        "counts": {
+          "touch": 23,
+          "gap": 105
+        },
+        "tests": 16384,
+        "shown": [
+          {
+            "parts": [
+              "a",
+              "c"
+            ],
+            "tolerance": 1.73205080757e-7,
+            "distance": 1,
+            "point": [
+              -0.5,
+              -0.5,
+              0.5
+            ],
+            "delta": [
+              0,
+              0,
+              1
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "b",
+              "d"
+            ],
+            "tolerance": 1.73205080757e-7,
+            "distance": 1,
+            "point": [
+              -0.5,
+              -0.5,
+              1.5
+            ],
+            "delta": [
+              0,
+              0,
+              1
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "c",
+              "e"
+            ],
+            "tolerance": 1.73205080757e-7,
+            "distance": 1,
+            "point": [
+              -0.5,
+              -0.5,
+              2.5
+            ],
+            "delta": [
+              0,
+              0,
+              1
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "d",
+              "f"
+            ],
+            "tolerance": 1.73205080757e-7,
+            "distance": 1,
+            "point": [
+              -0.5,
+              -0.5,
+              3.5
+            ],
+            "delta": [
+              0,
+              0,
+              1
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "e",
+              "g"
+            ],
+            "tolerance": 1.73205080757e-7,
+            "distance": 1,
+            "point": [
+              -0.5,
+              -0.5,
+              4.5
+            ],
+            "delta": [
+              0,
+              0,
+              1
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "f",
+              "h"
+            ],
+            "tolerance": 1.73205080757e-7,
+            "distance": 1,
+            "point": [
+              -0.5,
+              -0.5,
+              5.5
+            ],
+            "delta": [
+              0,
+              0,
+              1
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "g",
+              "i"
+            ],
+            "tolerance": 1.73205080757e-7,
+            "distance": 1,
+            "point": [
+              -0.5,
+              -0.5,
+              6.5
+            ],
+            "delta": [
+              0,
+              0,
+              1
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "h",
+              "j"
+            ],
+            "tolerance": 1.73205080757e-7,
+            "distance": 1,
+            "point": [
+              -0.5,
+              -0.5,
+              7.5
+            ],
+            "delta": [
+              0,
+              0,
+              1
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "i",
+              "k"
+            ],
+            "tolerance": 1.73205080757e-7,
+            "distance": 1,
+            "point": [
+              -0.5,
+              -0.5,
+              8.5
+            ],
+            "delta": [
+              0,
+              0,
+              1
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "j",
+              "l"
+            ],
+            "tolerance": 1.73205080757e-7,
+            "distance": 1,
+            "point": [
+              -0.5,
+              -0.5,
+              9.5
+            ],
+            "delta": [
+              0,
+              0,
+              1
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "k",
+              "m"
+            ],
+            "tolerance": 1.73205080757e-7,
+            "distance": 1,
+            "point": [
+              -0.5,
+              -0.5,
+              10.5
+            ],
+            "delta": [
+              0,
+              0,
+              1
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "l",
+              "n"
+            ],
+            "tolerance": 1.73205080757e-7,
+            "distance": 1,
+            "point": [
+              -0.5,
+              -0.5,
+              11.5
+            ],
+            "delta": [
+              0,
+              0,
+              1
+            ],
+            "kind": "gap"
+          }
+        ],
+        "limited": [
+          "pairs"
+        ],
+        "surfaceGroups": [
+          [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23
+          ]
+        ]
+      }
+    },
+    {
+      "sourceFile": "placement",
+      "task": "signal",
+      "seed": 17,
+      "mode": "absolute",
+      "source": "e1d257ba390dc14734d2d761d857b499d37601a299fb13a2acbe564278e00782",
+      "sheet": "596ff63759aad40f7d6c122d01f1bf1b038c23a4ff37116a1b894a60b624c348",
+      "parts": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g",
+        "h",
+        "i",
+        "j",
+        "k",
+        "l",
+        "m",
+        "n",
+        "o",
+        "p",
+        "q",
+        "r",
+        "s",
+        "t",
+        "u",
+        "v",
+        "w",
+        "x"
+      ],
+      "unsampled": [
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        19,
+        20,
+        21,
+        22,
+        23
+      ],
+      "triangles": 288,
+      "bytes": {
+        "png": 10959,
+        "report": 1249,
+        "added": 1816
+      },
+      "baseline": {
+        "wallMs": 1106.254,
+        "cpuMs": 859.928
+      },
+      "enhanced": {
+        "wallMs": 528.102,
+        "cpuMs": 430.918
+      },
+      "geometryOnly": {
+        "wallMs": 58.734,
+        "cpuMs": 58.941
+      },
+      "contacts": {
+        "units": "m",
+        "total": 276,
+        "checked": 128,
+        "separatedByBounds": 67,
+        "unchecked": 81,
+        "counts": {
+          "touch": 19,
+          "crossing": 1,
+          "coincident": 108
+        },
+        "tests": 15561,
+        "shown": [
+          {
+            "parts": [
+              "a",
+              "f"
+            ],
+            "tolerance": 1.08253175473e-7,
+            "distance": 0,
+            "point": [
+              -0.3125,
+              -0.208333333333333,
+              0.3125
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "e",
+              "f"
+            ],
+            "tolerance": 1.08253175473e-7,
+            "distance": 0,
+            "point": [
+              -0.3125,
+              -0.208333333333333,
+              0.520833333333333
+            ],
+            "kind": "coincident"
+          },
+          {
+            "parts": [
+              "e",
+              "g"
+            ],
+            "tolerance": 1.08253175473e-7,
+            "distance": 0,
+            "point": [
+              -0.3125,
+              -0.208333333333333,
+              0.833333333333333
+            ],
+            "kind": "coincident"
+          },
+          {
+            "parts": [
+              "e",
+              "h"
+            ],
+            "tolerance": 1.08253175473e-7,
+            "distance": 0,
+            "point": [
+              -0.3125,
+              -0.104166666666667,
+              0.729166666666667
+            ],
+            "kind": "coincident"
+          },
+          {
+            "parts": [
+              "e",
+              "i"
+            ],
+            "tolerance": 1.08253175473e-7,
+            "distance": 0,
+            "point": [
+              -0.3125,
+              -0.104166666666667,
+              0.729166666666667
+            ],
+            "kind": "coincident"
+          },
+          {
+            "parts": [
+              "e",
+              "j"
+            ],
+            "tolerance": 1.08253175473e-7,
+            "distance": 0,
+            "point": [
+              -0.3125,
+              -0.104166666666667,
+              0.729166666666667
+            ],
+            "kind": "coincident"
+          },
+          {
+            "parts": [
+              "e",
+              "k"
+            ],
+            "tolerance": 1.08253175473e-7,
+            "distance": 0,
+            "point": [
+              -0.3125,
+              -0.104166666666667,
+              0.729166666666667
+            ],
+            "kind": "coincident"
+          },
+          {
+            "parts": [
+              "e",
+              "l"
+            ],
+            "tolerance": 1.08253175473e-7,
+            "distance": 0,
+            "point": [
+              -0.3125,
+              -0.104166666666667,
+              0.729166666666667
+            ],
+            "kind": "coincident"
+          },
+          {
+            "parts": [
+              "e",
+              "m"
+            ],
+            "tolerance": 1.08253175473e-7,
+            "distance": 0,
+            "point": [
+              -0.3125,
+              -0.104166666666667,
+              0.729166666666667
+            ],
+            "kind": "coincident"
+          },
+          {
+            "parts": [
+              "e",
+              "n"
+            ],
+            "tolerance": 1.08253175473e-7,
+            "distance": 0,
+            "point": [
+              -0.3125,
+              -0.104166666666667,
+              0.729166666666667
+            ],
+            "kind": "coincident"
+          },
+          {
+            "parts": [
+              "e",
+              "o"
+            ],
+            "tolerance": 1.08253175473e-7,
+            "distance": 0,
+            "point": [
+              -0.3125,
+              -0.104166666666667,
+              0.729166666666667
+            ],
+            "kind": "coincident"
+          },
+          {
+            "parts": [
+              "e",
+              "p"
+            ],
+            "tolerance": 1.08253175473e-7,
+            "distance": 0,
+            "point": [
+              -0.3125,
+              -0.104166666666667,
+              0.729166666666667
+            ],
+            "kind": "coincident"
+          }
+        ],
+        "limited": [
+          "pairs"
+        ]
+      }
+    },
+    {
+      "sourceFile": "placement",
+      "task": "signal",
+      "seed": 17,
+      "mode": "relative",
+      "source": "6ff04eee16a2d7d3606bdd61c0e688ba770783765eedcd635732678b0af318a0",
+      "sheet": "c2f924cb2684fae06035b6f0b41b832705261c2fb79e4a87c1b0dfbe1b1844cc",
+      "parts": [
+        "a",
+        "b",
+        "c"
+      ],
+      "unsampled": [],
+      "triangles": 36,
+      "bytes": {
+        "png": 11022,
+        "report": 1126,
+        "added": 595
+      },
+      "baseline": {
+        "wallMs": 247.815,
+        "cpuMs": 184.37
+      },
+      "enhanced": {
+        "wallMs": 435.977,
+        "cpuMs": 340.123
+      },
+      "geometryOnly": {
+        "wallMs": 0.852,
+        "cpuMs": 0.869
+      },
+      "contacts": {
+        "units": "m",
+        "total": 3,
+        "checked": 3,
+        "separatedByBounds": 0,
+        "unchecked": 0,
+        "counts": {
+          "touch": 2,
+          "gap": 1
+        },
+        "tests": 180,
+        "shown": [
+          {
+            "parts": [
+              "a",
+              "c"
+            ],
+            "tolerance": 1.98997487421e-7,
+            "distance": 1.8,
+            "point": [
+              -0.3,
+              0.3,
+              -0.3
+            ],
+            "delta": [
+              5.55111512313e-17,
+              1.8,
+              -5.55111512313e-17
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "b",
+              "c"
+            ],
+            "tolerance": 1.98997487421e-7,
+            "distance": 0,
+            "point": [
+              -0.3,
+              2.1,
+              0.3
+            ],
+            "touchAxes": [
+              "y"
+            ],
+            "kind": "touch"
+          },
+          {
+            "parts": [
+              "a",
+              "b"
+            ],
+            "tolerance": 1.98997487421e-7,
+            "distance": 5.55111512313e-17,
+            "point": [
+              0.3,
+              0.3,
+              0.3
+            ],
+            "delta": [
+              0,
+              5.55111512313e-17,
+              0
+            ],
+            "touchAxes": [
+              "y"
+            ],
+            "kind": "touch"
+          }
+        ],
+        "surfaceGroups": [
+          [
+            0,
+            1,
+            2
+          ]
+        ]
+      }
+    },
+    {
+      "sourceFile": "placement",
+      "task": "signal",
+      "seed": 43,
+      "mode": "relative",
+      "source": "0089a5b9e33588dcf625b076780a24343592ec022b30ce0dedf35138921d1428",
+      "sheet": "8ab5cbdf4083f92a29c6a9a756f99d54a548afe35f9b6be319a759404a7bf57e",
+      "parts": [
+        "a",
+        "b",
+        "c"
+      ],
+      "unsampled": [],
+      "triangles": 36,
+      "bytes": {
+        "png": 15205,
+        "report": 1142,
+        "added": 666
+      },
+      "baseline": {
+        "wallMs": 528.207,
+        "cpuMs": 435.624
+      },
+      "enhanced": {
+        "wallMs": 494.586,
+        "cpuMs": 384.476
+      },
+      "geometryOnly": {
+        "wallMs": 1.46,
+        "cpuMs": 1.529
+      },
+      "contacts": {
+        "units": "m",
+        "total": 3,
+        "checked": 3,
+        "separatedByBounds": 0,
+        "unchecked": 0,
+        "counts": {
+          "touch": 2,
+          "crossing": 1
+        },
+        "tests": 145,
+        "shown": [
+          {
+            "parts": [
+              "b",
+              "c"
+            ],
+            "tolerance": 2.04124145232e-7,
+            "distance": 0,
+            "point": [
+              0.104166666666667,
+              1.25,
+              0.416666666666667
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "a",
+              "c"
+            ],
+            "tolerance": 2.04124145232e-7,
+            "distance": 0,
+            "point": [
+              -0.416666666666667,
+              0.416666666666667,
+              -0.416666666666667
+            ],
+            "touchAxes": [
+              "y"
+            ],
+            "kind": "touch"
+          },
+          {
+            "parts": [
+              "a",
+              "b"
+            ],
+            "tolerance": 2.04124145232e-7,
+            "distance": 5.55111512313e-17,
+            "point": [
+              -0.416666666666667,
+              0.416666666666667,
+              -0.416666666666667
+            ],
+            "delta": [
+              0,
+              5.55111512313e-17,
+              0
+            ],
+            "touchAxes": [
+              "y"
+            ],
+            "kind": "touch"
+          }
+        ],
+        "surfaceGroups": [
+          [
+            0,
+            1,
+            2
+          ]
+        ]
+      }
+    },
+    {
+      "sourceFile": "placement",
+      "task": "signal",
+      "seed": 43,
+      "mode": "absolute",
+      "source": "d798908794e49c84404a2ba4c4585347a3dd0e08d548ddda4815b3f2042fd0b2",
+      "sheet": "46ddf8ec0bdb60ef1b6633f5dea95fc6a8bbd33845cc77fe5942628fa9b703f7",
+      "parts": [
+        "a",
+        "b",
+        "c"
+      ],
+      "unsampled": [],
+      "triangles": 36,
+      "bytes": {
+        "png": 10451,
+        "report": 1051,
+        "added": 512
+      },
+      "baseline": {
+        "wallMs": 491.425,
+        "cpuMs": 370.632
+      },
+      "enhanced": {
+        "wallMs": 767.831,
+        "cpuMs": 575.653
+      },
+      "geometryOnly": {
+        "wallMs": 1.818,
+        "cpuMs": 1.838
+      },
+      "contacts": {
+        "units": "m",
+        "total": 3,
+        "checked": 3,
+        "separatedByBounds": 0,
+        "unchecked": 0,
+        "counts": {
+          "touch": 1,
+          "crossing": 1,
+          "gap": 1
+        },
+        "tests": 130,
+        "shown": [
+          {
+            "parts": [
+              "b",
+              "c"
+            ],
+            "tolerance": 2.59807621135e-7,
+            "distance": 0,
+            "point": [
+              0,
+              0.75,
+              4.125
+            ],
+            "kind": "crossing"
+          },
+          {
+            "parts": [
+              "a",
+              "c"
+            ],
+            "tolerance": 2.59807621135e-7,
+            "distance": 2.25,
+            "point": [
+              0,
+              0,
+              1.5
+            ],
+            "delta": [
+              0,
+              0,
+              2.25
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "a",
+              "b"
+            ],
+            "tolerance": 3.67423461417e-7,
+            "distance": 0,
+            "point": [
+              -0.75,
+              -0.75,
+              1.5
+            ],
+            "touchAxes": [
+              "z"
+            ],
+            "kind": "touch"
+          }
+        ],
+        "surfaceGroups": [
+          [
+            0,
+            1,
+            2
+          ]
+        ]
+      }
+    },
+    {
+      "sourceFile": "placement",
+      "task": "signal",
+      "seed": 83,
+      "mode": "relative",
+      "source": "00d4c826bb18c15330e51c55d6023006273621218f02a5b77f65424eac72743b",
+      "sheet": "c1f1645f8de6c08880da1f5f2a66dd0a4d20f53ed962252bfbc380a39e2c6e33",
+      "parts": [
+        "a",
+        "b",
+        "c"
+      ],
+      "unsampled": [],
+      "triangles": 36,
+      "bytes": {
+        "png": 11839,
+        "report": 1044,
+        "added": 516
+      },
+      "baseline": {
+        "wallMs": 535.652,
+        "cpuMs": 434.951
+      },
+      "enhanced": {
+        "wallMs": 768.525,
+        "cpuMs": 684.509
+      },
+      "geometryOnly": {
+        "wallMs": 0.792,
+        "cpuMs": 0.804
+      },
+      "contacts": {
+        "units": "m",
+        "total": 3,
+        "checked": 3,
+        "separatedByBounds": 0,
+        "unchecked": 0,
+        "counts": {
+          "touch": 2,
+          "gap": 1
+        },
+        "tests": 212,
+        "shown": [
+          {
+            "parts": [
+              "a",
+              "c"
+            ],
+            "tolerance": 1.73205080757e-7,
+            "distance": 0.5,
+            "point": [
+              -0.5,
+              0.5,
+              -0.5
+            ],
+            "delta": [
+              0,
+              0.5,
+              0
+            ],
+            "kind": "gap"
+          },
+          {
+            "parts": [
+              "a",
+              "b"
+            ],
+            "tolerance": 1.22474487139e-7,
+            "distance": 0,
+            "point": [
+              -0.5,
+              0.5,
+              -0.25
+            ],
+            "touchAxes": [
+              "y"
+            ],
+            "kind": "touch"
+          },
+          {
+            "parts": [
+              "b",
+              "c"
+            ],
+            "tolerance": 1.22474487139e-7,
+            "distance": 0,
+            "point": [
+              -0.5,
+              1,
+              0.25
+            ],
+            "touchAxes": [
+              "y"
+            ],
+            "kind": "touch"
+          }
+        ],
+        "surfaceGroups": [
+          [
+            0,
+            1,
+            2
+          ]
+        ]
+      }
+    }
+  ]
+}

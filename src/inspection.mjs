@@ -9,6 +9,7 @@ import { prepareRender } from './jobs.mjs';
 import { inspectCamera } from './framing.mjs';
 import { positionRays } from './ray-poses.mjs';
 import { selectFrames } from './inspect-frames.mjs';
+import { partContacts, partLabel } from './part-contact.mjs';
 
 const angles = {
   front: [0, 0], quarter: [40, 21], right: [90, 0], back: [180, 0],
@@ -25,7 +26,7 @@ function setup(item, plan, options) {
   if (!options || typeof options !== 'object' || Array.isArray(options)) fail('Give an inspection options object.');
   const video = item.type === 'Video';
   if (!video && item.type !== 'Mesh') throw new Diagnostic('RG404', 'Choose an exported mesh or video for inspection.');
-  const fields = video ? ['count', 'frames', 'subject', 'shot', 'margin', 'eventFraction'] : ['views'];
+  const fields = video ? ['count', 'frames', 'subject', 'shot', 'margin', 'eventFraction'] : ['views', 'contacts'];
   if (Object.keys(options).some(k => k !== 'size' && !fields.includes(k))) {
     fail(`For ${item.type} inspection use size and ${fields.join(', ')}.`);
   }
@@ -222,7 +223,7 @@ export function inspectTarget(project, item, options = {}, checkedPlan) {
     const mesh = plan.value;
     const parts = new Map(), ids = new Map(), labels = [];
     for (const [i, part] of mesh.entries()) {
-      const key = part.key ?? '#' + (i + 1);
+      const key = partLabel(part, i);
       if (!ids.has(key)) { ids.set(key, labels.length); labels.push(key); }
       parts.set(part, ids.get(key));
     }
@@ -233,6 +234,7 @@ export function inspectTarget(project, item, options = {}, checkedPlan) {
     data.bounds = graphics.bounds(mesh);
     data.pieces = mesh.length;
     limited(labels, 128, data, 'parts');
+    if (options.contacts !== undefined) data.contacts = partContacts(mesh, options.contacts);
     data.quality = 'studio';
     const views = options.views ?? inspectionViews.slice(0, 6);
     const scene = modelCamera(mesh, data.bounds, width, height);
