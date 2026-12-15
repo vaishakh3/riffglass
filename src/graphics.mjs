@@ -2879,14 +2879,33 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     const x1 = Math.min(size - 1, Math.floor(Math.max(a[0], b[0], c[0]) - 0.5));
     const y0 = Math.max(0, Math.ceil(Math.min(a[1], b[1], c[1]) - 0.5));
     const y1 = Math.min(size - 1, Math.floor(Math.max(a[1], b[1], c[1]) - 0.5));
+    if (x0 > x1 || y0 > y1) return;
     // Each corner's weight changes by a fixed step from one cell to the next.
     const [stepA, stepB] = [-(c[1] - b[1]) / area, -(a[1] - c[1]) / area];
     const [a2, b2, c2] = [a[2], b[2], c[2]];
+    const stepC = -stepA - stepB;
+    const growth = 1 + size * (Math.abs(stepA) + Math.abs(stepB));
     for (let y = y0; y <= y1; y++) {
       const startA = ((c[0] - b[0]) * (y + 0.5 - b[1]) - (c[1] - b[1]) * (0.5 - b[0])) / area;
       const startB = ((a[0] - c[0]) * (y + 0.5 - c[1]) - (a[1] - c[1]) * (0.5 - c[0])) / area;
       const row = y * size;
-      for (let x = x0; x <= x1; x++) {
+      let left = x0, right = x1;
+      if (x1 - x0 >= 16) {
+        // Long, thin projected triangles can span a whole cascade while
+        // covering just one or two cells on each row. Clip the interval
+        // against the three linear barycentric inequalities. Round out and
+        // allow for cancellation in C. The original tests still decide
+        // coverage, depth and ties for every candidate cell.
+        const guard = 1e-9 + 32 * Number.EPSILON * (growth + Math.abs(startA) + Math.abs(startB));
+        const startC = 1 - startA - startB;
+        if (stepA > 0) left = Math.max(left, Math.floor((-guard - startA) / stepA));
+        if (stepA < 0) right = Math.min(right, Math.ceil((-guard - startA) / stepA));
+        if (stepB > 0) left = Math.max(left, Math.floor((-guard - startB) / stepB));
+        if (stepB < 0) right = Math.min(right, Math.ceil((-guard - startB) / stepB));
+        if (stepC > 0) left = Math.max(left, Math.floor((-guard - startC) / stepC));
+        if (stepC < 0) right = Math.min(right, Math.ceil((-guard - startC) / stepC));
+      }
+      for (let x = left; x <= right; x++) {
         const wa = startA + stepA * x;
         const wb = startB + stepB * x;
         const wc = 1 - wa - wb;
@@ -2902,9 +2921,9 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
   }
 
   // Depth of the nearest surface to the sun in each cell of the shadow frame, and of its finer maps where it has them.
-  function shadowMap(scene, frame) {
+  function shadowMaps(scene, frame, rasterize = nearest) {
     const { right, up, toSun, size } = frame;
-    const maps = [frame.focus, frame.around, frame].filter(Boolean).map(level => {
+    return [frame.focus, frame.around, frame].filter(Boolean).map(level => {
       const { center, radius, deep } = level;
       const participates = level !== frame && shadowFrustum(frame, level);
       const depths = new Float32Array(size * size).fill(1);
@@ -2924,14 +2943,19 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
           // A see-through part goes to the veil: the nearest such part in each cell, and the share of light it lets by.
           if (pane(part) && !veil) veil = { depths: new Float32Array(size * size).fill(Infinity), passes: new Float32Array(size * size).fill(1) };
           for (let i = 1; i < corners.length - 1; i++) {
-            if (pane(part)) nearest(veil.depths, size, corners[0], corners[i], corners[i + 1], 0, veil.passes, 1 - shadowOpacity(part));
-            else nearest(depths, size, corners[0], corners[i], corners[i + 1]);
+            if (pane(part)) rasterize(veil.depths, size, corners[0], corners[i], corners[i + 1], 0, veil.passes, 1 - shadowOpacity(part));
+            else rasterize(depths, size, corners[0], corners[i], corners[i + 1]);
           }
         }
       }
       // One cell's width, as a share of the depth range.
       return { depths, veil, place, offset: radius / size * 0.5, slack: radius / deep / size };
     });
+  }
+
+  function shadowMap(scene, frame) {
+    const { toSun, size } = frame;
+    const maps = shadowMaps(scene, frame);
     // The share of nine neighbouring cells that see the sun from a point, moved off its surface to avoid
     // self-shadowing. The finest map that has all nine cells answers; the whole frame answers elsewhere.
     function lit(point, normal, pane, volume = false) {
@@ -3718,6 +3742,6 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
-  return { fields, underwater, panels, thinFilm, mist, brushing, sphereShadows, emitted, sampleMap, toLinear, faces, primaryUVs, bounds, frustum, shadowFrustum, shadowRange, raster, atlas, chaseCamera, ghostOutline, cameraBasis, mirrorPlane, reflectedView, mirrorKernel, apertureViews, depthProbe, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, paneSpans, stageGeometry, compactSkin, skinBuffers, unlitMesh, drawBuffers, skinBoxes, stageInstances, stageSkins, targets, topMetrics, texturePixels, mipLevels, skyLevels,
+  return { fields, underwater, panels, thinFilm, mist, brushing, sphereShadows, emitted, sampleMap, toLinear, faces, primaryUVs, bounds, frustum, shadowFrustum, shadowRange, shadowTriangle: nearest, shadowMaps, raster, atlas, chaseCamera, ghostOutline, cameraBasis, mirrorPlane, reflectedView, mirrorKernel, apertureViews, depthProbe, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, paneSpans, stageGeometry, compactSkin, skinBuffers, unlitMesh, drawBuffers, skinBoxes, stageInstances, stageSkins, targets, topMetrics, texturePixels, mipLevels, skyLevels,
     requiresSoftwareRace, skyReflectance, skyGlow, drawCaption, shapedCaption, draw, rayTools, layerBounds, measureSceneText, exposure, linear, srgb };
 }

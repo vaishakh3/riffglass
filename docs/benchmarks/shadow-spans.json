@@ -1,0 +1,149 @@
+{
+  "node": "v24.22.3",
+  "platform": "linux",
+  "arch": "x64",
+  "cpu": "AMD EPYC 7763 64-Core Processor",
+  "warmup": 54,
+  "summary": {
+    "cpuMs": {
+      "scalar": 7546.9845000000005,
+      "spans": 568.017,
+      "pairedRatio": 0.08667569990837685
+    },
+    "wallMs": {
+      "scalar": 9602.6830495,
+      "spans": 717.7983329999988,
+      "pairedRatio": 0.07768583206875815
+    }
+  },
+  "pairs": [
+    {
+      "index": 0,
+      "size": 2048,
+      "scalar": {
+        "cpuMs": 7556.818,
+        "wallMs": 9635.953265999997,
+        "sha256": "1fb66e86be3aaee139d1a644eb31ec700c6d2cadcaaf1aef95fd84f91b4db701",
+        "levels": 2
+      },
+      "spans": {
+        "cpuMs": 865.685,
+        "wallMs": 933.3155230000011,
+        "sha256": "1fb66e86be3aaee139d1a644eb31ec700c6d2cadcaaf1aef95fd84f91b4db701",
+        "levels": 2
+      }
+    },
+    {
+      "index": 66,
+      "size": 2048,
+      "spans": {
+        "cpuMs": 631.562,
+        "wallMs": 769.8311089999988,
+        "sha256": "451268412508a87898bc414238ba8bcac6c9be41bba22a644fa4dbae1124d8e5",
+        "levels": 2
+      },
+      "scalar": {
+        "cpuMs": 7559.526,
+        "wallMs": 9412.067052999999,
+        "sha256": "451268412508a87898bc414238ba8bcac6c9be41bba22a644fa4dbae1124d8e5",
+        "levels": 2
+      }
+    },
+    {
+      "index": 108,
+      "size": 2048,
+      "scalar": {
+        "cpuMs": 7571.046,
+        "wallMs": 9863.069594999994,
+        "sha256": "937f998b53147152e548b4bbeb9f012afd39462c530856b1c68f55c97ca5323e",
+        "levels": 2
+      },
+      "spans": {
+        "cpuMs": 481.66,
+        "wallMs": 594.4928749999963,
+        "sha256": "937f998b53147152e548b4bbeb9f012afd39462c530856b1c68f55c97ca5323e",
+        "levels": 2
+      }
+    },
+    {
+      "index": 150,
+      "size": 2048,
+      "spans": {
+        "cpuMs": 550.64,
+        "wallMs": 680.7017699999997,
+        "sha256": "8c3ebfdf23f08f62062aa659b42b279dced8109735e69f7966389aba544e4502",
+        "levels": 2
+      },
+      "scalar": {
+        "cpuMs": 7800.261,
+        "wallMs": 9577.527330000004,
+        "sha256": "8c3ebfdf23f08f62062aa659b42b279dced8109735e69f7966389aba544e4502",
+        "levels": 2
+      }
+    },
+    {
+      "index": 189,
+      "size": 2048,
+      "scalar": {
+        "cpuMs": 6797.825,
+        "wallMs": 9627.838768999994,
+        "sha256": "25108be3a0b7c542cc95e44571ca529550e32233a67eee365cad2cda54435f7f",
+        "levels": 2
+      },
+      "spans": {
+        "cpuMs": 391.595,
+        "wallMs": 546.8522899999953,
+        "sha256": "25108be3a0b7c542cc95e44571ca529550e32233a67eee365cad2cda54435f7f",
+        "levels": 2
+      }
+    },
+    {
+      "index": 225,
+      "size": 2048,
+      "spans": {
+        "cpuMs": 676.883,
+        "wallMs": 777.6474350000062,
+        "sha256": "cd01616ef637403cbec73f1c3053bb2c74f833994d84723b3f05df418baa4aaa",
+        "levels": 2
+      },
+      "scalar": {
+        "cpuMs": 7537.151,
+        "wallMs": 10568.77170099999,
+        "sha256": "cd01616ef637403cbec73f1c3053bb2c74f833994d84723b3f05df418baa4aaa",
+        "levels": 2
+      }
+    },
+    {
+      "index": 264,
+      "size": 2048,
+      "scalar": {
+        "cpuMs": 6149.66,
+        "wallMs": 8800.596420999995,
+        "sha256": "8c56ea758c05566abf6fdc80b44ac042f5308581cf07f2dec540be2318702bce",
+        "levels": 2
+      },
+      "spans": {
+        "cpuMs": 585.394,
+        "wallMs": 754.894895999998,
+        "sha256": "8c56ea758c05566abf6fdc80b44ac042f5308581cf07f2dec540be2318702bce",
+        "levels": 2
+      }
+    },
+    {
+      "index": 311,
+      "size": 2048,
+      "spans": {
+        "cpuMs": 179.305,
+        "wallMs": 211.0690900000045,
+        "sha256": "4a109c6408c1dcc47ad7e15cd722ea3d5a20be638d72bfa81a45d3990cfd08c1",
+        "levels": 1
+      },
+      "scalar": {
+        "cpuMs": 644.585,
+        "wallMs": 889.944623000003,
+        "sha256": "4a109c6408c1dcc47ad7e15cd722ea3d5a20be638d72bfa81a45d3990cfd08c1",
+        "levels": 1
+      }
+    }
+  ]
+}
