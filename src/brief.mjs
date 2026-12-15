@@ -101,7 +101,20 @@ function partsTokens(brief) {
     if (['without', 'no', 'avoid', 'or'].includes(w)) {
       refuse('List only the requested pieces. Alternatives and exclusions need a choice.', token);
     }
-    result.push(token);
+    // Resolve attachment phrases before finding the noun spans. A bare
+    // "support" or "supports" is still a valid part name.
+    const next = tokens[i + 1]?.word;
+    const prev = tokens[i - 1]?.word;
+    if (w === 'supported' && next === 'by') {
+      result.push({ ...token, word: 'above', support: true, end: tokens[++i].end });
+    } else if (['support', 'supports', 'supporting'].includes(w) && !['named', 'called', 'the'].includes(prev) &&
+        (['it', 'its', 'them', 'their', 'the', 'this', 'that', 'a', 'an'].includes(next) || quantity(next) !== undefined ||
+         (w === 'supporting' && key(next)))) {
+      result.push({ ...token, word: 'below', support: true });
+    } else if ((w === 'underside' && (next === 'of' || ['the', 'its', 'their', 'on'].includes(prev))) ||
+        (['lower', 'upper'].includes(w) && next === 'face')) {
+      result.push({ ...token, word: w === 'upper' ? 'top' : 'bottom', support: true });
+    } else result.push(token);
   }
   return result;
 }
@@ -160,6 +173,8 @@ function phrases(tokens) {
     while (left > start && pos - left < 14) {
       const before = words[left - 1];
       if (punctuation(before) || connectors.has(before)) break;
+      // "A deck on two posts" binds on to the deck, just like "on a post".
+      if (rows.length && isDirection(before) && words.slice(left, pos).some(w => quantity(w) !== undefined)) break;
       left--;
       if (['a', 'an', 'the', 'these', 'those', 'this', 'that'].includes(before)) break;
     }
@@ -352,7 +367,10 @@ function relation(row, i, rows, tokens) {
   const tail = after.slice(followStart + 1);
   const again = tail.some(w => shapes.get(w) === row.shape || w === row.label) ||
     has(tail, ['it', 'them', 'bottoms', 'tops']);
-  const spansNext = next && last >= 0 && again && direction(tail) && !has(tail, [',', 'then', 'and']);
+  // "Under the shelf, put two pins" starts a new command. Its reference
+  // to the shelf does not move that shelf below the following pins.
+  const spansNext = next && last >= 0 && again && !isDirection(tail[0]) && direction(tail) &&
+    !has(tail, [',', 'then', 'and']);
   if (spansNext) suffix = tail;
   if (has(suffix, ['order', 'along', 'row', 'from']) &&
       ((suffix.includes('bottom') && suffix.includes('top')) ||
@@ -365,8 +383,10 @@ function relation(row, i, rows, tokens) {
   // must never carry over into a new comma-separated group.
   const split = prefix.findLastIndex(w => connectors.has(w));
   const command = split >= 0 && !['and', 'with', 'then', 'plus'].includes(prefix[split]);
-  const leading = split < 0 ? [] : command && direction(prefix.slice(0, split))
-    ? prefix.slice(0, split) : prefix.slice(split + 1);
+  const beforeCommand = command && direction(prefix.slice(0, split));
+  const fresh = (!previous || before.some(sentence)) && isDirection(prefix[0]) && prefix.includes(',');
+  const leading = split < 0 ? (fresh ? prefix : []) :
+    beforeCommand ? prefix.slice(0, split) : prefix.slice(split + 1);
   const comma = suffix.indexOf(',');
   const attachment = comma < 0 ? suffix : suffix.slice(0, comma);
   if (comma >= 0 && ['above', 'below'].includes(direction(attachment)) && has(attachment, ['it', 'them'])) {
@@ -383,6 +403,13 @@ function relation(row, i, rows, tokens) {
   const detail = paired && !cue && direction(follow) ? follow : local;
   let sides;
   const labels = detail.filter(w => isDirection(w) && !['on', 'side'].includes(w)).map(w => directions[w]);
+  const start = local === suffix ? row.end + 1 + (spansNext ? followStart + 1 : 0)
+    : local === leading ? row.start - (beforeCommand ? prefix.length : leading.length)
+    : row.start;
+  const support = tokens.slice(start, start + local.length).find(t => t.support);
+  if (support && labels.some(side => side !== directions[support.word])) {
+    refuse('A support needs one clear face. Specify above, below, left, right, front or back.', support);
+  }
   for (const [a, b] of [['left', 'right'], ['front', 'back'], ['above', 'below']]) {
     if (!labels.includes(a) || !labels.includes(b) || (cue && ![a, b].includes(cue)) ||
         has(detail, ['row', 'along'])) continue;
@@ -408,9 +435,12 @@ function relation(row, i, rows, tokens) {
     const from = mark < 0 || prefixOfAnchor(detail.slice(0, mark), rows, row) ? 0 : mark;
     const ref = detail.slice(from, from + 16);
     const boundary = ref.indexOf(',');
-    target = anchor(boundary < 0 ? ref : ref.slice(0, boundary), rows, row, pos);
+    target = anchor(boundary < 0 ? ref : ref.slice(0, boundary), rows, row, support ?? pos);
   }
   if (!target && sides && !cue) target = anchor(detail, rows, row, pos);
+  if (support && !target && (i !== 1 || !has(local, ['it', 'its', 'them', 'their']))) {
+    refuse('Name the supported group or describe the other piece explicitly.', support);
+  }
   if (!target && cue && !previous && has(local, ['it', 'its', 'them', 'their'])) {
     refuse('Give the first attachment a named support.', pos);
   }
@@ -468,6 +498,17 @@ function attachments(rows, tokens) {
     if (i && !hint.target && !rows.slice(0, i).some(r => r.relation.target === row)) {
       const prior = rows[i - 1];
       hint.target = prior.relation.sides ? prior.relation.target : prior;
+    }
+  }
+  // Size a free row against a box above or below it. For example a top
+  // over two posts would otherwise sit in empty space between them.
+  for (const row of rows) {
+    const { side, target, sides, bias } = row.relation;
+    if (['above', 'below'].includes(side) && row.shape === 'box' && row.count === 1 && target?.count > 1 && !sides && !bias &&
+        !target.relation.target && !target.relation.side) {
+      target.relation.target = row;
+      target.relation.side = opposite[side];
+      row.relation = { size: row.relation.size };
     }
   }
   const ready = new Map(), active = new Set(), ordered = [], hints = [];

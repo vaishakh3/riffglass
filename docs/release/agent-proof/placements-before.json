@@ -1,0 +1,110 @@
+{
+  "archive": {
+    "inventory": {
+      "matched": 9,
+      "allCentersAtY0": 9,
+      "attachments": 18,
+      "vertical": 0
+    },
+    "review": {
+      "matched": 9,
+      "allCentersAtY0": 0,
+      "attachments": 18,
+      "vertical": 15
+    }
+  },
+  "trials": {
+    "n": 10,
+    "matched": 0,
+    "refused": 1,
+    "results": [
+      {
+        "text": "A wide #1366bb box panel on two narrow #a63a12 cylinders pins",
+        "status": "different"
+      },
+      {
+        "text": "A wide #1366bb box panel rests on two narrow #a63a12 cylinders pins",
+        "status": "different"
+      },
+      {
+        "text": "A wide #1366bb box panel above two narrow #a63a12 cylinders pins",
+        "status": "different"
+      },
+      {
+        "text": "A wide #1366bb box panel supported by two narrow #a63a12 cylinders pins",
+        "status": "different"
+      },
+      {
+        "text": "two narrow #a63a12 cylinders pins support A wide #1366bb box panel",
+        "status": "different"
+      },
+      {
+        "text": "A wide #1366bb box panel. two narrow #a63a12 cylinders pins support the panel",
+        "status": "different"
+      },
+      {
+        "text": "A wide #1366bb box panel. two narrow #a63a12 cylinders pins supporting it",
+        "status": "different"
+      },
+      {
+        "text": "A wide #1366bb box panel. two narrow #a63a12 cylinders pins on the underside of the panel",
+        "status": "different"
+      },
+      {
+        "text": "A wide #1366bb box panel. two narrow #a63a12 cylinders pins on its lower face",
+        "status": "different"
+      },
+      {
+        "text": "A wide box panel (#1366bb) resting on two narrow cylinders pins (#a63a12)",
+        "status": "refused",
+        "message": "Bind one swatch close to each primitive, before it or just after it."
+      }
+    ]
+  },
+  "controls": {
+    "n": 4,
+    "matched": 4,
+    "refused": 0,
+    "results": [
+      {
+        "text": "A wide #1366bb box panel. two narrow #a63a12 cylinders pins below it",
+        "status": "matched"
+      },
+      {
+        "text": "A wide #1366bb box panel. two narrow #a63a12 cylinders pins under it",
+        "status": "matched"
+      },
+      {
+        "text": "A wide #1366bb box panel. two narrow #a63a12 cylinders pins beneath the panel",
+        "status": "matched"
+      },
+      {
+        "text": "A wide #1366bb box panel. two narrow #a63a12 cylinders pins underneath it",
+        "status": "matched"
+      }
+    ]
+  },
+  "ambiguous": {
+    "n": 4,
+    "matched": 0,
+    "refused": 0,
+    "results": [
+      {
+        "text": "A wide #1366bb box panel. two narrow #a63a12 cylinders pins support the panel from the left",
+        "status": "different"
+      },
+      {
+        "text": "A wide #1366bb box panel. two narrow #a63a12 cylinders pins support it from above",
+        "status": "different"
+      },
+      {
+        "text": "A wide #1366bb box panel. two narrow #a63a12 cylinders pins on its underside and left",
+        "status": "different"
+      },
+      {
+        "text": "A wide #1366bb box panel. two narrow #a63a12 cylinders pins support the missing plate",
+        "status": "different"
+      }
+    ]
+  }
+}

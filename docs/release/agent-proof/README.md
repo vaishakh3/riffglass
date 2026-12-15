@@ -201,6 +201,16 @@ Three explanations cover `let` inside functions and `=` for named arguments. Two
 
 The separate five one-error cases start with a valid panel and a two-second spin. The check applies each proposed edit, compares every source byte and verifies the exported mesh and four quarter turns at 24 fps. It withholds edits for annotations, an unknown label, a wrong unit and a duplicate. The earlier 15-case regression stays at 12. Run `node benchmarks/authoring/argument-guidance.mjs` and pass an optional path to a [c4c329a checkout](https://github.com/vaishakh3/riffglass/tree/c4c329a2b553da3393a2e0b83eaa14cda16f33ad) with dependencies to reproduce the baseline.
 
+### Placing supports
+
+On the [1.5B development set](fixed-15/), all nine independent layouts put every part center at the same height. The nine accepted drafts used a vertical direction for 15 of 18 attachments. Rerunning those 18 final plans still matches every source hash, color, center and dimension.
+
+To place two feet as a single group, try `riffglass reference placement`. Save that module in an asset project and run `riffglass inspect Model --contacts --views front,quarter,high,low`. The row sits under the deck and the badges touch opposite ends. All ten pairs were checked. Four touched and six had a gap.
+
+[Ten descriptions](../../../benchmarks/authoring/placements.mjs) of one two-pin panel now produce the exact expected mesh, up from zero. A panel resting on two pins and two pins supporting a panel give the same assembly. All four previously supported phrasings still work. The reader now refuses four ambiguous or conflicting requests that used to give a different mesh. Compare [before](placements-before.json) with [after](placements-after.json). These are targeted regressions on one design. They measure no change in model success.
+
+Run `node benchmarks/authoring/placements.mjs`. For the baseline, append the path to a [c4c329a checkout](https://github.com/vaishakh3/riffglass/tree/c4c329a2b553da3393a2e0b83eaa14cda16f33ad). Only the reader changes. Both paths use the same compiler and evaluator.
+
 ### Running the pilot locally
 
 Run [the opt-in host](../../../benchmarks/authoring/pilot.mjs) from a clean checkout with `npm ci --ignore-scripts` and FFmpeg plus FFprobe on PATH. The [test fixtures](../../../test/authoring-pilot.test.mjs) never enter model prompts. `RIFFGLASS_MEDIA_TEST=1 node --test test/authoring-pilot.test.mjs` exercises both verification stages without a model. For inference obtain [the GGUF from Qwen](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/f86cb2c1fa58255f8052cc32aeede1b7482d4361/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf) separately under its Apache 2.0 terms. The host verifies SHA-256 `cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046` before loading weights. On Linux x86-64 with a supported CPU, use a separate folder for the optional prebuilt binding.
