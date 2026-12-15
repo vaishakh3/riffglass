@@ -287,7 +287,7 @@ For a smaller model, change the input to `input Crown: Mesh = Blossom(8, 2)`. Th
 | 16 × 5 | 992 | 1.40 mm | 5.42 mm | 5.66 ms |
 | 32 × 10 | 3,904 | reference | reference | 24.10 ms |
 
-Distances compare 3,904 side samples across both poses at matching span distances and angles against the densest mesh. The reference itself approximates a smooth surface. Timings cover mesh evaluation with a fresh cache, excluding compilation, texturing, morph data and rendering. One shared AMD EPYC 7763 host, Node 24.22.3, median of 23 batches of three after six warmups. Rerun on your machine for local costs.
+Distances compare 3,904 side samples across both poses at matching span distances and angles against the densest mesh. The reference itself approximates a smooth surface. The [machine-readable report](benchmarks/interchange-crown.json) records the revision, settings, measurements and GLB checks. Timings cover mesh evaluation with a fresh cache, excluding compilation, texturing, morph data and rendering. One shared AMD EPYC 7763 host, Node 24.22.3, median of 23 batches of three after six warmups. Rerun on your machine for local costs.
 
 With Blender on the path, `node benchmarks/interchange.mjs --crown` compares both GLB layouts at five times and returns the editable model through Blender. In Three.js r187 and Blender 4.3.2, each importer checked 461,340 indexed corners and the layouts differed by less than 0.000001 m. The return kept 29 part IDs, 30,756 triangles, one paint map, the `spread` shape and the `bloom` clip. The model carries the baked paint and animation. Recreate the shot’s sky, camera and lighting in the receiving application.
 

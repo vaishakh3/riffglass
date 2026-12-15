@@ -1,0 +1,171 @@
+{
+  "commit": "948b4cd749ec2f332aae9eee1b94609291e65981",
+  "tree": "136afeb275ba341bd054e19963fae6eef74ceb39",
+  "sourceSha256": {
+    "docs/examples/crown.rg": "878a4fe5cfea97066ab4657aea366d6a00181935f5208cab2304a3a5b2a44be3",
+    "src/curves.mjs": "27eb58b966bd17cb28827ccfc7f77c26f4774997dfa73aeb7ba8f6ef009cf6b3",
+    "src/loft.mjs": "b8a77d4c941a6607ebb05cca246050d873f03d98f395dadd9dc5055a0606bf47",
+    "benchmarks/sweep.mjs": "5de1f3d1f8d9d7187fecc926ef7b10fce339a771829178b8ccd4b7a1782f495a",
+    "benchmarks/interchange.mjs": "881287134ca61fdb18ec828d5ce2fcb60d3a0729f9e48977f5e12cdd47bc7731",
+    "benchmarks/interchange-blender.py": "0880e9991c4f76d9318c23b2d10d605a03df23f54580f212850163738ca1007a"
+  },
+  "platform": "linux",
+  "arch": "x64",
+  "release": "6.18.64",
+  "geometry": {
+    "command": "node benchmarks/sweep.mjs",
+    "workload": "Build one petal at rest and fully open using a fresh evaluator. Timings exclude compilation, texture baking, export and rendering. Interleaved batches on a shared CPU.",
+    "reference": "32 sides and 10 steps. Compare positions on each side surface at the same fraction of a path span and the same ellipse angle. No cap samples.",
+    "node": "v24.22.3",
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "warmups": 6,
+    "batches": 23,
+    "repeats": 3,
+    "report": [
+      {
+        "sides": 8,
+        "steps": 2,
+        "trianglesPerPetal": 208,
+        "medianPairWallMs": 3.05907300000005,
+        "medianPairCpuMs": 1.2843333333333333,
+        "difference": {
+          "samples": 3904,
+          "rmsMetres": 0.006303407727413989,
+          "maxMetres": 0.020677825550175707
+        }
+      },
+      {
+        "sides": 16,
+        "steps": 5,
+        "trianglesPerPetal": 992,
+        "medianPairWallMs": 15.38008866666678,
+        "medianPairCpuMs": 5.657333333333334,
+        "difference": {
+          "samples": 3904,
+          "rmsMetres": 0.0013962450867341096,
+          "maxMetres": 0.005422204770361778
+        }
+      },
+      {
+        "sides": 32,
+        "steps": 10,
+        "trianglesPerPetal": 3904,
+        "medianPairWallMs": 77.50992933333328,
+        "medianPairCpuMs": 24.099666666666668
+      }
+    ]
+  },
+  "model": {
+    "command": "node benchmarks/interchange.mjs --crown",
+    "workload": "Compare compact and editable model GLBs in each importer independently. At five times, evaluate indexed triangle corner positions in world space. Reimport the editable Blender export with extras turned on.",
+    "riffglass": "0.1.0",
+    "node": "v24.22.3",
+    "three": "187",
+    "validator": "2.0.0-dev.3.10",
+    "cases": [
+      {
+        "name": "Crown",
+        "keys": [
+          "anthers",
+          "core",
+          "inner/copy1/petal",
+          "inner/copy2/petal",
+          "inner/copy3/petal",
+          "inner/copy4/petal",
+          "inner/copy5/petal",
+          "inner/copy6/petal",
+          "inner/copy7/petal",
+          "lower/copy1/petal",
+          "lower/copy10/petal",
+          "lower/copy11/petal",
+          "lower/copy2/petal",
+          "lower/copy3/petal",
+          "lower/copy4/petal",
+          "lower/copy5/petal",
+          "lower/copy6/petal",
+          "lower/copy7/petal",
+          "lower/copy8/petal",
+          "lower/copy9/petal",
+          "middle/copy1/petal",
+          "middle/copy2/petal",
+          "middle/copy3/petal",
+          "middle/copy4/petal",
+          "middle/copy5/petal",
+          "middle/copy6/petal",
+          "middle/copy7/petal",
+          "middle/copy8/petal",
+          "middle/copy9/petal"
+        ],
+        "framesAt100Hz": [
+          0,
+          53,
+          105,
+          158,
+          209
+        ],
+        "standard": {
+          "bytes": 1501260,
+          "sha256": "6d398aa8ee814ae833db6e929ba60024c3adda063c22e4c3a70620f016e80753",
+          "errors": 0,
+          "warnings": 0,
+          "triangles": 30756,
+          "draws": 30,
+          "partNodes": 0,
+          "clips": [
+            "bloom"
+          ]
+        },
+        "editable": {
+          "bytes": 1493780,
+          "sha256": "efd33495cdf31b4a1e12664e7552ac448421942fa792b721569828fc90ddd3e1",
+          "errors": 0,
+          "warnings": 0,
+          "triangles": 30756,
+          "draws": 30,
+          "partNodes": 29,
+          "clips": [
+            "bloom"
+          ]
+        },
+        "three": {
+          "indexedCornerSamples": 461340,
+          "maxDistanceMetres": 2.0980612060726568e-8,
+          "motionFromFirstMetres": 0.43244528204275395
+        },
+        "blender": {
+          "standardMeshObjects": 1,
+          "editableMeshObjects": 29,
+          "indexedCornerSamples": 461340,
+          "maxDistanceMetres": 1.519626234052415e-7,
+          "motionFromFirstMetres": 0.43244537539444006
+        },
+        "reimport": {
+          "triangles": 30756,
+          "ids": 29,
+          "clips": [
+            "bloom"
+          ],
+          "joints": 0,
+          "shapes": [
+            "spread"
+          ],
+          "paintMaps": 1,
+          "errors": 0,
+          "warnings": 0,
+          "warningCodes": [],
+          "maxExpectedBoundsErrorMetres": 1.7830579956556806e-8
+        }
+      }
+    ],
+    "blender": "4.3.2"
+  },
+  "still": {
+    "command": "node bin/riffglass.mjs render Unfurl --frame 54 --size 1152x864 --spatial 2 --project flower",
+    "renderer": "software",
+    "frame": 54,
+    "width": 1152,
+    "height": 864,
+    "supersampling": 2,
+    "sha256": "17e2b2f4a98d39f23c49486de2d0bd9c2078a3ff9f5cb13800e89f3cd9e779f6"
+  }
+}
