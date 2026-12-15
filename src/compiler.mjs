@@ -6,7 +6,7 @@ import { builtins, collisionFields, methods, soundStatements } from './builtins.
 
 // Serialize the executable declarations once. Both the CLI and the playground
 // can select the runtime modules from the same walk, including dormant branches.
-const compilerMetadata = new Set(['loc', 'nameLoc', 'genericLoc', 'bindingLocations', 'annotationNames', 'resultNames', 'refs', 'typeRefs', 'effects', 'control']);
+const compilerMetadata = new Set(['loc', 'nameLoc', 'genericLoc', 'bindingLocations', 'annotationNames', 'resultNames', 'refs', 'typeRefs', 'effects', 'control', 'operandEnd']);
 export function encodeProgram(declarations, gameEvaluator) {
   // Views and lights are immutable inputs. Resolve them for every reachable
   // branch while the project files are available, including dormant levels.
@@ -1055,14 +1055,15 @@ export function compile(entry, read, semantic, resolvePackage) {
     }
     function literal(node, expected) {
       const value = node.kind === 'unary' && node.op === '-' && node.value.kind === 'number' ? node.value : node;
-      if (!['number', 'bool', 'string'].includes(value.kind) || value.loc.line !== node.loc.line) {
+      const end = node.operandEnd ?? value.loc;
+      if (!['number', 'bool', 'string'].includes(value.kind) || end.line !== node.loc.line) {
         fail('RG429', 'Use a single literal on one line for a control value or bound.', node);
       }
       requireType(expression(node, ctx, expected), expected, node);
       return {
         value: value.kind === 'number' ? Number(value.value) * (node === value ? 1 : -1) : value.value,
         unit: value.unit ?? '',
-        location: { ...node.loc, length: value.loc.column - node.loc.column + value.loc.length },
+        location: { ...node.loc, length: end.column - node.loc.column + end.length },
       };
     }
     const { value, unit, location } = literal(first.value, decl.annotation);

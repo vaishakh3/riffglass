@@ -132,7 +132,15 @@ export function parse(file, source, onDeclaration) {
 
   function prefix() {
     const operator = take('-') ?? take('!');
-    if (operator) return { kind: 'unary', op: operator.value, value: prefix(), loc: operator.loc };
+    if (operator) {
+      const value = prefix();
+      const node = { kind: 'unary', op: operator.value, value, loc: operator.loc };
+      // Parentheses disappear from the AST. Keep the closing token in -(1)
+      // so a signed control literal can be replaced as a balanced unit.
+      const last = tokens[index - 1];
+      if (node.op === '-' && value.kind === 'number' && last.kind === ')') node.operandEnd = last.loc;
+      return node;
+    }
     let left = atom();
     while (true) {
       if (take('(')) left = { kind: 'call', callee: left, args: args(), loc: left.loc };
