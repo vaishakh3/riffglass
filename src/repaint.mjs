@@ -11,7 +11,7 @@ const axes = { '+x': 'right', '-x': 'left', '+y': 'above', '-y': 'below', '+z': 
 const colors = ('red green blue white black yellow orange purple pink brown gray grey violet teal gold golden silver cyan ' +
   'magenta ivory coral burgundy beige peach navy turquoise lavender amber mint indigo maroon lime jade crimson ochre ' +
   'olive plum rose bronze copper lilac scarlet raspberry cobalt rust aqua charcoal cream light pale dark bright deep ' +
-  'warm cool sky pastel soft vivid').split(' ');
+  'warm cool ice sky ocean forest wine sea pastel soft vivid').split(' ');
 const generic = ['the', 'a', 'an', 'of', 'in', 'on', 'at', 'to', 'from', 'into', 'as', 'only', 'all', 'just',
   'both', 'please', 'color', 'colour', 'part', 'parts', 'group', 'row', 'copies', 'pieces', 'piece', 'side', 'face',
   'with', 'unchanged', 'intact', 'still', 'same', 'named', 'id', 'new'];
@@ -151,10 +151,17 @@ function checkConstraint(plan, target, [verb, ...rule]) {
     'finishes', 'lighting', 'camera', 'backdrop', 'background', 'motion', 'animation', 'framing', 'settings'];
   const words = rule.map(t => t.word);
   if (words.includes(target.id)) refuse('Cannot change and keep the same group.', verb);
+  // "The rest of the model unchanged" refers to the whole assembly.
+  // Reject a part name or an additional operation in the noun slot.
+  if (words.length === 6 && words.slice(0, 4).join(' ') === 'the rest of the' &&
+      ['unchanged', 'intact'].includes(words[5]) && /^[a-z]+$/.test(words[4]) &&
+      !plan.parts.some(p => matchesName(p, words[4])) && !shapeOf(words[4]) &&
+      !unsupported.includes(words[4]) && !verbs.includes(words[4])) return;
+  const otherColors = words.some((w, i) => ['colors', 'colours'].includes(w) && words[i - 1] === 'other');
   if (!words.some(w => subjects.includes(w)) || words.some((w, i) => !allowed.includes(w) ||
       (w === 'everything' && words[i + 1] !== 'else') ||
       (['colors', 'colours', 'parts', 'materials'].includes(w) && words[i - 1] !== 'other') ||
-      (w === 'finishes' && !['surface', 'other'].includes(words[i - 1])))) {
+      (w === 'finishes' && !otherColors && !['surface', 'other'].includes(words[i - 1])))) {
     refuse('Specify what must stay unchanged.', verb);
   }
 }
@@ -163,7 +170,10 @@ function checkConstraint(plan, target, [verb, ...rule]) {
  * one-control diff, and never mutate or alias the caller's nested data. */
 export function repaintModel(plan, request) {
   composeModel(plan);
-  const [change, ...constraints] = clauses(tokenize(request));
+  const tokens = tokenize(request);
+  const excluded = tokens.find(t => ['without', 'no', 'avoid', 'or'].includes(t.word));
+  if (excluded) refuse('Give a single affirmative color edit.', excluded);
+  const [change, ...constraints] = clauses(tokens);
   if (change?.[0]?.word === 'please') change.shift();
   if (!verbs.includes(change?.[0]?.word)) refuse('Start with a paint or color change request.', change?.[0]);
   const action = change.shift();

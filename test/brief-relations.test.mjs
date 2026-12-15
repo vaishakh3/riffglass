@@ -126,3 +126,23 @@ test('unsafe quantities, exclusions, ambiguous faces, missing names and attachme
     'A brushed copper box base #bc8058. A brushed steel cylinder cap above the base.',
   ]) assert.throws(() => draftModel(text), invalid, text);
 });
+
+test('contact instructions can exclude spacing without excluding an actual piece', t => {
+  for (const request of ['no gap', 'without a gap', 'without overlap', 'no overlap or gap', 'avoid overlaps', 'no gap or overlap']) {
+    const text = 'A #444455 box base. A wide #e9dcee cylinder mount above the base, ' + request + '.';
+    const { plan } = draftModel(text);
+    assert.deepEqual(plan.parts.map(p => p.id), ['base', 'mount']);
+    assert.deepEqual(plan.parts[1].place, { part: 'base', side: 'above' });
+    if (request === 'no gap or overlap') {
+      const mesh = view(t, plan);
+      near(span(mesh, 'base', 1)[1], span(mesh, 'mount', 1)[0]);
+    }
+  }
+  const name = draftModel('A #eeeeee box plinth. A cylinder stack (#112233) above the plinth. A #ff11aa sphere on the stack.');
+  assert.equal(name.plan.parts[1].id, 'stack');
+  assert.equal(name.plan.parts[2].place.part, 'stack');
+  for (const option of ['without a', 'no', 'avoid', 'or', 'without a gap or a', 'no spacing and no', 'no gaps, without a']) {
+    const text = 'A #112233 box stand ' + option + ' #aabbcc cylinder knob.';
+    assert.throws(() => draftModel(text), invalid, text);
+  }
+});

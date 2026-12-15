@@ -99,3 +99,21 @@ test('recipe assemblies are preserved but cannot be repainted as a single primit
   assert.deepEqual(result.plan.parts[0], plan.parts[0]);
   assert.deepEqual(checkSource(composeModel(result.plan)), []);
 });
+
+test('separate destination shades from named parts and preserve unrelated model settings', () => {
+  const { plan } = draftModel('A #336688 box drawer. Two #ffff66 spheres knobs on it.');
+  const result = repaintModel(plan, 'Change both knobs to ice blue (#6688ff). Leave the rest of the dresser unchanged. ' +
+    'Preserve geometry, finishes, other colors, lighting, camera, backdrop and motion.');
+  assert.equal(result.id, 'knobs');
+  assert.equal(result.after, '#6688ff');
+  assert.deepEqual(result.plan.parts[0], plan.parts[0]);
+  assert.equal(result.plan.parts[1].row.count, 2);
+  for (const bad of ['Leave the rest of the knobs unchanged.', 'Keep the rest of the move unchanged.',
+    'Preserve all finishes.', 'Preserve all colors.', 'Leave the rest of the drawer unchanged and move it.',
+    'Keep the drawer or the knobs #336688.']) {
+    assert.throws(() => repaintModel(plan, 'Change both knobs to #ffee44. ' + bad), refused, bad);
+  }
+  const ice = draftModel('A #eeffee box ice. A #553311 sphere cap in front of it.').plan;
+  assert.throws(() => repaintModel(ice, 'Paint the front ice blue (#3300cc).'), refused);
+  assert.equal(repaintModel(ice, 'Paint the cap to ice blue (#3300cc).').id, 'cap');
+});

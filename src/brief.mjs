@@ -65,7 +65,7 @@ export function tokenize(brief) {
     const token = { word, start: item.index, end: item.index + item[0].length };
     if (token.word.startsWith('#') && !isColor(token.word)) refuse('Use a complete #RRGGBB swatch.', token);
     if (word.endsWith("n't") || (word === 'out' && tokens.at(-1)?.word === 'leave') ||
-        ['not', 'no', 'without', 'either', 'except', 'or', 'instead', 'avoid', 'remove', 'never', 'skip', 'omit', 'exclude', 'excluding'].includes(word)) {
+        ['not', 'either', 'except', 'instead', 'remove', 'never', 'skip', 'omit', 'exclude', 'excluding'].includes(word)) {
       refuse('List only the requested pieces. Alternatives and exclusions need a choice.', token);
     }
     if (['cube', 'cubes', 'pyramid', 'pyramids', 'capsule', 'capsules', 'plane', 'planes', 'ellipsoid', 'ellipsoids'].includes(token.word)) {
@@ -75,6 +75,35 @@ export function tokenize(brief) {
     if (tokens.length > 1024) refuse('Shorten the part description to at most 1024 tokens.', token);
   }
   return tokens;
+}
+
+// Negating a gap is a contact request, not an instruction to omit a
+// part. Only accept complete spatial phrases. "without a sphere" and
+// "no gap or a second box" must still fail as ambiguous or subtractive.
+function partsTokens(brief) {
+  const tokens = tokenize(brief);
+  const result = [];
+  const separation = w => ['gap', 'gaps', 'overlap', 'overlaps', 'clearance', 'spacing'].includes(w);
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i], w = token.word;
+    if (['without', 'no', 'avoid'].includes(w) && result.length) {
+      let end = i + 1;
+      if (tokens[end]?.word === 'a' && w !== 'no') end++;
+      if (separation(tokens[end]?.word)) {
+        end++;
+        if (['and', 'or'].includes(tokens[end]?.word) && separation(tokens[end + 1]?.word)) end += 2;
+        if (!tokens[end] || punctuation(tokens[end].word)) {
+          i = end - 1;
+          continue;
+        }
+      }
+    }
+    if (['without', 'no', 'avoid', 'or'].includes(w)) {
+      refuse('List only the requested pieces. Alternatives and exclusions need a choice.', token);
+    }
+    result.push(token);
+  }
+  return result;
 }
 
 function heightRange(tokens) {
@@ -141,8 +170,11 @@ function phrases(tokens) {
     const named = ['named', 'called'].includes(words[labelPos]);
     if (named) labelPos++;
     const next = words[labelPos] ?? '';
-    const label = (key(next) || (named && /^[a-z][a-z0-9]{0,27}$/.test(next))) &&
-      !connectors.has(next) ? next : null;
+    const bound = before.some(isColor) || labelPos > pos + 1 || isColor(words[labelPos + 1]) ||
+      (words[labelPos + 1] === '(' && isColor(words[labelPos + 2]));
+    const explicit = named || (bound && ['stack', 'mount', 'stand', 'set'].includes(next));
+    const label = ((key(next) && !connectors.has(next)) ||
+      (explicit && /^[a-z][a-z0-9]{0,27}$/.test(next))) ? next : null;
     const end = label ? labelPos : pos;
     rows.push({ pos, start: left, end, shape: shapes.get(word), before,
       palette: before.filter(key).slice(-2), label });
@@ -180,7 +212,8 @@ function inventoryOf(tokens) {
     const leads = next >= 0 && (i >= candidates[next].start || !next);
     const row = next < 0 ? candidates.at(-1) : candidates[leads ? next : next - 1];
     const between = tokens.slice(Math.min(i, row.pos) + 1, Math.max(i, row.pos));
-    if (row.color || between.length > 6 || between.some(t => /[.!?;]/.test(t.word) || connectors.has(t.word))) {
+    if (row.color || between.length > 6 || between.some(t => /[.!?;]/.test(t.word) ||
+        (connectors.has(t.word) && t.word !== row.label))) {
       refuse('Bind one swatch close to each primitive, before it or just after it.', token);
     }
     row.color = token.word;
@@ -277,7 +310,7 @@ function direction(words) {
 function anchor(words, rows, self, token) {
   const others = rows.filter(r => r !== self);
   const order = ordinal.findIndex(w => words.includes(w));
-  const keys = words.filter(w => role(w) && !ordinal.includes(w));
+  const keys = words.filter(w => !ordinal.includes(w) && (role(w) || (!isDirection(w) && others.some(r => r.label === w))));
   const names = keys.filter(w => others.some(r => r.label === w));
   const shape = keys.find(w => shapes.has(w));
   const palette = keys.filter(w => others.some(r => r.palette.includes(w)));
@@ -335,7 +368,7 @@ function relation(row, i, rows, tokens) {
   const leading = split < 0 ? [] : command && direction(prefix.slice(0, split))
     ? prefix.slice(0, split) : prefix.slice(split + 1);
   const comma = suffix.indexOf(',');
-  const attachment = suffix.slice(0, comma);
+  const attachment = comma < 0 ? suffix : suffix.slice(0, comma);
   if (comma >= 0 && ['above', 'below'].includes(direction(attachment)) && has(attachment, ['it', 'them'])) {
     suffix = attachment;
   }
@@ -546,7 +579,7 @@ export function draftModel(brief) {
 // A host can show or replace the suggested layout without giving it any
 // opportunity to drop a row, rewrite dimensions in metres or recolor a part.
 export function readBrief(brief) {
-  const tokens = tokenize(brief);
+  const tokens = partsTokens(brief);
   const input = inventoryOf(tokens);
   const height = heightRange(tokens);
   const goal = height ? rounded((height[0] + height[1]) / 2) : 1;
