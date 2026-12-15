@@ -47,10 +47,12 @@ The example writes six PNGs with **1,555,200** sample pixels. A single `frame` o
 | Key in `usage` and `limits` | What counts |
 | --- | --- |
 | `frames`, `durationMs` | Selected frame slots and their timeline span rounded up to whole milliseconds, including audio-only and GLB requests. The last slot stops at the authored end. `selectedDuration` gives exact seconds. |
-| `framePixels`, `subframes` | Output width × height per picture, and selected frames × temporal samples across the job. |
+| `framePixels`, `subframes` | Output width × height per picture, and selected frames × temporal samples for pictures. Animated GLB exports count evaluated poses in `subframes`. |
 | `samplePixels` | Raster grids across time samples, spatial supersampling and aperture views, including visible insets at their rounded sizes. Adds the first grid of each inset to `work.rasterPixels`. A layer just starting a fade can count before it contributes color. |
 | `primaryRays`, `causticPhotons` | Traced primary samples and emitted photon budgets. Aperture sampling is part of each path. Secondary rays, shadows, postprocessing and GPU MSAA are outside the estimate. |
 | `audioFrames` | Stereo sample frames across master and stems at 48 kHz. Loudness normalization reserves up to six additional full-film passes (`analysisFrames`), even for an excerpt. `sampleRange` and `pcmBytes` describe the actual output audio. |
+
+[Animated GLB](formats.md#animated-scenes) exports now charge `usage.subframes` even at the default sampling rate. Earlier versions reported zero. For N displayed frames and S subdivisions the cost is (N − 1) × S + 1 scene evaluations. A 24-frame selection at four subdivisions uses 93 evaluations. The held endpoint reuses the last pose. A static `--glb --frame` still uses zero subframes. Neither mode charges raster pixels.
 
 Estimates read and evaluate the project without launching a renderer or writing output. Delivery checks the full selection before cache reuse, workers, browser startup or custom frame callbacks. Custom renderers are charged the declared scene schedule. Their internal work is unknown. Each batch variant and retry is checked independently. Queued jobs still record their status and batch reports can include rejected variants.
 

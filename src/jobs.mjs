@@ -17,7 +17,7 @@ import { compactStageFormat, legacyStageAssets, maximumPoseChanges, packStageTak
 import { maxGameScriptBytes } from './game-input.mjs';
 import { commandInput, recordAuthoredGame, validateCommands, verifyAuthoredReplay } from './game-recording.mjs';
 import { encodeSubtitleSidecars } from './subtitles.mjs';
-import { motionForGlb, stageForGlb } from './scene-glb.mjs';
+import { glbSamples, motionForGlb, stageForGlb } from './scene-glb.mjs';
 import { exrChannels, plateExr } from './film-plate.mjs';
 import { frameExposure, pictureQuality, pictureSize, sampledPng, viewsPerPose, ffmpegMinimum, ffmpegRelease, ffmpegTooOld } from './render-quality.mjs';
 
@@ -188,6 +188,9 @@ function renderLimits(project, request) {
 // edit preview or framing check for every frame of the source film.
 export function prepareTimeline(project, item, options = {}, checkedPlan) {
   if (item.type !== 'Video') throw new Diagnostic('RG404', `${item.name} is not a video target.`);
+  if (options.glbSubdivisions !== undefined && (!options.glb || options.frame !== undefined)) {
+    throw new Diagnostic('RG405', 'Use --glb-subdivisions with animated --glb only. Omit --frame.');
+  }
   if (options.glb && (options.exr || options.passes || options.pngOnly || options.audioOnly || options.stems ||
       options.loudness !== undefined || options.temporal !== undefined || options.spatial !== undefined || options.shutter !== undefined ||
       options.renderer || options.range !== undefined && options.frame !== undefined)) {
@@ -264,6 +267,7 @@ export function prepareTimeline(project, item, options = {}, checkedPlan) {
     details.plate = { channels: exrChannels(options.passes), passes: Boolean(options.passes), color: 'linear-srgb', alpha: 'associated' };
   }
   return { plan, timeline, fps, layout, first, last, width, height, details,
+    ...(options.glb && options.frame === undefined && { glbSamples: glbSamples(last - first, options.glbSubdivisions) }),
     ...(shot && { shot: shot.name }), options: { ...options } };
 }
 
@@ -287,7 +291,7 @@ export function prepareRender(project, item, options = {}, checkedPlan) {
   }
   if (options.glb) {
     prepared.stage = options.frame !== undefined ? stageForGlb(timeline.sample(core.frameTime(first, fps)), width, height)
-      : motionForGlb(timeline, fps, first, last, width, height, item.name);
+      : motionForGlb(timeline, fps, first, last, width, height, item.name, options.glbSubdivisions);
     if (prepared.estimate) prepared.estimate.scene = prepared.stage.description;
   } else if (!options.exr && timeline.subtitles.length && options.frame === undefined && options.range === undefined && !shot && !options.audioOnly) {
     prepared.subtitleStreams = encodeSubtitleSidecars(timeline.subtitles);
@@ -323,7 +327,10 @@ export function estimateRender(prepared, options = prepared.options ?? {}) {
     framePixels: 0, subframes: 0, samplePixels: 0, primaryRays: 0, causticPhotons: 0, audioFrames: 0 };
   const base = { target: details.target, fingerprint: plan.fingerprint, rate: details.rate, duration: details.duration,
     frames: details.frames, range: [first, last], selectedDuration: core.show(span), usage };
-  if (options.glb || prepared.stage) return { ...base, kind: 'glb', width, height, scene: prepared.stage?.description };
+  if (options.glb || prepared.stage) {
+    usage.subframes = prepared.glbSamples ?? 0;
+    return { ...base, kind: 'glb', width, height, scene: prepared.stage?.description };
+  }
   if (options.audioOnly || (!details.plate && options.frame === undefined && options.range === undefined)) {
     const [begin, end] = audioRange(times).map(Number);
     const tracks = 1 + (options.stems ? timeline.audioBuses.length : 0);
@@ -851,7 +858,8 @@ function writeScene(project, { stage, plan, width, height, first, last, fps, det
   const part = animated ? { range: [first, last], frames: last - first, rate: core.show(fps) } :
     { frame: first, time: core.show(core.frameTime(first, fps)) };
   const suffix = animated ? `clip-${stamp(first)}-${stamp(last)}` : 'frame-' + stamp(first);
-  const base = `${plan.item.path.slice(0, -4)}.scene/${width}x${height}/${suffix}`;
+  const steps = stage.description.animation?.subdivisions;
+  const base = `${plan.item.path.slice(0, -4)}.scene/${width}x${height}/${suffix}${steps ? '.sub' + steps : ''}`;
   const name = base + '.glb';
   const manifest = `build/${base}.manifest.json`;
   const bytes = stage.encode(copyrightLine(plan.legal));

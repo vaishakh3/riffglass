@@ -203,12 +203,25 @@ function record(track, frame, at, count) {
   if (track.path === 'rotation') track.previous = track.data.subarray(at * width, at * width + width);
 }
 
-export function motionForGlb(timeline, fps, first, last, width, height, name) {
+// Count actual timeline evaluations for both preflight and export. Even a
+// partial last frame holds its final pose without an extra evaluation.
+export function glbSamples(count, subdivisions = 1) {
+  if (!Number.isInteger(subdivisions) || subdivisions < 1 || subdivisions > 8) {
+    throw new Diagnostic('RG405', 'Choose an integer from 1 to 8 for GLB subdivisions.');
+  }
+  return (count - 1) * subdivisions + 1;
+}
+
+export function motionForGlb(timeline, fps, first, last, width, height, name, subdivisions = 1) {
   const total = Number(core.ceil(core.mul(timeline.duration, fps)));
-  const count = last - first;
-  if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last) || first < 0 || count < 1 || last > total) {
+  if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last) || first < 0 || first >= last || last > total) {
     throw new Diagnostic('RG405', `Choose a non-empty GLB animation range within 0:${total}.`);
   }
+  const count = last - first;
+  const samples = glbSamples(count, subdivisions);
+  const limit = 16_777_216; // 64 MiB in Float32 elements
+  const tooLarge = () => new Diagnostic('RG405', 'The animated GLB channel grid exceeds 64 MiB. Choose a shorter range or fewer subdivisions.');
+  if (samples + 1 > limit) throw tooLarge();
   // A join must never become a pan to the next camera or a jump between
   // unrelated sets that happen to share object names.
   const start = core.frameTime(first, fps);
@@ -216,33 +229,39 @@ export function motionForGlb(timeline, fps, first, last, width, height, name) {
   if (!timeline.segments.some(segment => core.compare(segment.start, start) <= 0 && core.compare(segment.end, finish) > 0)) {
     throw new Diagnostic('RG405', 'Animated GLB needs a single shot. Select a --shot, a --range within one clip or a single --frame.');
   }
-  const at = index => graphForGlb(timeline.sample(core.frameTime(index, fps), { animated: true }), width, height, true);
-  const graph = at(first);
+  const at = time => graphForGlb(timeline.sample(time, { animated: true }), width, height, true);
+  const graph = at(start);
   const possible = channels(graph);
-  for (const track of possible) record(track, graph, 0, count);
-  if ((count + 1) * possible.reduce((sum, track) => sum + track.first.length, 0) > 16_777_216) {
-    throw new Diagnostic('RG405', 'The animated GLB channel grid exceeds 64 MiB. Choose a shorter range.');
-  }
-  const times = new Float32Array(count + 1);
+  for (const track of possible) record(track, graph, 0, samples);
+  // Count every possible channel, even if it only changes late in the shot.
+  // Keep the existing 64 MiB channel budget. With at least one object
+  // and a camera the shared time array is much smaller than the channels.
+  const stride = possible.reduce((sum, track) => sum + track.first.length, 0);
+  if ((samples + 1) * stride > limit) throw tooLarge();
+  const times = new Float32Array(samples + 1);
+  const rate = core.mul(fps, core.fraction(BigInt(subdivisions)));
+  const duration = core.frameTime(count, fps);
   const omitted = new Set(graph.description.omitted);
-  for (let i = 1; i < count; i++) {
-    const frame = at(first + i);
-    sameCast(graph, frame, first + i);
-    for (const track of possible) record(track, frame, i, count);
+  for (let i = 1; i <= samples; i++) {
+    const offset = i === samples ? duration : core.frameTime(i, rate);
+    times[i] = core.asNumber(offset);
+    if (!Number.isFinite(times[i]) || times[i] <= times[i - 1]) {
+      throw new Diagnostic('RG405', 'Animation times must increase in GLB precision. Choose a shorter range or fewer subdivisions.');
+    }
+    if (i === samples) break;
+    const frame = at(core.add(start, offset));
+    sameCast(graph, frame, first + i / subdivisions);
+    for (const track of possible) record(track, frame, i, samples);
     for (const entry of frame.description.omitted) omitted.add(entry);
-    times[i] = core.asNumber(core.frameTime(i, fps));
   }
   graph.description.omitted = [...omitted];
-  // The last pose is visible for its full frame, even if the source ends
-  // partway through the last frame. All channels share one clock.
-  times[count] = core.asNumber(core.frameTime(count, fps));
   const tracks = possible.filter(track => track.data);
   for (const track of tracks) {
     const width = track.first.length;
-    track.data.copyWithin(count * width, (count - 1) * width, count * width);
+    track.data.copyWithin(samples * width, (samples - 1) * width, samples * width);
   }
   const pointers = tracks.filter(track => track.pointer).map(track => track.pointer);
-  const summary = { name, range: [first, last], fps: core.show(fps), seconds: core.asNumber(core.frameTime(count, fps)),
-    channels: tracks.length, skeletons: graph.rigs.size, ...(pointers.length && { pointers }) };
+  const summary = { name, range: [first, last], fps: core.show(fps), seconds: core.asNumber(duration),
+    ...(subdivisions > 1 && { subdivisions }), channels: tracks.length, skeletons: graph.rigs.size, ...(pointers.length && { pointers }) };
   return delivery(graph, { summary, times, tracks });
 }

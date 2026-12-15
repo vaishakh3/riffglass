@@ -91,6 +91,7 @@ Options:
   --compare              Compare every decoded frame to its checked PNG with verify-film
   --png-only             Save PNGs and WAV without encoding MP4
   --glb                  Export an editable 3D frame, range or shot to binary glTF
+  --glb-subdivisions <1–8>  Split each interval between animated GLB poses (default 1)
   --exr                  Write scene-linear, full-float OpenEXR frames from traced 3D shots
   --passes               Include Z, normals, albedo and six Cryptomatte IDs with --exr
   --audio-only           Write the 48 kHz stereo WAV master or a frame-bounded WAV range
@@ -175,7 +176,7 @@ try {
       version: { type: 'boolean', short: 'v' }, out: { type: 'string' }, ticks: { type: 'string' }, compact: { type: 'boolean' },
       frame: { type: 'string' }, range: { type: 'string' }, shot: { type: 'string' }, portrait: { type: 'boolean' },
       size: { type: 'string' }, preset: { type: 'string' }, spatial: { type: 'string' }, temporal: { type: 'string' }, shutter: { type: 'string' },
-      glb: { type: 'boolean' }, exr: { type: 'boolean' }, passes: { type: 'boolean' }, editable: { type: 'boolean' },
+      glb: { type: 'boolean' }, 'glb-subdivisions': { type: 'string' }, exr: { type: 'boolean' }, passes: { type: 'boolean' }, editable: { type: 'boolean' },
       'png-only': { type: 'boolean' }, renderer: { type: 'string' }, chrome: { type: 'string' },
       'audio-only': { type: 'boolean' }, stems: { type: 'boolean' }, loudness: { type: 'string' },
       profile: { type: 'string' }, runtime: { type: 'string' }, offline: { type: 'boolean' },
@@ -210,7 +211,7 @@ try {
     }
     if (values.compact && command !== 'capture') throw new Diagnostic('RG000', '--compact is only available for capture.');
     if (values.editable && command !== 'build') throw new Diagnostic('RG000', '--editable is only available for build.');
-    for (const option of ['out', 'ticks', 'input', 'budget', 'frame', 'range', 'shot', 'portrait', 'size', 'preset', 'spatial', 'temporal', 'shutter', 'glb', 'exr', 'passes', 'png-only', 'audio-only', 'stems', 'loudness', 'renderer', 'chrome']) {
+    for (const option of ['out', 'ticks', 'input', 'budget', 'frame', 'range', 'shot', 'portrait', 'size', 'preset', 'spatial', 'temporal', 'shutter', 'glb', 'glb-subdivisions', 'exr', 'passes', 'png-only', 'audio-only', 'stems', 'loudness', 'renderer', 'chrome']) {
       if (values[option] === undefined) continue;
       const supported = ['out', 'ticks', 'input'].includes(option) ? command === 'capture' || (['migrate-save', 'doctor', 'inspect', 'pack-take', 'unpack-take'].includes(command) && option === 'out') || (['trace', 'repaint', 'propose'].includes(command) && option === 'input') :
         command === 'render' || (command === 'inspect' && ['shot', 'size'].includes(option)) || (command === 'framing' && ['frame', 'range', 'shot', 'portrait', 'size', 'preset'].includes(option)) ||
@@ -262,6 +263,13 @@ try {
       if (values[option] === undefined) continue;
       if (!/^\d{1,3}$/.test(values[option])) throw new Diagnostic('RG000', `--${option} takes an integer.`);
       settings[option] = Number(values[option]);
+    }
+    if (values['glb-subdivisions'] !== undefined) {
+      if (!/^[1-8]$/.test(values['glb-subdivisions']) ||
+          tokens.filter(t => t.kind === 'option' && t.name === 'glb-subdivisions').length !== 1) {
+        throw new Diagnostic('RG000', 'Give --glb-subdivisions once with an integer from 1 to 8.');
+      }
+      settings.glbSubdivisions = Number(values['glb-subdivisions']);
     }
     if (values.budget !== undefined) {
       const raw = values.budget.join(',');
@@ -556,7 +564,8 @@ try {
             const result = estimateRender(prepareRender(project, target, settings), settings);
             const count = (value, label) => `${value} ${label}${value === 1 ? '' : 's'}`;
             const work = result.scene ? [
-              ...(result.scene.animation ? [count(result.scene.animation.channels, 'animation channel')] : []),
+              ...(result.scene.animation ? [count(result.usage.subframes, 'scene sample'),
+                count(result.scene.animation.channels, 'animation channel')] : []),
               ...(result.scene.animation?.pointers ? ['needs KHR_animation_pointer for lens or light curves'] : []),
               'GLB', count(result.scene.objects, 'object'), `${result.scene.meshes} ${result.scene.meshes === 1 ? 'mesh' : 'meshes'}`, count(result.scene.lights, 'light'),
               count(result.scene.triangles, 'triangle'), `omits ${result.scene.omitted.join(', ')}`,
