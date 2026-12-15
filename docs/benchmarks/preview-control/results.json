@@ -1,0 +1,507 @@
+{
+  "node": "v24.22.3",
+  "mode": "compare",
+  "maxRssKiB": 143164,
+  "units": [
+    "elapsedMs",
+    "cpuMs"
+  ],
+  "results": [
+    {
+      "name": "motion",
+      "proposal": {
+        "status": "proposed",
+        "target": "OrbitStudy",
+        "id": "main.rg#accentColor",
+        "name": "accentColor",
+        "path": "main.rg",
+        "type": "String",
+        "value": "#233748",
+        "expectedSha256": "45e2ab1439343d31f7c084be28f925c2597a783cc0d1b2aa1ee4d15977b07753",
+        "revision": "95f14b53d38602e69a922354dc64203981ea32e63d41a8c973e6666d64cc2b67",
+        "offset": 434,
+        "before": "\"#ff729f\"",
+        "after": "\"#233748\"",
+        "affectedTargets": [
+          "OrbitStudy"
+        ]
+      },
+      "order": [
+        321,
+        0,
+        60,
+        449
+      ],
+      "pixels": [
+        211,
+        0,
+        340,
+        0
+      ],
+      "outside": 0,
+      "files": 4,
+      "bytes": 4049,
+      "saved": "173a302e45214ba38f9dfdb4018fcb93c631fd03410e2df5c30455e15f31c237",
+      "draft": "31eba96f8143995eefb43a033c743fac2aa1591648bc0142724ba99051926493",
+      "times": [
+        {
+          "copy": [
+            31.455,
+            32.549
+          ],
+          "native": [
+            52.167,
+            52.182
+          ]
+        },
+        {
+          "native": [
+            30.982,
+            31.004
+          ],
+          "copy": [
+            22.618,
+            22.637
+          ]
+        },
+        {
+          "copy": [
+            26.308,
+            26.47
+          ],
+          "native": [
+            50.677,
+            63.208
+          ]
+        },
+        {
+          "native": [
+            31.251,
+            31.266
+          ],
+          "copy": [
+            25.875,
+            25.66
+          ]
+        },
+        {
+          "copy": [
+            19.438,
+            19.454
+          ],
+          "native": [
+            35.253,
+            35.28
+          ]
+        },
+        {
+          "native": [
+            29.96,
+            29.938
+          ],
+          "copy": [
+            19.112,
+            19.048
+          ]
+        }
+      ]
+    },
+    {
+      "name": "posts",
+      "proposal": {
+        "status": "proposed",
+        "target": "CreekCrossing",
+        "id": "main.rg#creekPosts",
+        "name": "creekPosts",
+        "path": "main.rg",
+        "type": "Int",
+        "value": 12,
+        "expectedSha256": "9ea8bba89fcc18fb6e1ea599974aa5a7625597755db5eb358ca32e0f334dfbe5",
+        "revision": "0630ab4a1f681941c0d083bd8c2e0f39399a96524b218fc0ed5b64b40b1540cf",
+        "offset": 1160,
+        "before": "6",
+        "after": "12",
+        "affectedTargets": [
+          "CreekCrossing"
+        ]
+      },
+      "order": [
+        "high",
+        "front",
+        "right",
+        "back"
+      ],
+      "pixels": [
+        24,
+        70,
+        214,
+        70
+      ],
+      "outside": 0,
+      "files": 3,
+      "bytes": 2117,
+      "saved": "4282409f407affe803891845718fd211760d845946d76cc951496e5d115783e3",
+      "draft": "967c143110d7e6d329d7ea86b60ffd5e774f7cfd2ffa4b5719c082a72928bc25",
+      "times": [
+        {
+          "copy": [
+            278.331,
+            277.736
+          ],
+          "native": [
+            140.13,
+            140.068
+          ]
+        },
+        {
+          "native": [
+            1913.555,
+            1900.905
+          ],
+          "copy": [
+            1162.745,
+            1158.145
+          ]
+        },
+        {
+          "copy": [
+            121.099,
+            120.644
+          ],
+          "native": [
+            146.588,
+            136.025
+          ]
+        },
+        {
+          "native": [
+            143.133,
+            142.444
+          ],
+          "copy": [
+            57.65,
+            57.663
+          ]
+        },
+        {
+          "copy": [
+            52.629,
+            52.643
+          ],
+          "native": [
+            45.416,
+            45.427
+          ]
+        },
+        {
+          "native": [
+            50.678,
+            50.229
+          ],
+          "copy": [
+            55.042,
+            55.056
+          ]
+        }
+      ]
+    },
+    {
+      "name": "automatic",
+      "proposal": {
+        "status": "proposed",
+        "target": "Slide",
+        "id": "main.rg#offset",
+        "name": "offset",
+        "path": "main.rg",
+        "type": "Length",
+        "value": 3,
+        "expectedSha256": "aa1a8dcd100137aa25861b66874ccc05ba31a210eb0c26c1b9092ecc68d0f7e4",
+        "revision": "addc3c953bebd0e1d5579eced1fbf22c909faf3af9121b6874761bca3699881e",
+        "offset": 47,
+        "before": "0m",
+        "after": "3m",
+        "affectedTargets": [
+          "Slide"
+        ]
+      },
+      "order": [
+        0,
+        12,
+        20,
+        23
+      ],
+      "independentlySaved": [
+        0,
+        6,
+        12,
+        23
+      ],
+      "pixels": [
+        0,
+        400,
+        800,
+        200
+      ],
+      "outside": 140,
+      "files": 4,
+      "bytes": 799,
+      "saved": "0a6ae76d4110e67e94c957a6351d011a941d313312fea88fdfbdd6814c9fdc4f",
+      "draft": "3acc5fecbef0a9055d32a0cc929a99e37c681823e5068995e8434e2dab63fd15",
+      "times": [
+        {
+          "copy": [
+            30.584,
+            35.137
+          ],
+          "native": [
+            90.692,
+            90.708
+          ]
+        },
+        {
+          "native": [
+            24.832,
+            24.847
+          ],
+          "copy": [
+            21.761,
+            21.777
+          ]
+        },
+        {
+          "copy": [
+            20.037,
+            19.771
+          ],
+          "native": [
+            38.656,
+            38.67
+          ]
+        },
+        {
+          "native": [
+            40.115,
+            40.129
+          ],
+          "copy": [
+            26.507,
+            26.521
+          ]
+        },
+        {
+          "copy": [
+            15.146,
+            15.159
+          ],
+          "native": [
+            17.278,
+            17.289
+          ]
+        },
+        {
+          "native": [
+            16.316,
+            16.327
+          ],
+          "copy": [
+            11.585,
+            11.694
+          ]
+        }
+      ]
+    },
+    {
+      "name": "hidden",
+      "proposal": {
+        "status": "proposed",
+        "target": "Badge",
+        "id": "finish.rg#tint",
+        "name": "tint",
+        "path": "finish.rg",
+        "type": "String",
+        "value": "#7af011",
+        "expectedSha256": "7d1241c0f5b5edf5ed0a63462fa4e3603572003a8b190db8ad408df98145afaa",
+        "revision": "2bf2ced91bcb8fad52875ec9dbae111800a37da2513f7601c684fa70d113a853",
+        "offset": 39,
+        "before": "\"#233748\"",
+        "after": "\"#7af011\"",
+        "affectedTargets": [
+          "Badge"
+        ]
+      },
+      "order": [
+        "back",
+        "front",
+        "rear"
+      ],
+      "pixels": [
+        676,
+        0,
+        435
+      ],
+      "outside": 0,
+      "files": 4,
+      "bytes": 799,
+      "saved": "a34909df4a7fd89e6d9f205397f4f97cb9a559e5c33e6aadd0e63d5a873184fc",
+      "draft": "730918cb1295ae622dee25baac3cdedd63dd0f3e49db9d9bf51227d58bbb0c71",
+      "times": [
+        {
+          "copy": [
+            148.568,
+            148.268
+          ],
+          "native": [
+            109.864,
+            109.404
+          ]
+        },
+        {
+          "native": [
+            103.183,
+            103.197
+          ],
+          "copy": [
+            116.915,
+            116.768
+          ]
+        },
+        {
+          "copy": [
+            1178.343,
+            1174.295
+          ],
+          "native": [
+            577.771,
+            576.613
+          ]
+        },
+        {
+          "native": [
+            807.551,
+            806.393
+          ],
+          "copy": [
+            69.31,
+            68.654
+          ]
+        },
+        {
+          "copy": [
+            223.153,
+            222.925
+          ],
+          "native": [
+            136.774,
+            136.236
+          ]
+        },
+        {
+          "native": [
+            67.395,
+            67.171
+          ],
+          "copy": [
+            72.32,
+            72.093
+          ]
+        }
+      ]
+    },
+    {
+      "name": "glaze",
+      "proposal": {
+        "status": "proposed",
+        "target": "Cup",
+        "id": "main.rg#glaze",
+        "name": "glaze",
+        "path": "main.rg",
+        "type": "String",
+        "value": "#b64720",
+        "expectedSha256": "f60a0118976a742a0055004bab90167937b7aff79df7c7b0b2b6f96760437e08",
+        "revision": "e04dab62f6d73b5215596ad3cfb31878d6aae4350f8b99bd12d3c6912b986e31",
+        "offset": 299,
+        "before": "\"#2854ba\"",
+        "after": "\"#b64720\"",
+        "affectedTargets": [
+          "Cup",
+          "Workshop"
+        ]
+      },
+      "order": [
+        "front",
+        "quarter"
+      ],
+      "pixels": [
+        863,
+        757
+      ],
+      "outside": 0,
+      "files": 17,
+      "bytes": 56348,
+      "saved": "93409ce4543d1e3550a10084ef715186ead38385a98c58db263010c592559adf",
+      "draft": "b8dd9fe7dfe69b4dfeb60827ba8cc1b30f4802500f686c6da2a2b45e5eeb9b39",
+      "times": [
+        {
+          "copy": [
+            5414.316,
+            4178.795
+          ],
+          "native": [
+            4429.973,
+            4145.733
+          ]
+        },
+        {
+          "native": [
+            4098.334,
+            4087.52
+          ],
+          "copy": [
+            1433.362,
+            1431.397
+          ]
+        },
+        {
+          "copy": [
+            4053.23,
+            4038.865
+          ],
+          "native": [
+            4471.118,
+            4453.594
+          ]
+        },
+        {
+          "native": [
+            4217.45,
+            4204.174
+          ],
+          "copy": [
+            2417.405,
+            2416.516
+          ]
+        },
+        {
+          "copy": [
+            1773.112,
+            1772.847
+          ],
+          "native": [
+            2134.502,
+            2134.182
+          ]
+        },
+        {
+          "native": [
+            1707.853,
+            1707.5
+          ],
+          "copy": [
+            2244.04,
+            2173.218
+          ]
+        }
+      ]
+    }
+  ]
+}

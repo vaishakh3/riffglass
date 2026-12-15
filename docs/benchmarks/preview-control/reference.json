@@ -1,0 +1,202 @@
+{
+  "node": "v24.22.3",
+  "mode": "manual",
+  "maxRssKiB": 122052,
+  "units": [
+    "elapsedMs",
+    "cpuMs"
+  ],
+  "results": [
+    {
+      "name": "motion",
+      "proposal": {
+        "status": "proposed",
+        "target": "OrbitStudy",
+        "id": "main.rg#accentColor",
+        "name": "accentColor",
+        "path": "main.rg",
+        "type": "String",
+        "value": "#233748",
+        "expectedSha256": "45e2ab1439343d31f7c084be28f925c2597a783cc0d1b2aa1ee4d15977b07753",
+        "revision": "95f14b53d38602e69a922354dc64203981ea32e63d41a8c973e6666d64cc2b67",
+        "offset": 434,
+        "before": "\"#ff729f\"",
+        "after": "\"#233748\"",
+        "affectedTargets": [
+          "OrbitStudy"
+        ]
+      },
+      "order": [
+        321,
+        0,
+        60,
+        449
+      ],
+      "pixels": [
+        211,
+        0,
+        340,
+        0
+      ],
+      "outside": 0,
+      "files": 4,
+      "bytes": 4049,
+      "saved": "173a302e45214ba38f9dfdb4018fcb93c631fd03410e2df5c30455e15f31c237",
+      "draft": "31eba96f8143995eefb43a033c743fac2aa1591648bc0142724ba99051926493",
+      "times": []
+    },
+    {
+      "name": "posts",
+      "proposal": {
+        "status": "proposed",
+        "target": "CreekCrossing",
+        "id": "main.rg#creekPosts",
+        "name": "creekPosts",
+        "path": "main.rg",
+        "type": "Int",
+        "value": 12,
+        "expectedSha256": "9ea8bba89fcc18fb6e1ea599974aa5a7625597755db5eb358ca32e0f334dfbe5",
+        "revision": "0630ab4a1f681941c0d083bd8c2e0f39399a96524b218fc0ed5b64b40b1540cf",
+        "offset": 1160,
+        "before": "6",
+        "after": "12",
+        "affectedTargets": [
+          "CreekCrossing"
+        ]
+      },
+      "order": [
+        "high",
+        "front",
+        "right",
+        "back"
+      ],
+      "pixels": [
+        24,
+        70,
+        214,
+        70
+      ],
+      "outside": 0,
+      "files": 3,
+      "bytes": 2117,
+      "saved": "4282409f407affe803891845718fd211760d845946d76cc951496e5d115783e3",
+      "draft": "967c143110d7e6d329d7ea86b60ffd5e774f7cfd2ffa4b5719c082a72928bc25",
+      "times": []
+    },
+    {
+      "name": "automatic",
+      "proposal": {
+        "status": "proposed",
+        "target": "Slide",
+        "id": "main.rg#offset",
+        "name": "offset",
+        "path": "main.rg",
+        "type": "Length",
+        "value": 3,
+        "expectedSha256": "aa1a8dcd100137aa25861b66874ccc05ba31a210eb0c26c1b9092ecc68d0f7e4",
+        "revision": "addc3c953bebd0e1d5579eced1fbf22c909faf3af9121b6874761bca3699881e",
+        "offset": 47,
+        "before": "0m",
+        "after": "3m",
+        "affectedTargets": [
+          "Slide"
+        ]
+      },
+      "order": [
+        0,
+        12,
+        20,
+        23
+      ],
+      "independentlySaved": [
+        0,
+        6,
+        12,
+        23
+      ],
+      "pixels": [
+        0,
+        400,
+        800,
+        200
+      ],
+      "outside": 140,
+      "files": 4,
+      "bytes": 799,
+      "saved": "0a6ae76d4110e67e94c957a6351d011a941d313312fea88fdfbdd6814c9fdc4f",
+      "draft": "3acc5fecbef0a9055d32a0cc929a99e37c681823e5068995e8434e2dab63fd15",
+      "times": []
+    },
+    {
+      "name": "hidden",
+      "proposal": {
+        "status": "proposed",
+        "target": "Badge",
+        "id": "finish.rg#tint",
+        "name": "tint",
+        "path": "finish.rg",
+        "type": "String",
+        "value": "#7af011",
+        "expectedSha256": "7d1241c0f5b5edf5ed0a63462fa4e3603572003a8b190db8ad408df98145afaa",
+        "revision": "2bf2ced91bcb8fad52875ec9dbae111800a37da2513f7601c684fa70d113a853",
+        "offset": 39,
+        "before": "\"#233748\"",
+        "after": "\"#7af011\"",
+        "affectedTargets": [
+          "Badge"
+        ]
+      },
+      "order": [
+        "back",
+        "front",
+        "rear"
+      ],
+      "pixels": [
+        676,
+        0,
+        435
+      ],
+      "outside": 0,
+      "files": 4,
+      "bytes": 799,
+      "saved": "a34909df4a7fd89e6d9f205397f4f97cb9a559e5c33e6aadd0e63d5a873184fc",
+      "draft": "730918cb1295ae622dee25baac3cdedd63dd0f3e49db9d9bf51227d58bbb0c71",
+      "times": []
+    },
+    {
+      "name": "glaze",
+      "proposal": {
+        "status": "proposed",
+        "target": "Cup",
+        "id": "main.rg#glaze",
+        "name": "glaze",
+        "path": "main.rg",
+        "type": "String",
+        "value": "#b64720",
+        "expectedSha256": "f60a0118976a742a0055004bab90167937b7aff79df7c7b0b2b6f96760437e08",
+        "revision": "e04dab62f6d73b5215596ad3cfb31878d6aae4350f8b99bd12d3c6912b986e31",
+        "offset": 299,
+        "before": "\"#2854ba\"",
+        "after": "\"#b64720\"",
+        "affectedTargets": [
+          "Cup",
+          "Workshop"
+        ]
+      },
+      "order": [
+        "front",
+        "quarter"
+      ],
+      "pixels": [
+        863,
+        757
+      ],
+      "outside": 0,
+      "files": 17,
+      "bytes": 56348,
+      "saved": "93409ce4543d1e3550a10084ef715186ead38385a98c58db263010c592559adf",
+      "draft": "b8dd9fe7dfe69b4dfeb60827ba8cc1b30f4802500f686c6da2a2b45e5eeb9b39",
+      "times": []
+    }
+  ]
+}

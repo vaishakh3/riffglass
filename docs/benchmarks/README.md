@@ -38,6 +38,8 @@ A model choosing one change needs the possible names, values, units and shared o
 
 To reproduce, run `node benchmarks/control-sheet.mjs --tokens DIR` with `js-tiktoken@1.0.21` installed in `DIR`. Omit `--tokens DIR` for byte counts only.
 
+[**Previewing a control change**](preview-control/) · Across 30 paired runs, the SDK returned the same saved and draft PNGs as editing a temporary copy. It ran with filesystem writes disabled on three existing projects and took less time in 10 of the 30 pairs.
+
 ## Building turned shapes
 
 A sphere, cylinder, cone, torus and custom profile form 12,140 faces. Sharing the rings of the surface keeps both ends of a texture seam distinct. All five meshes matched the previous engine at every corner, including signed zero, and produced identical GLB bytes.
