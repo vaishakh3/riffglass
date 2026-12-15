@@ -175,7 +175,7 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
 
     tool(server, 'riffglass_project', 'List project targets, sources and enabled agent capabilities.', z.strictObject(detail), readOnly,
       args => result({ ...describe(args.detail), capabilities }));
-    tool(server, 'riffglass_reference', 'Set compact for a complete scene, or query signatures by name or topic, "plan" or "recipes". Otherwise list or search manual sections. Use example for bundled .rg code.',
+    tool(server, 'riffglass_reference', 'Set compact for a scene or query signatures, brief, plan or recipes. Otherwise list or search manual sections. Use example for bundled .rg code.',
       z.strictObject({ compact: z.boolean().optional(), query: z.string().min(1).max(200).optional(), example: z.string().regex(/^[a-z0-9-]{1,40}(\.rg)?$/).optional(), offset: z.number().int().min(0).max(1000).optional() }), readOnly,
       args => result((args.compact ?? authoring) && !args.example ? compactReference(args.query, args.offset) : lookUp(args.query, args.offset, args.example)));
     tool(server, 'riffglass_source_read', 'Read a source with SHA-256. Choose the whole file, one declaration, outline with offset or 1-based fromLine and lines.', sectionInput, readOnly,
@@ -204,7 +204,7 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
       const { details, bytes } = project.patch(args, apply);
       return result(details, bytes ? [{ type: 'image', mimeType: 'image/png', data: bytes.toString('base64') }] : []);
     };
-    tool(server, 'riffglass_patch_preview', 'Try append, replace one unique fragment and optionally more with also, set file or convert a JSON plan to a module. Check target and return a layout PNG for frame.',
+    tool(server, 'riffglass_patch_preview', 'Try append, unique replace (+also), file, plan (JSON) or brief (English parts list for entry). Give target and frame for a layout PNG.',
       patchInput, readOnly, args => patch(args, false));
     tool(server, 'riffglass_edit_preview', 'Compile a proposed full-file replacement in memory. Pass the SHA-256 you read, or null to create a file.',
       editInput, readOnly, args => result(project.edit({ ...args, apply: false })));
@@ -247,7 +247,7 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
           const initialized = initializeProject(project.root, template);
           return result({ template: initialized.template, entry: 'main.rg', ...(authoring && { sha256: project.source('main.rg').sha256 }) });
         }));
-      tool(server, 'riffglass_patch_apply', 'Apply one revision-checked patch. Use target and previewFingerprint to require the exact result seen in inspect or patch_preview. Any check failure prevents the write.',
+      tool(server, 'riffglass_patch_apply', 'Apply on exact revision. Pin target and previewFingerprint from inspect or patch_preview. Both required for brief (Model or Film), optional otherwise.',
         patchInput.extend({ previewFingerprint: z.string().regex(/^[0-9a-f]{64}$/).optional() }), mutable, args => jobs.write(() => patch(args, true)));
       tool(server, 'riffglass_edit_apply', 'Apply one checked source-file replacement if its SHA-256 revision still matches.',
         editInput, mutable, args => jobs.write(() => result(project.edit({ ...args, apply: true }))));

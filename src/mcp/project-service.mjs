@@ -548,13 +548,23 @@ export function projectService(directory) {
     sourcePath(path);
     const current = ensureRevision(path, expectedSha256, declaration);
     const text = spliceSource(current, input);
-    return edit({ path, text, expectedSha256, apply, declaration }, verify);
+    return edit({ path, text, expectedSha256, apply, declaration }, (project, sources) => {
+      // A generated module exports Model and Film only when it is the entry.
+      // A different file could import this one but keep its own unrelated targets.
+      if (input.mode === 'brief' && path !== project.manifest.entry) {
+        throw new Diagnostic('RG447', 'Use brief only on the project entry module.');
+      }
+      verify(project, sources);
+    });
   }
 
   const outsideGraph = () => new Diagnostic('RG447', 'This module is outside the entry graph. Import it before checking a target.');
 
   function patch(input, apply = false) {
     const { path, target, frame, previewFingerprint } = input;
+    if (input.mode === 'brief' && apply && (!['Model', 'Film'].includes(target) || !previewFingerprint)) {
+      throw new Diagnostic('RG447', 'Preview Model or Film, then supply that target and its previewFingerprint to save a brief.');
+    }
     if (!target && frame !== undefined) throw new Diagnostic('RG447', 'Supply a video target to see a frame.');
     if (!target && previewFingerprint !== undefined) throw new Diagnostic('RG447', 'Supply the target of the inspected draft.');
     let picture, checkedTarget;

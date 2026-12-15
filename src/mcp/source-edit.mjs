@@ -1,6 +1,7 @@
 import { Diagnostic } from '../diagnostic.mjs';
 import { declarations, offsets } from '../source-spans.mjs';
 import { hash, parseJson } from '../project.mjs';
+import { draftModel } from '../brief.mjs';
 import { composeModel } from '../model-plan.mjs';
 
 function scope(path, text, declaration, spans = declarations(path, text)) {
@@ -62,11 +63,12 @@ export function spliceSource(source, { mode, path, text, find, declaration, also
     throw new Diagnostic('RG447', 'Use find, declaration or also only with replace.');
   }
   if (mode === 'file') return text;
+  if (mode === 'brief') return composeModel(draftModel(text).plan);
   if (mode === 'plan') {
     if (Buffer.byteLength(text) > 32_768) throw new Diagnostic('RG446', 'Limit model plan JSON to 32768 bytes.');
     return composeModel(parseJson(text, 'model plan'));
   }
-  if (!source) throw new Diagnostic('RG447', 'Use file or plan with expectedSha256 null to create a module.');
+  if (!source) throw new Diagnostic('RG447', 'Use file, plan or brief with expectedSha256 null to create a module.');
   if (mode === 'append') return prior + text;
   if (mode !== 'replace' || !find || !find.isWellFormed()) throw new Diagnostic('RG447', 'Use replace with a nonempty literal find string.');
   if (also !== undefined && (!Array.isArray(also) || !also.length || also.length > 15)) {

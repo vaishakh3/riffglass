@@ -51,6 +51,13 @@ export function compactReference(query = '', offset = 0) {
   const key = query.trim().toLowerCase();
   const guide = recipeGuide(key);
   if (guide) return { guide };
+  if (key === 'brief') return { guide: [
+    'Draft a whole entry module offline. MCP patch mode "brief" takes a short English parts list as text.',
+    'A wide box base (#ab3467) and two pale spheres (#f5efda) above it. Overall height 75 cm.',
+    'Name 1–24 pieces using box, cylinder, cone, sphere or torus. Give explicit counts and #RRGGBB colors. Optional overall height in m, cm or mm.',
+    'Preview target Film with frame 0 or inspect Model with draft. For patch_apply keep the target, text and expectedSha256. Set previewFingerprint to the reviewed fingerprint.',
+    'Limit 8192 UTF-8 bytes and 1024 tokens. For precise control or RG448, use "plan". Review assumptions with riffglass draft brief.txt --json.',
+  ].join('\n') };
   if (key === 'plan') return { guide: [
     'Convert JSON to editable .rg with riffglass compose or MCP patch mode "plan" (JSON text replaces a whole module).',
     '{"parts":[{"id":"cap","shape":"cylinder","size":[0.3,0.1],"at":[0,0,0],"color":"#bc7232"}]}',

@@ -5,11 +5,11 @@ import { Diagnostic } from '../diagnostic.mjs';
 // not a substitute for permissions or for project isolation.
 export const authoringTools = new Map(Object.entries({
   project: 'List targets, source revisions and permissions. detail returns full data.',
-  reference: 'Starter program, or query signatures, "plan" or "recipes". Set compact false for manuals.',
+  reference: 'Starter program or query signatures, brief, plan, recipes. Set compact false for manuals.',
   source_read: 'Read a module, declaration, paged outline or lines with SHA-256.',
   check: 'Check project or target. detail for full data. With target search controls by ID/label substring (empty for all). Use nextOffset as offset.',
-  patch_preview: 'Try append, unique replace (also for more), file or plan (JSON text to file). Give target and frame for PNG.',
-  patch_apply: 'Save on exact revision. Optional previewFingerprint pins the reviewed target result.',
+  patch_preview: 'Try append, unique replace (+also), file, plan (JSON) or brief (parts list). target and frame for PNG.',
+  patch_apply: 'Save on exact revision. brief requires target Model/Film and previewFingerprint. Optional pin otherwise.',
   fixes: 'Find compiler-checked fixes for source or a draft.',
   control_preview: 'Try a control value from check. Optional frame PNG.',
   control_apply: 'Set one control on the checked revision.',
