@@ -4,7 +4,7 @@
 
 [Watch After Hours with sound](benchmarks/demos/workshop/AfterHours.mp4) · [Explore the source](examples/workshop/main.rg) · [Browse the recipes](examples/workshop/lib/) · [See the numbers](#measurements)
 
-A lamp, a flat file, a sketchbook, a pencil cup and a cedar pencil. The same five recipes make this path-traced still, a four-second film and an interactive gallery. Each object also exports as its own GLB. Riffglass builds the geometry, finishes, lighting and sound from source.
+[Animate the desk fan](#animate-a-desk-fan) or explore a lamp, a flat file, a sketchbook, a pencil cup and a cedar pencil. Those five recipes make this path-traced still, a four-second film and an interactive gallery. Each object also exports as its own GLB. Riffglass builds the geometry, finishes, lighting and sound from source.
 
 ## Start with the gallery
 
@@ -70,6 +70,39 @@ Each object recipe returns a `Mesh` with its base at Y = 0. Lengths use metres, 
 For an individual repaint use `Cup.paintPart("pencil1/body", "#503489")`. Before merging two copies, give each a distinct prefix with `.namespaceParts("west")` or use `.row(2, 0.04m)` to space and name the copies automatically.
 
 [Finishes](examples/workshop/lib/finishes.rg) wrap an existing mesh. Try `brass(cylinder(0.04m, 0.03m))`, `enamel(box(0.2m, 0.01m, 0.1m))`, `stoneware(sphere(0.04m))` or `ash(box(1m, 0.05m, 0.6m))`. The ash grain uses a baked 512 × 512 texture and the mesh’s UV layout. The cup has carved flutes and a vertex tint under a clear coat.
+
+## Animate a desk fan
+
+<img src="examples/workshop/sunny.jpg" alt="A jade enamel fan with brass ribs beside a vermilion notebook in late sunlight" width="560">
+
+[DeskFan](examples/workshop/lib/fan.rg) is a sixth recipe. The original five-object gallery stays the same. To build the fan on its own, run these commands in a checkout. Choose an unused directory for `fan-study`.
+
+```sh
+mkdir fan-study
+cp -R docs/examples/workshop/lib fan-study/
+cp docs/examples/workshop/riffglass*.json fan-study/
+cp docs/examples/workshop/rotor.rg fan-study/main.rg
+node bin/riffglass.mjs build --project fan-study
+node bin/riffglass.mjs render Spin --project fan-study --size 720x720 --glb
+node bin/riffglass.mjs render Sunny --project fan-study --size 840x720 --frame 0
+```
+
+The project builds `fan.glb` with 16,204 triangles and `travel.glb` with 5,116. They have the same selectable names, including the dial, motor, pivot and individual vanes. The light model uses fewer wires and omits the seven dial marks. The last command path traces the still above. For a quick check, use `--size 280x240`.
+
+In a [model plan](javascript-api.md#start-from-an-editable-prop), `{"parts":[{"id":"fan","recipe":"DeskFan","at":[0,0,0]}]}` gives you seven controls. The base rests at Y = 0. Height measures to the pivot, default 218 mm (198–360). Tilt runs from −24° to +8°, with positive angles aiming down. Phase sets the starting rotation. Choose 3–6 blades and set `color` for the enamel and `vane` for the blades. Change `fine` to switch detail.
+
+To animate the wheel, the [example](examples/workshop/rotor.rg) separates three pivots and reuses the meshes.
+
+```riffglass excerpt=examples/workshop/rotor.rg
+input Stand: Mesh = FanStand()
+input Head: Mesh = FanHead()
+input Rotor: Mesh = FanRotor()
+const wheel = fanNodes("fan", Stand, Head, Rotor, spin = 360deg)
+```
+
+Pass the same `height` to `FanStand` and `fanNodes`. The head pitches at the hinge and the wheel turns around its axle 81 mm in front of that hinge. `spin` sets degrees per second for a film. For a game, leave `spin` at zero and set `phase` from simulation time. A scene GLB bakes the parent transforms into world-space nodes. In the one-second clip the final key holds frame 23 through 1 s. Use continuous phase for a seamless loop.
+
+[The playback test](../test/workshop-fan.test.mjs) imports the models and animation in Three.js, checks all 1,215,300 indexed triangle corners at 24 frames and the final key, and verifies clearance through a full rotation. The parts describe the visible assembly. They do not model mechanical loads or airflow.
 
 ## Render the desk
 

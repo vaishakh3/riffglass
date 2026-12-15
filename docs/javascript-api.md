@@ -176,6 +176,7 @@ Run `riffglass reference recipes` for the catalogue or `riffglass reference ArcL
 | Recipe | Origin and key controls |
 | --- | --- |
 | [ArcLamp](examples/workshop/lib/lamp.rg) | Base under the foot. The shade reaches toward −X. Height locates the hinge. Tilt aims the shade. Glow controls the bulb material. |
+| [DeskFan](examples/workshop/lib/fan.rg) | Base on the table, facing +Z. Set the hinge `height` and `tilt`, then turn the wheel with `phase`. Choose 3–6 `blades` and a separate `vane` color. [Animate the axle](workshop.md#animate-a-desk-fan) in a scene. |
 | [FlatFile](examples/workshop/lib/file.rg) | Feet on the floor. Choose 1–5 drawers. `open` moves the top drawer toward +Z from shut (0) to full travel (1). The GLB includes an opening clip. |
 | [Sketchbook](examples/workshop/lib/book.rg) | Flat on the table, spine on −X. Choose the page dimensions, cover, stamped motif and ribbon colors. |
 | [CedarPencil](examples/workshop/lib/pencils.rg) | Flat end at the origin, tip up. Rotate 90° around Z to lay the pencil down, then use `place` to rest it on a surface. |
@@ -185,7 +186,7 @@ Run `riffglass reference recipes` for the catalogue or `riffglass reference ArcL
 
 The compiler copies just the needed declarations from the installed library, once each. No generated import or external texture is required. The resulting module can move to another project. Each argument becomes a typed `cfg_<id>_<argument>` control. Part names include the instance ID, such as `lamp/arm`. A row of two pencils shares controls and exposes individual keys such as `copy2/pencil/lead`.
 
-[Try all five on a desk](examples/desk.json) · [Watch the four-second turn](benchmarks/demos/desk/Desk.mp4) · [Reproduce the measurements](benchmarks/demos/desk/README.md)
+[Try five props on a desk](examples/desk.json) · [Watch the four-second turn](benchmarks/demos/desk/Desk.mp4) · [Reproduce the measurements](benchmarks/demos/desk/README.md)
 
 ## Archive a stage capture
 

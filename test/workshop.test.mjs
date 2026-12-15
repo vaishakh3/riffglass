@@ -166,6 +166,20 @@ test('default recipes compile as independent imports and share keys with lower d
   assert.throws(() => model('lamp', 'ArcLamp(height = 0.3)'), /Length/);
 });
 
+test('both fan details keep the same selectable parts while simplifying wires and dial marks', () => {
+  for (const count of [3, 4, 6]) {
+    const fans = [true, false].map(fine => model('fan', `DeskFan(blades = ${count}, fine = ${fine})`));
+    const keys = mesh => [...new Set(mesh.map(piece => piece.key))];
+    assert.deepEqual(keys(fans[1]), keys(fans[0]));
+    assert.equal(keys(fans[0]).filter(key => key.endsWith('/vane')).length, count);
+    for (const [i, mesh] of fans.entries()) {
+      near(bounds(mesh)[1][0], 0);
+      assert.ok(core.triangleCount(mesh) <= [18000, 6000][i]);
+      for (const piece of mesh) closed(piece);
+    }
+  }
+});
+
 test('the flat file fits every rail and clears both sides over its full travel', () => {
   for (const count of [1, 5]) {
     const file = model('file', `FlatFile(0.27m, 0.16m, ${count}, open = 1, fine = false)`);

@@ -12,6 +12,10 @@ const catalogue = {
     file: 'lamp.rg', note: 'foot at origin, reaches left, height at hinge',
     height: [0.19, 0.6, 0.001], reach: [0.16, 0.36, 0.001], tilt: [-30, 30, 1], glow: [0, 65504, 0.1],
   },
+  DeskFan: {
+    file: 'fan.rg', note: 'foot at origin, height at pivot, faces +Z',
+    height: [0.198, 0.36, 0.001], tilt: [-24, 8, 1], phase: [-360, 360, 1], blades: [3, 6, 1],
+  },
   FlatFile: {
     file: 'file.rg', note: 'top drawer opens toward +Z',
     width: [0.25, 0.6, 0.001], depth: [0.15, 0.45, 0.001], drawers: [1, 5, 1], open: [0, 1, 0.01],

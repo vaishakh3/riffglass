@@ -472,6 +472,9 @@ export type ModelRecipePart = PartPlacement & {
   | { recipe: 'ArcLamp'; args?: {
       height?: number; reach?: number; tilt?: number; color?: string; glow?: number; fine?: boolean;
     } }
+  | { recipe: 'DeskFan'; args?: {
+      height?: number; tilt?: number; phase?: number; blades?: number; color?: string; vane?: string; fine?: boolean;
+    } }
   | { recipe: 'FlatFile'; args?: {
       width?: number; depth?: number; drawers?: number; open?: number; color?: string; ink?: string; fine?: boolean;
     } }

@@ -151,8 +151,12 @@ test('catalogue lookup needs no project and accepts only typed bounded input', t
   for (const args of [null, 4, [], { wear: 1 }, Object.create({ x: 1 }), JSON.parse('{"__proto__":null}')]) {
     reject({ ...prop('PencilCup'), args }, '.args');
   }
+  reject(prop('DeskFan', { spin: 240 }), '.args');
   for (const [name, field, arg] of [
     ['ArcLamp', 'tilt', 31], ['ArcLamp', 'glow', null], ['ArcLamp', 'color', '#ffffff")'],
+    ['DeskFan', 'blades', 4.25], ['DeskFan', 'blades', 2], ['DeskFan', 'blades', 7],
+    ['DeskFan', 'height', 0.197], ['DeskFan', 'tilt', 9], ['DeskFan', 'phase', -361],
+    ['DeskFan', 'vane', 'red'], ['DeskFan', 'fine', 0],
     ['Sketchbook', 'fine', 'true'], ['Sketchbook', 'width', 0.095], ['CedarPencil', 'length', Infinity],
     ['FlatFile', 'open', -0.3], ['FlatFile', 'drawers', 1.5], ['PencilCup', 'seed', 2 ** 31],
     ['PencilCup', 'count', 11], ['PencilCup', 'height', 0.1050002], ['PencilCup', 'grouped', 1],
