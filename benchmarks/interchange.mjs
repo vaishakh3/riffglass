@@ -18,7 +18,7 @@ import { pngPixels } from '../src/png-input.mjs';
 import { initializeProject } from '../src/templates.mjs';
 import { textureFromPixels } from '../src/texture-assets.mjs';
 
-const { values: options } = parseArgs({ options: { out: { type: 'string' }, 'three-only': { type: 'boolean' } } });
+const { values: options } = parseArgs({ options: { crown: { type: 'boolean' }, out: { type: 'string' }, 'three-only': { type: 'boolean' } } });
 const path = file => fileURLToPath(new URL(file, import.meta.url));
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const read = file => readFileSync(path(file), 'utf8');
@@ -186,14 +186,19 @@ async function blender() {
 }
 
 try {
-  const radio = projectFor('radio', composeModel(JSON.parse(read('../docs/examples/radio.json'))));
-  const bridge = projectFor('bridge');
-  const chime = projectFor('chime', read('./interchange-chime.rg'));
-  const bird = openProject(path('../docs/examples/counterlight'));
-  output.cases.push(await compare(radio, 'Model', [0]));
-  output.cases.push(await compare(bridge, 'CreekCrossing', [0]));
-  output.cases.push(await compare(chime, 'Chime', [0, 18, 50, 74, 99]));
-  output.cases.push(await compare(bird, 'Jewel', [0, 3, 8, 15, 26]));
+  if (options.crown) {
+    const crown = projectFor('flower', read('../docs/examples/crown.rg'));
+    output.cases.push(await compare(crown, 'Crown', [0, 53, 105, 158, 209]));
+  } else {
+    const radio = projectFor('radio', composeModel(JSON.parse(read('../docs/examples/radio.json'))));
+    const bridge = projectFor('bridge');
+    const chime = projectFor('chime', read('./interchange-chime.rg'));
+    const bird = openProject(path('../docs/examples/counterlight'));
+    output.cases.push(await compare(radio, 'Model', [0]));
+    output.cases.push(await compare(bridge, 'CreekCrossing', [0]));
+    output.cases.push(await compare(chime, 'Chime', [0, 18, 50, 74, 99]));
+    output.cases.push(await compare(bird, 'Jewel', [0, 3, 8, 15, 26]));
+  }
   if (!options['three-only']) await blender();
   const json = JSON.stringify(output, null, 2) + '\n';
   if (options.out) writeFileSync(options.out, json);

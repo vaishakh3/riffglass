@@ -1,30 +1,43 @@
-// Sections are parallel superellipses, in order from -Z to +Z. Interpolate each
-// dimension with monotone cubic Hermite slopes so a narrow waist stays positive.
-export function loftGeometry(sections, sides, steps) {
-  const spans = sections.slice(1).map((s, i) => s.z - sections[i].z);
-  const channels = ['width', 'height', 'x', 'y', 'exponent'];
+// Shape-preserving cubic Hermite interpolation on nonuniform intervals.
+// At a turning point use zero slope. Otherwise use the weighted harmonic
+// mean of the neighboring secants. A loop has no one-sided endpoints.
+export function profileCurve(sections, spans, channels, closed = false) {
+  const next = i => sections[(i + 1) % sections.length];
   const slopes = channels.map(field => {
-    const rates = spans.map((span, i) => (sections[i + 1][field] - sections[i][field]) / span);
+    const rates = spans.map((span, i) => (next(i)[field] - sections[i][field]) / span);
     return sections.map((_, i) => {
-      if (!i) return rates[0];
+      if (!closed && !i) return rates[0];
       if (i === rates.length) return rates.at(-1);
-      const a = rates[i - 1], b = rates[i];
+      const prev = i ? i - 1 : rates.length - 1;
+      const a = rates[prev], b = rates[i];
       if (a * b <= 0) return 0;
-      const p = 2 * spans[i] + spans[i - 1], q = spans[i] + 2 * spans[i - 1];
+      const p = 2 * spans[i] + spans[prev], q = spans[i] + 2 * spans[prev];
       return (p + q) / (p / a + q / b);
     });
   });
+  return (i, t) => {
+    const first = sections[i], last = next(i);
+    if (!t) return first;
+    if (t === 1) return last;
+    const u = 1 - t, section = {};
+    channels.forEach((field, k) => {
+      section[field] = first[field] * u * u * (1 + 2 * t) + last[field] * t * t * (1 + 2 * u) +
+        spans[i] * t * u * (u * slopes[k][i] - t * slopes[k][(i + 1) % sections.length]);
+    });
+    return section;
+  };
+}
+
+// Sections are parallel superellipses, in order from -Z to +Z.
+export function loftGeometry(sections, sides, steps) {
+  const spans = sections.slice(1).map((s, i) => s.z - sections[i].z);
+  const profile = profileCurve(sections, spans, ['width', 'height', 'x', 'y', 'exponent']);
   const rings = [];
   for (const [i, span] of spans.entries()) {
-    const first = sections[i], last = sections[i + 1];
-    rings.push(first);
+    rings.push(sections[i]);
     for (let j = 1; j < steps; j++) {
-      const t = j / steps, u = 1 - t;
-      const section = { z: first.z + t * span };
-      channels.forEach((field, k) => {
-        section[field] = first[field] * u * u * (1 + 2 * t) + last[field] * t * t * (1 + 2 * u) +
-          span * t * u * (u * slopes[k][i] - t * slopes[k][i + 1]);
-      });
+      const section = profile(i, j / steps);
+      section.z = sections[i].z + j / steps * span;
       rings.push(section);
     }
   }

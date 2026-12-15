@@ -149,6 +149,7 @@ Studio and MCP discover controls reachable from the selected export. Each checke
 - `point2(x, y)` makes a profile point. `extrude(profile, depth)` sweeps a closed outline in the XY plane along Z, centred on Z. `revolve(profile, sides = 24)` turns a closed outline with x ≥ 0 about the Y axis. Choose 3–512 sides. Every profile edge except one lying entirely on the axis uses one face per side, up to 4,096 faces. Either winding is accepted. An outline that repeats a point, crosses itself, or encloses no area is `RG302` and names the edges. See [`lamp-post.rg`](examples/lamp-post.rg).
 - `curve3d(points, closed = false)` builds a `Curve3D` through 2–256 `Point3` knots using centripetal Catmull–Rom interpolation. A loop needs at least three knots and closes itself. Leave 1 mm or more between neighbors and avoid exact reversals. Read `path.closed` and `path.length` in meters. `path.pointAt(fraction)` and `path.tangentAt(fraction)` return a point and a one-meter direction at a fraction of the length (0 to 1). Use `byLength = false` to spend the same time between each pair of knots. For example, `const mid = curve3d([point3(-1m, 0m, 0m), point3(0m, 2m, 0m), point3(3m, 1m, 1m)]).pointAt(0.5)` samples the halfway point by distance.
 - `path.tube(radius, sides = 8, steps = 4, taper = 1, flatten = 1, twist = 0deg, roll = 0deg)` sweeps a capped tube or a seamless loop. Each span gets `steps` equal-distance subdivisions. The cross-section follows the tangent with minimal rotation. `roll` sets the initial angle, `twist` adds turns over the length, `taper` is the ratio of end to start radius and `flatten` scales the second radius of the ellipse. Loops require taper 1 and whole turns. Radius is 0.001–500 m, ratios 0.001–16, angles within ±36,000°, sides 3–64 and steps 1–64. Budget `2 * sides * (spans * steps + caps)` triangles with `caps` 1 for an open path or 0 for a loop, up to 4,096. U wraps around, V follows distance. Caps use planar UVs. Try `path.tube(0.05m, 12, 6, 0.18, 0.2, 80deg).smooth(60deg)` for a curling blade. Keep the radius below the bend radius to avoid self-intersections. Allow enough steps for turns and twist.
+- `path.sweep(radii, sides = 8, steps = 4, twist = 0deg, roll = 0deg)` varies both radii along a curve. Supply one `point2(radiusX, radiusY)` per knot, each component 0.0005–500 m. Radii follow smooth curves by distance, staying between neighboring values. A loop matches the slopes at the seam. Leave off the repeated endpoint and use whole turns of twist. The other limits, triangle count, cap and UV rules match `tube`. See [Unfurl a petal](#unfurl-a-petal).
 - `loft(sections, sides = 24, steps = 1)` joins parallel cross-sections into a closed solid. Each `section(z, width, height, x = 0m, y = 0m, exponent = 2)` is centered at `(x,y,z)`. Use an exponent of 1 for a diamond, 2 for an ellipse or up to 8 for rounded corners. Give 2 to 128 sections at increasing Z positions at least 1 mm apart. Width and height are full spans. Use 4 to 64 sides, preferably a multiple of four to reach every axis. With 1 step each pair of rings connects directly. With 2 to 16 steps the interpolated dimensions and offsets pass smoothly through each section without overshooting. Keep `2 * sides * ((count - 1) * steps + 1)` at or below 4,096 triangles. An image wraps once around the sides, meeting under the keel, and spans the Z range. End caps use planar UVs. Try `.smooth(55deg)` to smooth highlights.
 - [Shape an asset with fields](fields.md#shape-an-asset-with-fields) using `mesh.displaced(amount, field, subdivide = 0, time = 0s)` along vertex normals or `mesh.warped(amount, x, y, z, subdivide = 0, time = 0s)` for three independent signed offsets.
 - `mesh.rotate(x, y, z)` turns a mesh about its origin by angles applied in X, Y, Z order, and `mesh.scale(x, y, z)` scales it about its origin by factors from 0.001 to 1000. Both keep part keys, paint and textures. A collision proxy stays the axis-aligned box around each part.
@@ -245,6 +246,50 @@ export Ridge to "ridge.glb"
 - `clip.overlay(clip, at, …)` places a picture over another clip with opacity and a normalized rectangle. `dissolve(first, second, overlap)` crossfades picture and sound. `clip.audioGain(gain, fadeIn, fadeOut)` controls the mix over time. [Layer and audio rules](compositing.md)
 - `ellipseMask`, `roundedMask`, `polygonMask`, and `imageMask` construct reusable `Mask` values. Pass one to `overlay` or `.withMask`, or paint a procedural outline with `shape`. [Mask geometry, image channels, and alpha delivery](compositing.md#shape-a-picture-with-masks)
 - `rate(numerator, denominator)` builds an exact frame rate. `seconds(frames, fps)` explicitly converts frame counts to time.
+
+## Unfurl a petal
+
+![Copper petals curling outward in three layers around a ring of golden stamens](examples/crown.jpg)
+
+[The Crown example](examples/crown.rg) uses one petal 27 times. Its path first rises, then bends outward and curls under. A pair of radii at each knot lets the thickest section sit closer to the stem than the widest one.
+
+```riffglass excerpt=examples/crown.rg
+fn petal(open: Float, sides: Int, steps: Int) -> Mesh {
+    return petalPath(open).sweep([
+        point2(0.012m, 0.011m), point2(0.045m, 0.035m),
+        point2(0.125m, 0.039m), point2(0.172m, 0.028m),
+        point2(0.16m, 0.019m), point2(0.062m, 0.01m),
+        point2(0.003m, 0.002m)
+    ], sides = sides, steps = steps, twist = 16deg).smooth(72deg)
+}
+```
+
+Each ellipse lies across the path. With zero roll the first radius points along the projection of +X, or +Y if the initial tangent is within about 18° of either X direction. The second follows the tangent crossed with the first. Choose sides divisible by four to hit both axes. The fourth pair gives a full width of 344 mm and a thickness of 56 mm.
+
+Keep the twist per step, including any loop correction, below 90°. Thin sections may need more steps. `RG302` flags local folds, inward faces and triangles that collapse or flip on conversion to float32. Keep tiny details near the origin. Separate spans can still intersect, so leave clearance around turns.
+
+Use the same knot count, sides and steps in both poses. `.withShape("spread", …).morphNormals()` moves the vertices and normals while keeping the first pose’s UVs. The baked veins stay on the same surface points. The `bloom` clip opens all three layers in 2.1 seconds.
+
+From the repository root, build an [editable GLB](interchange.md) and render the frame shown here.
+
+```sh
+node bin/riffglass.mjs init flower --template asset
+cp docs/examples/crown.rg flower/main.rg
+node bin/riffglass.mjs build Crown --editable --project flower
+node bin/riffglass.mjs render Unfurl --frame 54 --size 1152x864 --spatial 2 --project flower
+```
+
+For a smaller model, change the input to `input Crown: Mesh = Blossom(8, 2)`. This reduces the full flower from 30,756 to 9,588 triangles. For close-ups compare detail on one petal with `node benchmarks/sweep.mjs`.
+
+| Sides × steps | Triangles per petal | RMS distance | Largest distance | CPU time for both poses |
+| --- | ---: | ---: | ---: | ---: |
+| 8 × 2 | 208 | 6.30 mm | 20.68 mm | 1.28 ms |
+| 16 × 5 | 992 | 1.40 mm | 5.42 mm | 5.66 ms |
+| 32 × 10 | 3,904 | reference | reference | 24.10 ms |
+
+Distances compare 3,904 side samples across both poses at matching span distances and angles against the densest mesh. The reference itself approximates a smooth surface. Timings cover mesh evaluation with a fresh cache, excluding compilation, texturing, morph data and rendering. One shared AMD EPYC 7763 host, Node 24.22.3, median of 23 batches of three after six warmups. Rerun on your machine for local costs.
+
+With Blender on the path, `node benchmarks/interchange.mjs --crown` compares both GLB layouts at five times and returns the editable model through Blender. In Three.js r187 and Blender 4.3.2, each importer checked 461,340 indexed corners and the layouts differed by less than 0.000001 m. The return kept 29 part IDs, 30,756 triangles, one paint map, the `spread` shape and the `bloom` clip. The model carries the baked paint and animation. Recreate the shot’s sky, camera and lighting in the receiving application.
 
 ## Name mesh parts and override materials
 

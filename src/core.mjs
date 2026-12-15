@@ -33,7 +33,7 @@ export const coreTools = { 'scene-lighting.mjs': ['createLighting'], 'fields.mjs
   'ray-index.mjs': ['poseIndex', 'areaVector'], 'picking.mjs': ['createScreenTools'],
   'object-grid.mjs': ['makeObjectGrid', 'gridObjects'],
   'deform.mjs': ['fieldGeometry'], 'ground-walk.mjs': ['walkGround'],
-  'curves.mjs': ['createCurves'], 'loft.mjs': ['loftGeometry'], 'rounded-box.mjs': ['roundedBoxGeometry'], 'terrain.mjs': ['fieldGrid', 'heightAt', 'terrainMesh', 'terrainRay', 'terrainSurface', 'terrainSpans', 'terrainTrail'],
+  'curves.mjs': ['createCurves'], 'loft.mjs': ['loftGeometry', 'profileCurve'], 'rounded-box.mjs': ['roundedBoxGeometry'], 'terrain.mjs': ['fieldGrid', 'heightAt', 'terrainMesh', 'terrainRay', 'terrainSurface', 'terrainSpans', 'terrainTrail'],
   'shape-motion.mjs': ['createShapeMotion'],
   'skin-motion.mjs': ['createSkinMotion', 'bindInfluences'],
   'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'createMotionSampler', 'rowTransforms', 'rigTransforms', 'sampleMotion', 'slerp', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief', 'bakeSunlit', 'bakeRipples', 'noiseShare'], 'waves.mjs': ['waveMesh'] };
@@ -46,7 +46,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
   }
   const collision = collisionFactory(fault);
   const spheres = tools.createSphereMotion?.({ fault, collision, product });
-  const curveTools = tools.createCurves?.(fault);
+  const curveTools = tools.createCurves?.(fault, tools.profileCurve);
   const fieldTools = tools.createFields?.();
   let coordinateTools;
 
@@ -2603,8 +2603,10 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         return Math.atan2(dy, Math.hypot(dx, dz)) / radians + 0;
       }
       if (node.target.type === 'Curve3D') {
-        if (node.name !== 'tube') return curveTools.sample(target, a, b, node.name === 'tangentAt', node.loc);
-        const { polygons, uvs } = curveTools.tube(target, values, charge, node.loc);
+        if (node.name === 'pointAt' || node.name === 'tangentAt') {
+          return curveTools.sample(target, a, b, node.name === 'tangentAt', node.loc);
+        }
+        const { polygons, uvs } = curveTools[node.name](target, values, charge, node.loc);
         return [solid(polygons, { color: defaultColor, uvs, wrapped: true })];
       }
       if (node.target.type === 'ObjectGrid') {

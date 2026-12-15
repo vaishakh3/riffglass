@@ -424,6 +424,10 @@ export const methods = {
       parameter('taper', 'Float', 1), parameter('flatten', 'Float', 1),
       parameter('twist', 'Angle', 0), parameter('roll', 'Angle', 0),
     ], result: 'Mesh' },
+    sweep: { params: [
+      parameter('radii', 'List<Point2>'), parameter('sides', 'Int', 8), parameter('steps', 'Int', 4),
+      parameter('twist', 'Angle', 0), parameter('roll', 'Angle', 0),
+    ], result: 'Mesh' },
   },
   HeightField: {
     trail: { params: [

@@ -23,6 +23,9 @@ const carve = sphere(0.55m, 10).displaced(0.14m, pattern, 1).warped(0.1m, patter
   'curved cable': [`object3d("extra", cable.tube(0.3m, 12, 4, 0.6).paint("#ff00ff"), route.pointAt(0.5))`,
     `const route = curve3d([point3(-2m, 0.6m, -3m), point3(-4m, 0.6m, -3m)])
 const cable = curve3d([point3(-0.6m, 0m, 0m), point3(0m, 0.5m, 0m), point3(0.6m, 0m, 0m)])`],
+  'profiled petal': [`object3d("extra", blade.paint("#ff00ff"), ${at})`,
+    `const blade = curve3d([point3(0m, -0.5m, 0m), point3(0m, 0.3m, 0m), point3(0m, 1m, 0.3m)])
+    .sweep([point2(0.08m, 0.06m), point2(0.61m, 0.22m), point2(0.035m, 0.032m)])`],
   'rounded edges': [`object3d("extra", roundedBox(1m, 1m, 0.5m, 0.2m).paint("#ff00ff"), ${at})`, ''],
   'raised lettering': [`object3d("extra", Logo.paint("#ff00ff"), ${at})`, 'input Logo: Mesh = textMesh("B8", 1m, 0.2m)'],
   'skeletal clip': [`object3d("extra", Arm, ${at}).playing("wave")`, arm],
@@ -77,6 +80,7 @@ test('a packaged 3D game runs every mesh operation in the page', { skip: !proces
   assert.ok(marked['vertex colors'] > 100, JSON.stringify(marked));
   assert.ok(marked['carved stone'] > 100, JSON.stringify(marked));
   assert.ok(marked['curved cable'] > 100, JSON.stringify(marked));
+  assert.ok(marked['profiled petal'] > 100, JSON.stringify(marked));
   assert.ok(marked['rounded edges'] > 100, JSON.stringify(marked));
   assert.ok(marked['raised lettering'] > 60, JSON.stringify(marked));
   assert.ok(marked['shape at rest'] > 200, JSON.stringify(marked));

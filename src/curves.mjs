@@ -1,6 +1,6 @@
 // Serialized curves contain only numbers and arrays. A scene and its player,
 // cameras and procedural geometry all solve against the same length table.
-export function createCurves(fault) {
+export function createCurves(fault, profileCurve) {
   const add = (a, b, k = 1) => a.map((v, i) => v + k * b[i]);
   const scale = (a, k) => a.map(v => v * k);
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -121,24 +121,63 @@ export function createCurves(fault) {
     return point(tangent ? direction(spans[i], t) : position(spans[i], t));
   }
 
-
-  function tube({ spans, length, closed }, [radius, sides, steps, taper, flatten, twist, roll], charge, loc) {
+  function tube(path, [radius, sides, steps, taper, flatten, twist, roll], charge, loc) {
     if (!(radius >= 0.001 && radius <= 500) || !(taper >= 0.001 && taper <= 16) || !(flatten >= 0.001 && flatten <= 16)) {
       fault('RG302', 'A tube needs a radius of 0.001m to 500m, taper and flatten ratios of 0.001 to 16.', loc);
     }
-    if (![twist, roll].every(angle => Number.isFinite(angle) && Math.abs(angle) <= 36000)) {
-      fault('RG302', 'Tube twist and roll must be within 36,000 degrees.', loc);
-    }
-    if (closed && (taper !== 1 || twist % 360 !== 0)) {
+    if (path.closed && (taper !== 1 || twist % 360 !== 0)) {
       fault('RG302', 'A closed tube needs taper = 1 and a whole number of turns of twist.', loc);
     }
+    return surface(path, sides, steps, twist, roll, charge, loc, { radius, taper, flatten });
+  }
+
+  function sweep(path, [radii, sides, steps, twist, roll], charge, loc) {
+    const count = path.spans.length + (path.closed ? 0 : 1);
+    if (radii.length !== count) {
+      fault('RG302', `sweep() needs one point2 radius pair per curve knot. Expected ${count}, received ${radii.length}.`, loc);
+    }
+    if (radii.some(({ x, y }) => !(x >= 0.0005 && x <= 500 && y >= 0.0005 && y <= 500))) {
+      fault('RG302', 'Both sweep radii must be between 0.0005m and 500m.', loc);
+    }
+    if (path.closed && twist % 360 !== 0) fault('RG302', 'A closed sweep needs whole turns of twist.', loc);
+    return surface(path, sides, steps, twist, roll, charge, loc, { radii });
+  }
+
+  function checkFace(a, b, c, from, to, loc) {
+    // Keep per-triangle checks allocation-free. The vertices are already
+    // shared between the triangles of a strip.
+    const bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2];
+    const cx = c[0] - a[0], cy = c[1] - a[1], cz = c[2] - a[2];
+    const nx = by * cz - bz * cy, ny = bz * cx - bx * cz, nz = bx * cy - by * cx;
+    // For a side triangle the interpolated centerline must stay inside
+    // its plane at both ends. A thin, fast-twisting ellipse can turn a
+    // face inward even if its corresponding ring edges still go forward.
+    if (from && !(nx * (a[0] - from[0]) + ny * (a[1] - from[1]) + nz * (a[2] - from[2]) > 0 &&
+        nx * (c[0] - to[0]) + ny * (c[1] - to[1]) + nz * (c[2] - to[2]) > 0)) {
+      fault('RG302', 'A sweep face turns inward. Reduce twist or add steps around a bend.', loc);
+    }
+    // A small part far from the origin can lose a face in float32 buffers.
+    const x = Math.fround(a[0]), y = Math.fround(a[1]), z = Math.fround(a[2]);
+    const ux = Math.fround(b[0]) - x, uy = Math.fround(b[1]) - y, uz = Math.fround(b[2]) - z;
+    const vx = Math.fround(c[0]) - x, vy = Math.fround(c[1]) - y, vz = Math.fround(c[2]) - z;
+    if (!(nx * (uy * vz - uz * vy) + ny * (uz * vx - ux * vz) + nz * (ux * vy - uy * vx) > 0)) {
+      fault('RG302', 'A sweep face collapses or flips at float32 precision. Move the path nearer the origin or increase the radii.', loc);
+    }
+  }
+
+  function surface({ spans, length, closed }, sides, steps, twist, roll, charge, loc, { radius, taper, flatten, radii }) {
+    const kind = radii ? 'sweep' : 'tube';
+    if (![twist, roll].every(angle => Number.isFinite(angle) && Math.abs(angle) <= 36000)) {
+      fault('RG302', `${radii ? 'Sweep' : 'Tube'} twist and roll must be within 36,000 degrees.`, loc);
+    }
     if (sides < 3 || sides > 64 || steps < 1 || steps > 64) {
-      fault('RG302', 'A tube takes 3 to 64 sides and 1 to 64 steps per span.', loc);
+      fault('RG302', `A ${kind} takes 3 to 64 sides and 1 to 64 steps per span.`, loc);
     }
     const segments = steps * spans.length;
     const faces = 2 * sides * (segments + (closed ? 0 : 1));
-    if (faces > 4096) fault('RG302', `This tube has ${faces} triangles. Reduce sides or steps to fit 4,096.`, loc);
+    if (faces > 4096) fault('RG302', `This ${kind} has ${faces} triangles. Reduce sides or steps to fit 4,096.`, loc);
     charge(segments * 2 + (faces >> 3), loc);
+    const profile = radii && profileCurve(radii, spans.map(span => span.length), ['x', 'y'], closed);
 
     // Transport an initial transverse axis using the shortest rotation between
     // tangents. No Frenet normal is needed at an inflection or on a straight.
@@ -152,7 +191,7 @@ export function createCurves(fault) {
       let u = Math.abs(axis[0]) < 0.95 ? [1, 0, 0] : [0, 1, 0];
       if (prev) {
         const d = 1 + dot(prev.axis, axis);
-        if (d < 1e-9) fault('RG302', 'Tube rings face opposite ways. Increase steps around a sharp bend.', loc);
+        if (d < 1e-9) fault('RG302', `${radii ? 'Sweep' : 'Tube'} rings face opposite ways. Increase steps around a sharp bend.`, loc);
         u = add(prev.u, add(prev.axis, axis), -dot(prev.u, axis) / d);
       }
       u = unit(add(u, axis, -dot(u, axis)));
@@ -172,6 +211,14 @@ export function createCurves(fault) {
         break;
       }
       const angle = (roll + twist * fraction) * (Math.PI / 180) + fraction * correction;
+      if (profile) {
+        // The radius varies with physical distance along this span.
+        const i = loops.length;
+        const r = i === segments ? radii.at(-1) : profile(Math.floor(i / steps), (i % steps) / steps);
+        const a = Math.cos(angle), b = Math.sin(angle);
+        loops.push(circle.map(([x, y]) => add(add(p, u, a * x * r.x - b * y * r.y), v, b * x * r.x + a * y * r.y)));
+        continue;
+      }
       const size = radius * (1 + (taper - 1) * fraction);
       const a = Math.cos(angle) * size, b = Math.sin(angle) * size;
       loops.push(circle.map(([x, y]) => add(add(p, u, a * x - b * y * flatten), v, b * x + a * y * flatten)));
@@ -180,8 +227,24 @@ export function createCurves(fault) {
     const polygons = [], uvs = [];
     for (let i = 0; i < segments; i++) {
       const near = loops[i], far = loops[i + 1], start = rings[i].fraction, end = rings[i + 1].fraction;
+      if (profile) {
+        const turn = (twist * Math.PI / 180 + correction) * (spans[Math.floor(i / steps)].length / length / steps);
+        if (Math.abs(turn) >= Math.PI / 2) fault('RG302', 'Sweep twist needs less than a quarter turn per step. Increase steps.', loc);
+        // The centerline must pass forward through both sections. If
+        // an inside edge doubles back, the strip folds through itself.
+        for (let j = 0; j < sides; j++) {
+          const edge = add(far[j], near[j], -1);
+          if (!(dot(edge, rings[i].axis) > 0 && dot(edge, rings[i + 1].axis) > 0)) {
+            fault('RG302', 'Sweep rings fold at a bend. Use smaller radii or a gentler curve.', loc);
+          }
+        }
+      }
       for (let j = 0; j < sides; j++) {
         const k = (j + 1) % sides, a = j / sides, b = (j + 1) / sides;
+        if (profile) {
+          checkFace(near[j], near[k], far[k], rings[i].p, rings[i + 1].p, loc);
+          checkFace(near[j], far[k], far[j], rings[i].p, rings[i + 1].p, loc);
+        }
         polygons.push([near[j], near[k], far[k]], [near[j], far[k], far[j]]);
         uvs.push([[a, start], [b, start], [b, end]], [[a, start], [b, end], [a, end]]);
       }
@@ -191,11 +254,12 @@ export function createCurves(fault) {
       const map = n => [0.5 + circle[n][0] * (index ? 0.5 : -0.5), 0.5 - circle[n][1] * 0.5];
       for (let j = 0; j < sides; j++) {
         const k = (j + 1) % sides, a = index ? j : k, b = index ? k : j;
+        if (profile) checkFace(center, rim[a], rim[b], null, null, loc);
         polygons.push([center, rim[a], rim[b]]);
         uvs.push([[0.5, 0.5], map(a), map(b)]);
       }
     }
     return { polygons, uvs };
   }
-  return { build, sample, tube };
+  return { build, sample, tube, sweep };
 }
