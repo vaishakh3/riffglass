@@ -415,3 +415,15 @@ The three sources describe one small tabletop synth. Each prompt asks for one ch
 One 7B Riffglass call (q2) stopped when the worker was interrupted. We counted the miss and kept its incomplete usage as a lower bound. Even a correct answer there would leave Riffglass behind Three.js by three. There was no retry. Neither model's results generalize to full programs, other assets or a language ranking.
 
 All 18 reference edits and five other distinct legal edits passed the delivery checks. An AI reviewer inspected frames 0, 10, 24 and 37 of those films and the three parents. The reference views agreed on the pad shapes and dial colors. A physically valid turntable could still show the wrong dial in violet or an oversized knob. On q7 both models supplied 0.21 in Riffglass but picked the wrong field. On q8, 7B supplied 0.12 for the radius of a requested 120 mm diameter. Test explicit part and unit selection on **fresh** requests before crediting any change to the interface.
+
+### Naming the part and field
+
+With the [part sheet](../../javascript-api.md#edit-one-named-part-with-a-measurement), the host can bind all 13 independently controlled fields on this synth. The [regression test](../../../test/part-sheet.test.mjs) supplies each of the six intended edits by hand. Each matches the exact typed literal, changes at least one of two views and declines if the caller protects the dependent film. This tests the interface. It cannot tell us which field a model will choose.
+
+| Discovery call on `Model` | UTF-8 bytes | Tokens |
+| --- | ---: | ---: |
+| `controls` | 4,028 | 1,518 |
+| `controlSheet` | 1,200 | 490 |
+| `partSheet` | 774 | 321 |
+
+Use [synth.rg](../../../benchmarks/authoring/literal/synth.rg) unchanged as `main.rg` in an otherwise new asset project. Encode the compact `JSON.stringify` of each return value with `js-tiktoken` 1.0.21, `o200k_base`. Excluding the host-managed `sheetRevision` gave 451 and 283 tokens on the two sheets. The part sheet omits IDs, aliases, choices, steps and controls it cannot bind to one part. These counts exclude the user request, tool catalog and reply. The [opt-in MCP catalog](../../benchmarks/authoring/directions/mcp-parts.json) grew separately.

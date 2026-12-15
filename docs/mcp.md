@@ -160,7 +160,36 @@ Send `riffglass_check({"target":"CreekCrossing","sheet":true})` with no other fi
 
 Use a number in the displayed unit, an exact string or a boolean. Send `selection: null` to decline. Optional `preserveTargets` lists up to 32 distinct export names. An unknown or affected protected export yields `declined`. Check the patch and all affected targets. With `--allow-write`, save a reviewed change by passing only the preview's `apply` object to `riffglass_control_apply`. Reopen the sheet after an edit or `RG411`, including a change to aliases or consumers. Add an existing target `fingerprint` to the preview for a separate render check (`RG426` on conflict).
 
-A sheet checks source metadata without rendering. The server returns the entire sheet or `RG429` if any ID exceeds 512 characters or the structured reply exceeds 8 KiB. The same byte limit covers a sheet preview’s structured reply, excluding the optional PNG. For a known setting or a large project, [search focused pages](#find-a-control-without-reading-the-entire-target). Leave the flag off for the original schemas. Enabling it adds about 196 o200k_base tokens to a serialized tool catalog and requires JSON Schema 2020-12 tuple support.
+Sheets read source metadata without rendering. The server returns the entire sheet or `RG429` if the structured reply exceeds 8 KiB. The same limit covers a sheet preview’s structured reply, excluding the optional PNG. A control ID over 512 characters fails a control sheet or a named part preview. For a known setting or a large project, [search focused pages](#find-a-control-without-reading-the-entire-target). Leave the flag off for the original schemas. Enabling it requires JSON Schema 2020-12 tuple support.
+
+#### Edit a named part
+
+To edit a mesh by its part names, send `riffglass_check({"target":"Model","sheet":"parts"})`. Each row gives the part key, field, current value, range and other affected exports. Lengths are in metres. Only controls directly bound to an unambiguous field appear. If the sheet is empty, try `sheet: true` for all reachable controls.
+
+For example, use this entry in a fresh project.
+
+```riffglass
+const r: Length = control(0.1m, min = 0.05m, max = 0.2m, step = 0.01m)
+const ink: String = control("#814732")
+const Model = cylinder(r, 0.1m).paint(ink).namedPart("dial")
+export Model to "model.glb"
+```
+
+To increase the diameter by 20 mm, send this to `riffglass_control_preview`. The radius changes from 0.1 m to 0.11 m. The part sheet has its own revision. Keep it separate from the control sheet revision.
+
+```json
+{
+  "target": "Model",
+  "request": {
+    "sheetRevision": "<digest from the part sheet>",
+    "part": ["dial", "diameter", "by", "+20mm"]
+  }
+}
+```
+
+- Use a field from the row, or `diameter` for a `radius` row. Set an absolute length with `["dial","radius","11 cm"]`. Length strings take `m`, `cm` or `mm`. A change with `"by"` needs an explicit `+` or `-`.
+- Set a color with `["dial","color","#216b85"]`. Use `part: null` to decline. The same `preserveTargets` and reviewed `apply` rules apply to both sheets.
+- In a terminal, run `riffglass check Model --sheet parts` or `riffglass check Model --sheet controls`. Save just the matching `request` object as a project-local UTF-8 file such as `edit.json` (up to 32 KiB). Run `riffglass propose Model --input edit.json` for the proposed literal and `riffglass inspect Model --input edit.json --compare` for saved and draft pictures. Both leave source unchanged. A `.txt` file or `-` still supplies an English direction.
 
 #### Choose a discovery method
 
@@ -175,7 +204,9 @@ One [Desk edit](https://github.com/vaishakh3/riffglass/blob/main/benchmarks/mcp-
 
 A sheet saves 76% over full preflight when exploring this project. Preflight also describes other aspects of the target. When the setting is known, a focused search costs less than sending the full sheet.
 
-[Both protocol versions](https://github.com/vaishakh3/riffglass/blob/main/docs/benchmarks/authoring/directions/mcp-sheet.json) gave the same counts for 2025-11-25 and 2026-07-28. The script tokenizes the compact `{name, arguments}` and `structuredContent` once per call with `o200k_base`. It excludes protocol envelopes, duplicate text, images, prompts and the tool catalog. Enabling the sheet added 196 tokens per catalog with writes enabled and jobs disabled. These are message sizes for a scripted edit. Run `node benchmarks/mcp-sheet.mjs --tokens DIR` in the checkout with `js-tiktoken@1.0.21` installed in `DIR`, or omit the option for bytes alone.
+[Both protocol versions](https://github.com/vaishakh3/riffglass/blob/main/docs/benchmarks/authoring/directions/mcp-sheet.json) gave the same counts for 2025-11-25 and 2026-07-28. The script tokenizes the compact `{name, arguments}` and `structuredContent` once per call with `o200k_base`. It excludes protocol envelopes, duplicate text, images, prompts and the tool catalog. In that run, before named part support, enabling the sheet added 196 tokens per catalog with writes enabled and jobs disabled. These are message sizes for a scripted edit. Run `node benchmarks/mcp-sheet.mjs --tokens DIR` in the checkout with `js-tiktoken@1.0.21` installed in `DIR`, or omit the option for bytes alone.
+
+With named parts, `--control-sheet` adds [558 tokens or 1,898 UTF-8 bytes](https://github.com/vaishakh3/riffglass/blob/main/docs/benchmarks/authoring/directions/mcp-parts.json) to both catalogs on both protocols. This compares the compact JSON array of function names, descriptions and input schemas with and without the flag, using the same benchmark format with writes enabled and jobs disabled.
 
 ### Find a control without reading the entire target
 

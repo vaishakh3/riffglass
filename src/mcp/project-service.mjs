@@ -13,7 +13,7 @@ import { createAudioMeter, describeAsset, describeAudioMeter, describeMask, fram
 import { audioRate } from '../media-format.mjs';
 import { migrateSave } from '../save-migration.mjs';
 import { applyControlPatch, controlPatch } from '../control-value.mjs';
-import { controlRevision, controlSheet, proposeControl } from '../project-controls.mjs';
+import { controlRevision, controlSheet, partSheet, proposeControl } from '../project-controls.mjs';
 import { cameraCurve } from './camera.mjs';
 import { inspectTarget } from '../inspection.mjs';
 import { previewScene } from '../film-preview.mjs';
@@ -579,9 +579,10 @@ export function projectService(directory) {
     return { details: { ...details, ...checkedTarget, ...(picture && { picture: picture.meta }) }, bytes: picture?.bytes };
   }
 
-  function sheet(target, budget) {
+  function sheet(target, budget, kind) {
     const sources = new Map();
-    return controlSheet(load(sources), sources, target, budget);
+    const read = kind === 'parts' ? partSheet : controlSheet;
+    return read(load(sources), sources, target, budget);
   }
 
   function previewDirection({ target, request, fingerprint, frame, quality }) {

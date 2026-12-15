@@ -72,7 +72,7 @@ for (const authoring of [false, true]) {
     assert.ok(!enabled.tools.has('control_apply'));
     assert.equal(old.tools.get('check').inputSchema.properties.sheet, undefined);
     assert.equal(old.tools.get('control_preview').inputSchema.properties.request.type, 'string');
-    assert.equal(enabled.tools.get('check').inputSchema.properties.sheet.const, true);
+    assert.deepEqual(enabled.tools.get('check').inputSchema.properties.sheet.enum, [true, 'parts']);
     assert.ok((await old.check()).isError);
     const result = await enabled.check();
     const sheet = data(result);

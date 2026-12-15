@@ -6,7 +6,7 @@ import { McpServer, ResourceTemplate } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
 import { Diagnostic } from '../diagnostic.mjs';
-import { hash, version } from '../project.mjs';
+import { core, hash, version } from '../project.mjs';
 import { inspectionWorker } from './inspection-worker.mjs';
 import { projectService } from './project-service.mjs';
 import { authoringInstructions, authoringTools, briefCheck, briefControl, briefJob, briefProject, boundedControls, controlPage, pageBytes } from './authoring.mjs';
@@ -131,6 +131,27 @@ function lookUp(query, offset = 0, example) {
   return { query, matches: scored.length, sections: found, ...(next < scored.length && { nextOffset: next }) };
 }
 
+function sheetDirection() {
+  const request = z.strictObject({
+    sheetRevision: controlInput.shape.expectedSha256,
+    preserveTargets: z.array(targetName).max(32).refine(names => new Set(names).size === names.length,
+      'Give each export to preserve once.').optional(),
+  });
+  const key = z.string().min(1).max(128).refine(core.validPartKey);
+  const field = z.enum(['width', 'height', 'depth', 'radius', 'diameter', 'x', 'y', 'z']);
+  const length = z.string().min(1).max(64);
+  const part = z.union([
+    z.tuple([key, field, length]),
+    z.tuple([key, field, z.literal('by'), length]),
+    z.tuple([key, z.literal('color'), z.string().regex(/^#[0-9a-fA-F]{6}$/)]),
+  ]).nullable();
+  return directionInput.extend({ request: z.union([
+    directionInput.shape.request,
+    request.extend({ selection: z.tuple([controlInput.shape.id, controlInput.shape.value]).nullable() }),
+    request.extend({ part }),
+  ]) });
+}
+
 export function createAgent(directory, { allowWrite = false, allowJobs = false, allowGPU = false, chrome, authoring = false, controlSheet = false } = {}) {
   const project = projectService(directory);
   const sheets = inspectionWorker(project.root);
@@ -140,8 +161,8 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
   function tool(server, name, description, ...rest) {
     if (authoring && !authoringTools.has(name)) return;
     if (authoring) description = authoringTools.get(name);
-    if (controlSheet && name === 'riffglass_check') description += ' Use target and sheet:true alone for a control sheet.';
-    if (controlSheet && name === 'riffglass_control_preview') description += ' A sheet request takes sheetRevision and selection [id,value] or null.';
+    if (controlSheet && name === 'riffglass_check') description += ' Use target alone with sheet true for controls or "parts" for named dimensions and colors.';
+    if (controlSheet && name === 'riffglass_control_preview') description += ' Send sheetRevision with selection [id,value] or part [key,field,"5cm"], [key,field,"by","+1mm"], [key,"color","#rrggbb"]. Use null to decline.';
     register(server, name, description, ...rest);
   }
   // Printing the expanded UUID grammar on every model request is expensive.
@@ -155,15 +176,8 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
   const controlData = details => authoring ? briefControl(details) : details;
   // MCP tools need a single object schema. Only the read-only tool accepts
   // a request, and it cannot override the ID, value or SHA of a typed edit.
-  const sheetInput = controlSheet ? { sheet: z.literal(true).optional() } : {};
-  const direction = controlSheet ? directionInput.extend({
-    request: z.union([directionInput.shape.request, z.strictObject({
-      sheetRevision: controlInput.shape.expectedSha256,
-      selection: z.tuple([controlInput.shape.id, controlInput.shape.value]).nullable(),
-      preserveTargets: z.array(targetName).max(32).refine(names => new Set(names).size === names.length,
-        'Give each export to preserve once.').optional(),
-    })]),
-  }) : directionInput;
+  const sheetInput = controlSheet ? { sheet: z.literal([true, 'parts']).optional() } : {};
+  const direction = controlSheet ? sheetDirection() : directionInput;
   const controlPreview = controlPreviewInput.partial({ id: true, value: true, expectedSha256: true })
     .extend({ request: direction.shape.request.optional() })
     .refine(args => (args.request === undefined ? controlPreviewInput : direction).safeParse(args).success,
@@ -202,9 +216,9 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
       z.strictObject({ target: targetName.optional(), ...detail, ...search, ...sheetInput }), readOnly,
       ({ target, detail, sheet, ...page }) => {
         if (sheet) {
-          if (!target || detail !== undefined || Object.keys(page).length) throw new Diagnostic('RG429', 'Use only target and sheet: true.');
-          const controls = boundedControls(project.sheet(target, pageBytes));
-          if (controls.rows.some(([id]) => !controlInput.shape.id.safeParse(id).success)) {
+          if (!target || detail !== undefined || Object.keys(page).length) throw new Diagnostic('RG429', 'Use only target and sheet (true or "parts").');
+          const controls = boundedControls(project.sheet(target, pageBytes, sheet));
+          if (sheet === true && controls.rows.some(([id]) => !controlInput.shape.id.safeParse(id).success)) {
             throw new Diagnostic('RG429', 'A control ID exceeds 512 characters. Use the SDK to read this sheet.');
           }
           return result(controls);
@@ -242,6 +256,9 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
     tool(server, 'riffglass_control_preview', 'Review one control. Supply request (one explicit change in English) or id, value and expectedSha256. Optional frame PNG. Check status and affectedTargets before passing apply to control_apply.',
       controlPreview, readOnly, args => {
         const { details, bytes } = args.request === undefined ? project.editControl(args) : project.previewDirection(args);
+        if (args.request?.part && details.apply && !controlInput.shape.id.safeParse(details.apply.id).success) {
+          throw new Diagnostic('RG429', 'The selected control ID exceeds 512 characters. Use the SDK for this edit.');
+        }
         const data = controlData(details);
         return result(typeof args.request === 'object' ? boundedControls(data) : data, bytes ? [{ type: 'image', mimeType: 'image/png', data: bytes.toString('base64') }] : []);
       });

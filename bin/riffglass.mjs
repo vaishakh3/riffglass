@@ -20,7 +20,7 @@ Usage: riffglass <command> [target] [options]
   draft <brief>          Print a model plan from a local .txt parts list or -
   layout <file>          Print a model plan from named parts in local JSON or -
   repaint <plan>         Print a recolored plan from local JSON and --input edit.txt (one may be -)
-  propose <target>       Print a read-only control proposal from --input direction.txt or -
+  propose <target>       Print a read-only control proposal from --input direction.txt, request.json or -
   compose <plan>         Print editable model and turntable source from local JSON or -
   reference [query]      Show a complete scene or look up function signatures
   init [directory]       Create a project from a template
@@ -37,7 +37,7 @@ Usage: riffglass <command> [target] [options]
   trace <game>           Play an --input script and print each tick's state changes, events and step time
   migrate               Upgrade the manifest, lock and source to this toolchain; preview with --dry-run
   migrate-save <game> <path>  Preview a portable save upgrade or write a new save with --out
-  inspect <target>       Inspect model views or film frames. Add --input direction.txt for an unsaved change
+  inspect <target>       Inspect model views or film frames. Add --input direction.txt or request.json for an unsaved change
   framing <video>        Find camera obstructions and measure subject visibility
   render <video>         Render PNG frames, a WAV master and an MP4
   verify-film <manifest> Check the files, picture timestamps and decoded AAC of an MP4 delivery
@@ -66,7 +66,7 @@ Options:
   --ticks <number>       Limit a scripted capture
   --compact              Store a 3D game's take with shared poses and lossless asset compression
   --editable             Build model GLBs with one mesh node per named part
-  --input <path>         Local .txt or - for propose, inspect or repaint, JSON script for capture or trace (optional for a rally game)
+  --input <path>         Local .txt or - for propose, inspect or repaint, .json for sheet requests, capture or trace (optional for a rally game)
   --first <number>       Set the first image number for ingest-sequence (default 0)
   --count <number>       Number of images to import or automatic inspection tiles (2–8)
   --frames <indices>     Inspect these absolute film frames in order, such as 0,12,24
@@ -107,6 +107,7 @@ Options:
   --chrome <path>        Use this Chrome executable for browser delivery
   --allow-write          Enable checked source writes through MCP or Studio
   --authoring            Focus MCP tools on editing, previews, builds and film verification
+  --sheet <kind>         Print parts or controls as JSON with check <target>
   --control-sheet        Enable compact control sheets and typed requests for MCP previews
   --allow-jobs           Enable local build, capture and render jobs through MCP or Studio
   --allow-gpu            Enable WebGL and WebGPU jobs with --allow-jobs
@@ -151,8 +152,15 @@ async function readModelBrief(path, project) {
 }
 
 async function readControlRequest(path, root) {
+  if (path.endsWith('.json')) {
+    const request = await readModelJson(path, root, 'control request');
+    if (!request || typeof request !== 'object' || Array.isArray(request)) {
+      throw new Diagnostic('RG429', 'Give a sheet request as a JSON object.');
+    }
+    return request;
+  }
   const limit = 2048; // Up to four UTF-8 bytes per character. The SDK checks the 512-character limit.
-  if (path !== '-' && !path.endsWith('.txt')) throw new Diagnostic('RG429', 'Use a local .txt request or - for standard input.');
+  if (path !== '-' && !path.endsWith('.txt')) throw new Diagnostic('RG429', 'Use a local .txt or .json request, or - for a text request.');
   const bytes = path === '-' ? await standardInput(limit, 'RG429', 'A control request') : readProjectFile(root, path, limit);
   if (!isUtf8(bytes)) throw new Diagnostic('RG429', 'Use valid UTF-8 for a control request.');
   return bytes.toString('utf8');
@@ -188,7 +196,7 @@ try {
       contacts: { type: 'boolean' }, pair: { type: 'string' },
       frames: { type: 'string' }, views: { type: 'string' }, 'event-fraction': { type: 'string' }, first: { type: 'string' }, count: { type: 'string' }, rate: { type: 'string' },
       authoring: { type: 'boolean' }, 'control-sheet': { type: 'boolean' }, 'allow-write': { type: 'boolean' }, 'allow-jobs': { type: 'boolean' }, 'allow-gpu': { type: 'boolean' },
-      template: { type: 'string' }, offset: { type: 'string' }, 'dry-run': { type: 'boolean' },
+      template: { type: 'string' }, sheet: { type: 'string' }, offset: { type: 'string' }, 'dry-run': { type: 'boolean' },
       subject: { type: 'string' }, part: { type: 'string' }, margin: { type: 'string' }, clearance: { type: 'string' }, stride: { type: 'string' },
       check: { type: 'boolean' }, compare: { type: 'boolean' }, budget: { type: 'string', multiple: true },
       input: { type: 'string' },
@@ -225,6 +233,10 @@ try {
       if (!supported) throw new Diagnostic('RG000', `--${option} is unavailable for ${command}.`);
     }
     if (values.authoring && command !== 'mcp') throw new Diagnostic('RG000', '--authoring is only available for mcp.');
+    if (values.sheet !== undefined && (command !== 'check' || !name || !['parts', 'controls'].includes(values.sheet) ||
+        values['dry-run'] || tokens.filter(t => t.kind === 'option' && t.name === 'sheet').length !== 1)) {
+      throw new Diagnostic('RG000', 'Use check <target> with one --sheet parts or --sheet controls.');
+    }
     if (values['control-sheet'] && (command !== 'mcp' || tokens.filter(t => t.kind === 'option' && t.name === 'control-sheet').length !== 1)) {
       throw new Diagnostic('RG000', 'Use --control-sheet once with mcp.');
     }
@@ -317,7 +329,7 @@ try {
     }
     const draftInspection = command === 'inspect' && values.input !== undefined;
     if (draftInspection && (!values.input || tokens.filter(t => t.kind === 'option' && t.name === 'input').length !== 1)) {
-      throw new Diagnostic('RG000', 'Give one --input direction.txt or --input - for a draft inspection.');
+      throw new Diagnostic('RG000', 'Give one --input direction.txt, request.json or - for a draft inspection.');
     }
     if (values.compare && command !== 'verify-film' && !draftInspection) {
       throw new Diagnostic('RG000', 'Use --compare with verify-film or inspect --input.');
@@ -343,7 +355,7 @@ try {
       report(edit, JSON.stringify(edit.plan, null, 2));
     } else if (command === 'propose') {
       if (!values.input || tokens.filter(t => t.kind === 'option' && t.name === 'input').length !== 1) {
-        throw new Diagnostic('RG000', 'Give one --input direction.txt or --input - for propose.');
+        throw new Diagnostic('RG000', 'Give one --input direction.txt, request.json or - for propose.');
       }
       if (values['dry-run']) throw new Diagnostic('RG000', 'Proposals are read-only. Omit --dry-run.');
       const { openProject } = await import('../src/api.mjs');
@@ -468,6 +480,12 @@ try {
           break;
         }
         case 'check': {
+          if (values.sheet) {
+            const { controlSheet, partSheet } = await import('../src/project-controls.mjs');
+            const sheet = (values.sheet === 'parts' ? partSheet : controlSheet)(project, sources, name);
+            report(sheet, JSON.stringify(sheet, null, 2));
+            break;
+          }
           const item = name && project.target(name);
           const plan = item && project.plan(item);
           let shots;
