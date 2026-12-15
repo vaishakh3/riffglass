@@ -61,6 +61,8 @@ Riffglass had lower median frame times in all six comparisons. Three.js submitte
 
 [Turn the grain of a brushed plate](https://github.com/vaishakh3/riffglass/blob/main/docs/benchmarks/README.md#brushed-surfaces-under-rectangular-lights) under a strip light. Across 36 panel scenes, mean RGB error against numerical integration was **1.25/255** for Riffglass and **7.99/255** for Three.js. [See the 18 unbrushed cases](https://github.com/vaishakh3/riffglass/blob/main/docs/benchmarks/README.md#rectangular-studio-lights) · [Sidereal watch study](docs/sidereal.md)
 
+On [six edits to one synth](https://github.com/vaishakh3/riffglass/tree/main/docs/release/agent-proof/literal), Qwen 7B delivered **1/6 in Riffglass** and **5/6 in Three.js**. One interrupted Riffglass attempt counted as a miss.
+
 [Methods, images and raw runs](https://github.com/vaishakh3/riffglass/tree/main/docs/benchmarks) · [Action plan](https://github.com/vaishakh3/riffglass/blob/main/docs/release/plan.md) · [Tested platforms](https://github.com/vaishakh3/riffglass/blob/main/docs/release/support.md)
 
 ---

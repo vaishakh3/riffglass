@@ -6,6 +6,8 @@ Use the [revision map](../release/revision-map.tsv) to match a commit in a raw r
 
 [**A closer look**](../release/agent-proof/README.md#put-one-part-in-frame) · A camera orbit frames a clock crown or a radio dial with 15–16 extra bytes of source. See paired pictures, occlusion counts and the unchanged model hashes.
 
+[**One synth, three languages**](../release/agent-proof/README.md#editing-the-same-synthesizer-in-three-languages) · Qwen 7B delivered one of six edits in Riffglass, five in Three.js and three in Blender. The report includes missed edits, refusals and total tokens.
+
 [**One change in English**](authoring/directions/) · The first offline editor made 15 of 40 changes and declined every ambiguous or unsupported request in a 60-case study. A [second study](authoring/directions/transfer/) raised correct edits from 11 to 16 out of 48 on two new projects. Both versions declined all 16 negative cases. On [three starters](authoring/directions/templates/) correct edits rose from 8 to 9 of 48. The [clock study](authoring/directions/waymark/RESULTS.md) regressed from 13 to 12 of 42.
 
 The studies below cover game startup, display cadence, rendering, asset conversion and film delivery. Each reports the workload and revision it measured. Use the paired measurements within a run when comparing engines.

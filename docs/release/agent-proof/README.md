@@ -405,3 +405,13 @@ node benchmarks/authoring/study-summary.mjs --verify "$OUT"/*/results.json
 - With the [same frozen workflow at 7B](fixed-7/), both arms still delivered 0/24 simple designs. Both produced the same six open films. [Two new blinded AI reviews](fixed-7/#what-the-open-films-show) agreed that every film missed at least two features.
 - On the [next four designs](spatial/), both offline readers delivered 4/8 descriptions. The new workflow refused both paint changes. Both earlier edits passed.
 - [After reading these briefs](spatial/#after-seeing-the-prompts), the revised offline planner passed all eight descriptions and both paint changes. This is a regression result. The 21 distinct movies, source and indexed GLB checks can be [verified locally](spatial/#verify-offline).
+
+## Editing the same synthesizer in three languages
+
+[First attempts and receipts](literal/) · [Frozen protocol](../../../benchmarks/authoring/literal/PROTOCOL.md)
+
+The three sources describe one small tabletop synth. Each prompt asks for one change or a refusal. We gave both Qwen2.5-Coder models the same slot keys and checked geometry, paint, reusability, independent imports and a 48-frame film. Of six supported requests, 1.5B delivered **0 in Riffglass, 1 in Three.js and 1 in Blender**. The 7B scores were **1, 5 and 3**. Even on this small task Riffglass used more tokens than Three.js. Neither model delivered the relative move in any language. The separate no-source control got zero and one exact answer respectively.
+
+One 7B Riffglass call (q2) stopped when the worker was interrupted. We counted the miss and kept its incomplete usage as a lower bound. Even a correct answer there would leave Riffglass behind Three.js by three. There was no retry. Neither model's results generalize to full programs, other assets or a language ranking.
+
+All 18 reference edits and five other distinct legal edits passed the delivery checks. An AI reviewer inspected frames 0, 10, 24 and 37 of those films and the three parents. The reference views agreed on the pad shapes and dial colors. A physically valid turntable could still show the wrong dial in violet or an oversized knob. On q7 both models supplied 0.21 in Riffglass but picked the wrong field. On q8, 7B supplied 0.12 for the radius of a requested 120 mm diameter. Test explicit part and unit selection on **fresh** requests before crediting any change to the interface.
