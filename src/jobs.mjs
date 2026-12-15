@@ -166,7 +166,27 @@ export function replay(project, name, path) {
   return { target: name, ticks: race.snapshot().tick, digest: race.hashState(), finishTick: race.snapshot().finishTick };
 }
 
-export function prepareRender(project, item, options = {}, checkedPlan) {
+const budgetKeys = ['frames', 'durationMs', 'framePixels', 'subframes', 'samplePixels', 'primaryRays', 'causticPhotons', 'audioFrames'];
+const loudnessCorrections = 4;
+
+function renderLimits(project, request) {
+  if (project === undefined && request === undefined) return;
+  const limits = {};
+  for (const [budget, name, code] of [[project, 'riffglass.json renderBudget', 'RG403'], [request, 'budget', 'RG405']]) {
+    if (budget === undefined) continue;
+    if (!budget || typeof budget !== 'object' || ![Object.prototype, null].includes(Object.getPrototypeOf(budget)) ||
+        !Object.keys(budget).length || Object.keys(budget).some(key => !budgetKeys.includes(key) ||
+          !Number.isSafeInteger(budget[key]) || budget[key] < 0)) {
+      throw new Diagnostic(code, `${name} needs at least one nonnegative safe integer limit from ${budgetKeys.join(', ')}.`);
+    }
+    for (const [key, value] of Object.entries(budget)) limits[key] = Math.min(limits[key] ?? value, value);
+  }
+  return limits;
+}
+
+// Resolve cuts separately so a delivery limit never charges a contact sheet,
+// edit preview or framing check for every frame of the source film.
+export function prepareTimeline(project, item, options = {}, checkedPlan) {
   if (item.type !== 'Video') throw new Diagnostic('RG404', `${item.name} is not a video target.`);
   if (options.glb && (options.exr || options.passes || options.pngOnly || options.audioOnly || options.stems ||
       options.loudness !== undefined || options.temporal !== undefined || options.spatial !== undefined || options.shutter !== undefined ||
@@ -177,7 +197,7 @@ export function prepareRender(project, item, options = {}, checkedPlan) {
   if (options.exr && (options.pngOnly || options.audioOnly || options.stems || options.loudness !== undefined || ['webgl', 'webgpu'].includes(options.renderer))) {
     throw new Diagnostic('RG405', 'OpenEXR is a software picture delivery. Render the WAV or display copy separately.');
   }
-  if (options.shot !== undefined && (options.frame !== undefined || options.range !== undefined)) {
+  if ([options.shot, options.frame, options.range].filter(value => value !== undefined).length > 1) {
     throw new Diagnostic('RG405', 'Choose one of a shot, a single frame or a frame range.');
   }
   if (options.stems && !options.audioOnly && (options.frame !== undefined || options.range !== undefined)) {
@@ -243,14 +263,36 @@ export function prepareRender(project, item, options = {}, checkedPlan) {
     }
     details.plate = { channels: exrChannels(options.passes), passes: Boolean(options.passes), color: 'linear-srgb', alpha: 'associated' };
   }
-  if (options.glb) {
-    const stage = options.frame !== undefined ? stageForGlb(timeline.sample(core.frameTime(first, fps)), width, height)
-      : motionForGlb(timeline, fps, first, last, width, height, item.name);
-    return { plan, timeline, fps, layout, first, last, width, height, details, stage, options: { ...options } };
+  return { plan, timeline, fps, layout, first, last, width, height, details,
+    ...(shot && { shot: shot.name }), options: { ...options } };
+}
+
+export function prepareRender(project, item, options = {}, checkedPlan) {
+  const limits = renderLimits(project.manifest?.renderBudget, options.budget);
+  const prepared = prepareTimeline(project, item, options, checkedPlan);
+  const { timeline, fps, width, height, first, last, shot } = prepared;
+  if (limits) {
+    // Charge the selected work before consulting caches or opening any renderer.
+    // A worker preparing the same job also checks its own project snapshot.
+    const estimate = estimateRender(prepared);
+    const over = Object.entries(limits).filter(([key, limit]) => estimate.usage[key] > limit);
+    if (over.length) {
+      const excess = over.map(([key, limit]) => `${key} ${estimate.usage[key]} > ${limit}`);
+      throw new Diagnostic('RG442', `${item.name} exceeds the render budget (${excess.join(', ')}).`, undefined, [
+        'Choose a shorter range, a smaller picture or fewer samples.',
+        ...(over.some(([key]) => key === 'audioFrames') ? ['Sound includes stems and up to six whole-film passes for loudness.'] : []),
+      ]);
+    }
+    prepared.estimate = { ...estimate, limits };
   }
-  const subtitleStreams = !options.exr && timeline.subtitles.length && options.frame === undefined && options.range === undefined && !shot && !options.audioOnly ?
-    encodeSubtitleSidecars(timeline.subtitles) : undefined;
-  return { plan, timeline, fps, layout, first, last, width, height, details, subtitleStreams, ...(shot && { shot: shot.name }), options: { ...options } };
+  if (options.glb) {
+    prepared.stage = options.frame !== undefined ? stageForGlb(timeline.sample(core.frameTime(first, fps)), width, height)
+      : motionForGlb(timeline, fps, first, last, width, height, item.name);
+    if (prepared.estimate) prepared.estimate.scene = prepared.stage.description;
+  } else if (!options.exr && timeline.subtitles.length && options.frame === undefined && options.range === undefined && !shot && !options.audioOnly) {
+    prepared.subtitleStreams = encodeSubtitleSidecars(timeline.subtitles);
+  }
+  return prepared;
 }
 
 // If the entire requested range uses the CPU, even a browser request should
@@ -261,24 +303,43 @@ function onlyTraced({ timeline, first, last, fps }) {
     core.compare(start, core.frameTime(last - 1, fps)) > 0);
 }
 
+// WAV output uses absolute sample boundaries. The last picture may extend
+// past the authored end, but the audio always stops at the exact edit.
+function selectedTime(timeline, fps, first, last, frames) {
+  return [core.frameTime(first, fps), last === frames ? timeline.duration : core.frameTime(last, fps)];
+}
+
+function audioRange(times) {
+  return times.map(time => sampleBoundary(time, audioRate));
+}
+
 export function estimateRender(prepared, options = prepared.options ?? {}) {
+  if (prepared.estimate) return prepared.estimate;
   const { plan, timeline, fps, details, first, last, layout, width, height } = prepared;
-  const base = { target: details.target, fingerprint: plan.fingerprint, rate: details.rate, duration: details.duration,
-    frames: details.frames, range: [first, last] };
-  if (prepared.stage) return { ...base, kind: 'glb', width, height, scene: prepared.stage.description };
-  if (options.audioOnly) {
-    const begin = sampleBoundary(core.frameTime(first, fps), audioRate);
-    const end = sampleBoundary(last === details.frames ? timeline.duration : core.frameTime(last, fps), audioRate);
-    const tracks = 1 + (options.stems ? timeline.audioBuses.length : 0);
-    return { ...base, kind: 'wave-pcm-s16le', sampleRate: audioRate, sampleRange: [Number(begin), Number(end)],
-      tracks, pcmBytes: Number(end - begin) * 4 * tracks };
-  }
+  const times = selectedTime(timeline, fps, first, last, details.frames);
+  const span = core.sub(times[1], times[0]);
   const count = last - first;
+  const usage = { frames: count, durationMs: Number(core.ceil(core.mul(span, core.fraction(1000n)))),
+    framePixels: 0, subframes: 0, samplePixels: 0, primaryRays: 0, causticPhotons: 0, audioFrames: 0 };
+  const base = { target: details.target, fingerprint: plan.fingerprint, rate: details.rate, duration: details.duration,
+    frames: details.frames, range: [first, last], selectedDuration: core.show(span), usage };
+  if (options.glb || prepared.stage) return { ...base, kind: 'glb', width, height, scene: prepared.stage?.description };
+  if (options.audioOnly || (!details.plate && options.frame === undefined && options.range === undefined)) {
+    const [begin, end] = audioRange(times).map(Number);
+    const tracks = 1 + (options.stems ? timeline.audioBuses.length : 0);
+    // One peak measurement, up to four limiter corrections and a final measurement.
+    const analysisFrames = options.loudness === undefined ? 0 :
+      Number(sampleBoundary(timeline.duration, audioRate)) * (2 + loudnessCorrections);
+    usage.audioFrames = (end - begin) * tracks + analysisFrames;
+    Object.assign(base, { sampleRate: audioRate, sampleRange: [begin, end], tracks,
+      pcmBytes: (end - begin) * 4 * tracks, ...(analysisFrames && { analysisFrames }) });
+    if (options.audioOnly) return { ...base, kind: 'wave-pcm-s16le' };
+  }
   const { quality } = details;
   const subframes = count * quality.temporal;
   // Each exposure stays inside one edit on every visible track, so counting lens
   // views is proportional to the number of edits, even for a feature-length film.
-  let lensViews = 0, primaryRays = 0, causticPhotons = 0;
+  let lensViews = 0, primaryRays = 0, causticPhotons = 0, layerPixels = 0;
   let rasterPixels = subframes * quality.rasterSize[0] * quality.rasterSize[1];
   function countSamples(track, origin, w, h) {
     const boundary = time => Math.min(last, Math.max(first, Number(core.ceil(core.mul(core.add(origin, time), fps)))));
@@ -295,13 +356,19 @@ export function estimateRender(prepared, options = prepared.options ?? {}) {
       lensViews += samples * views;
       rasterPixels += samples * (views - 1) * w * h;
     }
-    for (const { start, opacity, rectangle, track: inset } of track.overlays) {
+    for (const { start, end, opacity, rectangle, track: inset } of track.overlays) {
       if (!opacity) continue;
       const { width, height } = graphics.layerBounds(rectangle, w, h);
-      if (width > 0 && height > 0) countSamples(inset, core.add(origin, start), width, height);
+      if (width <= 0 || height <= 0) continue;
+      // work.rasterPixels historically counts the base and extra lens views.
+      // Budget the first raster of each visible inset too, even at a fade boundary.
+      layerPixels += (boundary(end) - boundary(start)) * quality.temporal * width * height;
+      countSamples(inset, core.add(origin, start), width, height);
     }
   }
   countSamples(timeline, core.zero, ...quality.rasterSize);
+  Object.assign(usage, { framePixels: width * height, subframes, samplePixels: rasterPixels + layerPixels,
+    primaryRays, causticPhotons });
   return { ...base, ...details, layout, renderer: onlyTraced(prepared) ? 'software' : options.renderer ?? 'software',
     kind: details.plate ? 'openexr' : options.frame !== undefined || options.range !== undefined ? 'png' : options.pngOnly ? 'png-wav' : 'mp4',
     work: { frames: count, subframes, ...(lensViews && { lensViews }), ...(primaryRays && { primaryRays }), ...(causticPhotons && { causticPhotons }), rasterPixels,
@@ -540,7 +607,7 @@ function loudnessGain(timeline, target) {
   const ceiling = 10 ** (-1 / 20) / Math.max(...source.truePeak);
   const most = ceiling * 10 ** (6 / 20);
   let gain = Math.min(most, 10 ** ((target - source.loudnessLufs) / 20));
-  for (let pass = 0; gain > ceiling && pass < 4; pass++) {
+  for (let pass = 0; gain > ceiling && pass < loudnessCorrections; pass++) {
     const short = target - measure(gain).loudnessLufs;
     if (Math.abs(short) < 0.05 || (short > 0 && gain === most)) break;
     gain = Math.min(most, gain * 10 ** (short / 20));
@@ -580,8 +647,7 @@ function deliverAudioRange(project, { timeline, plan, first, last, fps, details 
   const base = `build/${plan.item.path.slice(0, -4)}.mix${full ? '' : `.${first}-${last}`}`;
   const output = `${base}.wav`;
   const manifest = `${base}.manifest.json`;
-  const begin = sampleBoundary(core.frameTime(first, fps), audioRate);
-  const end = sampleBoundary(last === details.frames ? timeline.duration : core.frameTime(last, fps), audioRate);
+  const [begin, end] = audioRange(selectedTime(timeline, fps, first, last, details.frames));
   const profile = {
     kind: 'wave-pcm-s16le', rate: details.rate, sampleRate: audioRate, channels: 2, range: [first, last],
     sampleRange: [Number(begin), Number(end)],
@@ -668,8 +734,7 @@ function deliver(project, timeline, plan, fps, profile, base, firstFrame, option
   const output = `${base}.mp4`;
   const manifest = `${base}.video.manifest.json`;
   const paths = options.pngOnly ? [audio] : [audio, output];
-  const begin = sampleBoundary(core.frameTime(first, fps), audioRate);
-  const end = sampleBoundary(last === profile.frames ? timeline.duration : core.frameTime(last, fps), audioRate);
+  const [begin, end] = audioRange(selectedTime(timeline, fps, first, last, profile.frames));
   Object.assign(profile, audioProfile(base, profile.cacheKey, timeline, begin, end, options.stems, options.loudness));
   if (!options.pngOnly) {
     profile.mix.videoAudioCodec = 'aac-lc';
@@ -731,8 +796,9 @@ function deliver(project, timeline, plan, fps, profile, base, firstFrame, option
 // key so plug-ins cannot alias a native renderer or one another.
 const activeRenders = new Set();
 export async function deliverWith(project, item, plan, {
-  key, frame, size, portrait, shot, loudness, stems, pngOnly, order, signal, progress,
+  key, frame, size, portrait, shot, loudness, stems, pngOnly, order, signal, progress, budget, ...extra
 } = {}) {
+  if (Object.keys(extra).length) throw new Diagnostic('RG405', 'Unsupported custom delivery option. Select a full film or a named shot.');
   if (typeof key !== 'string' || !key.trim() || key.length > 256 || typeof frame !== 'function' ||
       (progress !== undefined && typeof progress !== 'function')) {
     throw new Diagnostic('RG405', 'Provide a renderer key of 1–256 characters, a frame function and an optional progress function.');
@@ -741,7 +807,7 @@ export async function deliverWith(project, item, plan, {
     throw new Diagnostic('RG405', 'Choose a loudness from -40 to -5 LUFS.');
   }
   signal?.throwIfAborted();
-  const options = { size, portrait, shot, loudness, stems, pngOnly };
+  const options = { size, portrait, shot, loudness, stems, pngOnly, budget };
   const prepared = prepareRender(project, item, options, plan);
   const { first, last, width, height, fps } = prepared;
   const indices = frameOrder(first, last, order);

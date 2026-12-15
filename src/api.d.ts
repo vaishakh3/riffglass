@@ -154,7 +154,38 @@ export interface GameRun {
   frameGlb(width?: number, height?: number): Uint8Array;
 }
 export interface Game { kind: 'grid' | 'stage'; tickRate: number; keys: GameKey[]; start(): GameRun }
+/** Declared work for one selected delivery, before any cache reuse. */
+export interface RenderUsage {
+  frames: number;
+  /** Selected span, rounded up to whole milliseconds. */
+  durationMs: number;
+  /** Output width × height, before supersampling. */
+  framePixels: number;
+  subframes: number;
+  /** Raster grids including time samples, aperture views and visible insets. */
+  samplePixels: number;
+  primaryRays: number;
+  causticPhotons: number;
+  /** Stereo sample frames across all WAVs plus worst-case loudness analysis. */
+  audioFrames: number;
+}
+export type RenderBudget = Partial<RenderUsage>;
+export interface RenderEstimate {
+  target: string; fingerprint: string; rate: string; duration: string; frames: number;
+  range: [number, number]; selectedDuration: string;
+  kind: 'png' | 'png-wav' | 'mp4' | 'wave-pcm-s16le';
+  usage: RenderUsage; limits?: RenderBudget;
+  width?: number; height?: number; renderer?: 'software' | 'webgl' | 'webgpu';
+  layout?: 'landscape' | 'portrait'; preset?: PictureOptions['preset'];
+  quality?: { spatial: 1 | 2; temporal: number; shutterDegrees: number; rasterSize: [number, number]; shutterTrack?: boolean };
+  sampleTimes?: string[]; frameShutterDegrees?: number;
+  work?: { frames: number; subframes: number; rasterPixels: number; rgbaBytes: number;
+    lensViews?: number; primaryRays?: number; causticPhotons?: number };
+  sampleRate?: number; sampleRange?: [number, number]; tracks?: number; pcmBytes?: number; analysisFrames?: number;
+}
 export interface DeliverOptions {
+  /** Optional nonnegative integer ceilings. Stricter than or equal to the project caps. */
+  budget?: RenderBudget;
   /** Picture size such as "1280x720": two even sides from 64 to 3840. */
   size?: string;
   portrait?: boolean;
@@ -169,6 +200,24 @@ export interface DeliverOptions {
 }
 export interface PictureOptions extends FrameSampling {
   preset?: 'proxy' | '1080p' | '4k';
+}
+export interface FrameDelivery {
+  target: string; frames: number; width: number; height: number; frame: number;
+  output: string; time: string; sampleTimes: string[]; reusedFrames: number;
+}
+export interface RangeDelivery {
+  target: string; frames: number; width: number; height: number;
+  range: [number, number]; sequence: string; reusedFrames: number;
+}
+type FilmSelection = { frame?: never; range?: never };
+type OneFrame = { frame: number; range?: never; shot?: never };
+type FrameRange = { range: readonly [number, number]; frame?: never; shot?: never };
+type PngOptions = Pick<DeliverOptions, 'size' | 'portrait' | 'budget'> & PictureOptions & { pngOnly?: boolean };
+type BrowserOptions = { renderer?: 'webgl' | 'webgpu'; chrome?: string };
+export interface EstimateOptions extends DeliverOptions, PictureOptions {
+  renderer?: 'software' | 'webgl' | 'webgpu'; chrome?: string; pngOnly?: boolean;
+  /** Select one frame, one half-open range or one named shot. */
+  frame?: number; range?: readonly [number, number];
 }
 /** Paths are relative to the project. */
 export interface Delivery { target: string; frames: number; output: string; audio?: string; manifest: string; reusedDelivery: boolean; [detail: string]: unknown }
@@ -264,14 +313,21 @@ export interface Film {
     options?: FrameSampling & { passes?: boolean }): Uint8Array;
   /** The whole film's mixed sound, each channel from -1 to 1, as the WAV delivery holds it (16 bits a sample). */
   sound(sampleRate?: number): { sampleRate: number; left: Float32Array; right: Float32Array };
+  /** Inspect the selected work and enforce the same limits as delivery, without writing files. */
+  estimate(options?: EstimateOptions): RenderEstimate;
+  /** One PNG or a half-open PNG sequence. With audioOnly, write the matching WAV instead. */
+  deliver(options: DeliverOptions & (OneFrame | FrameRange) & { audioOnly: true }): Delivery;
+  deliver(options: PngOptions & OneFrame): FrameDelivery;
+  deliver(options: PngOptions & FrameRange): RangeDelivery;
   /** Writes the film (MP4 and WAV; needs FFmpeg) or only its sound into the project's build folder, as `riffglass render` does. */
-  deliver(options: Omit<DeliverOptions, 'audioOnly'> & PictureOptions & { pngOnly: true }): CustomDelivery;
-  deliver(options?: DeliverOptions & PictureOptions & { pngOnly?: false }): Delivery;
-  deliver(options: Omit<DeliverOptions, 'audioOnly'> & PictureOptions & { pngOnly: boolean }): CustomDelivery;
+  deliver(options: Omit<DeliverOptions, 'audioOnly'> & PictureOptions & FilmSelection & { pngOnly: true }): CustomDelivery;
+  deliver(options?: DeliverOptions & PictureOptions & FilmSelection & { pngOnly?: false }): Delivery;
+  deliver(options: Omit<DeliverOptions, 'audioOnly'> & PictureOptions & FilmSelection & { pngOnly: boolean }): CustomDelivery;
   /** Same checkpoints, lens, shutter and delivery through headless Chromium. */
-  deliverBrowser(options?: Omit<DeliverOptions, 'audioOnly'> & PictureOptions & {
-    renderer?: 'webgl' | 'webgpu'; chrome?: string; pngOnly?: boolean;
-  }): Promise<CustomDelivery & { browserStarted: boolean }>;
+  deliverBrowser(options: BrowserOptions & PngOptions & OneFrame): Promise<FrameDelivery & { browserStarted: boolean }>;
+  deliverBrowser(options: BrowserOptions & PngOptions & FrameRange): Promise<RangeDelivery & { browserStarted: boolean }>;
+  deliverBrowser(options?: Omit<DeliverOptions, 'audioOnly'> & PictureOptions & BrowserOptions & FilmSelection &
+    { pngOnly?: boolean }): Promise<CustomDelivery & { browserStarted: boolean }>;
   /** Supply finished pictures for the same resumable timeline, sound mix and MP4 delivery. */
   deliverWith(options: CustomRenderOptions): Promise<CustomDelivery>;
 }

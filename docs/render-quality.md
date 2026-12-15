@@ -20,6 +20,44 @@ Use `--size 1280x720` for custom dimensions. With no sizing option, render uses 
 
 The JSON estimate gives the half-open frame range, output settings, scene evaluation count (`work.subframes`), and `work.rasterPixels` across all subframes before cache reuse. `work.rgbaBytes` is the uncompressed size of the final picture sequence. A `--frame` estimate includes every exact exposure timestamp as a rational number of seconds. Time depends on the project, machine, and encoder. At 1080p with 2× spatial and four shutter samples, the 150-frame Kinetic Signal edit uses 600 scene evaluations and **4,976,640,000 raster pixels**, 16× the single-sample workload.
 
+## Set a render budget
+
+Kinetic Signal’s five seconds cost **19,440,000** sample pixels at the proxy preset. With `--preset 4k --temporal 32` the same 150 frames cost **39,813,120,000**. To catch that 2,048× jump before a render, try these commands in the stage project.
+
+```sh
+riffglass render KineticSignal --preset proxy --budget frames=150,samplePixels=20000000 --check --json
+riffglass render KineticSignal --preset 4k --temporal 32 --budget samplePixels=20000000 --check
+```
+
+The second command stops with `RG442` and names every exceeded limit. Remove `--check` to render under the same caps. To share limits with Studio, MCP jobs and batch variants, add a top-level `"renderBudget": { "frames": 150, "samplePixels": 20000000 }` to `riffglass.json`. Each delivery checks the lower of the project and request limits for each key. Supply at least one nonnegative safe integer. Zero is useful for ruling out tracing or audio. A misspelled key fails validation.
+
+```js
+import { openProject } from 'riffglass';
+
+const film = openProject('.').film('KineticSignal');
+const options = { range: [36, 42], preset: 'proxy', temporal: 2,
+  budget: { frames: 6, samplePixels: 1600000 } };
+const plan = film.estimate(options);
+console.log(plan.range, plan.selectedDuration, plan.usage, plan.limits);
+const { sequence } = film.deliver(options);
+```
+
+The example writes six PNGs with **1,555,200** sample pixels. A single `frame` or half-open `range` writes pictures only, or a WAV with `audioOnly: true`. A named `shot` and a whole film include synchronized sound. `--png-only` skips the MP4 and keeps the WAV. The [SDK](javascript-api.md) accepts the same selection and budget for browser delivery. The standard MCP tool `riffglass_render_estimate` uses project limits.
+
+| Key in `usage` and `limits` | What counts |
+| --- | --- |
+| `frames`, `durationMs` | Selected frame slots and their timeline span rounded up to whole milliseconds, including audio-only and GLB requests. The last slot stops at the authored end. `selectedDuration` gives exact seconds. |
+| `framePixels`, `subframes` | Output width × height per picture, and selected frames × temporal samples across the job. |
+| `samplePixels` | Raster grids across time samples, spatial supersampling and aperture views, including visible insets at their rounded sizes. Adds the first grid of each inset to `work.rasterPixels`. A layer just starting a fade can count before it contributes color. |
+| `primaryRays`, `causticPhotons` | Traced primary samples and emitted photon budgets. Aperture sampling is part of each path. Secondary rays, shadows, postprocessing and GPU MSAA are outside the estimate. |
+| `audioFrames` | Stereo sample frames across master and stems at 48 kHz. Loudness normalization reserves up to six additional full-film passes (`analysisFrames`), even for an excerpt. `sampleRange` and `pcmBytes` describe the actual output audio. |
+
+Estimates read and evaluate the project without launching a renderer or writing output. Delivery checks the full selection before cache reuse, workers, browser startup or custom frame callbacks. Custom renderers are charged the declared scene schedule. Their internal work is unknown. Each batch variant and retry is checked independently. Queued jobs still record their status and batch reports can include rejected variants.
+
+These are local delivery limits. They do not cap aggregate batch work, evaluation time, memory, disk space or an external process. A project owner can change the limits. Reopen the SDK project after editing its manifest. Contact sheets, framing, Studio previews and in-memory methods such as `framePng` and `sound` have separate rules.
+
+[Tests for schedules, limits and retries](../test/render-budget.test.mjs)
+
 ## Check the framing
 
 Use `framing` to spot a camera passing through scenery or a character disappearing behind it. The command reads the 3D base track without drawing pictures or writing a build. Select one `--frame`, `--shot` or half-open `--range` as for `render`. Set the final aspect with `--size`, `--portrait` or `--preset`. This example uses the [Pelagic project](examples/pelagic/) after capturing the swim.

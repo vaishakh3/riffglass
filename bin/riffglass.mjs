@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { Diagnostic } from '../src/diagnostic.mjs';
 import { core, loadProject, version } from '../src/project.mjs';
-import { build, capture, estimateRender, exportSubtitles, prepareRender, render, renderBrowser, replay } from '../src/jobs.mjs';
+import { build, capture, estimateRender, exportSubtitles, prepareRender, prepareTimeline, render, renderBrowser, replay } from '../src/jobs.mjs';
 import { describeAsset } from '../src/artifacts.mjs';
 import { creditReport, creditText } from '../src/credits.mjs';
 import { warnings, warningText } from '../src/lint.mjs';
@@ -78,6 +78,7 @@ Options:
   --preset <name>        Select proxy, 1080p, or 4k dimensions
   --spatial <1|2>        Use a supersampling grid per axis
   --temporal <1–32>      Take multiple shutter samples per frame
+  --budget <limits>      Cap delivery work, e.g. frames=24,samplePixels=3200000
   --shutter <degrees>    Set the fallback exposure angle, 1–360 (default 180 with temporal sampling)
   --subject <id>         Check this object in framing or film inspection
   --margin <fraction>    Check the entire subject against the frame edges (0 to less than 0.5)
@@ -153,7 +154,7 @@ try {
       authoring: { type: 'boolean' }, 'allow-write': { type: 'boolean' }, 'allow-jobs': { type: 'boolean' }, 'allow-gpu': { type: 'boolean' },
       template: { type: 'string' }, offset: { type: 'string' }, 'dry-run': { type: 'boolean' },
       subject: { type: 'string' }, margin: { type: 'string' }, clearance: { type: 'string' }, stride: { type: 'string' },
-      check: { type: 'boolean' }, compare: { type: 'boolean' },
+      check: { type: 'boolean' }, compare: { type: 'boolean' }, budget: { type: 'string', multiple: true },
       input: { type: 'string' },
       port: { type: 'string' },
       transport: { type: 'string' },
@@ -179,7 +180,7 @@ try {
     }
     if (values.compact && command !== 'capture') throw new Diagnostic('RG000', '--compact is only available for capture.');
     if (values.editable && command !== 'build') throw new Diagnostic('RG000', '--editable is only available for build.');
-    for (const option of ['out', 'ticks', 'input', 'frame', 'range', 'shot', 'portrait', 'size', 'preset', 'spatial', 'temporal', 'shutter', 'glb', 'exr', 'passes', 'png-only', 'audio-only', 'stems', 'loudness', 'renderer', 'chrome']) {
+    for (const option of ['out', 'ticks', 'input', 'budget', 'frame', 'range', 'shot', 'portrait', 'size', 'preset', 'spatial', 'temporal', 'shutter', 'glb', 'exr', 'passes', 'png-only', 'audio-only', 'stems', 'loudness', 'renderer', 'chrome']) {
       if (values[option] === undefined) continue;
       const supported = ['out', 'ticks', 'input'].includes(option) ? command === 'capture' || (['migrate-save', 'doctor', 'inspect', 'pack-take', 'unpack-take'].includes(command) && option === 'out') || (command === 'trace' && option === 'input') :
         command === 'render' || (command === 'inspect' && ['shot', 'size'].includes(option)) || (command === 'framing' && ['frame', 'range', 'shot', 'portrait', 'size', 'preset'].includes(option)) ||
@@ -231,6 +232,19 @@ try {
       if (values[option] === undefined) continue;
       if (!/^\d{1,3}$/.test(values[option])) throw new Diagnostic('RG000', `--${option} takes an integer.`);
       settings[option] = Number(values[option]);
+    }
+    if (values.budget !== undefined) {
+      const raw = values.budget.join(',');
+      const entries = raw.split(',');
+      if (raw.length > 512 || entries.some(entry => !/^[a-zA-Z]+=\d+$/.test(entry))) {
+        throw new Diagnostic('RG000', 'Use --budget with integer limits such as frames=24,samplePixels=3200000.');
+      }
+      settings.budget = {};
+      for (const entry of entries) {
+        const [name, value] = entry.split('=');
+        if (Object.hasOwn(settings.budget, name)) throw new Diagnostic('RG000', 'Give each render budget limit once.');
+        settings.budget[name] = Number(value);
+      }
     }
     if (values.loudness !== undefined) {
       if (!/^-\d{1,2}(\.\d)?$/.test(values.loudness) || Number(values.loudness) < -40 || Number(values.loudness) > -5) {
@@ -479,7 +493,7 @@ try {
           if (margin !== undefined && !/^(?:\d+\.?\d*|\.\d+)$/.test(margin)) {
             throw new Diagnostic('RG000', '--margin takes a fraction of the picture, such as 0.05.');
           }
-          const result = framing(prepareRender(project, project.target(name), settings), {
+          const result = framing(prepareTimeline(project, project.target(name), settings), {
             subject, margin: margin === undefined ? undefined : Number(margin),
             stride: stride === undefined ? undefined : Number(stride), clearance: clearance === undefined ? undefined : Number(clearance),
           });
@@ -504,7 +518,11 @@ try {
               ...(result.work.primaryRays ? [count(result.work.primaryRays, 'primary ray')] : []),
               ...(result.work.causticPhotons ? [count(result.work.causticPhotons, 'caustic photon')] : []),
             ].join(' · ') : `${count(result.tracks, 'WAV track')} · ${count(result.sampleRange[1] - result.sampleRange[0], 'sample frame')}`;
-            report(result, `${result.target} · ${work}`);
+            report(result, [result.target, `${result.selectedDuration}s`, work,
+              ...(result.work && result.usage.samplePixels !== result.work.rasterPixels ?
+                [`${result.usage.samplePixels} sample pixels including layers`] : []),
+              ...(result.usage.audioFrames ? [`up to ${result.usage.audioFrames} stereo sample frames mixed`] : []),
+            ].join(' · '));
             break;
           }
           const result = ['webgl', 'webgpu'].includes(values.renderer) ? await renderBrowser(project, target, settings) : render(project, target, settings);

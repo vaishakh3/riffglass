@@ -17,7 +17,7 @@ import { cameraCurve } from './camera.mjs';
 import { inspectTarget } from '../inspection.mjs';
 import { previewScene } from '../film-preview.mjs';
 import { fileMetadata } from '../file-metadata.mjs';
-import { estimateRender, prepareRender } from '../jobs.mjs';
+import { estimateRender, prepareRender, prepareTimeline } from '../jobs.mjs';
 import { maxGameScriptBytes } from '../game-input.mjs';
 import { validateCommands } from '../game-recording.mjs';
 import { validateJob } from '../workspace-input.mjs';
@@ -330,11 +330,10 @@ export function projectService(directory) {
     validateJob(request, true);
     const options = { ...request, range: request.range?.join(':') };
     const { project, item, plan } = findTarget(target);
-    const prepared = prepareRender(project, item, options, plan);
-    if (fingerprint !== undefined && prepared.plan.fingerprint !== fingerprint) {
+    if (fingerprint !== undefined && plan.fingerprint !== fingerprint) {
       throw new Diagnostic('RG411', 'The target changed. Reopen it to check the latest render plan.');
     }
-    return estimateRender(prepared, options);
+    return estimateRender(prepareRender(project, item, options, plan));
   }
 
   function subtitles(target, offset, limit) {
@@ -566,7 +565,7 @@ export function projectService(directory) {
       const { item, plan } = result;
       checkedTarget = { target, type: item.type, fingerprint: plan.fingerprint };
       if (item.type === 'Video') {
-        const { timeline, last } = prepareRender(project, item, { size: '320x180' }, plan);
+        const { timeline, last } = prepareTimeline(project, item, { size: '320x180' }, plan);
         checkedTarget.frames = last;
         checkedTarget.fps = core.show(plan.fps);
         if (frame !== undefined) picture = renderFrame(result, frame, 320, 180, 'layout', timeline);

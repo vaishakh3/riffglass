@@ -11,7 +11,7 @@ import { compile } from './compiler.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { formatModule } from './format.mjs';
 import { commandInput } from './game-recording.mjs';
-import { build as buildTarget, deliverWith, prepareRender, render, renderBrowser } from './jobs.mjs';
+import { build as buildTarget, deliverWith, estimateRender, prepareRender, prepareTimeline, render, renderBrowser } from './jobs.mjs';
 import { core, language, loadProject, version } from './project.mjs';
 
 export { Diagnostic, language, version };
@@ -19,14 +19,34 @@ export { composeModel } from './model-plan.mjs';
 export { verifyFilm } from './verify-film.mjs';
 export { packTakeStorage, unpackTakeStorage } from './take-storage.mjs';
 
-function deliverySettings({ size, preset, portrait, shot, loudness, audioOnly, stems, pngOnly, spatial, temporal, shutter }) {
-  if (audioOnly && (pngOnly || portrait || [size, preset, spatial, temporal, shutter].some(value => value !== undefined))) {
+function frameSelection(frame, range) {
+  if ((frame !== undefined && !Number.isSafeInteger(frame)) ||
+      (range !== undefined && (frame !== undefined || !Array.isArray(range) || range.length !== 2 ||
+        !Number.isSafeInteger(range[0]) || !Number.isSafeInteger(range[1])))) {
+    throw new Diagnostic('RG405', 'Choose a frame or a half-open frame range [first, last].');
+  }
+  return { frame, range: range?.join(':') };
+}
+
+function deliverySettings({ size, preset, portrait, shot, frame, range, loudness, audioOnly, stems, pngOnly, spatial, temporal, shutter,
+  budget, renderer, chrome, ...extra }, mode) {
+  if (Object.keys(extra).length) throw new Diagnostic('RG405', `Unsupported delivery option ${Object.keys(extra)[0].slice(0, 80)}. Select a shot, frame or range.`);
+  if (mode === 'browser' && renderer === undefined) renderer = 'webgl';
+  if (renderer !== undefined && (!['software', 'webgl', 'webgpu'].includes(renderer) ||
+      (mode === 'browser' && renderer === 'software') || (mode === 'software' && renderer !== 'software'))) {
+    throw new Diagnostic('RG405', 'Use deliver for software or deliverBrowser for webgl or webgpu.');
+  }
+  if (chrome !== undefined && !['webgl', 'webgpu'].includes(renderer)) {
+    throw new Diagnostic('RG405', 'Choose a browser renderer with chrome.');
+  }
+  if (audioOnly && (pngOnly || portrait || [size, preset, spatial, temporal, shutter, renderer].some(value => value !== undefined))) {
     throw new Diagnostic('RG405', 'Choose audioOnly without picture options.');
   }
   if (loudness !== undefined && (!Number.isFinite(loudness) || loudness < -40 || loudness > -5)) {
     throw new Diagnostic('RG405', 'Choose a loudness from -40 to -5 LUFS.');
   }
-  return { size, preset, portrait, shot, loudness, audioOnly, stems, pngOnly, spatial, temporal, shutter };
+  return { size, preset, portrait, shot, ...frameSelection(frame, range), loudness, audioOnly, stems, pngOnly,
+    spatial, temporal, shutter, budget, renderer, chrome };
 }
 
 const gameKeys = ['up', 'down', 'left', 'right', 'action'];
@@ -132,13 +152,8 @@ export function openProject(directory) {
         frame,
         framePng: (...args) => png(frame(...args)),
         framing({ frame, range, shot, size, portrait, preset, subject, stride, clearance, margin } = {}) {
-          if (frame !== undefined) checkFrame(frame, 1, 1);
-          if (range !== undefined && (frame !== undefined || !Array.isArray(range) || range.length !== 2 ||
-              !Number.isSafeInteger(range[0]) || !Number.isSafeInteger(range[1]))) {
-            throw new Diagnostic('RG405', 'Choose a frame or a half-open frame range [first, last].');
-          }
-          const options = { frame, range: range?.join(':'), shot, size, portrait, preset };
-          return framing(prepareRender(project, target, options, plan), { subject, stride, clearance, margin });
+          const options = { ...frameSelection(frame, range), shot, size, portrait, preset };
+          return framing(prepareTimeline(project, target, options, plan), { subject, stride, clearance, margin });
         },
         frameGlb(index, width = 640, height = 360) {
           checkFrame(index, width, height);
@@ -166,10 +181,14 @@ export function openProject(directory) {
           return { sampleRate, left, right };
         },
         deliverWith: options => deliverWith(project, target, plan, options),
-        deliver: (options = {}) => render(project, target, deliverySettings(options)),
-        async deliverBrowser({ renderer = 'webgl', chrome, ...options } = {}) {
-          if (!['webgl', 'webgpu'].includes(renderer)) throw new Diagnostic('RG405', 'Choose webgl or webgpu for browser delivery.');
-          return renderBrowser(project, target, { ...deliverySettings(options), renderer, chrome });
+        estimate(options = {}) {
+          return estimateRender(prepareRender(project, target, deliverySettings(options, 'estimate')));
+        },
+        deliver(options = {}) {
+          return render(project, target, deliverySettings(options, 'software'));
+        },
+        async deliverBrowser(options = {}) {
+          return renderBrowser(project, target, deliverySettings(options, 'browser'));
         },
       };
     },

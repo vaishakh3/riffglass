@@ -5,7 +5,7 @@ import { core, hash } from './project.mjs';
 import { graphics, png } from './artifacts.mjs';
 import { turntableView } from './turntable.mjs';
 import { previewScene } from './film-preview.mjs';
-import { prepareRender } from './jobs.mjs';
+import { prepareTimeline } from './jobs.mjs';
 import { inspectCamera } from './framing.mjs';
 import { positionRays } from './ray-poses.mjs';
 import { selectFrames } from './inspect-frames.mjs';
@@ -241,7 +241,7 @@ export function inspectTarget(project, item, options = {}, checkedPlan) {
     return pack(data, views.map(view => ({ view })), e => scene(e.view), options, parts);
   }
 
-  const prepared = prepareRender(project, item, { size: width + 'x' + height, shot: options.shot }, plan);
+  const prepared = prepareTimeline(project, item, { size: width + 'x' + height, shot: options.shot }, plan);
   const { first, last, timeline, fps } = prepared;
   if (options.frames?.some(frame => frame < first || frame >= last)) fail(`Select frames in [${first}, ${last}).`);
   const at = index => previewScene(timeline.sample(core.frameTime(index, fps)), 'layout');
