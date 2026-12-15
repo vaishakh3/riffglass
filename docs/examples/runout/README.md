@@ -8,7 +8,7 @@ The [whole film](main.rg) fits in one source file, including the instrument voic
 
 [Watch Runout in 1080p](../../benchmarks/films/Runout.mp4) · [Frame and audio checks](../../benchmarks/films/Runout.json)
 
-The [rendered revision](https://github.com/vaishakh3/riffglass/tree/b4aeb67113ca7e789ca2529d1ce8cac28285577e/docs/examples/runout) used WebGL2 on Mesa llvmpipe. All 288 decoded frames matched their source sequence with mean SSIM 0.996717 and minimum 0.993965. The stereo track measured −16.03 LUFS and −1.03 dBTP.
+The [rendered revision](https://github.com/vaishakh3/riffglass/tree/262cb4e5dd8876517f959ab09463bd3f4f9414de/docs/examples/runout) used WebGL2 on Mesa llvmpipe. All 288 decoded frames matched their source sequence with mean SSIM 0.996717 and minimum 0.993965. The stereo track measured −16.03 LUFS and −1.03 dBTP.
 
 ## Make a cut
 

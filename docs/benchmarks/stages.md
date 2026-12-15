@@ -2,7 +2,7 @@
 
 [Courtyard](../examples/court.rg) · [Mantas](../examples/pelagic/) · [Moon moths](../examples/vesper/) · [Full benchmark index](README.md)
 
-Three.js r187 and [Riffglass `ef960a3`](https://github.com/vaishakh3/riffglass/tree/ef960a3954a4b370d2222bdae0aeb6cb2d978099) rendered the same camera move, a school of 72 skinned mantas and 72 moths with animated shape weights. Each comparison passed five picture checks in each of six fresh Chromium processes. Both Riffglass renderers used [shared vertices and narrower indices](README.md#vertex-and-index-memory).
+Three.js r187 and [Riffglass `106071b`](https://github.com/vaishakh3/riffglass/tree/106071b42a199e4fede1635a4fdf02f4b984ba18) rendered the same camera move, a school of 72 skinned mantas and 72 moths with animated shape weights. Each comparison passed five picture checks in each of six fresh Chromium processes. Both Riffglass renderers used [shared vertices and narrower indices](README.md#vertex-and-index-memory).
 
 ![Three.js on the left and Riffglass on the right, each showing the same 72 moon moths at different points in their wingbeats](stage-moth-gpu.png)
 
@@ -21,7 +21,7 @@ Each pair is **Riffglass / Three.js in milliseconds**. A ratio below 1 favors Ri
 
 The [target](../release/plan.md#scorecard) is 0.90 or lower at both the median and p95. All six median estimates met it. WebGPU mantas and moths cleared it even at the upper ends of both intervals. WebGL2 Courtyard and mantas met it on point estimates. WebGPU Courtyard and WebGL2 moths narrowly missed it at p95. Only the WebGL2 moth p95 interval includes a tie.
 
-[The previous build and timings](https://github.com/vaishakh3/riffglass/blob/81bc570/docs/benchmarks/stages.md) used the same scenes. The five picture pairs for every row reproduced their earlier hashes. The new tests also had higher median frame times for both engines. Compare paired ratios within each run. Changes in load and host scheduling preclude attributing the difference between runs to a single optimization.
+[The previous build and timings](https://github.com/vaishakh3/riffglass/blob/a85b603f133bf48b1696bc29888947605c6a23a3/docs/benchmarks/stages.md) used the same scenes. The five picture pairs for every row reproduced their earlier hashes. The new tests also had higher median frame times for both engines. Compare paired ratios within each run. Changes in load and host scheduling preclude attributing the difference between runs to a single optimization.
 
 ## CPU submission
 
@@ -59,7 +59,7 @@ All six launches per row produced the same five pairs of image hashes. The schoo
 
 ## Sampling shapes and skeletons
 
-The [CPU benchmark](../../benchmarks/pose-sampling.mjs) measures the part before drawing. It compares Riffglass [c0f2182](https://github.com/vaishakh3/riffglass/tree/c0f21827855f41fc0e17ceac5cab6c1bf3c59a28) with [b07150e](https://github.com/vaishakh3/riffglass/tree/b07150e26b76429af418e0b7af1cce6c3d1b8ece). Both sample 72 actors and fill the actual GPU buffers through three 144-tick windows at 60 Hz. The harness rejects differences in palette data or double-precision culling bounds. Timings exclude those checks, model construction, GPU uploads and rendering.
+The [CPU benchmark](../../benchmarks/pose-sampling.mjs) measures the part before drawing. It compares Riffglass [0736453](https://github.com/vaishakh3/riffglass/tree/07364538b5cdcbd7297c7d4c76f45b68d46899de) with [69346ea](https://github.com/vaishakh3/riffglass/tree/69346ea6c97df68be82f70940772cfdee170870d). Both sample 72 actors and fill the actual GPU buffers through three 144-tick windows at 60 Hz. The harness rejects differences in palette data or double-precision culling bounds. Timings exclude those checks, model construction, GPU uploads and rendering.
 
 | Workload | Median ms, new / old | Ratio (95% interval) | p95 ms, new / old | Ratio (95% interval) |
 | --- | ---: | ---: | ---: | ---: |
@@ -72,19 +72,19 @@ Even phases restart the clock after each 144-tick window. Staggered phases use i
 
 **Measurement correction.** Earlier CPU runs loaded both implementations in one V8 isolate. In a follow-up control, reversing initialization reversed an apparent speed difference between identical copies. The tables here and in the [skeleton tests](README.md#updating-a-complete-animated-scene) now give every run a fresh Node.js 24.22.3 process. Six blocks each run new, old, old, new. Each process reads the same serialized model, verifies 144 untimed frames, warms up for another 432 frames and times 432. We resample paired blocks 10,000 times. These changes concern the internal CPU tests. The browser tests above use a separate harness.
 
-A [control with identical engines](pose-control.json) used the staggered moth workload and ten blocks. Its median ratio was 0.983 (95% interval 0.808–1.220). To repeat, use `--scene --morph --stagger --blocks 10` with both paths pointing at copies of `b5e8612`.
+A [control with identical engines](pose-control.json) used the staggered moth workload and ten blocks. Its median ratio was 0.983 (95% interval 0.808–1.220). To repeat, use `--scene --morph --stagger --blocks 10` with both paths pointing at copies of `b317966`.
 
 Morph channels now check a neighboring channel’s time interval before searching. A numeric hash selects candidate poses, then every weight must match at full precision. The WebGL2 renderer can skip joint calculations and specialize the number of weight groups when all visible batches support it. [An alternating scene](../../test/skin-stage.test.mjs) checks one, four and eight channels and their mixtures on both browser backends.
 
 To repeat the CPU comparison, use the current benchmark with the two source trees archived side by side.
 
 ```sh
-for rev in c0f2182 b07150e; do
+for rev in 0736453 69346ea; do
   mkdir -p build/$rev
   git archive "$rev" src | tar -x -C build/$rev
 done
 compare_poses() {
-  node benchmarks/pose-sampling.mjs --scene --current build/c0f2182/src --reference build/b07150e/src "$@"
+  node benchmarks/pose-sampling.mjs --scene --current build/0736453/src --reference build/69346ea/src "$@"
 }
 compare_poses --morph --output build/moth-even.json
 compare_poses --morph --stagger --output build/moth-stagger.json
@@ -94,9 +94,9 @@ compare_poses --stagger --output build/rig-stagger.json
 
 ### Preparing animated objects in draw order
 
-[3ddcec4](https://github.com/vaishakh3/riffglass/tree/3ddcec4438f0a96beae716aea668a119c8aeb4fe) skips the world transform map when a flat scene has no tracking request. Rigid morph targets now share the code for evaluating a mesh on demand. Their culling boxes already include every weighted displacement, so they can bypass the identity joint transform. The GPU preparation step assigns each pose to its original draw slot, including repeated objects and gaps for meshes that require software deformation.
+[f0dc329](https://github.com/vaishakh3/riffglass/tree/f0dc329065d9f2c06b53fc72f821c1b62d85df3b) skips the world transform map when a flat scene has no tracking request. Rigid morph targets now share the code for evaluating a mesh on demand. Their culling boxes already include every weighted displacement, so they can bypass the identity joint transform. The GPU preparation step assigns each pose to its original draw slot, including repeated objects and gaps for meshes that require software deformation.
 
-We compared this change to [b5e8612](https://github.com/vaishakh3/riffglass/tree/b5e8612) using ten paired blocks per row. All four schedules reproduced the palette and bounds hashes from the earlier tests. Rows report CPU time per frame before drawing.
+We compared this change to [b317966](https://github.com/vaishakh3/riffglass/tree/b3179665802ea8b1f8ec54b8c7e72bdc35e43083) using ten paired blocks per row. All four schedules reproduced the palette and bounds hashes from the earlier tests. Rows report CPU time per frame before drawing.
 
 | Workload | Median ms, new / old | Ratio (95% interval) | p95 ms, new / old | Ratio (95% interval) |
 | --- | ---: | ---: | ---: | ---: |
@@ -107,13 +107,13 @@ We compared this change to [b5e8612](https://github.com/vaishakh3/riffglass/tree
 
 Median moth cost fell by 20% with even starts and 24% with irregular starts. The p95 improvement is clear only for staggered moths and evenly spaced mantas. Neither manta median changed conclusively. The browser comparison at the top of this page uses its own pinned revision.
 
-Repeat the four commands above with `3ddcec4` and `b5e8612` in place of `c0f2182` and `b07150e`, and add `--blocks 10` to the shared command.
+Repeat the four commands above with `f0dc329` and `b317966` in place of `0736453` and `69346ea`, and add `--blocks 10` to the shared command.
 
 ### Preparing joint data for a draw
 
-[ef960a3](https://github.com/vaishakh3/riffglass/tree/ef960a3954a4b370d2222bdae0aeb6cb2d978099) gives animated objects a lazy mesh from the outset. A GPU draw can now skip creating a mesh property and then replacing it with a getter. The renderer finds the first and last changed entries of each joint record before writing it. It also computes the extremes of each transformed bounding box directly.
+[106071b](https://github.com/vaishakh3/riffglass/tree/106071b42a199e4fede1635a4fdf02f4b984ba18) gives animated objects a lazy mesh from the outset. A GPU draw can now skip creating a mesh property and then replacing it with a getter. The renderer finds the first and last changed entries of each joint record before writing it. It also computes the extremes of each transformed bounding box directly.
 
-We compared against [a1f5102](https://github.com/vaishakh3/riffglass/tree/a1f5102700d214e19408865db694f62e90baae4d) in ten paired blocks per row. Both implementations produced the original joint, shape and bounds hashes for all four schedules. Each run checked 144 frames, warmed up for 432 and measured 432 in a fresh Node process. We repeated the entire set with the film work on a separate CPU after finding overlap with a reference render in an exploratory run.
+We compared against [df7d4ba](https://github.com/vaishakh3/riffglass/tree/df7d4bab8b62cfe263cc292d3053db5e9fb1df1e) in ten paired blocks per row. Both implementations produced the original joint, shape and bounds hashes for all four schedules. Each run checked 144 frames, warmed up for 432 and measured 432 in a fresh Node process. We repeated the entire set with the film work on a separate CPU after finding overlap with a reference render in an exploratory run.
 
 | Workload | Median ms, new / old | Ratio (95% interval) | p95 ms, new / old | Ratio (95% interval) |
 | --- | ---: | ---: | ---: | ---: |
@@ -124,7 +124,7 @@ We compared against [a1f5102](https://github.com/vaishakh3/riffglass/tree/a1f510
 
 Median preparation time fell by 22% and 25% for the two manta schedules. The p95 change is clear only with even starts. Neither moth schedule shows a conclusive difference. These timings end before drawing. For the impact of rasterization and browser overhead, see [completed frames](#completed-frames).
 
-To repeat, use `ef960a3` and `a1f5102` in the four commands above in place of `c0f2182` and `b07150e`. Include `--blocks 10` in the shared command.
+To repeat, use `106071b` and `df7d4ba` in the four commands above in place of `0736453` and `69346ea`. Include `--blocks 10` in the shared command.
 
 ## Conditions
 
@@ -137,7 +137,7 @@ To repeat, use `ef960a3` and `a1f5102` in the four commands above in place of `c
 
 ## Reproduce
 
-Use [`ef960a3`](https://github.com/vaishakh3/riffglass/tree/ef960a3954a4b370d2222bdae0aeb6cb2d978099) for all six comparisons. Check out that revision in a fresh directory. Set `RIFFGLASS_CHROME` to the Chromium executable. All commands run from the repository root.
+Use [`106071b`](https://github.com/vaishakh3/riffglass/tree/106071b42a199e4fede1635a4fdf02f4b984ba18) for all six comparisons. Check out that revision in a fresh directory. Set `RIFFGLASS_CHROME` to the Chromium executable. All commands run from the repository root.
 
 ```sh
 npm ci --ignore-scripts

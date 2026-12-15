@@ -4,6 +4,8 @@ A creator should be able to change a prop, play the game, pick an event from tha
 
 Use [release evidence](evidence.md) for the R1–R6 conformance gates, [support](support.md) for platforms and [benchmarks](../benchmarks/README.md) for raw measurements. The targets here are proposed engineering goals. A row can stay open even when its feature ships.
 
+The [revision map](revision-map.tsv) links earlier reports to the current history. It lists the original commit, its replacement and their common Git tree. Commit IDs changed on 15 December 2026 when a historical account was unlinked. Source, dates, author names, messages and measured outputs stayed the same. Raw benchmark files retain the IDs recorded at run time. To find the corresponding checkout, run `grep '^0bfa610' docs/release/revision-map.tsv` and use the second column.
+
 ## Current priorities
 
 **First make it easy for an unfamiliar model to create and revise a real project.** The unit of success is a brief turned into an attractive, editable world with verified deliverables. Keep `.rg` authoritative, including when another tool plans the scene. Source, preview, simulation and final delivery must agree. A compile, a pretty thumbnail or a claim of completion alone cannot pass.
@@ -33,7 +35,7 @@ The [historical experiment](agent-proof/README.md) left a stronger signal about 
 - Target **p95 below 1 s** for a loaded small-scene edit through decoded preview. Compare a localized revision with full-file submission from the same starting revision. Count source and tool bytes, tokens, invalidations and elapsed time. Never trade away compare-and-swap safety or finish quality.
 - Run checks without model credentials in CI. Use a separate opt-in experiment for model inference. No external service, hosted project or release is needed for local verification.
 
-## Starting point at 8140a4d
+## Starting point at 7b5f2fa
 
 This audit covers the 0.1.0 checkout and its pinned Three.js r187 development dependency. The numbers below come from the linked historical runs on different machines. Compare the two engines **within a row**.
 
@@ -116,7 +118,7 @@ For comparative timings use the same browser, adapter, DPR, resolution, precisio
 
 ## Original games and films milestones
 
-These are the original acceptance tests from 8140a4d. Follow the current priorities above for sequencing. The evidence log records which parts have passed.
+These are the original acceptance tests from 7b5f2fa. Follow the current priorities above for sequencing. The evidence log records which parts have passed.
 
 1. **Reference and measurement.** Pin inputs for a reproducible terrain comparison, lit moving-world and film cases. Include a real authored project in addition to synthetic fixtures. Gate geometry, camera, frame count, dimensions, color range and image differences before timing. Archive runnable commands and the raw results.
 2. **Cameras and film.** Add typed lens controls, a focus pull and subject focus on scene and take cameras. Use sub-aperture views with a common focal plane, deterministic sampling and a cut-safe shutter in both delivery paths. Check focus width, foreground occlusion, bokeh, seek order, trim, captions, motion and cache identity. Deliver an original multi-shot film with a reproducible source and inspect the encoded frames.

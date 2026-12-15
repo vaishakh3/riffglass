@@ -1,5 +1,7 @@
 # Fresh-agent proof
 
+[Revision map](../revision-map.tsv) · Raw reports retain the commit IDs recorded at run time. Reproduction instructions use the current IDs with the same Git trees.
+
 [`scripts/agent-proof.mjs`](../../../scripts/agent-proof.mjs) gives a language model an empty directory and a Riffglass MCP server, and nothing else about Riffglass. The model is asked to start from the `stage` template, add a 3D model named `Beacon` and a two-second film `BeaconFilm` that shows it turning, keep the template's outputs working, and build the model. The script then checks the project itself, without the model: exports and paths, piece count, height, frame count and rate, that two frames differ, and that the built GLB exists with two or more colors.
 
 Each numbered directory holds the original reports. A report records the task, tool names with truncated error messages, final entry source and checks. Tool arguments, successful responses and most model messages were not retained.
@@ -53,7 +55,7 @@ The original live harness requires `OPENAI_API_KEY` in the environment and incur
 
 [Finch](../../../benchmarks/authoring/finch.rg) is an original toy fish, written by hand. The [session](../../../benchmarks/agent-session.mjs) uses a fresh directory and the stdio MCP server. It preserves the `stage` template, appends a 1,282-byte program, checks the mesh and video, decodes five previews, changes the body color, checks the preview changed, reverts it, builds the model and renders the entire movie. The verification checks all 60 yaw angles, the GLB with Khronos, and the decoded H.264 and AAC against the PNGs and WAV. There is no model call or paid service.
 
-[Raw measurements](finch.json) for 73867ab on Linux x64, four CPU quota, Node 24.22.3 and Chromium 159. The other film renders were paused for this run. In an earlier development run under load the same film took 21.19 s through the render job. Its wrapper returned a nonzero exit after writing the report. The isolated run completed with exit 0 and identical GLB, MP4 and frame digests.
+[Raw measurements](finch.json) for 618c73f on Linux x64, four CPU quota, Node 24.22.3 and Chromium 159. The other film renders were paused for this run. In an earlier development run under load the same film took 21.19 s through the render job. Its wrapper returned a nonzero exit after writing the report. The isolated run completed with exit 0 and identical GLB, MP4 and frame digests.
 
 | Work | Measurement |
 | --- | --- |
@@ -69,7 +71,7 @@ The CPU probes run in process after delivery, each with a separate first sample 
 
 The context probe counts `o200k_base` tokens in JSON arguments, tool text and chat function schemas plus server instructions. Its 23 calls use one scripted decision per tool and a final answer turn. Intermediate job polls run on the host. With full text history, the replay costs 769,778 tokens. This excludes the user prompt, images, chat delimiters, reasoning, final answer, resource list and any cache discount. It measures a specific replay policy. **It is not a model bill or an estimate of historical usage.** The raw file includes each tool, returned bytes, PNG hashes and token counts so other policies can be compared.
 
-To reproduce the original run with the benchmark from this checkout, run it against the 73867ab engine, templates, package and docs. The tokenizer is optional and installed outside the project. Use Node 24, npm 11, FFmpeg and ffprobe 7.1.5 and Playwright Chromium 159 on Linux.
+To reproduce the original run with the benchmark from this checkout, run it against the 618c73f engine, templates, package and docs. The tokenizer is optional and installed outside the project. Use Node 24, npm 11, FFmpeg and ffprobe 7.1.5 and Playwright Chromium 159 on Linux.
 
 ```sh
 npm ci --ignore-scripts
@@ -82,7 +84,7 @@ Omit `--chrome` to skip the shader trial. Use `--keep` to inspect the generated 
 
 ### Focused authoring replay
 
-At [0bfa610](https://github.com/vaishakh3/riffglass/tree/0bfa61091136d669329df03a97f4c151a0440eaa) the same scripted client can select [focused authoring](../../mcp.md#focused-authoring). It uses the initializer's revision, compact signatures and checks, append and scoped replacement. A color change and its decoded layout picture take one call. The original five previews still use the authored camera. All six images, the program addition, restored file size, GLB, MP4 and ordered master digest match the original. Every arm runs the external film verifier. The third adds a second verification as an MCP job and cross-checks the results.
+At [293a1ba](https://github.com/vaishakh3/riffglass/tree/293a1baf0208bfa31117441d69bb9396ec971d17) the same scripted client can select [focused authoring](../../mcp.md#focused-authoring). It uses the initializer's revision, compact signatures and checks, append and scoped replacement. A color change and its decoded layout picture take one call. The original five previews still use the authored camera. All six images, the program addition, restored file size, GLB, MP4 and ordered master digest match the original. Every arm runs the external film verifier. The third adds a second verification as an MCP job and cross-checks the results.
 
 | Saved session | Tools | Calls | Tool schemas per request | Arguments | Replayed history | Total text tokens | First PNG | Color edit to PNG |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -97,7 +99,7 @@ This specific full-history chat simulation spends **85.7% fewer text tokens** wi
 
 ## Compact reference
 
-At 2907306, [three representations](signatures.json) of the same 385 registered function and method signatures took 16,301 tokens as named JSON records, 9,942 as JSON tuples and 7,327 as typed signature lines. The lines retain order, types and default values. A question mark denotes an omitted host default. These counts cover the compiler tables. Generic list operations and declarations such as `control` have separate rules.
+At 0895f56, [three representations](signatures.json) of the same 385 registered function and method signatures took 16,301 tokens as named JSON records, 9,942 as JSON tuples and 7,327 as typed signature lines. The lines retain order, types and default values. A question mark denotes an omitted host default. These counts cover the compiler tables. Generic list operations and declarations such as `control` have separate rules.
 
 That version of the [starter](../../author.md) cost 606 tokens as Markdown and 660 in a tool text block. For the four Finch lookups, switching from full topic list and manual results to compact mode changes 15,662 tokens to 821 (94.8% less). This is **only the text of four replies**. The compact replies give less detail. Their effect on a model’s work needs independent measurement.
 
@@ -137,7 +139,7 @@ For cross-tool trials use the same numerical and visual acceptance criteria, mat
 
 ### First local model results
 
-**Zero complete passes.** [Raw responses and checks](pilot-1.json) from [ea5f967](https://github.com/vaishakh3/riffglass/tree/ea5f967fb1dfcf0eb261be084fe2d04b2e0eea6e) include every retry. Run `node benchmarks/authoring/summarize.mjs docs/release/agent-proof/pilot-1.json` to validate completeness and recompute counts, failure classes, timing and tokens. [Qwen2.5-Coder-1.5B-Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/tree/f86cb2c1fa58255f8052cc32aeede1b7482d4361) ran with two CPU threads, with the film queue on two other cores. No generation tools, vision input, key or paid API. Each fresh answer used one inference and one isolated check. The run took 39 min 45 s including an 8.8 s model load. Cache usage and inference price were unreported.
+**Zero complete passes.** [Raw responses and checks](pilot-1.json) from [9f7febc](https://github.com/vaishakh3/riffglass/tree/9f7febc8a5866ab6598338f9be1f42e10704b3be) include every retry. Run `node benchmarks/authoring/summarize.mjs docs/release/agent-proof/pilot-1.json` to validate completeness and recompute counts, failure classes, timing and tokens. [Qwen2.5-Coder-1.5B-Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/tree/f86cb2c1fa58255f8052cc32aeede1b7482d4361) ran with two CPU threads, with the film queue on two other cores. No generation tools, vision input, key or paid API. Each fresh answer used one inference and one isolated check. The run took 39 min 45 s including an 8.8 s model load. Cache usage and inference price were unreported.
 
 | Mode | Trials | Valid scene first / last | Geometry first / last | Motion first / last | Full first / last | Input + output | Median tokens / trial | Median wall / trial |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -182,7 +184,7 @@ The save arguments took 605 UTF-8 bytes versus 1,642 for the same pinned full-fi
 
 A [15-case regression corpus](../../../benchmarks/authoring/repairs.mjs) based on observed mistakes went from [3 cases](repairs-2907306.json) to [12 cases](repairs.json) with an offered edit that compiles in one step. The ambiguous argument, incompatible angle and missing mesh have no offered edit. A syntactic fix such as removing parentheses from an exported name differs from choosing the origin, guessing a unit or changing a spelling. Review those choices. The corpus deliberately concentrates on covered errors. It cannot tell us how often a model will select the edit or whether it meets the creative brief.
 
-Run `node benchmarks/authoring/repairs.mjs` for current results or pass the path of a 2907306 checkout with dependencies installed to reproduce the control. [Recheck edits](../../../test/diagnostic-context.test.mjs) against the exact source, including CRLF and unchanged comments.
+Run `node benchmarks/authoring/repairs.mjs` for current results or pass the path of a 0895f56 checkout with dependencies installed to reproduce the control. [Recheck edits](../../../test/diagnostic-context.test.mjs) against the exact source, including CRLF and unchanged comments.
 
 ### Running the pilot locally
 
@@ -210,7 +212,7 @@ Compare complete passes per arm on the first attempt and within two attempts. Al
 
 ### Placement results
 
-**0/18 complete**, including one timeout. [Responses and checks](placement.json) from [4830ecc](https://github.com/vaishakh3/riffglass/tree/4830eccb69f9abc7b3ac6791e471d7e7843a4a25) retain all 35 saved attempts. The same 1.5B model got two CPU threads. The checker evaluates motion even for incorrect geometry. Neither arm reached the final media build.
+**0/18 complete**, including one timeout. [Responses and checks](placement.json) from [b28c8bc](https://github.com/vaishakh3/riffglass/tree/b28c8bc6a81454186cd89525c6d7ba01a7f7794b) retain all 35 saved attempts. The same 1.5B model got two CPU threads. The checker evaluates motion even for incorrect geometry. Neither arm reached the final media build.
 
 | Placement | Trials | Evaluated first / last | Geometry first / last | Motion first / last | Unchanged retries | Input + output | Median tokens / trial | Median wall / trial |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

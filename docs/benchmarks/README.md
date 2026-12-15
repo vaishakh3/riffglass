@@ -1,5 +1,7 @@
 # Riffglass benchmarks
 
+Use the [revision map](../release/revision-map.tsv) to match a commit in a raw report to its current ID. The columns give the previous commit, current commit and shared file tree.
+
 [**Matched frames against Three.js r187**](stages.md) · Courtyard, 72 mantas and 72 moths on WebGL2 and WebGPU. The comparison includes the paired timing samples, pictures, geometric errors, asset sizes and reproduction commands.
 
 The studies below cover game startup, display cadence, rendering, asset conversion and film delivery. Each reports the workload and revision it measured. Use the paired measurements within a run when comparing engines.
@@ -22,7 +24,7 @@ Pass `--chrome /path/to/chrome` to try the same browser build as the published r
 
 A sphere, cylinder, cone, torus and custom profile form 12,140 faces. Sharing the rings of the surface keeps both ends of a texture seam distinct. All five meshes matched the previous engine at every corner, including signed zero, and produced identical GLB bytes.
 
-| Five shapes in Node 24 | Riffglass [`76fe2d6`](https://github.com/vaishakh3/riffglass/tree/76fe2d6bf88443e3d7a1653e37e9090b29feee52) | Riffglass [`84f63d5`](https://github.com/vaishakh3/riffglass/tree/84f63d592c0c73d5702423efc238869a4964e7a5) | New / previous (95% interval) |
+| Five shapes in Node 24 | Riffglass [`77b2e2c`](https://github.com/vaishakh3/riffglass/tree/77b2e2c970b9162cf6e568095c174eeedc7ca29a) | Riffglass [`454948b`](https://github.com/vaishakh3/riffglass/tree/454948ba151509542f5f436d9d14c614d50d3b44) | New / previous (95% interval) |
 | --- | ---: | ---: | ---: |
 | Median build time | 19.07 ms | 7.64 ms | 0.400 (0.356–0.453) |
 | p95 build time | 38.02 ms | 21.99 ms | 0.578 (0.471–0.702) |
@@ -31,7 +33,7 @@ A sphere, cylinder, cone, torus and custom profile form 12,140 faces. Sharing th
 
 [Eight fresh Node processes](revolve.json) each ran current, previous, previous, current on the same compiled recipes. Each run warmed up 16 times and built the five shapes 48 times from a fresh evaluator. The timings exclude parsing, GLB encoding and GPU upload. Array counts describe the live mesh and do not measure heap bytes. Both columns use Riffglass.
 
-To repeat, run the [benchmark](../../benchmarks/revolve.mjs) with the current `src` from `84f63d5` and a copy of `src` from `76fe2d6`, with the project's dependencies available to both.
+To repeat, run the [benchmark](../../benchmarks/revolve.mjs) with the current `src` from `454948b` and a copy of `src` from `77b2e2c`, with the project's dependencies available to both.
 
 ```sh
 node benchmarks/revolve.mjs --reference ../previous/src --blocks 8
@@ -53,7 +55,7 @@ normals and rig influences intact.
 
 Run `npm run benchmark:buffers` to [reproduce the counts](geometry-buffers.json).
 The script samples each timeline and counts unpadded vertex and index data once
-per distinct mesh before culling. It reconstructs the layout at `a193f5a`,
+per distinct mesh before culling. It reconstructs the layout at `3ed637f`,
 which already shared skinned and morph vertices, and checks the expanded
 attribute words, triangle order, material ranges and shadow ranges for exact
 equality. These counts exclude textures, poses, uniforms, driver allocations
@@ -63,12 +65,12 @@ and instance data. See [stage timings](stages.md) for time per frame.
 
 [Pelagic](../examples/pelagic/README.md) exports an original 5.8 m reef manta as a 1,452-triangle game asset and an 11,296-triangle close-up asset. The [model](../examples/pelagic/manta.rg) defines the geometry, weights, markings and skeleton in Riffglass.
 
-The [CPU comparison](../../benchmarks/pose-sampling.mjs) measures a change inside Riffglass. It samples 72 distinct phases of a 17-joint cycle at 60 Hz, including joint boxes, packing and comparison with the previous upload. It excludes the scene graph, browser and draw. Each of six paired blocks runs the indexed sampler (`3b3a147`), the previous sampler (`3f5463e`) twice, then the indexed sampler. All four runs have independent processes under the [corrected timing method](stages.md#sampling-shapes-and-skeletons). Only the skeleton module varies in this test.
+The [CPU comparison](../../benchmarks/pose-sampling.mjs) measures a change inside Riffglass. It samples 72 distinct phases of a 17-joint cycle at 60 Hz, including joint boxes, packing and comparison with the previous upload. It excludes the scene graph, browser and draw. Each of six paired blocks runs the indexed sampler (`2b379d2`), the previous sampler (`f38f9b8`) twice, then the indexed sampler. All four runs have independent processes under the [corrected timing method](stages.md#sampling-shapes-and-skeletons). Only the skeleton module varies in this test.
 
 ```sh
 mkdir -p build
-git show 3b3a147:src/skeleton.mjs > build/indexed-skeleton.mjs
-git show 3f5463e:src/skeleton.mjs > build/previous-skeleton.mjs
+git show 2b379d2:src/skeleton.mjs > build/indexed-skeleton.mjs
+git show f38f9b8:src/skeleton.mjs > build/previous-skeleton.mjs
 node benchmarks/pose-sampling.mjs --current build/indexed-skeleton.mjs --reference build/previous-skeleton.mjs
 ```
 
@@ -78,7 +80,7 @@ node benchmarks/pose-sampling.mjs --current build/indexed-skeleton.mjs --referen
 
 The stage sampler writes 3 × 4 joint matrices directly, keeps double precision until upload and shares exact clip samples across actors. A core retains up to 512 sets of matrices and 512 KiB of matrix data. Blends keep both clocks and bypass the shared table. Bounds also depend on the rest surface, so a character swapping to a simpler model keeps its own culling box.
 
-The [same benchmark](../../benchmarks/pose-sampling.mjs) with `--scene` includes the scene graph and playback clocks. It compares Riffglass `11a38d1` against `c19a8ca`, before these changes. For the first schedule, characters spaced evenly around a loop can reach one another's earlier poses. The second staggers their starts and advances time continuously, so the sampler has to calculate new matrices. Both schedules use 72 animals, 17 joints and 432 timed frames per pass. Every one of the first 144 verification frames must have identical GPU bytes and identical double-precision box centers, extents, radii and joint offsets on both sides.
+The [same benchmark](../../benchmarks/pose-sampling.mjs) with `--scene` includes the scene graph and playback clocks. It compares Riffglass `21fd559` against `b2c21b1`, before these changes. For the first schedule, characters spaced evenly around a loop can reach one another's earlier poses. The second staggers their starts and advances time continuously, so the sampler has to calculate new matrices. Both schedules use 72 animals, 17 joints and 432 timed frames per pass. Every one of the first 144 verification frames must have identical GPU bytes and identical double-precision box centers, extents, radii and joint offsets on both sides.
 
 | Phase schedule and raw samples | Median ms, new / previous | Ratio [95%] | p95 ms, new / previous | Ratio [95%] |
 | --- | ---: | ---: | ---: | ---: |
@@ -88,19 +90,19 @@ The [same benchmark](../../benchmarks/pose-sampling.mjs) with `--scene` includes
 Each row combines six paired blocks on Linux with Node 24.22.3 and an AMD EPYC 7763. The benchmark had three logical CPUs. Concurrent films shared a separate CPU. The revised sampler runs in a fresh process on each side of each pair, with 432 untimed frames after verification. Intervals resample whole blocks. The times cover CPU work through preparation of the upload buffer. See the next comparison for drawing and GPU completion.
 
 ```sh
-for rev in 11a38d1 c19a8ca; do
+for rev in 21fd559 b2c21b1; do
   mkdir -p build/$rev
   git archive "$rev" src | tar -x -C build/$rev
 done
-node benchmarks/pose-sampling.mjs --scene --current build/11a38d1/src --reference build/c19a8ca/src --output build/even.json
-node benchmarks/pose-sampling.mjs --scene --current build/11a38d1/src --reference build/c19a8ca/src --stagger --output build/stagger.json
+node benchmarks/pose-sampling.mjs --scene --current build/21fd559/src --reference build/b2c21b1/src --output build/even.json
+node benchmarks/pose-sampling.mjs --scene --current build/21fd559/src --reference build/b2c21b1/src --stagger --output build/stagger.json
 ```
 
 ### Animating 72 mantas on the GPU
 
 The [school benchmark](../../benchmarks/shoal.mjs) uses the same rest mesh and clip in three implementations. Each animal has its own clock. All 72 stay in view, so each frame must draw 104,544 triangles and show 72 distinct poses. The [Three.js control](../../benchmarks/shoal-three.mjs) loads a validated GLB and samples each cloned rig with `AnimationMixer`. Stock draws 72 skinned meshes. The instanced version uploads one matrix atlas to `InstancedMesh` and uses a joint texture on WebGL2 or a TSL storage buffer on WebGPU. It keeps the standard material lighting. [Riffglass](../../benchmarks/shoal-page.mjs) evaluates the compiled model and uses the game stage directly. It sends 58,752 bytes of affine joint matrices, no geometry and one draw per measured frame. Three's WebGPU renderer also uses a final screen pass.
 
-Reproduce at `64f79eb` with `npm ci` and Chrome set in `RIFFGLASS_CHROME`. Use `--gpu` for a separate hardware run and check the adapter names in the report.
+Reproduce at `2855299` with `npm ci` and Chrome set in `RIFFGLASS_CHROME`. Use `--gpu` for a separate hardware run and check the adapter names in the report.
 
 ```sh
 node benchmarks/shoal.mjs --frames 30 --blocks 6 --out build/gl-stock
@@ -147,17 +149,17 @@ These WebGL2 runs start after fetching assets, importing code and initializing t
 
 | Model and measurements | Payload in bytes | Decode | Decode + setup | First draw | Total | Total ratio [95%] |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [Recipe](shoal-load-recipe.json) · `2d160ac` | 292,646 / 402,733 | 103.80 / 24.80 | 104.31 / 50.90 | 356.73 / 269.17 | 464.27 / 321.21 | 1.445 [1.273, 1.599] |
-| [Prepared](shoal-load-prepared.json) · `2d160ac` | 308,845 / 402,733 | 13.00 / 23.99 | 13.48 / 50.59 | 351.52 / 247.48 | 365.09 / 299.67 | 1.218 [1.063, 1.345] |
-| [Prepared, new sRGB filter](shoal-load-mips.json) · `4413f27` | 308,845 / 402,733 | 23.76 / 39.85 | 24.34 / 77.40 | 532.16 / 389.76 | 558.97 / 472.99 | 1.182 [1.013, 1.383] |
-| [Prepared + GPU buffers](shoal-load-buffers.json) · `78f705c` | 351,750 / 402,733 | 21.62 / 26.49 | 22.45 / 60.87 | 359.61 / 283.08 | 384.30 / 348.11 | 1.104 [1.029, 1.191] |
-| [Buffers, texture storage and shader queue](shoal-load-storage.json) · `db998ff`¹ | 351,750 / 402,733 | 18.41 / 27.97 | 19.04 / 61.12 | 315.83 / 283.35 | 335.55 / 349.11 | 0.961 [0.894, 1.029] |
+| [Recipe](shoal-load-recipe.json) · `972cb5f` | 292,646 / 402,733 | 103.80 / 24.80 | 104.31 / 50.90 | 356.73 / 269.17 | 464.27 / 321.21 | 1.445 [1.273, 1.599] |
+| [Prepared](shoal-load-prepared.json) · `972cb5f` | 308,845 / 402,733 | 13.00 / 23.99 | 13.48 / 50.59 | 351.52 / 247.48 | 365.09 / 299.67 | 1.218 [1.063, 1.345] |
+| [Prepared, new sRGB filter](shoal-load-mips.json) · `68f851c` | 308,845 / 402,733 | 23.76 / 39.85 | 24.34 / 77.40 | 532.16 / 389.76 | 558.97 / 472.99 | 1.182 [1.013, 1.383] |
+| [Prepared + GPU buffers](shoal-load-buffers.json) · `c1986fe` | 351,750 / 402,733 | 21.62 / 26.49 | 22.45 / 60.87 | 359.61 / 283.08 | 384.30 / 348.11 | 1.104 [1.029, 1.191] |
+| [Buffers, texture storage and shader queue](shoal-load-storage.json) · `e69a086`¹ | 351,750 / 402,733 | 18.41 / 27.97 | 19.04 / 61.12 | 315.83 / 283.35 | 335.55 / 349.11 | 0.961 [0.894, 1.029] |
 
-¹ This row used the engine in `db998ff` with the benchmark in `78f705c`. The updated benchmark preloads the WebGPU shading module and labels the prepared model's extra buffers.
+¹ This row used the engine in `e69a086` with the benchmark in `c1986fe`. The updated benchmark preloads the WebGPU shading module and labels the prepared model's extra buffers.
 
 Compare within each row. Both engines slowed down on the third run. Preparing the model, bounding each joint at rest and packing GPU attributes adds 59,104 compressed bytes over the recipe. It brings decode and setup below the control. Total WebGL2 time still misses 0.90 and the last interval includes a tie. The five Riffglass picture hashes match the animated WebGL2 run above in every case. Navigation and download still matter in a full game.
 
-[WebGPU, prepared with buffers](shoal-load-gpu.json) at `db998ff` uses `--prepared --instanced --startup --webgpu --blocks 16`. Both shading modules load before timing. This comparison waits for `onSubmittedWorkDone` on the two WebGPU queues. Riffglass / Three.js took **20.80 / 28.69 ms** to decode, **21.41 / 63.29 ms** through actor setup and **362.11 / 714.90 ms** for the first completed draw. Total **384.89 / 780.37 ms** gave a ratio of **0.493 [0.430, 0.570]**. All five pictures matched their earlier WebGPU hashes. This clears the 0.90 target for this scene on SwiftShader. Separate completion methods and driver stacks make comparisons across APIs unreliable.
+[WebGPU, prepared with buffers](shoal-load-gpu.json) at `e69a086` uses `--prepared --instanced --startup --webgpu --blocks 16`. Both shading modules load before timing. This comparison waits for `onSubmittedWorkDone` on the two WebGPU queues. Riffglass / Three.js took **20.80 / 28.69 ms** to decode, **21.41 / 63.29 ms** through actor setup and **362.11 / 714.90 ms** for the first completed draw. Total **384.89 / 780.37 ms** gave a ratio of **0.493 [0.430, 0.570]**. All five pictures matched their earlier WebGPU hashes. This clears the 0.90 target for this scene on SwiftShader. Separate completion methods and driver stacks make comparisons across APIs unreliable.
 
 ## Moving underwater light
 
@@ -516,7 +518,7 @@ node benchmarks/tidemark-compare.mjs build/tidemark-gl build/tidemark-gpu
 
 The [test](../../benchmarks/tidemark-play.mjs) drives the same [exported game](../examples/tidemark/README.md) from disk with the network disabled. The title screen uses the default resolution. Before playing, the test selects 640 × 360. It checks the renderer at the title and after every input, downloads the recorded commands through the session menu, then captures and replays them using the CLI implementation. It hashes both channels of each Web Audio buffer and compares them against the take.
 
-On Linux with Chrome 159 and SwiftShader at def4217, both jobs ran all 486 ticks and 25 commands and reached Gold, 12.98 s. The [build, replay and eight sound hashes](tidemark-renderers.json) are identical. Both routes use the same 2,264,531-byte HTML. The browser clock is controlled. This checks correctness, with no inference about frame cadence or input latency.
+On Linux with Chrome 159 and SwiftShader at a7de3b8, both jobs ran all 486 ticks and 25 commands and reached Gold, 12.98 s. The [build, replay and eight sound hashes](tidemark-renderers.json) are identical. Both routes use the same 2,264,531-byte HTML. The browser clock is controlled. This checks correctness, with no inference about frame cadence or input latency.
 
 The [comparison](../../benchmarks/tidemark-compare.mjs) covers all 1280 × 720 pixels of the presented window, including the interface. The title and results screen differ by 0.073 and 0.067 RGB code values on average. At ticks 42, 91, 117 and 390 the errors were 0.440, 0.466, 0.501 and 0.386. The largest p95 per-pixel channel difference was 3. Run both commands with the same browser, font set and checkout. By default the comparison requires identical state and audio, and a mean RGB difference of at most one on each capture.
 
@@ -654,7 +656,7 @@ The [25-view report](r187-picture-errors.json) compares the software renderer wi
 | Metal with roughness 0.3, photographed sky | 1.732 | 18 | 6.268% | 177 |
 | Metal with roughness 0.75, photographed sky | 2.552 | 21 | 10.758% | 177 |
 
-All 25 fixtures meet the mean error budget of four. The largest mean was 2.775 on a close-up of metal at 0.3 roughness under stripes. The [previous report](https://github.com/vaishakh3/riffglass/blob/897b413/docs/benchmarks/r187-picture-errors.json) had one miss. Replacing the fitted Gaussian with a projected GGX filter and accounting for the shift in reflected direction brought rough metal under the photographed sky from 6.225 to 2.552. In the same scene, matte paint moved from 1.058 to 1.871.
+All 25 fixtures meet the mean error budget of four. The largest mean was 2.775 on a close-up of metal at 0.3 roughness under stripes. The [previous report](https://github.com/vaishakh3/riffglass/blob/b096db44d173f226e4c04f7bde8f622ebc6c5946/docs/benchmarks/r187-picture-errors.json) had one miss. Replacing the fitted Gaussian with a projected GGX filter and accounting for the shift in reflected direction brought rough metal under the photographed sky from 6.225 to 2.552. In the same scene, matte paint moved from 1.058 to 1.871.
 
 The [roughness sweep](r187-sky-errors.json) renders two of those environments at nine values from 0.1 through 1, including five overlapping views from the main report. [Analytic checks](../../test/environment.test.mjs) separately cover a uniform field, a one-pixel source at the longitude seam, a linear sky with a closed-form irradiance and a full half-vector sum.
 
@@ -691,7 +693,7 @@ The [measurements](shutter-quality.json) cover all 1,152,000 pixels across frame
 
 The reference samples the same renderer at 256 evenly spaced exposure midpoints. This tests convergence for this motion and lighting. It cannot reveal bias shared by all sample counts. The [benchmark](../../benchmarks/shutter-quality.mjs) alone bypasses the public 32-sample ceiling.
 
-Run with [a1f5102](https://github.com/vaishakh3/riffglass/tree/a1f5102700d214e19408865db694f62e90baae4d) and copy the benchmark file into `benchmarks/`, or run the current version to test a new build. We used Chromium 159, Mesa llvmpipe, WebGL2 and 4× MSAA at 640 × 360. Set `RIFFGLASS_CHROME` to the executable.
+Run with [df7d4ba](https://github.com/vaishakh3/riffglass/tree/df7d4bab8b62cfe263cc292d3053db5e9fb1df1e) and copy the benchmark file into `benchmarks/`, or run the current version to test a new build. We used Chromium 159, Mesa llvmpipe, WebGL2 and 4× MSAA at 640 × 360. Set `RIFFGLASS_CHROME` to the executable.
 
 ```sh
 RIFFGLASS_GPU=mesa LP_NUM_THREADS=3 node benchmarks/shutter-quality.mjs build/shutter
@@ -719,9 +721,9 @@ Linux, AMD EPYC 7763 host, 640 × 360, four samples per pixel. The [initial comp
 
 | Shader and paired runs | Median ms, Riffglass / Three.js | Median ratio (95% interval) | p95 ms, Riffglass / Three.js | p95 ratio (95% interval) |
 | --- | ---: | ---: | ---: | ---: |
-| [Original, 5 blocks](court-baseline.json), ef52826 | 161.18 / 103.75 | 1.554 (1.512–1.605) | 207.75 / 142.81 | 1.455 (1.384–1.542) |
-| [Opaque, faceted specialization, 5 blocks](court-matte.json), 8909992 | 93.19 / 103.81 | 0.898 (0.866–0.929) | 120.49 / 136.62 | 0.882 (0.848–0.927) |
-| [Vertex lighting, 10 blocks](court.json), 7b53fc6 | 72.42 / 105.78 | 0.685 (0.670–0.699) | 92.75 / 136.05 | 0.682 (0.655–0.712) |
+| [Original, 5 blocks](court-baseline.json), f298cd0 | 161.18 / 103.75 | 1.554 (1.512–1.605) | 207.75 / 142.81 | 1.455 (1.384–1.542) |
+| [Opaque, faceted specialization, 5 blocks](court-matte.json), 358a9db | 93.19 / 103.81 | 0.898 (0.866–0.929) | 120.49 / 136.62 | 0.882 (0.848–0.927) |
+| [Vertex lighting, 10 blocks](court.json), 35656f9 | 72.42 / 105.78 | 0.685 (0.670–0.699) | 92.75 / 136.05 | 0.682 (0.655–0.712) |
 
 Only the last row clears both 0.90 targets. It moves the constant lighting of each flat face and the projection into a single sun shadow map to vertices. The visibility lookup, fog and display transform still run at each pixel. Riffglass uses the general shader when a surface needs smooth normals, local lamps, layered materials or related features. Median CPU submission took 0.368 vs 0.476 ms. Neither completed-frame result reaches 16.67 ms here. Repeat on hardware before drawing conclusions about desktop or mobile play.
 
@@ -743,8 +745,8 @@ Each row uses five independent browser launches with 24 views per run in the sam
 
 | WebGPU shader | Median ms, Riffglass / Three.js | Median ratio (95% interval) | p95 ms, Riffglass / Three.js | p95 ratio (95% interval) |
 | --- | ---: | ---: | ---: | ---: |
-| [General](court-webgpu-baseline.json), 7b3b3af | 160.09 / 145.33 | 1.102 (1.057–1.148) | 194.20 / 184.72 | 1.051 (0.987–1.119) |
-| [Vertex lighting](court-webgpu-optimized.json), 7817e3a | 108.18 / 136.11 | 0.795 (0.754–0.837) | 142.06 / 172.27 | 0.825 (0.793–0.857) |
+| [General](court-webgpu-baseline.json), 87330ac | 160.09 / 145.33 | 1.102 (1.057–1.148) | 194.20 / 184.72 | 1.051 (0.987–1.119) |
+| [Vertex lighting](court-webgpu-optimized.json), 5b7d265 | 108.18 / 136.11 | 0.795 (0.754–0.837) | 142.06 / 172.27 | 0.825 (0.793–0.857) |
 
 With the specialized shader, median submission was 0.423 vs 1.090 ms. Both completed-time intervals fall below 0.90. This result applies to instanced matte geometry, one static sunlight map and a moving camera. It leaves animated scenes, gameplay, hardware and large film deliveries unmeasured.
 
@@ -758,7 +760,7 @@ node benchmarks/verify-court.mjs build/ordered build/shuffled
 
 The [delivery runner](../../benchmarks/court-film.mjs) gives each engine the same 240 camera poses, the courtyard's original 48 kHz stereo score, the [external frame API](../javascript-api.md#supply-pictures-from-your-own-renderer) and the same FFmpeg process settings. Each order uses five fresh Chromium sessions, each with two deliveries per renderer in ABBA order. Every delivery starts with an empty project cache. The clock covers opening the project, compiling the edit, rendering all eight seconds at 30 fps, reading back the frames, producing and checking PNGs, mixing the score, encoding the MP4 and writing its manifest. Camera sampling for the shared fixture, starting the browser, loading geometry, warming shaders and the static sun map, and the independent post-run checks are outside the clock. These results measure warm delivery including encoding. Cold startup and performance at 1080p need separate measurements.
 
-The runs used `e66290e` on the same Linux host as the WebGL comparison above with Chromium 159, SwiftShader, 640 × 360, 4× MSAA and FFmpeg 7.1.5. The table gives geometric means and paired 95% intervals. The last column measures the 95th percentile from requesting a picture through receiving its PNG bytes.
+The runs used `7a36ff6` on the same Linux host as the WebGL comparison above with Chromium 159, SwiftShader, 640 × 360, 4× MSAA and FFmpeg 7.1.5. The table gives geometric means and paired 95% intervals. The last column measures the 95th percentile from requesting a picture through receiving its PNG bytes.
 
 | Request order | Delivery seconds, Riffglass / Three.js | Ratio (95% interval) | Render and verify seconds | p95 per PNG, ms |
 | --- | ---: | ---: | ---: | ---: |
@@ -782,7 +784,7 @@ The [fixture](../../benchmarks/water-seek.mjs) moves a wake across a pool with a
 | Even | 289 | 5,280 | 673 | 1,990,656 bytes |
 | Plain | 204 | 3,729 | 374 | 2,764,800 bytes |
 
-The [report](water-seek.json) includes the exact order and a digest of the frame centers, points and normals, ordered by timestamp. Both digests also match the solver in eaeb08c on this Linux host. Checkpoints saved 87% and 90% of the numerical steps in the shuffled cases. These counts exclude mesh assembly, rendering and checkpoint copies. They do not predict wall time or compare a CPU solver to GPU compute.
+The [report](water-seek.json) includes the exact order and a digest of the frame centers, points and normals, ordered by timestamp. Both digests also match the solver in 10611d7 on this Linux host. Checkpoints saved 87% and 90% of the numerical steps in the shuffled cases. These counts exclude mesh assembly, rendering and checkpoint copies. They do not predict wall time or compare a CPU solver to GPU compute.
 
 ## Ray traversal in Solstice
 
@@ -806,13 +808,13 @@ Run `RIFFGLASS_PICTURE_REPORT=1 RIFFGLASS_CHROME=/path/to/chrome node --test --t
 
 | Project and source revision | Frames and rate | Mean SSIM | Lowest SSIM (frame) | PSNR dB | Lowest PSNR dB (frame) | Decoded LUFS | Decoded dBTP |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| [Meridian](verified-meridian.json), 11a9530 | 96 at 24 | 0.997366 | 0.996425 (95) | 50.73 | 48.11 (95) | −16.01 | −7.44 |
-| [Saffron Court](verified-court.json), e66290e | 240 at 30 | 0.995187 | 0.994291 (107) | 45.74 | 44.59 (11) | −16.00 | −3.76 |
-| [Strait](verified-strait.json), 74c1473 with 906ec35 renderer | 288 at 24 | 0.993774 | 0.989145 (27) | 47.30 | 44.50 (33) | −16.07 | −2.38 |
-| [First Light](verified-first-light.json), c2a8350 · Mesa | 384 at 24 | 0.994637 | 0.990555 (227) | 47.58 | 45.38 (8) | −16.06 | −4.48 |
-| [Sidereal](verified-sidereal.json), c2a8350 · Mesa | 192 at 24 | 0.995393 | 0.992508 (47) | 48.58 | 46.12 (91) | −16.04 | −0.97 |
-| [Counterlight](verified-counterlight.json), c2a8350 · Mesa | 192 at 24 | 0.995526 | 0.992585 (79) | 48.82 | 47.09 (137) | −16.03 | −5.42 |
-| [Homewater](verified-homewater.json), c2a8350 · Mesa | 336 at 24 | 0.991407 | 0.987141 (198) | 47.70 | 45.78 (71) | −16.07 | −4.18 |
+| [Meridian](verified-meridian.json), 15420f0 | 96 at 24 | 0.997366 | 0.996425 (95) | 50.73 | 48.11 (95) | −16.01 | −7.44 |
+| [Saffron Court](verified-court.json), 7a36ff6 | 240 at 30 | 0.995187 | 0.994291 (107) | 45.74 | 44.59 (11) | −16.00 | −3.76 |
+| [Strait](verified-strait.json), a349389 with 25d22aa renderer | 288 at 24 | 0.993774 | 0.989145 (27) | 47.30 | 44.50 (33) | −16.07 | −2.38 |
+| [First Light](verified-first-light.json), eaeaf78 · Mesa | 384 at 24 | 0.994637 | 0.990555 (227) | 47.58 | 45.38 (8) | −16.06 | −4.48 |
+| [Sidereal](verified-sidereal.json), eaeaf78 · Mesa | 192 at 24 | 0.995393 | 0.992508 (47) | 48.58 | 46.12 (91) | −16.04 | −0.97 |
+| [Counterlight](verified-counterlight.json), eaeaf78 · Mesa | 192 at 24 | 0.995526 | 0.992585 (79) | 48.82 | 47.09 (137) | −16.03 | −5.42 |
+| [Homewater](verified-homewater.json), eaeaf78 · Mesa | 336 at 24 | 0.991407 | 0.987141 (198) | 47.70 | 45.78 (71) | −16.07 | −4.18 |
 
 Independent FFmpeg `ebur128=peak=true` readings agreed with each loudness and true peak measurement to within 0.1 LU and 0.1 dB. None of the seven decoded soundtracks clipped. These scores measure how closely the compressed pictures match the frames sent to FFmpeg. They tell us nothing about the accuracy of a reflection or the realism of the motion. The [verification tests](../../test/verify-film.test.mjs) include a transparent custom renderer at 30000/1001 fps, a partial delivery, a browser capture and damage to the source frames, PCM and MP4.
 
@@ -820,8 +822,8 @@ Independent FFmpeg `ebur128=peak=true` readings agreed with each loudness and tr
 
 [Pelagic](../examples/pelagic/) records a keyboard swim. *Homewater* takes its cuts from that run. `npm run verify:homewater` uses a fresh temporary project. It tests one discarded camera path and all 336 frames of the edited film, without opening a browser.
 
-- [Framing report](homewater-framing.json) at `e39cd79`. The first rail put a sponge and a fan across 114 of 114 samples of the guide in frame zero. Sixteen out of 42 frames in the opening lost over half the subject or put geometry closer than 25 cm. Moving the camera to the opposite flank cleared the opening. Across all seven shots, at least 77.4% of the guide's sampled on-screen silhouette remained visible. The closest sample was 0.367 m ahead. These [measurements](../render-quality.md#check-the-framing) use a grid of 2,405 rays per camera with a second query for the subject where needed.
-- [Offline game comparison](pelagic-renderers.json) at `6dbb21a`. On Chromium 159 with SwiftShader, WebGL2 and WebGPU reproduced the same 43 controls, ten sound hashes, three joins at ticks 60, 158 and 284, finish at tick 379, replay checkpoints and final take. The take stores 15,749 of 118,300 object placements explicitly. The remaining placements reuse their value from the preceding tick. In eight 1280 × 720 pictures the mean absolute RGB difference ranged from 0.050 to 0.392 code values. The browser clock was simulated, so this run only checks correctness.
+- [Framing report](homewater-framing.json) at `e400941`. The first rail put a sponge and a fan across 114 of 114 samples of the guide in frame zero. Sixteen out of 42 frames in the opening lost over half the subject or put geometry closer than 25 cm. Moving the camera to the opposite flank cleared the opening. Across all seven shots, at least 77.4% of the guide's sampled on-screen silhouette remained visible. The closest sample was 0.367 m ahead. These [measurements](../render-quality.md#check-the-framing) use a grid of 2,405 rays per camera with a second query for the subject where needed.
+- [Offline game comparison](pelagic-renderers.json) at `b19ea12`. On Chromium 159 with SwiftShader, WebGL2 and WebGPU reproduced the same 43 controls, ten sound hashes, three joins at ticks 60, 158 and 284, finish at tick 379, replay checkpoints and final take. The take stores 15,749 of 118,300 object placements explicitly. The remaining placements reuse their value from the preceding tick. In eight 1280 × 720 pictures the mean absolute RGB difference ranged from 0.050 to 0.392 code values. The browser clock was simulated, so this run only checks correctness.
 - [Game tests](../../test/pelagic-game.test.mjs) steer using directional buttons every seven ticks. All six approach orders finish inside the 18-second top tier. This demonstrates reachability for those input sequences. It does not estimate player difficulty.
 
 See [reproduction commands](../examples/pelagic/README.md#check-a-change). Capture again after changing source. The project identity in a take changes with the build.
@@ -944,7 +946,7 @@ The raster approximation evaluates the film at the viewing angle, then recovers 
 
 Run `npm run benchmark:counterlight` with Playwright Chromium installed or set `RIFFGLASS_CHROME`. The [source](../../benchmarks/counterlight.mjs) validates all three [Counterlight](../examples/counterlight/) models with Khronos and opens the textured GLBs with Three.js r187 `GLTFLoader`. It checks triangle indices, joints and vertex counts, then compares `AnimationMixer` against the model-space skin matrices sampled from the film. The camera and the bird's placement in the shot are excluded.
 
-The 300 ms loop sampled at 160 Hz includes all 13 authored keys and three intermediate samples per interval. The table shows the largest Euclidean position error over all 44,796 vertices at each of those 49 times. The [old exporter](counterlight-linear.json) at `28df2e0` used a fixed 4° step. Its error at the authored keys alone was below 0.00109 mm. Between those keys, several Euler angles move together and their path departs from a short quaternion arc.
+The 300 ms loop sampled at 160 Hz includes all 13 authored keys and three intermediate samples per interval. The table shows the largest Euclidean position error over all 44,796 vertices at each of those 49 times. The [old exporter](counterlight-linear.json) at `539efe1` used a fixed 4° step. Its error at the authored keys alone was below 0.00109 mm. Between those keys, several Euler angles move together and their path departs from a short quaternion arc.
 
 | Bird GLB | Bytes | Three.js r187 | Blender 4.3.2 bone motion |
 | --- | ---: | ---: | ---: |
@@ -960,7 +962,7 @@ Run `npm run benchmark:counterlight -- --blender /path/to/blender` to include th
 
 On Linux, `RIFFGLASS_GPU=mesa` selects [llvmpipe for offline WebGL](../render-quality.md#choose-a-linux-webgl-driver). To evaluate that choice, run `LP_NUM_THREADS=3 npm run benchmark:linux-webgl` with `RIFFGLASS_CHROME` set. Use `-- --width 640` for a larger picture. The [script](../../benchmarks/linux-webgl.mjs) verifies the actual device and writes two sets of PNGs and a report to `build/linux-webgl/`.
 
-The [recorded run](linux-webgl.json) used Riffglass `c2a8350`, Chromium 159, 4× MSAA, 320 × 180 and three logical CPUs of an AMD EPYC 7763. Both sides use Riffglass. Each sequence includes the three [Counterlight](../examples/counterlight/) shots with a 116° shutter and four temporal samples. The first two shots also sample the lens.
+The [recorded run](linux-webgl.json) used Riffglass `eaeaf78`, Chromium 159, 4× MSAA, 320 × 180 and three logical CPUs of an AMD EPYC 7763. Both sides use Riffglass. Each sequence includes the three [Counterlight](../examples/counterlight/) shots with a 116° shutter and four temporal samples. The first two shots also sample the lens.
 
 | Frame | Shot | Mean absolute RGB error /255 | 95th percentile max channel error /255 | Pixels with a channel off by more than 8 |
 | ---: | --- | ---: | ---: | ---: |

@@ -39,7 +39,7 @@ node ../../../bin/riffglass.mjs render FirstLight --preset 1080p --renderer webg
   --temporal 2 --shutter 96 --stems --loudness=-16
 ```
 
-[Check the 1080p export](../../benchmarks/verified-first-light.json) from revision `c2a8350`. Decoding the MP4 and comparing it with all 384 source frames gave a mean SSIM of 0.994637. The AAC track measured −16.06 LUFS with a peak of −4.48 dBTP across 768,000 stereo sample pairs. To run the comparison on your movie, keep the PNG cache and run
+[Check the 1080p export](../../benchmarks/verified-first-light.json) from revision `eaeaf78`. Decoding the MP4 and comparing it with all 384 source frames gave a mean SSIM of 0.994637. The AAC track measured −16.06 LUFS with a peak of −4.48 dBTP across 768,000 stereo sample pairs. To run the comparison on your movie, keep the PNG cache and run
 
 ```sh
 node ../../../bin/riffglass.mjs verify-film build/film/first-light.1080p.aa1.t2-s96.webgl.video.manifest.json --compare

@@ -1,5 +1,5 @@
 [
-  { "name": "Vesper", "revision": "a193f5a8d42137fc45d6410e5183eb7dc6034e5b", "path": "vesper", "frames": 192, "renderer": "webgl", "temporal": 4, "shutter": 108 },
-  { "name": "Afterglow", "revision": "b5e8612d6ce84ba9017d062fa55de599a72f9b4d", "path": "carillon", "frames": 432, "renderer": "webgl", "temporal": 4, "shutter": 108 },
-  { "name": "Runout", "revision": "b4aeb67113ca7e789ca2529d1ce8cac28285577e", "path": "runout", "frames": 288, "renderer": "webgl", "temporal": 4, "shutter": 108 }
+  { "name": "Vesper", "revision": "3ed637fbebb98e800461a1d8e01ec1e1c543e57a", "path": "vesper", "frames": 192, "renderer": "webgl", "temporal": 4, "shutter": 108 },
+  { "name": "Afterglow", "revision": "b3179665802ea8b1f8ec54b8c7e72bdc35e43083", "path": "carillon", "frames": 432, "renderer": "webgl", "temporal": 4, "shutter": 108 },
+  { "name": "Runout", "revision": "262cb4e5dd8876517f959ab09463bd3f4f9414de", "path": "runout", "frames": 288, "renderer": "webgl", "temporal": 4, "shutter": 108 }
 ]
