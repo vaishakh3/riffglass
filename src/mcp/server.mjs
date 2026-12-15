@@ -9,7 +9,7 @@ import { Diagnostic } from '../diagnostic.mjs';
 import { hash, version } from '../project.mjs';
 import { inspectionWorker } from './inspection-worker.mjs';
 import { projectService } from './project-service.mjs';
-import { authoringInstructions, authoringTools, briefCheck, briefControl, briefJob, briefProject } from './authoring.mjs';
+import { authoringInstructions, authoringTools, briefCheck, briefControl, briefJob, briefProject, controlPage } from './authoring.mjs';
 import { artifactLimit, projectJobs } from './jobs.mjs';
 import { readArtifact } from './history.mjs';
 import { initializeProject, templateNames } from '../templates.mjs';
@@ -145,6 +145,8 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
   // A host sees a fixed-length handle and the server still checks the UUID.
   const handle = authoring ? z.string().length(36).refine(id => jobId.safeParse(id).success, 'Use the job UUID.') : jobId;
   const detail = authoring ? { detail: z.boolean().optional() } : {};
+  const search = authoring ? { controls: z.string().max(512).optional(), offset: sectionInput.shape.offset,
+    limit: z.number().int().min(1).max(32).optional(), fingerprint: controlInput.shape.fingerprint } : {};
   const describe = full => authoring && !full ? briefProject(project.describe()) : project.describe();
   const jobData = job => authoring ? briefJob(job) : job;
   const controlData = details => authoring ? briefControl(details) : details;
@@ -179,8 +181,12 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
     tool(server, 'riffglass_source_read', 'Read a source with SHA-256. Choose the whole file, one declaration, outline with offset or 1-based fromLine and lines.', sectionInput, readOnly,
       args => result(project.readSection(args)));
     tool(server, 'riffglass_check', 'Check project source or preflight one target. With no target, also lists locals, constants and functions that are never used and use lines that bring in nothing used. Video inspection includes nested overlays and mask definitions.',
-      z.strictObject({ target: targetName.optional(), ...detail }), readOnly,
-      ({ target, detail }) => {
+      z.strictObject({ target: targetName.optional(), ...detail, ...search }), readOnly,
+      ({ target, detail, ...page }) => {
+        if (authoring && Object.keys(page).length) {
+          if (!target || detail) throw new Diagnostic('RG429', 'Search controls with a target and without detail.');
+          return result(controlPage(project.inspect(target), page));
+        }
         if (target) {
           const check = project.inspect(target);
           return result(authoring && !detail ? briefCheck(check) : check);

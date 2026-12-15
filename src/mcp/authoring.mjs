@@ -1,3 +1,5 @@
+import { Diagnostic } from '../diagnostic.mjs';
+
 // Keep the focused surface explicit. The caller's ordinary write/job gates
 // still decide whether a tool is registered at all. This is a context budget,
 // not a substitute for permissions or for project isolation.
@@ -5,7 +7,7 @@ export const authoringTools = new Map(Object.entries({
   project: 'List targets, source revisions and permissions. detail returns full data.',
   reference: 'Starter program, or query signatures, "plan" or "recipes". Set compact false for manuals.',
   source_read: 'Read a module, declaration, paged outline or lines with SHA-256.',
-  check: 'Check project or inspect a target and its controls. detail returns full data.',
+  check: 'Check project or target. detail for full data. With target search controls by ID/label substring (empty for all). Use nextOffset as offset.',
   patch_preview: 'Try append, unique replace (also for more), file or plan (JSON text to file). Give target and frame for PNG.',
   patch_apply: 'Save on exact revision. Optional previewFingerprint pins the reviewed target result.',
   fixes: 'Find compiler-checked fixes for source or a draft.',
@@ -41,6 +43,50 @@ export function briefProject(project) {
   return output;
 }
 
+// Limit the serialized page and its structured response envelope to 8 KiB.
+// Count escaped UTF-8 including the per-module hashes and continuation.
+const pageBytes = 8192 - 64;
+
+function controlRow(control) {
+  const row = pick(control, ['id', 'type', 'value', 'unit', 'min', 'max', 'step', 'path', 'options']);
+  if (control.readOnly) row.readOnly = true;
+  return row;
+}
+
+export function controlPage(check, { controls = '', offset = 0, limit = 16, fingerprint }) {
+  if (fingerprint !== undefined && check.fingerprint !== fingerprint) {
+    throw new Diagnostic('RG426', 'The target changed. Restart the control search.');
+  }
+  const needle = controls.toLowerCase();
+  const matches = (check.controls ?? []).filter(c => c.id.toLowerCase().includes(needle) ||
+    c.label.toLowerCase().includes(needle));
+  const page = { target: check.target, fingerprint: check.fingerprint, controls: [],
+    controlsTotal: matches.length, revisions: {} };
+  const fits = () => Buffer.byteLength(JSON.stringify(page)) <= pageBytes;
+  for (const c of matches.slice(offset, offset + limit)) {
+    const row = controlRow(c);
+    if (c.label !== c.id.split('#')[1]) row.label = c.label;
+    const known = Object.hasOwn(page.revisions, c.path);
+    page.revisions[c.path] = c.sha256;
+    page.controls.push(row);
+    const next = offset + page.controls.length;
+    if (next < matches.length) page.nextOffset = next;
+    else delete page.nextOffset;
+    if (fits()) continue;
+    if (page.controls.length > 1) {
+      page.controls.pop();
+      if (!known) delete page.revisions[c.path];
+      page.nextOffset = next - 1;
+      break;
+    }
+    // Multibyte or escaped strings can exceed the budget on their own.
+    delete row.value;
+    row.valueOmitted = true;
+    if (!fits()) throw new Diagnostic('RG429', 'Control metadata exceeds the page limit. Use detail or skip this offset.');
+  }
+  return page;
+}
+
 export function briefCheck(check) {
   const output = pick(check, ['target', 'type', 'path', 'fingerprint', 'frames', 'duration', 'fps', 'subtitleCues', 'playbackAudio', 'grid', 'stage']);
   if (check.asset) {
@@ -52,9 +98,7 @@ export function briefCheck(check) {
     const revisions = new Map();
     summarize(output, 'controls', check.controls, 32, control => {
       revisions.set(control.path, control.sha256);
-      const result = pick(control, ['id', 'type', 'value', 'unit', 'min', 'max', 'step', 'path', 'options']);
-      if (control.readOnly) result.readOnly = true;
-      return result;
+      return controlRow(control);
     });
     output.revisions = Object.fromEntries(revisions);
   }

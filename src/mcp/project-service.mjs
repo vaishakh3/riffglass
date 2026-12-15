@@ -240,10 +240,12 @@ export function projectService(directory) {
     const output = { target, type: item.type, path: item.path, fingerprint: plan.fingerprint, inputs: plan.inputs, declarations,
       ...(plan.packages.length ? { packages: plan.packages } : {}),
     };
+    const revisions = new Map();
     const controls = graph.flatMap(([id, decl]) => {
       if (!decl.control) return [];
       const path = decl.control.location.file;
-      return [{ id, type: decl.type, ...decl.control, path, sha256: hash(sources.get(path)), readOnly: path.startsWith('@') }];
+      if (!revisions.has(path)) revisions.set(path, hash(sources.get(path)));
+      return [{ id, type: decl.type, ...decl.control, path, sha256: revisions.get(path), readOnly: path.startsWith('@') }];
     });
     if (controls.length) output.controls = controls;
     if (item.type === 'Mesh') output.asset = describeAsset(plan.value);
