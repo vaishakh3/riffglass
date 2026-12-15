@@ -126,6 +126,7 @@ async function api(action, input = {}, signal, keepalive = false) {
 // `actions` are buttons beside the message, each { title, run }; they go when the next message comes.
 let statusActions = [];
 let statusVersion = 0;
+let sourceVersion = 0;
 function announce(message, problem, actions = []) {
   statusDiagnostic = problem;
   statusActions = actions.map(({ title, run }) => {
@@ -135,23 +136,26 @@ function announce(message, problem, actions = []) {
     return button;
   });
   status.textContent = problem?.code ? `${problem.code} · ${message}` : message;
+  if (problem?.code === 'RG101' && problem.notes?.length) status.textContent += ' ' + problem.notes[0];
   status.classList.toggle('error', Boolean(problem));
   status.classList.remove('warning');
   get('jump-diagnostic').hidden = !problem?.location;
   void offerFixes(problem, ++statusVersion);
 }
 
-// For an unknown name, the status bar offers the names one edit away that compile. Choosing one edits the draft in the
-// editor and checks it; nothing is written until the draft is applied.
+// Offers and ranges belong to the exact draft that was checked. Choosing a
+// fix edits that draft and checks it. Only Apply writes source to disk.
 async function offerFixes(problem, request) {
   const holder = get('quick-fixes');
   holder.hidden = !statusActions.length;
   holder.replaceChildren(...statusActions);
-  if (problem && (!['RG204', 'RG205', 'RG206', 'RG207', 'RG209'].includes(problem.code) || !problem.location)) return;
+  if (problem && (!['RG101', 'RG204', 'RG205', 'RG206', 'RG207', 'RG209'].includes(problem.code) || !problem.location)) return;
   try {
+    const version = sourceVersion;
     const draft = currentFile && !currentFile.readOnly ? { path: currentFile.path, text: editor.value } : undefined;
+    const current = () => request === statusVersion && version === sourceVersion && (!draft || draft.text === editor.value);
     const found = await api('fixes', draft ? { draft } : {});
-    if (request !== statusVersion) return;
+    if (!current()) return;
     let { fixes } = found;
     if (!problem) {
       // With nothing wrong, the bar names the first unused name, where it is, and how many more there are.
@@ -164,11 +168,13 @@ async function offerFixes(problem, request) {
       fixes = first.fix ? [first.fix] : [];
     }
     if (!fixes.length) return;
-    holder.append(...fixes.slice(0, 3).map(fix => {
-      const button = make('button', fix.title, 'plain-button');
+    const limit = fixes[0].path === currentFile?.path ? 3 : 1;
+    holder.append(...fixes.slice(0, limit).map(fix => {
+      const title = currentFile?.path === fix.path ? fix.title : `Check ${fix.path} for fixes`;
+      const button = make('button', title, 'plain-button');
       button.type = 'button';
       if (fix.remaining) button.title = `Then: ${fix.remaining.message}`;
-      button.addEventListener('click', () => void useFix(fix));
+      button.addEventListener('click', () => { if (current()) void useFix(fix); });
       return button;
     }));
     holder.hidden = false;
@@ -177,8 +183,13 @@ async function offerFixes(problem, request) {
   }
 }
 async function useFix(fix) {
-  if (currentFile?.path !== fix.path) await openSource(fix.path, fix);
-  if (currentFile?.path !== fix.path || currentFile.readOnly) return;
+  if (currentFile?.path !== fix.path) {
+    // Another file may open a recovered draft instead of the checked disk revision.
+    await openSource(fix.path, fix);
+    if (currentFile?.path === fix.path && !currentFile.stale) await applySource(false);
+    return;
+  }
+  if (currentFile.readOnly) return;
   const lines = editor.value.split('\n');
   const offset = lines.slice(0, fix.line - 1).reduce((sum, line) => sum + line.length + 1, 0) + fix.column - 1;
   if (activeTab === 'view') useTab('source');
@@ -539,6 +550,12 @@ function writeDraft(path, draft) {
 const editorMatchesSource = () => editor.value === currentFile.text.replace(/\r\n?/g, '\n');
 
 function sourceControls() {
+  ++sourceVersion;
+  const holder = get('quick-fixes');
+  if (holder.childElementCount > statusActions.length) {
+    holder.replaceChildren(...statusActions);
+    holder.hidden = !statusActions.length;
+  }
   const active = currentFile && !editorMatchesSource();
   // A slow project load can otherwise expose a blank, editable buffer
   // before its saved revision and any recovered draft have arrived.
@@ -592,6 +609,7 @@ async function openSource(path, location, discard = false) {
 
 async function applySource(apply, review) {
   if (!currentFile || currentFile.readOnly || (apply && !project.capabilities.applySource)) return;
+  const version = sourceVersion;
   try {
     const file = currentFile;
     const text = editor.value;
@@ -605,9 +623,9 @@ async function applySource(apply, review) {
       } else if (readDraft(file.path)?.text === text) writeDraft(file.path, null);
       await refresh(false);
     }
-    announce(apply ? 'Source applied' : 'Draft passed compilation');
+    if (apply || version === sourceVersion) announce(apply ? 'Source applied' : 'Draft passed compilation');
   } catch (problem) {
-    error(problem);
+    if (apply || version === sourceVersion) error(problem);
   }
 }
 
