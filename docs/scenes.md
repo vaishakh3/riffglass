@@ -57,6 +57,26 @@ The defaults match `turntable`, with an extra `start = 0deg` for the initial cam
 
 The fit covers the full circle, including for short arcs. Keep that circle within the scene’s ±10,000 m limits. Match `aspect` to the render and check `riffglass framing Reveal --subject product --margin 0.1`. The fit uses the undeformed mesh and pinhole view. Very small models can use orthographic projection to clear the near plane.
 
+### Frame one part of a model
+
+Add `part` to fit an exact named part while keeping the whole prop in the scene. Cut from a view of the whole radio to a close-up of the dial.
+
+```riffglass
+const Case = roundedBox(0.3m, 0.18m, 0.07m, 0.025m).paint("#176879").material(0.42, 0.26)
+const Knob = cylinder(0.024m, 0.018m).rotate(90deg, 0deg, 0deg)
+    .at(0.09m, -0.025m, 0.043m).paint("#e9c177").namedPart("dial")
+const Radio = merge([Case, Knob])
+video Reveal {
+    sequence [
+        Radio.orbit(2s, yaw = 35deg, start = -30deg).shot("whole"),
+        Radio.orbit(1s, yaw = 20deg, start = 5deg, part = "dial").shot("detail")
+    ]
+}
+export Reveal to "reveal.mp4" at 24fps
+```
+
+The camera centres all pieces with that key. Supply the full path for a nested key such as `"radio/dial"`. An empty key selects the whole model. An unknown key reports available names. A part fit keeps the rest of the undeformed prop beyond the near plane throughout the requested sweep. It can back away and narrow the perspective field of view to as little as 10°. A long arc around a deep prop can leave the detail small or hidden. Check the result with `riffglass framing Reveal --shot detail --subject product --part dial --margin 0.1`. Choose an exposed side or a shorter arc if another part blocks the view.
+
 A native shot follows the circle at every shutter sample. [Animated GLB](formats.md#repeating-a-3d-shot) stores sampled camera positions. Players interpolate along chords between them, which can reduce the inset. Leave extra padding and increase subdivisions for faster turns. Keep small models near the origin to limit float32 rounding in GLB. See [the measured margins](release/agent-proof/README.md#circle-the-camera).
 
 ## Repeated scenery

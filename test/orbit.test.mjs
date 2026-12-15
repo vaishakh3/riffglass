@@ -127,6 +127,85 @@ test('the complete circle must fit the coordinate limits even for a short arc', 
   assert.throws(() => film('sphere(0.003m, 12)', 'orbit(1s).withLens(0.01m)'), { code: 'RG308', message: /perspective/ });
 });
 
+const detailModel = 'merge([box(1m, 1m, 0.4m).namedPart("case"), ' +
+  'merge([box(0.04m, 0.02m, 0.02m).at(0.1m, 0.2m, 0.21m), ' +
+  'box(0.02m, 0.02m, 0.02m).at(0.2m, 0.2m, 0.21m)]).namedPart("stud").namespaceParts("face")])';
+
+test('detail fits every piece with the exact key without moving or hiding anything', () => {
+  const full = film(detailModel, 'orbit(1s)');
+  const track = film(detailModel, 'orbit(1s, yaw = 28deg, start = -14deg, part = "face/stud")');
+  assert.deepEqual(track.scene(0).objects, full.scene(0).objects);
+  assert.deepEqual(track.scene(17).light, full.scene(0).light);
+  assert.equal(track.scene(0).objects[0].mesh.length, 3);
+  const center = track.scene(0).view.target;
+  assert.ok(Math.abs(center[0] - 0.145) < 1e-12);
+  assert.deepEqual(center.slice(1), [0.2, 0.21]);
+  const { timeline, fps } = track;
+  const { samples, flagged } = framing({ timeline, fps, width: 320, height: 180, first: 0, last: 24, details: { target: 'Film' } },
+    { subject: 'product', part: 'face/stud', clearance: 0.05, margin: 0.1 });
+  assert.equal(flagged, 0);
+  for (const { subject } of samples) {
+    assert.equal(subject.visibility, 1);
+    const [left, , right] = subject.extent.rect;
+    assert.ok(left < 0.25 && right > 0.75);
+  }
+  const empty = film(detailModel, 'orbit(1s, part = "")');
+  assert.deepEqual(empty.scene(15), full.scene(15));
+  assert.deepEqual(empty.curve(), full.curve());
+});
+
+test('detail avoids the rest of the model on a full circle and on signed arcs crossing zero', () => {
+  const model = 'merge([box(0.08m, 0.08m, 0.08m).namedPart("face"), ' +
+    'box(0.2m, 0.2m, 0.2m).at(0m, 0m, 0.4m), box(1m, 1m, 1m).at(0m, 0m, -5m)])';
+  const front = Math.hypot(0.1, 0.5), back = Math.hypot(0.5, 5.5);
+  const side = 0.1 * Math.sin(80 * Math.PI / 180) + 0.5 * Math.cos(80 * Math.PI / 180);
+  for (const [start, yaw, reach] of [
+    [30, -61, front], [330, 61, front], [80, 0, side], [0, 720, back],
+    [0, -360, back], [150, 40, back], [25, -20, front],
+  ]) {
+    const { timeline, fps, scene } = film(model, `orbit(1s, elevation = 0deg, start = ${start}deg, yaw = ${yaw}deg, part = "face")`);
+    const view = scene(0).view, distance = Math.hypot(...view.eye);
+    assert.ok(Math.abs(distance - reach - 0.051) < 1e-10, [start, yaw, distance]);
+    assert.ok(view.size >= 10 && view.size <= 32);
+    if (reach === back) assert.equal(view.size, 10);
+    else assert.ok(view.size < 32);
+    for (const row of margins({ timeline, fps }, 160, 90, 0)) assert.ok(row.depth[0] >= 0.05);
+    const { samples } = framing({ timeline, fps, width: 160, height: 90, first: 0, last: 24, details: { target: 'Film' } },
+      { subject: 'product', part: 'face', margin: 0.1, clearance: 0.05 });
+    for (const row of samples) assert.deepEqual(row.subject.extent.outside, []);
+    if (start === 0) {
+      assert.ok(samples[0].flags.includes('blocked'));
+      assert.equal(samples[0].subject.visible, 0);
+    }
+  }
+});
+
+test('a very small off-centre part remains clear in portrait through a full revolution', () => {
+  const model = 'merge([box(0.002m, 0.004m, 0.002m).namedPart("gem").at(0.5m, 0.64m, 0.04m), box(1m, 1m, 1m)])' +
+    '.at(4531m, -7300m, 8623m)';
+  for (const elevation of [-69, 48]) {
+    const track = film(model, `orbit(1s, elevation = ${elevation}deg, aspect = 0.5625, part = "gem")`);
+    assert.equal(track.scene(3).view.mode, 'orthographic');
+    for (const row of margins(track, 180, 320, 0)) assert.ok(row.depth[0] >= 0.05);
+    const { timeline, fps } = track;
+    const { samples } = framing({ timeline, fps, width: 180, height: 320, first: 0, last: 24, details: { target: 'Film' } },
+      { subject: 'product', part: 'gem', margin: 0.1 });
+    for (const row of samples) assert.deepEqual(row.subject.extent.outside, []);
+  }
+});
+
+test('invalid detail keys fail at the orbit and missing names list available keys', () => {
+  for (const key of ['a//b', 'a'.repeat(65), 'a/b/', 'a/'.repeat(65) + 'c', 'a b']) {
+    assert.throws(() => film(detailModel, `orbit(1s, part = "${key}")`), e => e.code === 'RG430' && e.location?.line === 3);
+  }
+  for (const key of ['face', 'Face/stud', 'stud']) {
+    assert.throws(() => film(detailModel, `orbit(1s, part = "${key}")`),
+      e => e.code === 'RG430' && e.notes.some(note => note.includes('case, face/stud')));
+  }
+  assert.throws(() => film(cube, 'orbit(1s, part = "face")'), e => e.notes.some(note => note.includes('none')));
+  assert.throws(() => film(cube, 'orbit(1s, part = 12)'), e => e.context?.expected === 'String');
+});
+
 test('a packaged game includes the fitted camera and light only when a branch uses the orbit', () => {
   const folder = new URL('../templates/game/', import.meta.url);
   const source = readFileSync(new URL('main.rg', folder), 'utf8');
@@ -142,7 +221,12 @@ test('a packaged game includes the fitted camera and light only when a branch us
 });
 
 test('a looped GLB animates only the camera and matches the native subframe poses', async () => {
-  const { timeline, fps } = film(model, 'orbit(1s, start = -30deg, id = "Camera")');
+  await checkLoop(model, 'orbit(1s, start = -30deg, id = "Camera")');
+  await checkLoop(detailModel, 'orbit(1s, start = -30deg, id = "Camera", part = "face/stud")');
+});
+
+async function checkLoop(mesh, call) {
+  const { timeline, fps } = film(mesh, call);
   const glb = motionForGlb(timeline, fps, 0, 24, 160, 90, 'Circle', 2, true);
   const bytes = glb.encode();
   const { default: validator } = await import('gltf-validator');
@@ -157,7 +241,8 @@ test('a looped GLB animates only the camera and matches the native subframe pose
   for (let i = 0; i <= 96; i++) {
     mixer.setTime(i / 48);
     const view = timeline.cameraAt(core.fraction(BigInt(i % 48), 48n));
+    assert.ok(Math.abs(view.size - camera.fov) < 1e-5);
     assert.ok(camera.position.distanceTo(new Vector3(...view.eye)) < 1e-6);
     assert.ok(camera.getWorldDirection(new Vector3()).distanceTo(new Vector3(...graphics.cameraBasis(view).forward)) < 1e-6);
   }
-});
+}

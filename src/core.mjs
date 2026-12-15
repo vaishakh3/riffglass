@@ -2734,8 +2734,19 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           const loc = node.loc, orbit = node.name === 'orbit';
           if (compare(a, zero) <= 0) fault('RG308', orbit ? 'An orbit needs a positive duration.' : 'A turntable needs a positive duration.', loc);
           if (orbit && !(Number.isFinite(b) && Number.isFinite(h))) fault('RG308', 'Use finite orbit angles.', loc);
-          const { mode, eye, target: aim, size, radius } = tools.turntableView(target, c, d, e,
-            message => fault('RG308', message, loc), orbit);
+          let subject = target, surroundings;
+          if (orbit && i) {
+            if (!validPartKey(i)) fault('RG430', 'Use an exact orbit part key up to 128 characters with slash-separated identifiers.', loc);
+            subject = target.filter(piece => piece.key === i);
+            if (!subject.length) {
+              const keys = [...new Set(target.map(piece => piece.key).filter(Boolean))];
+              fault('RG430', `Orbit refers to missing mesh part ${i}.`, loc,
+                [`Available keys: ${keys.slice(0, 16).join(', ') || 'none'}${keys.length > 16 ? ', …' : ''}.`]);
+            }
+            surroundings = { mesh: target, start: normalizedYaw(h), yaw: b };
+          }
+          const { mode, eye, target: aim, size, radius } = tools.turntableView(subject, c, d, e,
+            message => fault('RG308', message, loc), orbit, surroundings);
           const origin = { x: 0, y: 0, z: 0 };
           const actor = transformNode(f, target, origin, '', 0, 1, 0, 0, loc);
           if (!orbit) {

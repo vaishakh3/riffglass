@@ -298,7 +298,7 @@ export const meshMethods = {
     parameter('alignX', 'Float', 0), parameter('alignY', 'Float', 0), parameter('alignZ', 'Float', 0),
   ], result: 'Mesh' },
   turntable: { params: fittedShot, result: 'Clip' },
-  orbit: { params: [...fittedShot, parameter('start', 'Angle', 0)], result: 'Clip' },
+  orbit: { params: [...fittedShot, parameter('start', 'Angle', 0), parameter('part', 'String', '')], result: 'Clip' },
   at: { params: [parameter('x', 'Length'), parameter('y', 'Length'), parameter('z', 'Length')], result: 'Mesh' },
   rotate: { params: [parameter('x', 'Angle'), parameter('y', 'Angle'), parameter('z', 'Angle')], result: 'Mesh' },
   scale: { params: [parameter('x', 'Float'), parameter('y', 'Float'), parameter('z', 'Float')], result: 'Mesh' },
