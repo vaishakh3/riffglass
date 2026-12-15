@@ -9,6 +9,7 @@ import validator from 'gltf-validator';
 import { compile } from '../src/compiler.mjs';
 import { projectText, rigFile } from './fixtures/light-rig.mjs';
 import { examples } from '../playground/examples.mjs';
+import { lineNumbers } from '../playground/gutter.mjs';
 import { graphics, png } from '../src/artifacts.mjs';
 import { buildPlayground } from '../scripts/build-playground.mjs';
 
@@ -19,7 +20,54 @@ test('the static playground includes every module needed to build a game, even w
   const { webFiles } = await import(pathToFileURL(join(engine, 'web-package.mjs')));
   const controls = await import(pathToFileURL(join(engine, '..', 'controls.mjs')));
   assert.equal(typeof controls.literalEdits, 'function');
+  const gutter = await import(pathToFileURL(join(engine, '..', 'gutter.mjs')));
+  assert.equal(typeof gutter.lineNumbers, 'function');
   for (const path of webFiles) assert.ok(readFileSync(join(engine, path)).length > 0, path);
+});
+
+test('gutter resizes coalesce outside observer delivery while scroll and edits update immediately', () => {
+  let resize, scroll;
+  const frames = [], labels = [], shifts = [];
+  const view = {
+    ResizeObserver: class {
+      constructor(callback) { resize = callback; }
+      observe(element) { assert.equal(element, source); }
+    },
+    requestAnimationFrame(callback) { frames.push(callback); },
+    getComputedStyle: () => ({ lineHeight: '20px', paddingTop: '14px' }),
+  };
+  const source = {
+    ownerDocument: { defaultView: view }, value: 'long\n'.repeat(10000),
+    clientHeight: 40, scrollTop: 0,
+    addEventListener(type, callback) { assert.equal(type, 'scroll'); scroll = callback; },
+  };
+  const refresh = lineNumbers(source, {
+    set textContent(text) { labels.push(text); },
+    style: { set transform(value) { shifts.push(value); } },
+  });
+  refresh();
+  source.clientHeight = 80;
+  resize();
+  resize();
+  source.clientHeight = 60;
+  assert.equal(frames.length, 1);
+  assert.deepEqual(labels, ['1\n2\n3\n4']);
+  assert.deepEqual(shifts, ['translateY(0px)']);
+  frames.shift()();
+  assert.equal(labels.at(-1), '1\n2\n3\n4\n5');
+  source.scrollTop = 205;
+  scroll();
+  assert.equal(labels.at(-1), '10\n11\n12\n13\n14');
+  assert.equal(shifts.at(-1), 'translateY(-25px)');
+  resize();
+  source.value = 'short\n';
+  source.scrollTop = 0;
+  refresh();
+  assert.equal(labels.at(-1), '1\n2');
+  frames.shift()();
+  scroll();
+  assert.equal(labels.length, 4);
+  assert.equal(shifts.length, 3);
 });
 
 test('every playground example compiles and exports something to show', () => {
@@ -60,6 +108,49 @@ test('the built playground compiles, draws, reports problems and shares links in
       return { drawn: drawn / (data.length / 4), sum };
     }, shot);
   };
+
+  // Resize the editor with the text scrolled partway down a line. The
+  // numbers must track its current height and stay aligned after each resize.
+  const longSource = suffix => '// line\n'.repeat(120) + 'const Tile = box(1m, 1m, 1m)' + suffix +
+    '\nexport Tile to "tile.glb"' + '\n// line'.repeat(80);
+  await page.fill('#source', longSource(''));
+  await settled();
+  await page.locator('#source').evaluate(source => {
+    source.blur();
+    source.scrollTop = 215;
+  });
+  const gutter = async height => {
+    await page.setViewportSize({ width: 1280, height });
+    await page.waitForFunction(height => {
+      if (window.innerHeight !== height) return false;
+      const source = document.querySelector('#source'), lines = document.querySelector('#lines');
+      const style = getComputedStyle(source);
+      const step = parseFloat(style.lineHeight);
+      const numbers = lines.textContent.split('\n');
+      const first = Number(numbers[0]) - 1;
+      const shift = lines.getBoundingClientRect().top - source.getBoundingClientRect().top;
+      const top = shift + parseFloat(style.paddingTop);
+      return first > 0 && top <= 0 && top > -step && Math.abs(shift - (first * step - source.scrollTop)) < 1 &&
+        numbers.length === Math.ceil(source.clientHeight / step) + 2 &&
+        numbers.every((number, i) => Number(number) === first + i + 1);
+    }, height);
+    return (await page.textContent('#lines')).split('\n').length;
+  };
+  const short = await gutter(560);
+  assert.ok(await gutter(760) > short);
+  // A jump from the diagnostic must reveal both the caret and its number.
+  await page.fill('#source', longSource('.paint(4)'));
+  await page.waitForFunction(() => document.querySelector('#problem').textContent.startsWith('RG204 line 121:'));
+  await page.click('#problem');
+  await page.waitForFunction(() => {
+    const source = document.querySelector('#source'), lines = document.querySelector('#lines');
+    const row = lines.textContent.split('\n').indexOf('121');
+    const style = getComputedStyle(lines), step = parseFloat(style.lineHeight);
+    const top = lines.getBoundingClientRect().top + parseFloat(style.paddingTop) + row * step;
+    const bounds = source.getBoundingClientRect();
+    return document.activeElement === source && source.value.slice(0, source.selectionStart).split('\n').length === 121 &&
+      row >= 0 && top >= bounds.top && top + step <= bounds.bottom;
+  });
 
   for (const [index, [name, text]] of examples.entries()) {
     await page.selectOption('#example', String(index));

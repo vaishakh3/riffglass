@@ -1,5 +1,6 @@
 import { examples } from './examples.mjs';
 import { liveControls } from './controls.mjs';
+import { lineNumbers } from './gutter.mjs';
 
 const $ = id => document.getElementById(id);
 const [source, problem, target, example, firstCanvas, flatCanvas, play, time, clock, note, gameFrame, transport] =
@@ -454,23 +455,11 @@ codePane.addEventListener('drop', event => {
 });
 
 let waiting;
-// Keep the gutter bounded even for long pasted programs.
-let lineCount = 1;
-function positionLines() {
-  const height = parseFloat(getComputedStyle(source).lineHeight);
-  const first = Math.floor(source.scrollTop / height);
-  const count = Math.max(0, Math.min(lineCount - first, Math.ceil(source.clientHeight / height) + 2));
-  $('lines').textContent = Array.from({ length: count }, (_, i) => first + i + 1).join('\n');
-  $('lines').style.transform = 'translateY(' + (first * height - source.scrollTop) + 'px)';
-}
+const refreshLines = lineNumbers(source, $('lines'));
 function showLines() {
   $('source-name').textContent = editing;
-  lineCount = 1;
-  for (const _ of source.value.matchAll(/\n/g)) lineCount++;
-  positionLines();
+  refreshLines();
 }
-source.addEventListener('scroll', positionLines);
-new ResizeObserver(positionLines).observe(source);
 $('source-download').addEventListener('click', () => {
   const text = editing === 'main.rg' ? mainSource() : files.get(editing).text;
   save(new Blob([text], { type: 'text/plain;charset=utf-8' }), editing);
