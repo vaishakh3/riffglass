@@ -186,3 +186,18 @@ test('a real glTF validator, Three.js import and decoded two-second 48-frame MP4
   assert.equal(result.mp4.rate, '24');
   assert.ok(result.passed);
 });
+
+test('placement follow-up provides two general schemas without changing a brief or teaching a requested object', async () => {
+  const { planGrammar, planPrompt } = await import('../benchmarks/authoring/placement-prompts.mjs');
+  for (const relative of [false, true]) {
+    const grammar = planGrammar(relative), prompt = planPrompt(relative);
+    assert.equal((grammar.match(/^row[a-z] ::=/gm) ?? []).length, briefs.trials.maxParts);
+    assert.match(grammar, /^root ::=/);
+    assert.equal(grammar.includes('relative ::='), relative);
+    assert.equal(prompt.includes('offset'), relative);
+    for (const brief of briefs.simple) {
+      assert.equal(question(brief.id), brief.brief + '\n' + briefs.contract);
+      for (const [, color] of brief.parts) assert.ok(![prompt, grammar].some(text => text.includes(color)));
+    }
+  }
+});

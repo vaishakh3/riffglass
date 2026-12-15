@@ -12,6 +12,7 @@ import { parseArgs } from 'node:util';
 import { hash, json, version } from '../../src/project.mjs';
 import { briefs } from './judge.mjs';
 import { system, question, grammar } from './prompts.mjs';
+import { planGrammar, planPrompt } from './placement-prompts.mjs';
 
 const limits = briefs.trials;
 const here = dirname(fileURLToPath(import.meta.url));
@@ -22,7 +23,7 @@ const modelName = 'Qwen2.5-Coder-1.5B-Instruct';
 const weightsDigest = 'cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046';
 const binding = '3.22.4';
 const config = parseArgs({ options: { tools: { type: 'string' }, weights: { type: 'string' }, out: { type: 'string' },
-  revision: { type: 'string' }, load: { type: 'string' } } }).values;
+  placement: { type: 'boolean' }, revision: { type: 'string' }, load: { type: 'string' } } }).values;
 if (!config.tools || !config.weights || !config.out) {
   throw Error('Pass --tools <local npm directory> --weights <local GGUF> --out <new directory>.');
 }
@@ -40,7 +41,9 @@ assert.equal(digest.digest('hex'), weightsDigest, 'Unexpected model bytes.');
 const lock = JSON.parse(readFileSync(join(project, 'package-lock.json')));
 const dep = name => lock.packages['node_modules/' + name].version;
 const gitFiles = ['briefs.json', 'judge.mjs', 'prompts.mjs', 'pilot.mjs', 'measure-process.mjs'];
-const modes = ['direct', 'plan'];
+if (config.placement) gitFiles.push('placement-prompts.mjs');
+const modes = config.placement ? ['absolute', 'relative'] : ['direct', 'plan'];
+const grammars = config.placement ? { absolute: planGrammar(false), relative: planGrammar(true) } : { plan: grammar };
 const report = {
   schema: 'riffglass.pilot/1', revision,
   files: Object.fromEntries(gitFiles.map(f => [f, hash(readFileSync(join(here, f)))])),
@@ -52,8 +55,8 @@ const report = {
   model: { name: modelName, quantization: 'Q4_K_M', sha256: weightsDigest, engine: 'node-llama-cpp', binding,
     threads: 2, gpuLayers: 0, freshContext: true, parallelRequests: 1, billedCost: null, cachedTokens: null },
   limits, renderer: { name: 'software', spatial: 1, temporal: 1, workers: 1, size: limits.size },
-  prompts: Object.fromEntries(modes.map(mode => [mode, system(mode)])),
-  grammar, cases: [], humanRepairs: 0, liveVision: false,
+  prompts: Object.fromEntries(modes.map(mode => [mode, config.placement ? planPrompt(mode === 'relative') : system(mode)])),
+  ...(config.placement ? { experiment: 'placement', grammars } : { grammar }), cases: [], humanRepairs: 0, liveVision: false,
 };
 
 function check(request, folder) {
@@ -138,7 +141,8 @@ const start = performance.now();
 const { getLlama, LlamaChatSession } = await import(pathToFileURL(enginePath));
 const llama = await getLlama({ gpu: false, build: 'never', skipDownload: true, progressLogs: false, maxThreads: 2 });
 try {
-  const constrained = await llama.createGrammar({ grammar });
+  const constrained = {};
+  for (const [mode, grammar] of Object.entries(grammars)) constrained[mode] = await llama.createGrammar({ grammar });
   const model = await llama.loadModel({ modelPath: weights, gpuLayers: 0 });
   Object.assign(report.model, { buildType: llama.buildType, runtime: llama.llamaCppRelease, loadMs: elapsed(start) });
   const save = () => writeFileSync(join(out, 'results.json'), json(report));
@@ -156,13 +160,13 @@ try {
           const prompt = question(task, item.attempts.at(-1));
           console.log('Generating', id);
           const answer = await generate(model, LlamaChatSession, prompt, report.prompts[mode], seed,
-            mode === 'plan' ? constrained : undefined);
+            constrained[mode]);
           const over = ['abort', 'input_limit'].includes(answer.stop) ||
             answer.input > limits.inputTokensPerAttempt || answer.output > limits.outputTokensPerAttempt;
           writeFileSync(join(folder, 'response.txt'), answer.text);
           const preflightMs = elapsed(begin);
           answer.check = over ? { passed: false, errors: ['Model generation limit.'], failure: { stage: 'budget' } }
-            : check({ task, mode, text: answer.text }, folder);
+            : check({ task, mode: config.placement ? 'plan' : mode, text: answer.text }, folder);
           const checked = answer.check;
           if (checked.evaluated) item.firstSceneMs ??= preflightMs + checked.ms.toSceneWithStartup;
           answer.elapsedMs = elapsed(begin);
