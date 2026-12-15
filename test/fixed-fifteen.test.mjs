@@ -82,9 +82,83 @@ test('trial elapsed time already includes the first attempt, while CPU and token
   assert.deepEqual(cost('review'), [5496, 18, 611, 22238, 25662, 187012, 319106, 43434]);
 });
 
-test('each distinct 1.5B review export decodes as reported', { skip: !process.env.RIFFGLASS_MEDIA_TEST }, () => {
-  for (const task of pilot.limits.pilot) {
-    const path = fileURLToPath(new URL(task + '.mp4', folder));
+const held = JSON.parse(read('holdout.json'));
+const delivered = held.cases.filter(c => c.mode === 'inventory' && c.status === 'passed');
+const delivery = row => 'holdout/' + row.task + '-' + row.seed;
+
+test('the completed held-out report accounts for all 72 slots, including blocked edits', () => {
+  assert.equal(sha(read('holdout.json')), '8ea5ae13b939dfd8cdf5b37181f3ef990a1dfe337491dbcd4d4272e33473bc24');
+  assert.equal(held.suite, 'holdout');
+  assert.ok(held.complete && !held.reference);
+  for (const key of ['revision', 'protocol', 'limits', 'versions', 'renderer']) assert.deepEqual(held[key], pilot[key]);
+  assert.equal(held.model.sha256, pilot.model.sha256);
+  const { groups, firstUserPromptPairs } = summarizeStudy(held);
+  assert.deepEqual(firstUserPromptPairs, { identical: 30, different: 0, unavailable: 6 });
+  for (const mode of ['inventory', 'review']) {
+    const track = groups.filter(g => g.mode === mode);
+    assert.deepEqual(track.map(g => [g.variant ?? g.track, g.scheduled, g.blocked, g.firstPass, g.passed, g.calls, g.input, g.output]), [
+      ['primary', 12, 0, 0, 0, 24, 18859, 2016],
+      ['alternate', 12, 0, 0, 0, 24, 18588, 1682],
+      ['revisions', 6, 6, 0, 0, 0, 0, 0],
+      ['open', 6, 0, 5, 5, 7, 4721, 423],
+    ]);
+    const rows = held.cases.filter(c => c.mode === mode);
+    const turns = rows.flatMap(r => r.attempts);
+    const retries = rows.flatMap(r => r.attempts.slice(1));
+    const parents = rows.filter(r => ['h2a', 'h3a'].includes(r.task)).flatMap(r => r.attempts);
+    const tokens = list => [sum(list, a => a.input), sum(list, a => a.output)];
+    assert.deepEqual(tokens(parents), [9395, 1012]);
+    assert.deepEqual(tokens(retries), [20868, 1800]);
+    assert.equal(retries.length, 25);
+    assert.ok(retries.every(a => !a.check.passed));
+    assert.deepEqual([sum(turns, a => a.inferenceMs), sum(turns, a => a.inferenceCpuMs), sum(turns, a => a.check.nodeCpuMs)],
+      mode === 'inventory' ? [1474287, 2741848, 117581] : [1515023, 2779926, 118030]);
+  }
+});
+
+test('both held-out workflows fell back to the same prompts, grammar and answers even on retries', () => {
+  const inventory = held.cases.filter(c => c.mode === 'inventory');
+  let pairs = 0;
+  for (const row of inventory) {
+    const other = held.cases.find(r => r.task === row.task && r.seed === row.seed && r.mode === 'review');
+    assert.deepEqual([other.status, other.attempts.length], [row.status, row.attempts.length]);
+    for (const [index, a] of row.attempts.entries()) {
+      const b = other.attempts[index];
+      assert.equal(a.metadata.operation, 'fallback');
+      assert.ok(a.check.compiled && a.check.evaluated && a.check.motion);
+      for (const key of ['promptSha256', 'grammarSha256', 'text', 'metadata', 'plan']) assert.deepEqual(a[key], b[key]);
+      for (const key of ['source', 'geometry', 'errors', 'samples', 'glb', 'mp4']) assert.deepEqual(a.check[key], b.check[key]);
+      pairs++;
+    }
+  }
+  assert.equal(pairs, 55);
+  const simple = inventory.filter(c => c.track === 'simple');
+  assert.equal(simple.filter(r => r.attempts[0].text === r.attempts[1].text).length, 16);
+  const failures = simple.map(r => r.attempts.at(-1).check.errors[0]);
+  assert.equal(failures.filter(error => error.startsWith('Use exactly')).length, 6);
+  assert.equal(failures.filter(error => error.startsWith('Required solid parts')).length, 11);
+});
+
+test('each open technical delivery retains the three actual boxes and both matching sets of file hashes', () => {
+  assert.deepEqual(delivered.map(delivery), ['holdout/x1-43', 'holdout/x1-83', 'holdout/x2-17', 'holdout/x2-43', 'holdout/x2-83']);
+  for (const row of delivered) {
+    const [{ check }] = row.attempts;
+    assert.ok(check.holdout.needsReview);
+    assert.deepEqual(check.geometry.parts.map(p => p.shape), ['box', 'box', 'box']);
+    assert.deepEqual([check.glb.triangles, check.glb.errors, check.glb.warnings], [36, 0, 0]);
+    for (const [type, part] of [['rg', check.source], ['glb', check.glb], ['mp4', check.mp4]]) {
+      const file = read(delivery(row) + '.' + type);
+      assert.equal(file.length, part.bytes);
+      assert.equal(sha(file), part.sha256);
+    }
+  }
+  const pixels = pngPixels(read('holdout/views.png'), 960, 900);
+  assert.equal(sha(pixels), '71a0ef96a10277707fa309a3feeea143d0a70f8dfec748ec60eb1150ade6bccf');
+});
+
+test('each distinct 1.5B review and open export decodes as reported', { skip: !process.env.RIFFGLASS_MEDIA_TEST }, () => {
+  for (const stem of [...pilot.limits.pilot, ...delivered.map(delivery)]) {
+    const path = fileURLToPath(new URL(stem + '.mp4', folder));
     const { streams } = JSON.parse(execFileSync('ffprobe', [
       '-v', 'error', '-threads', '1', '-count_frames', '-show_streams', '-of', 'json', path,
     ]));
