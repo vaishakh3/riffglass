@@ -110,5 +110,40 @@
     "frames": 48,
     "distinct": 48,
     "stereoSamples": 96000
+  },
+  {
+    "path": "assets/recheck-t3a.mp4",
+    "rgbSha256": "7f293d3a0744be437f1460740785a4acb5ff4c8523f768f939f9765a24b5fa9c",
+    "frames": 48,
+    "distinct": 48,
+    "stereoSamples": 96000
+  },
+  {
+    "path": "assets/recheck-t3b.mp4",
+    "rgbSha256": "f18bcdd0ada48fdb7f7e7bdd76fe495fa22b60dcb8986697488aba95ddc22c03",
+    "frames": 48,
+    "distinct": 48,
+    "stereoSamples": 96000
+  },
+  {
+    "path": "assets/recheck-t4a.mp4",
+    "rgbSha256": "9e66c8ec11c300dd32d3f561b06e28aef28002a747ce07a194c8f521f16f46b4",
+    "frames": 48,
+    "distinct": 48,
+    "stereoSamples": 96000
+  },
+  {
+    "path": "assets/recheck-t4b.mp4",
+    "rgbSha256": "027eeaf7971e8ec1becd224733718e17faee8e2213b624537175ede7962c970a",
+    "frames": 48,
+    "distinct": 48,
+    "stereoSamples": 96000
+  },
+  {
+    "path": "assets/recheck-t1e.mp4",
+    "rgbSha256": "6ce4c7728925073a62aff1ef4527a1cd6e5d63501216a93fc1a3db18d11e6772",
+    "frames": 48,
+    "distinct": 48,
+    "stereoSamples": 96000
   }
 ]

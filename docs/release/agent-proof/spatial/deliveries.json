@@ -116,5 +116,121 @@
       "glb": "../fixed/signal.glb",
       "mp4": "../fixed/signal.mp4"
     }
+  },
+  "transfer-recheck": {
+    "t1a": {
+      "source": "assets/t1a.rg",
+      "glb": "assets/t1a.glb",
+      "mp4": "assets/t1a.mp4"
+    },
+    "t1b": {
+      "source": "assets/t1b.rg",
+      "glb": "assets/t1b.glb",
+      "mp4": "assets/t1a.mp4"
+    },
+    "t2a": {
+      "source": "assets/t2a.rg",
+      "glb": "assets/t2a.glb",
+      "mp4": "assets/t2a.mp4"
+    },
+    "t2b": {
+      "source": "assets/t2b.rg",
+      "glb": "assets/t2b.glb",
+      "mp4": "assets/t2a.mp4"
+    },
+    "t3a": {
+      "source": "assets/recheck-t3a.rg",
+      "glb": "assets/recheck-t3a.glb",
+      "mp4": "assets/recheck-t3a.mp4"
+    },
+    "t3b": {
+      "source": "assets/recheck-t3b.rg",
+      "glb": "assets/recheck-t3b.glb",
+      "mp4": "assets/recheck-t3b.mp4"
+    },
+    "t4a": {
+      "source": "assets/recheck-t4a.rg",
+      "glb": "assets/recheck-t4a.glb",
+      "mp4": "assets/recheck-t4a.mp4"
+    },
+    "t4b": {
+      "source": "assets/recheck-t4b.rg",
+      "glb": "assets/recheck-t4b.glb",
+      "mp4": "assets/recheck-t4b.mp4"
+    },
+    "t1e": {
+      "source": "assets/recheck-t1e.rg",
+      "glb": "assets/recheck-t1e.glb",
+      "mp4": "assets/recheck-t1e.mp4"
+    },
+    "t2e": {
+      "source": "assets/v1-t2e.rg",
+      "glb": "assets/v1-t2e.glb",
+      "mp4": "assets/v1-t2e.mp4"
+    }
+  },
+  "holdout-recheck": {
+    "h1a": {
+      "source": "assets/h1a.rg",
+      "glb": "assets/h1a.glb",
+      "mp4": "assets/h1a.mp4"
+    },
+    "h1b": {
+      "source": "assets/h1b.rg",
+      "glb": "assets/h1b.glb",
+      "mp4": "assets/h1b.mp4"
+    },
+    "h2a": {
+      "source": "assets/h2a.rg",
+      "glb": "assets/h2a.glb",
+      "mp4": "assets/h2a.mp4"
+    },
+    "h2b": {
+      "source": "assets/h2b.rg",
+      "glb": "assets/h2b.glb",
+      "mp4": "assets/h2a.mp4"
+    },
+    "h3a": {
+      "source": "assets/h3a.rg",
+      "glb": "assets/h3a.glb",
+      "mp4": "assets/h3a.mp4"
+    },
+    "h3b": {
+      "source": "assets/h3b.rg",
+      "glb": "assets/h3b.glb",
+      "mp4": "assets/h3b.mp4"
+    },
+    "h4a": {
+      "source": "assets/h4a.rg",
+      "glb": "assets/h4a.glb",
+      "mp4": "assets/h4a.mp4"
+    },
+    "h4b": {
+      "source": "assets/h4b.rg",
+      "glb": "assets/h4b.glb",
+      "mp4": "assets/h4b.mp4"
+    },
+    "h2e": {
+      "source": "assets/h2e.rg",
+      "glb": "assets/h2e.glb",
+      "mp4": "assets/h2e.mp4"
+    }
+  },
+  "pilot-recheck": {
+    "buoy": {
+      "source": "../fixed/buoy.rg",
+      "glb": "../fixed/buoy.glb",
+      "mp4": "../fixed/buoy.mp4"
+    },
+    "stool": {
+      "source": "../fixed/stool.rg",
+      "glb": "../fixed/stool.glb",
+      "mp4": "../fixed/stool.mp4"
+    },
+    "signal": {
+      "source": "../fixed/signal.rg",
+      "glb": "../fixed/signal.glb",
+      "mp4": "../fixed/signal.mp4"
+    }
   }
 }

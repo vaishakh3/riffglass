@@ -53,3 +53,12 @@ sheet('regression', 'Earlier tasks  /  Regression checks only', [
   ['../fixed/buoy', 'Harbor float', 'v2     Pilot'],
   ['../fixed/stool', 'Bench', 'v2     Pilot'], ['../fixed/signal', 'Sign', 'v2     Pilot'],
 ]);
+
+sheet('repairs', 'Recheck  /  Known prompts after repairs', [
+  ['t1a', 'Lantern', 'T1 A + B'],
+  ['recheck-t1e', 'Blue pendant', 'T1 edit'],
+  ['t2a', 'Pocket robot', 'T2 A + B'],
+  ['v1-t2e', 'Coral feet', 'T2 edit'],
+  ['recheck-t3a', 'Dispenser', 'T3 A'], ['recheck-t3b', 'Dispenser', 'T3 B'],
+  ['recheck-t4a', 'Train', 'T4 A'], ['recheck-t4b', 'Train', 'T4 B'],
+]);

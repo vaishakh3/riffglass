@@ -14,10 +14,13 @@ const folder = dirname(fileURLToPath(import.meta.url));
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const bytes = name => readFileSync(join(folder, name));
 const read = name => JSON.parse(bytes(name));
-const runs = ['transfer-v2', 'transfer-v1', 'holdout-v2', 'pilot-v2'];
+const runs = ['transfer-v2', 'transfer-v1', 'holdout-v2', 'pilot-v2',
+  'transfer-recheck', 'holdout-recheck', 'pilot-recheck'];
 const files = { source: 'project/main.rg', glb: 'project/build/model.glb', mp4: 'project/build/film.mp4' };
 const revision = '9329e1bd2757d654f8b732af315bb2030584558f';
+const recheck = 'd3091f55c15b15b1b9615dfcb71ac7a3652e1c7f';
 const readers = {
+  recheck: '99e431887a86b2120daf9160e6c08cdf257e3c34df6fa4ac46c48ce95762d96b',
   v1: 'f1866cfa3cad586a09c5902cfab54bc13ecb8013fb9b348aae8d5df4b7cfb228',
   v2: '0d6fb7b8c84e3639538e0ca9e851aea46b822e91d1ff3ff05cdd508ffb8e0f4a',
 };
@@ -157,8 +160,8 @@ export function verify({ media = false, history = false } = {}) {
     for (const run of runs) {
       const root = join(temp, run), report = read(run + '/results.json');
       const [suite, generation] = run.split('-');
-      assert.ok(report.reference && report.complete && report.suite === suite && report.revision === revision);
-      assert.equal(report.protocol.id, 'riffglass-fixed-inventory/' + generation[1]);
+      assert.ok(report.reference && report.complete && report.suite === suite && report.revision === (generation === 'recheck' ? recheck : revision));
+      assert.equal(report.protocol.id, 'riffglass-fixed-inventory/' + (generation === 'v1' ? 1 : 2));
       assert.equal(report.files['src/brief.mjs'], readers[generation]);
       const raw = summarizeStudy(report);
       if (history) verifyHistory(report, generation);

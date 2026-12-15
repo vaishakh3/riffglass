@@ -1,0 +1,152 @@
+{
+  "schema": "riffglass.study/1",
+  "revision": "d3091f55c15b15b1b9615dfcb71ac7a3652e1c7f",
+  "suite": "transfer",
+  "reference": true,
+  "protocol": {
+    "id": "riffglass-fixed-inventory/2",
+    "metadata": {
+      "control": "fixed inventory",
+      "treatment": "same inventory plus suggested layout and acceptance shortcut",
+      "fallback": "proportions",
+      "edit": "single swatch",
+      "reference": "public description to plan, single control repaint on accepted parents",
+      "inventory": "dependency order, opposite faces split"
+    },
+    "arms": [],
+    "functionSha256": "c558680960717aeb7dc7171579066d7693187923f80bffade78453aedd302b8a"
+  },
+  "files": {
+    "benchmarks/authoring/briefs.json": "72124b49a4c80258ffe66341fac7166ad25679cfdc781fc63d892ac86f53a6c7",
+    "benchmarks/authoring/judge.mjs": "f4b7e8346c33a157cc61af33d781fa1c8e77e5c1228db737c0b7f28233243f87",
+    "benchmarks/authoring/measure-process.mjs": "f4bd74700ef493deb00060ec17cbcc65c612345f9e00a4864901232032e2736b",
+    "benchmarks/authoring/pilot.mjs": "33f63b57f419ba6e67599fd64214b08ad3a122bf460d6f0fd29b0c41df50591e",
+    "benchmarks/authoring/run-study.mjs": "49e2762b093039237ac1edf9c73e83ec27ecaf1d107c7db98912e8ddd0408684",
+    "benchmarks/authoring/transfer/briefs.json": "e7e9453c3252bd2900de752e4babcb5d6637f0ca620f60b092367d1360a9008e",
+    "benchmarks/authoring/transfer/judge.mjs": "549ffd70a679ae4fea92ecb60c31411afc66e161d418b712e12f6ea83e2d0566",
+    "benchmarks/authoring/transfer/geometry.mjs": "c595c0921cf9744bb5edd7de12c6140539372d2dd63e823193a35e4b2b72e679",
+    "benchmarks/authoring/transfer/evidence.mjs": "c799137036110acf5d1a691e8c39f1495944c23c51f3cf99241b2031efbf1448",
+    "benchmarks/authoring/holdout/evidence.mjs": "81e4a1dd90ebbe093c110663b5ab19cab01d35f98d6e3e4b99b8f6513c3c6186",
+    "benchmarks/authoring/holdout/geometry.mjs": "138ecf654ba936ab9ec629e9b5098437600c08d55d57e4ca28a0c968f94e6b6b",
+    "benchmarks/authoring/grounded.mjs": "f9f984aebf3eafc9edf90b9b0ed25dad7417b3556964df1f8689c723b42d8a74",
+    "benchmarks/authoring/layout.mjs": "9dcfa572afa26867393622733ac3412ad3cf1f5706ade17210eb95785cc55017",
+    "src/brief.mjs": "99e431887a86b2120daf9160e6c08cdf257e3c34df6fa4ac46c48ce95762d96b",
+    "src/model-plan.mjs": "001bc92322f7f01879ad7b3de48437eccf9ac278d794f907f2b3beede65ab77e",
+    "benchmarks/authoring/spatial.mjs": "e7c9dcf9f8601de9e0db84e70bfbcf6aa26af4970611b05c8f454f9ecb45b26d",
+    "src/repaint.mjs": "84512ebab354ff72e2d60dc177e5a42a54949c6cbf67ddc52b171808e305318b"
+  },
+  "model": null,
+  "versions": {
+    "node": "v24.22.3",
+    "riffglass": "0.1.0",
+    "ffmpeg": "ffmpeg version 7.1.5-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers",
+    "ffprobe": "ffprobe version 7.1.5-0+deb13u1 Copyright (c) 2007-2026 the FFmpeg developers",
+    "three": "0.187.0",
+    "validator": "2.0.0-dev.3.10",
+    "lockSha256": "65278c08fecdeab341d855b27e863527d7947cfda1d956b444f25f3f6bc8625a"
+  },
+  "limits": {
+    "pilot": [
+      "buoy",
+      "stool",
+      "signal"
+    ],
+    "seeds": [
+      17,
+      43,
+      83
+    ],
+    "temperature": 0.25,
+    "topK": 40,
+    "topP": 0.95,
+    "attempts": 2,
+    "inputTokensPerAttempt": 6000,
+    "outputTokensPerAttempt": 1200,
+    "context": 8192,
+    "secondsPerAttempt": 900,
+    "checkSeconds": 90,
+    "checkerHeapMiB": 512,
+    "sourceBytes": 16384,
+    "maxParts": 24,
+    "triangles": 20000,
+    "size": "320x180",
+    "shots": [
+      0,
+      0.25,
+      0.5,
+      0.75,
+      0.975
+    ]
+  },
+  "renderer": {
+    "name": "software",
+    "spatial": 1,
+    "temporal": 1,
+    "workers": 1,
+    "size": "320x180"
+  },
+  "schedule": [
+    {
+      "task": "t1a",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17
+    },
+    {
+      "task": "t1b",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17
+    },
+    {
+      "task": "t2a",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17
+    },
+    {
+      "task": "t2b",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17
+    },
+    {
+      "task": "t3a",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17
+    },
+    {
+      "task": "t3b",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17
+    },
+    {
+      "task": "t4a",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17
+    },
+    {
+      "task": "t4b",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17
+    },
+    {
+      "task": "t1e",
+      "track": "revisions",
+      "mode": "reference",
+      "seed": 17
+    },
+    {
+      "task": "t2e",
+      "track": "revisions",
+      "mode": "reference",
+      "seed": 17
+    }
+  ],
+  "humanRepairs": 0,
+  "liveVision": false
+}

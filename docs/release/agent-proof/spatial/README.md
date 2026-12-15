@@ -2,6 +2,8 @@
 
 **The two readers delivered the same four of eight new descriptions. The newer workflow lost both paint edits.** Each reader handled both descriptions of the lantern and the robot. Both refused the dispenser and the train before producing a plan.
 
+[The repairs](#after-seeing-the-prompts) later passed all eight descriptions and both edits on the same material. Those are regression checks.
+
 This is the original, [preregistered reference run](https://github.com/vaishakh3/riffglass/blob/9329e1bd2757d654f8b732af315bb2030584558f/docs/release/agent-proof/README.md#spatial-draft-protocol). It used zero model calls and one automatic attempt per prompt. A pass required an editable source file, a validated model and a verified two-second movie. The [transfer contract](../transfer/) and [ten requests](../../../../benchmarks/authoring/transfer/briefs.json) were frozen independently before the planner developer opened them. The two authors shared a checkout. This separation was procedural and the set is now public.
 
 ![Five samples from each distinct transfer movie. The lantern pendant shrinks in v2, the robot stays the same and only v1 delivers the blue pendant and coral feet.](frames/transfer.png)
@@ -52,7 +54,21 @@ The planner developer had already seen these tasks. View the [eleven distinct ea
 | Earlier holdout · open | 0/2 | Both requested a primitive and a hex swatch before drafting. No semantic assessment was possible. |
 | [Pilot](pilot-v2/results.json) · simple | 3/3 | Harbor float, bench and sign |
 
-All 13 failures here and on transfer occurred before source generation. All three accepted edits changed the specified color alone and kept geometry, finishes and shot signatures. The [delivery index](deliveries.json) maps each of 22 accepted records to its exact source, GLB and MP4, including alternate wordings. Identical files are shared with other records and the [earlier pilot](../fixed/).
+All 13 failures here and on transfer occurred before source generation. All three accepted edits changed the specified color alone and kept geometry, finishes and shot signatures. The [delivery index](deliveries.json) maps each of the 22 original accepted records to its exact source, GLB and MP4, including alternate wordings. Identical files are shared with other records and the [earlier pilot](../fixed/).
+
+## After seeing the prompts
+
+[The fix](https://github.com/vaishakh3/riffglass/commit/d3091f55c15b15b1b9615dfcb71ac7a3652e1c7f) accepts explicit contact instructions like “no gap or overlap”, a two-word color label next to a hex swatch and a request to preserve finishes and other colors. During the recheck only `src/brief.mjs` and `src/repaint.mjs` changed among recorded inputs. We ran each suite from scratch at seed 17 with the same checker, budgets and renderer. All 25 requests received one attempt with zero model calls.
+
+| Known inputs | Before | After | Elapsed after |
+| --- | ---: | ---: | ---: |
+| [Transfer](transfer-recheck/results.json) | 2/4 primary, 2/4 alternate, 0/2 edits | 4/4 primary, 4/4 alternate, 2/2 edits | 70.314 s |
+| [Earlier holdout](holdout-recheck/results.json) | 8/8 parts lists, 1/2 edits, 0/2 open | Same | 79.241 s |
+| [Development](pilot-recheck/results.json) | 3/3 | Same | 21.752 s |
+
+![The smaller pendant turns blue and both robot feet turn coral. Two versions each of a dispenser and a train rotate below them.](frames/repairs.png)
+
+The [pendant](assets/recheck-t1e.mp4) and [feet](assets/v1-t2e.mp4) each changed one control. Their geometry, finishes and shot signatures held. All 16 earlier v2 successes kept the same source, model and movie bytes. The robot edit also reproduced the older v1 movie. The [dispenser](assets/recheck-t3a.mp4) and [train](assets/recheck-t4a.mp4) meet the explicit primitive constraints. Their two wordings gave different proportions, and the tiny pendant is still hard to see. The recheck still refuses an unrecognized group name and two open design prompts. It provides no fresh estimate of generalization.
 
 ## Measured work
 
@@ -80,8 +96,8 @@ The [v1 manifest](transfer-v1/manifest.json) names the common runner revision. A
 Linux x64, AMD EPYC 7763, one CPU affinity, one software render worker. Other rendering and model work shared a four-core quota. Node 24.22.3, FFmpeg and FFprobe 7.1.5, Three.js 0.187.0 and glTF Validator 2.0.0-dev.3.10. Three.js imports the GLBs for validation. There is no competing authoring arm here.
 
 - The frozen checker reported zero GLB errors or warnings and zero movie warnings. A separate [reader](verify.mjs) followed the GLB indices to compare actual part bounds, material colors and triangle counts with all accepted evaluations. It handles only this exported subset.
-- The original PNG sequences and sidecars matched all 48 ordered hashes per delivery and the 110 sampled PNGs. The compact [journal archive](journals.json.gz) retains those hash lists and 114 distinct UTF-8 records addressed by SHA-256. It omits redundant PNGs and WAVs. Replay checks the retained hashes and sample commitments. Recomputing an original lossless image from a lossy movie is outside this replay.
-- A second decode of [all 16 unique movies](decoded.json) found 48 H.264 frames at 320 × 180 and 24 fps, plus 96,000 silent stereo sample frames at 48 kHz in each two-second AAC presentation interval. The decoder trims trailing codec padding. The saved RGB hashes depend on decoder and conversion details. Frame counts, file hashes and stream properties are checked separately. The sheets show frames 0, 12, 24, 36 and 46 at native resolution before any browser scaling.
+- The original PNG sequences and sidecars matched all 48 ordered hashes per delivery and the 110 original and 110 recheck sample PNGs. The compact [journal archive](journals.json.gz) retains those hash lists and 203 distinct UTF-8 records across the seven runs addressed by SHA-256. It omits redundant PNGs and WAVs. Replay checks the retained hashes and sample commitments. Recomputing an original lossless image from a lossy movie is outside this replay.
+- A second decode of [all 21 unique movies including the five added by the recheck](decoded.json) found 48 H.264 frames at 320 × 180 and 24 fps, plus 96,000 silent stereo sample frames at 48 kHz in each two-second AAC presentation interval. The decoder trims trailing codec padding. The saved RGB hashes depend on decoder and conversion details. Frame counts, file hashes and stream properties are checked separately. The sheets show frames 0, 12, 24, 36 and 46 at native resolution before any browser scaling.
 
 A pass measures constrained delivery for explicit primitive descriptions. It says little about open-ended art, temporal realism, production game assets or other tools. Four designs do not support generalization estimates. Independent aesthetic review remains open. Future work informed by these prompts should be labelled regression testing.
 
@@ -95,7 +111,7 @@ node docs/release/agent-proof/spatial/verify.mjs
 node --test test/spatial-reference.test.mjs
 ```
 
-Add `--history` to check declared input digests against local Git objects from both revisions. This needs those commits in local history. Add `--media` to probe, decode and print the actual stream evidence. These optional commands use FFmpeg and FFprobe 7. The last also uses the drawtext filter and DejaVu Sans. It creates a new directory so the published evidence stays intact.
+Add `--history` to check declared input digests against local Git objects from all three revisions. This needs those commits in local history. Add `--media` to probe, decode and print the actual stream evidence. These optional commands use FFmpeg and FFprobe 7. The last also uses the drawtext filter and DejaVu Sans. It creates a new directory so the published evidence stays intact.
 
 ```sh
 node docs/release/agent-proof/spatial/verify.mjs --media --history
@@ -108,5 +124,7 @@ For maintainers with **original run folders**, [pack.mjs](pack.mjs) builds the m
 ```sh
 node docs/release/agent-proof/spatial/pack.mjs "$(mktemp -d)/bundle" \
   transfer-v2="$RUNS/spatial-ref-transfer" transfer-v1="$RUNS/v1-spatial-ref-transfer" \
-  holdout-v2="$RUNS/spatial-ref-holdout" pilot-v2="$RUNS/spatial-ref-pilot"
+  holdout-v2="$RUNS/spatial-ref-holdout" pilot-v2="$RUNS/spatial-ref-pilot" \
+  transfer-recheck="$RUNS/repaired-ref-transfer" holdout-recheck="$RUNS/repaired-ref-holdout" \
+  pilot-recheck="$RUNS/repaired-ref-pilot"
 ```

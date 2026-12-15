@@ -11,12 +11,15 @@ const media = process.env.RIFFGLASS_MEDIA_TEST === '1';
 
 test('frozen delivery receipts, journal replay, GLB readback and separate denominators', () => {
   const proof = verify({ media });
-  assert.deepEqual([proof.journals, proof.frameLists, proof.movies], [114, 16, 16]);
+  assert.deepEqual([proof.journals, proof.frameLists, proof.movies], [203, 21, 21]);
   const scores = {
     'transfer-v2': [['primary', 2, 4], ['alternate', 2, 4], ['revisions', 0, 2]],
     'transfer-v1': [['primary', 2, 4], ['alternate', 2, 4], ['revisions', 2, 2]],
     'holdout-v2': [['primary', 4, 4], ['alternate', 4, 4], ['revisions', 1, 2], ['open', 0, 2]],
     'pilot-v2': [['simple', 3, 3]],
+    'transfer-recheck': [['primary', 4, 4], ['alternate', 4, 4], ['revisions', 2, 2]],
+    'holdout-recheck': [['primary', 4, 4], ['alternate', 4, 4], ['revisions', 1, 2], ['open', 0, 2]],
+    'pilot-recheck': [['simple', 3, 3]],
   };
   for (const [run, expected] of Object.entries(scores)) {
     const { groups, totals, deliveries } = proof.studies[run];
@@ -72,6 +75,39 @@ test('matched transfer outcomes retain refused designs and the two edit regressi
     expected.parts.find(part => part.id === target).color = swatch;
     assert.deepEqual(edit.plan, expected);
     assert.notEqual(parent.check.mp4.sha256, edit.check.mp4.sha256);
+  }
+});
+
+test('the exposed recheck keeps its inputs, previous successes and exact parent paint changes', () => {
+  for (const suite of ['transfer', 'holdout', 'pilot']) {
+    const old = report(suite + '-v2'), rerun = report(suite + '-recheck');
+    for (const key of ['schedule', 'limits', 'renderer', 'versions']) assert.deepEqual(old[key], rerun[key]);
+    assert.deepEqual(Object.keys(old.files), Object.keys(rerun.files));
+    const changed = Object.keys(old.files).filter(file => old.files[file] !== rerun.files[file]);
+    assert.deepEqual(changed, ['src/brief.mjs', 'src/repaint.mjs']);
+    const find = id => rerun.cases.find(c => c.task === id).attempts[0];
+    for (const c of old.cases) {
+      const a = c.attempts[0], b = find(c.task);
+      if (a.check.passed) {
+        assert.deepEqual(b.plan, a.plan);
+        for (const key of ['source', 'glb', 'mp4']) assert.equal(b.check[key].sha256, a.check[key].sha256);
+      } else if (suite === 'holdout') {
+        assert.equal(b.check.failure.reason, a.check.failure.reason);
+      }
+      if (suite !== 'transfer') continue;
+      assert.equal(b.check.passed, true);
+      assert.deepEqual(b.check.holdout.signatures.visibility.missed, []);
+      if (!c.parent) continue;
+      const base = find(c.parent);
+      assert.deepEqual(b.check.holdout.parent, { task: c.parent, source: base.check.source.sha256 });
+      assert.equal(b.check.holdout.preserved, true);
+      assert.deepEqual(b.check.holdout.signatures, base.check.holdout.signatures);
+      const expected = structuredClone(base.plan);
+      const [id, swatch] = c.task === 't1e' ? ['pendant', '#73dbea'] : ['feet', '#f65a54'];
+      expected.parts.find(p => p.id === id).color = swatch;
+      assert.deepEqual(b.plan, expected);
+      assert.notEqual(b.check.mp4.sha256, base.check.mp4.sha256);
+    }
   }
 });
 
