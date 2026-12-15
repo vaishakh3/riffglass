@@ -2,6 +2,8 @@
 
 Can an offline editor pick one exact value for one export, or ask the author to be more specific? We tested the first published resolver on the Breeze project, built from a fan and a planter. This is a small, synthetic test of how a constrained editor interprets requests. A person still reviews the proposal before saving.
 
+Follow the editor across [two more projects](transfer/), [three starters](templates/) and [a split-flap clock](waymark/RESULTS.md). The latest blind test lost one edit and gained none.
+
 ## First result
 
 **15 of 40 edits were correct.** The editor declined the other 25. All 20 negative requests were declined. Removing the author's aliases and presets left six correct edits. The missing nine were all gains from the author’s vocabulary. Every proposal recompiled at the original value span. No other control changed. The resolver never saw the answer key.
