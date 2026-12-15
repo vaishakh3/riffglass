@@ -672,6 +672,31 @@ The [software fixture](../../benchmarks/lens-quality.mjs) puts a red bar on the 
 
 At 32 samples, mean absolute RGB error dropped from 1.312 to 0.278 on the 0–255 scale. The 95th percentile of the largest channel error per pixel fell from 11 to 2. Worst channel error over the left 65 columns, which contain the focused bar, stayed at 2. The [full report](lens-quality.json) includes errors for 8–128 views, linear-light RMSE and RGBA hashes. It includes the entire 220 × 120 image, including dark background. Reconstruction incurs extra depth and filter work.
 
+## Motion blur on a spinning record
+
+[Slip](../examples/runout/README.md#change-the-shutter-during-a-shot) turns once every 54 frames. Follow the fine rules across the sun and the type along the rim. A short exposure leaves them sharp. With the shutter open for a full frame, too few samples can leave several separate edges.
+
+![Two positions of an orange record label. Each row shows 8 samples, 32 samples and a 256-sample reference from left to right.](shutter-quality.png)
+
+The columns use **8**, **32** and **256** samples per frame. The top row shows frame 108 at 360°. The bottom shows frame 115 at 355.53°. Both rows are center crops at original resolution.
+
+| Samples | Linear RGB RMSE | Mean absolute RGB error (0–255) | Pixels over 8 | Worst channel error |
+| ---: | ---: | ---: | ---: | ---: |
+| 4 | 0.004670 | 0.1485 | 8,976 | 82 |
+| 8 | 0.002127 | 0.0713 | 1,344 | 44 |
+| 16 | 0.001212 | 0.0381 | 82 | 19 |
+| 32 | 0.000709 | 0.0200 | 12 | 18 |
+
+The [measurements](shutter-quality.json) cover all 1,152,000 pixels across frames 54, 95, 108, 115 and 132. Each pixel with an absolute difference above 8 in any channel counts once. We convert the delivered sRGB bytes back to linear light for root mean square error. Moving from 8 to 32 samples reduced that error by **67%**, at four times the number of scene evaluations. Some individual pixels got worse. Frame 0, a separate 0° control, matched the reference byte for byte at every setting.
+
+The reference samples the same renderer at 256 evenly spaced exposure midpoints. This tests convergence for this motion and lighting. It cannot reveal bias shared by all sample counts. The [benchmark](../../benchmarks/shutter-quality.mjs) alone bypasses the public 32-sample ceiling.
+
+Run with [a1f5102](https://github.com/vaishakh3/riffglass/tree/a1f5102700d214e19408865db694f62e90baae4d) and copy the benchmark file into `benchmarks/`, or run the current version to test a new build. We used Chromium 159, Mesa llvmpipe, WebGL2 and 4× MSAA at 640 × 360. Set `RIFFGLASS_CHROME` to the executable.
+
+```sh
+RIFFGLASS_GPU=mesa LP_NUM_THREADS=3 node benchmarks/shutter-quality.mjs build/shutter
+```
+
 ## A moving camera in Saffron Court
 
 ```sh
