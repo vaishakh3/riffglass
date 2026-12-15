@@ -8,6 +8,7 @@ import { inspectTarget } from './inspection.mjs';
 import { framing } from './framing.mjs';
 import { frameExposure, pictureQuality, sampledFrame } from './render-quality.mjs';
 import { compile } from './compiler.mjs';
+import { proposeControl, targetControls } from './project-controls.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { formatModule } from './format.mjs';
 import { commandInput } from './game-recording.mjs';
@@ -56,12 +57,15 @@ const kinds = { Mesh: 'model', Game: 'game', Video: 'film' };
 
 // Reads the project in a folder. A source error is thrown as a Diagnostic, with code, message, location and notes.
 export function openProject(directory) {
-  const project = loadProject(directory);
+  const sources = new Map();
+  const project = loadProject(directory, sources);
   const item = name => project.target(name);
   return {
     root: project.root,
     name: project.manifest.name ?? null,
     targets: () => [...project.program.exports.values()].map(({ name, type, path }) => ({ name, kind: kinds[type] ?? type, path })),
+    controls(name) { return targetControls(project, sources, name); },
+    proposeControl(name, request) { return proposeControl(project, sources, name, request); },
     inspect(name, options) { return inspectTarget(project, item(name), options); },
     modelGlb(name, { editable = false } = {}) {
       const target = item(name);

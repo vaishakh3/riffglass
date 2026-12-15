@@ -407,10 +407,67 @@ export interface InspectionReport {
 }
 export interface Inspection { png: Uint8Array; report: InspectionReport }
 
+export interface ControlChoice<T> { readonly label: string; readonly value: T }
+interface ControlInfo {
+  readonly id: string;
+  readonly name: string;
+  readonly label: string;
+  readonly description: string;
+  readonly path: string;
+  readonly location: Readonly<Location>;
+  readonly sha256: string;
+  readonly readOnly: boolean;
+  readonly aliases?: readonly string[];
+}
+
+export type ProjectControl = ControlInfo & (
+  | { readonly kind: 'string'; readonly type: 'String'; readonly unit: ''; readonly value: string;
+      readonly format?: 'hex6'; readonly choices?: readonly ControlChoice<string>[] }
+  | { readonly kind: 'boolean'; readonly type: 'Bool'; readonly unit: ''; readonly value: boolean;
+      readonly choices?: readonly ControlChoice<boolean>[] }
+  | ({ readonly kind: 'number'; readonly value: number; readonly min: number; readonly max: number; readonly step: number } & (
+      | { readonly type: 'Int'; readonly unit: ''; readonly choices?: readonly ControlChoice<number>[] }
+      | { readonly type: 'Float'; readonly unit: '' }
+      | { readonly type: 'Length'; readonly unit: 'm' }
+      | { readonly type: 'Time'; readonly unit: 's' | 'ms' }
+      | { readonly type: 'Angle'; readonly unit: 'deg' }
+      | { readonly type: 'Pixels'; readonly unit: 'px' }
+    ))
+);
+
+/** Keep each proposed value paired with its declared type. Numbers use the authored unit. */
+type ControlAssignment = {
+  [C in ProjectControl as C['type']]: Pick<C, 'type' | 'value'>;
+}[ProjectControl['type']];
+
+export type ControlProposal = ControlAssignment & {
+  readonly status: 'proposed';
+  readonly target: string;
+  readonly id: string;
+  readonly name: string;
+  readonly path: string;
+  readonly expectedSha256: string;
+  readonly revision: string;
+  /** UTF-16 index into the original module. */
+  readonly offset: number;
+  readonly before: string;
+  readonly after: string;
+  readonly affectedTargets: readonly string[];
+} | {
+  readonly status: 'declined';
+  readonly target: string;
+  readonly reason: string;
+  readonly candidates: readonly string[];
+};
+
 export interface Project {
   root: string;
   name: string | null;
   targets(): Target[];
+  /** Authoring controls reachable from this export, including read-only imports. */
+  controls(name: string): ProjectControl[];
+  /** Propose one changed literal on this source snapshot. No evaluation or disk writes. */
+  proposeControl(name: string, request: string): ControlProposal;
   /** In-memory labelled contact sheet of a model or film. No file operations on output. */
   inspect(name: string, options?: InspectionOptions): Inspection;
   mesh(name: string): Mesh;
