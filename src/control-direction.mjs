@@ -8,6 +8,7 @@ const words = text => controlKey(text).replace(/(?<=\p{L})[-‐‑](?=\p{L})/gu,
 const article = /^(?:the|my|our|this|a|an) /u;
 const increase = /^(?:raise|increase|extend|lengthen|stretch|boost|bump|push|widen|enlarge|grow) /u;
 const decrease = /^(?:lower|decrease|shorten|reduce|cut|drop|trim|shrink|narrow) /u;
+const suggestion = /^(?:(?:do you )?mind )?(?:trying|using|choosing|going with) /u;
 const action = /^(?:set up|set|change|make sure|make|adjust|update|paint|repaint|colou?r|recolou?r|switch over|switch|turn|use|choose|select|move|slide|shift|position|place|tweak|enter|type|display|see|print|swap|dial in|rename|replace|give me|give|get|have|run|put|dial|tilt|write|tint|bring|pick|apply|take|try changing|try setting|try|go with|go for|let|show me|show|go to) /u;
 const connector = /^(?:(?:set to|to|as|at|is|with|of|in|for|into|using|reads?|says?|shows?|displays?|be|should|must|will|=|:|→) )?(?:(?:be set to|set to|be|read|say|display|show|use) )?(?:(?:a |the )?value of )?/u;
 const number = /^([+\-−]?(?:\d+(?:\.\d+)?|\.\d+))\s*([a-z°%]*)(?: (long|high|tall|wide|deep|thick|in (?:length|height|width|depth)))?$/u;
@@ -342,7 +343,13 @@ function direction(request, names, vocab) {
   // destinations, previous values and hyphenated source IDs distinct.
   const unsigned = parsed.text.replace(/(?:^| )(?:to|=|:) [−+\-](?=[\d.])/gu, ' ')
     .replace(/(?:^| )from [−\-](?=[\d.])/gu, ' ');
-  if (/\+(?=[\d.])|(?:^|[^\p{L}\p{N}_.])[−\-](?=[\d.])/u.test(unsigned)) return;
+  if (/\+(?=[\d.])|(?:^|[^\p{L}\p{N}_.])[−\-](?=[\d.])/u.test(unsigned)) {
+    // A named quantity of -N is an absolute setting. Require a complete
+    // numeric label and typed literal here, before any topic rewrites.
+    const amount = /^(?:(?:try|use|choose|set|get|have|give me) )?(?:an? |the )(.+) of ([−-].+)$/u.exec(raw.replace(suggestion, 'try '));
+    if (!amount || !vocab.some(({ control, names }) => control.kind === 'number' &&
+      names.has(amount[1]) && numeric(control, amount[2]) !== undefined)) return;
+  }
   let [body, guard] = guarded(raw, vocab);
   if (body.endsWith(' only') && trailingScope(body.slice(0, -5), names)) {
     // The qualifier can be part of an authored name, e.g. "Title in
@@ -407,7 +414,7 @@ function direction(request, names, vocab) {
 // Preserve the identity of the matched subject even if a supplied
 // literal is invalid. Retrying on a shorter subject could edit another
 // control. Value-first readings have a separate, directional grammar.
-function readings({ body, swatch }, scopes) {
+function readings({ body, swatch }, scopes, type) {
   const attempts = [];
   const put = (text, reverse, sign = 0) => {
     const rest = text.replace(/^(?:just|only) /u, '');
@@ -415,18 +422,30 @@ function readings({ body, swatch }, scopes) {
       if (subject) attempts.push({ subject, sign, reverse });
     }
   };
+  // A verb can supply part of a label, but not hide an independent
+  // control named by the original phrase or the unmodified noun.
+  const inflect = (verb, noun, phrase, reverse, extra = []) => {
+    const plain = withoutArticle(noun);
+    const forms = new Set([phrase(noun), phrase(plain)]);
+    const alternatives = [verb + noun, verb + plain, noun, plain, ...forms, ...extra];
+    for (const form of forms) put(form, { ...reverse, alternatives });
+  };
   if (swatch) {
     put(body, { value: swatch, color: true });
     return attempts;
   }
+  const preview = /^see how (.+) looks (?:on|for|as|in) (.+)$/u.exec(body);
+  if (preview) put(preview[2], { value: preview[1] });
   const up = increase.test(body), down = decrease.test(body);
-  const verb = (up ? increase : down ? decrease : action).exec(body)?.[0] ?? '';
-  const rest = body.slice(verb.length);
+  const prefix = suggestion.exec(body)?.[0];
+  const verb = prefix ? 'try ' : (up ? increase : down ? decrease : action).exec(body)?.[0] ?? '';
+  const rest = body.slice((prefix ?? verb).length);
   const absolute = /^(?:activate|enable|show|turn on|switch on|put on|deactivate|disable|hide|turn off|switch off|shut off) (.+)$/u.exec(body);
   if (absolute) {
     const negative = /^(?:deactivate|disable|hide|turn off|switch off|shut off) /u.test(body);
     const name = absolute[1].replace(/^(?:the )?(?:option|setting) to /u, '');
     put(name, { bool: !negative });
+    if (body.startsWith('hide ') && name === absolute[1]) inflect('hide ', name, n => 'show ' + n, { bool: false });
     const scoped = trailingScope(name, scopes);
     if (scoped) put(scoped, { bool: !negative });
   }
@@ -441,6 +460,18 @@ function readings({ body, swatch }, scopes) {
   if (axis) {
     const to = rest.indexOf(' to ');
     if (to > 0) put(rest.slice(0, to).replace(/ itself$/u, '') + ' ' + axis + rest.slice(to), undefined, sign);
+  }
+  const property = /^give (.+?) an? (\p{L}+) of (.+)$/u.exec(body);
+  if (property) {
+    const [, object, name, value] = property;
+    inflect('give ', object, n => n + ' ' + name, { quantity: true, value }, [name]);
+  }
+  const timed = /^run (.+) for (.+)$/u.exec(body);
+  if (timed) inflect('run ', timed[1], n => n + ' duration', { type: 'Time', quantity: true, value: timed[2] });
+  const edge = /^(open|close) with (.+) «value»$/u.exec(body);
+  if (edge && type === 'Video') {
+    const when = edge[1] === 'open' ? 'opening' : 'closing';
+    inflect(edge[1] + ' with ', edge[2], n => when + ' ' + n, { literal: true, value: '«value»' });
   }
   const label = /^label (.+) «value» (?:in|as) its (\p{L}+)$/u.exec(body);
   if (label) put(label[2] + ' on the ' + withoutArticle(label[1]), { type: 'String', value: '«value»' });
@@ -467,6 +498,28 @@ function readings({ body, swatch }, scopes) {
     if (scoped) valueFirst(scoped);
   }
   function valueFirst(rest) {
+    // When the request gives both a parameter and its owner, require both
+    // names to identify the same control. Do not infer the owner.
+    const qualified = /^(.+) as (.+?) for (.+)$/u.exec(rest);
+    if (qualified) {
+      const [, value, key, owner] = qualified;
+      const full = key + ' for ' + owner;
+      const alternatives = [key, owner, full].flatMap(s => [s, withoutArticle(s)]);
+      put(key, { value, quantity: true, also: withoutArticle(owner), alternatives });
+    }
+    // An article can introduce a measurement before the complete noun.
+    // Try both splits so a unit word cannot shadow a longer label.
+    const amount = /^an? ((?:\d+(?:\.\d+)?|\.\d+)[a-z°%]*) (.+)$/u.exec(rest);
+    if (amount) {
+      const unit = /^([a-z°%]+) (.+)$/u.exec(amount[2]);
+      const alternatives = [withoutArticle(rest), amount[2]];
+      if (unit) alternatives.push(unit[2]);
+      const complete = name => !article.test(name) && !/^(?:just|only) /u.test(name);
+      if (complete(amount[2])) put(amount[2], { quantity: true, alternatives, value: amount[1] });
+      if (unit && complete(unit[2])) {
+        put(unit[2], { quantity: true, alternatives, value: amount[1] + ' ' + unit[1] });
+      }
+    }
     // A count can qualify an object via a complete "items per unit"
     // label. It must be an integer and the object must be explicit.
     const rate = /^(\d+) (\p{L}+) (?:per|on each|for each) (\p{L}+) for (.+)$/u.exec(rest);
@@ -536,7 +589,7 @@ export function resolveDirection(controls, request, consumers = () => [], target
   const parsed = direction(request, scope, vocab);
   if (!parsed) return refuse('Give one direct change, with one subject and one value.');
   const { guard, correction, before, quotes } = parsed;
-  const attempts = readings(parsed, scope);
+  const attempts = readings(parsed, scope, type);
   const matches = [];
   const subjects = new Map();
   for (const { control, names } of vocab) {
@@ -546,6 +599,11 @@ export function resolveDirection(controls, request, consumers = () => [], target
         let reading;
         if (reverse) {
           if (subject !== name) continue;
+          if (reverse.also && !names.has(reverse.also)) continue;
+          if (reverse.alternatives && vocab.some(row => row.control.id !== control.id &&
+              reverse.alternatives.some(term => row.names.has(term)))) {
+            return refuse('Overlapping names match different controls. Use a unique label or the source ID.');
+          }
           if (reverse.preset && !control.choices?.some(choice => words(choice.label) === reverse.preset)) continue;
           reading = { text: reverse.preset ?? reverse.value, bool: reverse.bool };
         } else reading = readAfter(subject, sign, name);
@@ -556,6 +614,8 @@ export function resolveDirection(controls, request, consumers = () => [], target
         if (!subjects.has(name)) subjects.set(name, new Set());
         subjects.get(name).add(control.id);
         if (reading.text === '' || (reverse?.type && reverse.type !== control.type)) continue;
+        if (reverse?.literal && (control.type !== 'String' || isColor(control))) continue;
+        if (reverse?.quantity && (control.kind !== 'number' || numeric(control, reading.text) === undefined)) continue;
         if (reverse?.color && !isColor(control)) continue;
         const options = reading.bool === undefined ? readValue(control, reading.text, quotes) : new Set([reading.bool]);
         if (options.size !== 1) {
