@@ -155,11 +155,27 @@ test('a control edit reaches the paused film pixels, source, independent GLB rea
   await enter('#setting-2', '99');
   assert.match(await page.textContent('#control-note'), /0\.35m.*1\.15m/);
   assert.equal(await page.inputValue('#source'), source);
+  // A worker can report a completed draw before Chromium has published it
+  // to the page. Keep the transferred canvas readback on its previous frame
+  // through the next download, without changing the worker or its renderer.
+  const restore = await page.evaluateHandle(() => {
+    const stage = document.querySelector('#stage');
+    const previous = new OffscreenCanvas(stage.width, stage.height);
+    previous.getContext('2d').drawImage(stage, 0, 0);
+    const proto = CanvasRenderingContext2D.prototype;
+    const draw = proto.drawImage;
+    proto.drawImage = function (image, ...args) {
+      return draw.call(this, image === stage ? previous : image, ...args);
+    };
+    return () => { proto.drawImage = draw; };
+  });
   await enter('#setting-0', '#38cfdf');
   await settled();
   assert.equal(await page.inputValue('#source'), source.replace('#df5835', '#38cfdf'));
   assert.equal(await page.textContent('#play'), 'Play');
   const changed = await picture(page);
+  await restore.evaluate(reset => reset());
+  await restore.dispose();
   let switched = 0;
   for (let i = 0; i < changed.length; i += 4) {
     if (initial[i] - changed[i] > 20 && changed[i + 2] - initial[i + 2] > 20) switched++;

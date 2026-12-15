@@ -204,6 +204,7 @@ const answered = ({ data }) => {
     return engine.postMessage({ canvas: offscreen }, [offscreen]);
   }
   clearTimeout(working);
+  if (data.picture) save(data.picture, data.name);
   if (data.file) save(new Blob([data.file], { type: 'model/gltf-binary' }), data.name);
   if (data.ready) webgl = data.webgl;
   const current = !data.draft && (data.id === undefined || data.id === latest);
@@ -212,7 +213,7 @@ const answered = ({ data }) => {
     setPlaying(false);
     fail(data.error);
   }
-  // The picture is on screen before the status says so.
+  // Update the preview and controls before reporting this draw complete.
   const { drawn } = data;
   // A draft may lag by a few events during a gesture. It is never
   // authoritative for controls, source, timing, storage or downloads.
@@ -258,11 +259,10 @@ $('download').addEventListener('click', () => {
     if (busy) return setTimeout(wanted, 50);
     if (shown?.kind === 'mesh') return ask({ download: true });
     if (shown?.kind !== 'film') return;
-    const seen = stageCanvas.hidden ? flatCanvas : stageCanvas;
-    const copy = Object.assign(document.createElement('canvas'), { width: seen.width, height: seen.height });
-    copy.getContext('2d').drawImage(seen, 0, 0);
+    // The page's WebGL placeholder may still show the previous frame.
+    if (!stageCanvas.hidden) return ask({ picture: true, time: Number(time.value) });
     const name = shown.name;
-    copy.toBlob(blob => save(blob, `${name}.png`), 'image/png');
+    flatCanvas.toBlob(blob => save(blob, `${name}.png`), 'image/png');
   }
 });
 function start() {

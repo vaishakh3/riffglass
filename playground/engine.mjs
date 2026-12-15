@@ -279,6 +279,14 @@ self.onmessage = ({ data }) => {
     }
   }
   try {
+    if (data.picture) {
+      // Capture on the owning thread in the same task as the draw. The
+      // compositor can lag and WebGL may discard a presented buffer.
+      frame(data.time);
+      const name = `${shown.name}.png`;
+      return stage.canvas.convertToBlob({ type: 'image/png' }).then(
+        picture => reply({ picture, name }), error => reply({ error: told(error) }));
+    }
     let result;
     if (data.text !== undefined) {
       const { mesh, edit, ...rest } = evaluate(data.text, data.wanted, data.files);
@@ -293,7 +301,8 @@ self.onmessage = ({ data }) => {
     if (data.orbit) orbit = data.orbit;
     const drawn = frame(data.time ?? 0);
     if (!drawn.lit) return reply({ result, drawn }, drawn.pixels ? [drawn.pixels.buffer] : []);
-    // A WebGL picture reaches the page at the worker's next frame, so the answer waits for it.
+    // Give the browser a chance to present. A worker frame is not a
+    // guarantee that the page has received the new pixels yet.
     let sent = false;
     const send = () => {
       if (!sent) reply({ result, drawn });
