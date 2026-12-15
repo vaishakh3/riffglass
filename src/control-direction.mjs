@@ -6,12 +6,10 @@ import { Diagnostic } from './diagnostic.mjs';
 
 const words = text => controlKey(text).replace(/(?<=\p{L})[-‐‑](?=\p{L})/gu, ' ');
 const article = /^(?:the|my|our|this|a|an) /u;
-const increase = /^(?:raise|increase|extend|lengthen) /u;
-const decrease = /^(?:lower|decrease|shorten) /u;
-const positive = /^(?:activate|enable|show|turn on|switch on) /u;
-const negative = /^(?:deactivate|disable|hide|turn off|switch off) /u;
-const action = /^(?:set|change|make|adjust|update|paint|repaint|color|colour|recolor|recolour|switch|turn|use|choose|select|move|rename|replace|give|raise|lower|increase|decrease|extend|shorten|lengthen|run|put|dial|tilt|write|tint|set up|bump|bring|pick|apply) /u;
-const connector = /^(?:(?:to|as|at|is|with|of|reads?|says?|be|should|=|:|→) )?(?:be |read |say )?/u;
+const increase = /^(?:raise|increase|extend|lengthen|stretch|boost|bump|push) /u;
+const decrease = /^(?:lower|decrease|shorten|reduce|cut|drop|trim|shrink) /u;
+const action = /^(?:set up|set|change|make|adjust|update|paint|repaint|colou?r|recolou?r|switch|turn|use|choose|select|move|rename|replace|give me|give|get|have|run|put|dial|tilt|write|tint|bring|pick|apply|take|try|go with|go for|let|show me|show|go to) /u;
+const connector = /^(?:(?:set to|to|as|at|is|with|of|in|for|into|using|reads?|says?|be|should|must|will|=|:|→) )?(?:be |read |say |show |use )?/u;
 const number = /^([+\-−]?(?:\d+(?:\.\d+)?|\.\d+))\s*([a-z°%]*)(?: (?:long|high|tall))?$/u;
 const units = new Map([
   ['Length', [['m', 'meter', 'meters', 'metre', 'metres'], ['cm', 'centimeter', 'centimeters', 'centimetre', 'centimetres'],
@@ -68,114 +66,262 @@ function literals(control, text, quote) {
   return values;
 }
 
-// Quoted text is opaque. In particular its case, internal spaces and words
-// such as "and", "preserve" or the name of another control are significant.
-function clause(request) {
+// Keep the literal bytes separate from lookup keys. A second quoted
+// string is allowed only as part of a checked replacement or correction.
+function unpack(request) {
   if (/[«»\p{Bidi_Control}\p{Cs}]|[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/u.test(request)) return;
   const quotes = [];
   const masked = request.replace(/"([^"\r\n]*)"|“([^”\r\n]*)”|(?<!\p{L})'([^'\r\n]*)'(?!\p{L})|‘([^’\r\n]*)’/gu,
-    (_, straight, curly, single, other) => { quotes.push(straight ?? curly ?? single ?? other); return '«value»'; });
-  if (quotes.length > 1 || /["“”‘’']/u.test(masked)) return;
-  let text = words(masked).replace(/[.?!]+$/u, '').trim()
-    .replace(/^(?:(?:could|can|would|will) you |i (?:want|would like) )?(?:please[, ]+)?/u, '')
-    .replace(/,? please$/u, '').replace(/\s*([=:→])\s*/gu, ' $1 ').trim();
-  // A preservation clause can describe untouched objects, but never
-  // contain another edit or value. Keep it for contradicting-target checks.
-  const tail = /(?:[,.;] ?| )(?:and |while )?(keep|leave|preserve|keeping|leaving|preserving|without changing|without touching) (.+)$/u.exec(text);
-  const keep = tail?.[2] ?? '';
-  if (tail) {
-    text = text.slice(0, tail.index).trim();
-    if (/[«»#=:\d.;]|\b(?:to|set|change|make|update|adjust|turn|switch|instead|except|but|then|if|unless|add|remove|paint|enable|disable|on|off|use|raise|lower|move|rename)\b/u.test(keep)) return;
-    if (/^(?:keep|leav)/u.test(tail[1]) && !/ (?:unchanged|the same|as (?:it is|they are|is)|intact|alone|untouched|fixed|as before)$/u.test(keep)) return;
-    if (/^(?:it|that|this|everything|all)(?! else)(?: |$)/u.test(keep)) return;
+    (_, straight, curly, single, other) => {
+      quotes.push(straight ?? curly ?? single ?? other);
+      return quotes.length === 1 ? '«value»' : '«second»';
+    });
+  // Compatibility folding must not turn 2² or ½ into a new number.
+  if (quotes.length > 2 || /[\p{No}\p{Nl}]/u.test(masked)) return;
+  const text = words(masked)
+    .replace(/\bi['’]d like /gu, 'i would like ').replace(/\blet['’]s /gu, 'let us ')
+    .replace(/(\p{L})['’]s (?=\p{L})/gu, '$1 ')
+    .replace(/[.?!]+$/u, '').trim().replace(/,? please$/u, '')
+    .replace(/\s*([=:→])\s*/gu, ' $1 ').trim();
+  if (/["“”‘’']/u.test(text)) return;
+  return { text, quotes };
+}
+
+const lead = /^(?:(?:please|now)[, ]+)?(?:(?:could|can|would|will) (?:(?:you|we|i) )?|i (?:want|would like)(?: to)? |let us )?(?:please[, ]+)?(?:just |only )?/u;
+const withoutArticle = text => text.replace(article, '');
+const namesOf = (name, names = new Set()) => names.add(words(name)).add(
+  words(name.replace(/([a-z\d])([A-Z])/gu, '$1 $2').replace(/([A-Z])([A-Z][a-z])/gu, '$1 $2')));
+
+function namesFor(control) {
+  const names = new Set([words(control.id)]);
+  for (const name of [control.name, control.label, ...(control.aliases ?? [])]) {
+    if (name) namesOf(name, names);
   }
-  if (/\b(?:and|or|then|but|if|unless|except|not|never|unchanged|keep|leave|preserve|instead|by|from|don|without)\b/u.test(text) ||
-      /[,;!?]/u.test(text)) return;
-  return { text, keep, quote: quotes[0] };
-}
-
-const splitName = name => words(name.replace(/([a-z])([A-Z])/gu, '$1 $2'));
-
-function protectedName(keep, name) {
-  const pad = ' ' + keep.replace(/, */gu, ' ') + ' ';
-  return [words(name), splitName(name)].some(key => key && pad.includes(' ' + key + ' '));
-}
-
-function subjectNames(control) {
-  const names = [control.name, control.id, control.label, ...(control.aliases ?? [])];
-  return new Set(names.map(words).filter(Boolean));
-}
-
-function readings(text, name) {
-  const outputs = new Set();
-  const take = rest => {
-    if (!rest.startsWith(name + ' ')) return;
-    const value = rest.slice(name.length).trimStart();
-    if (/^\+/u.test(value)) return;
-    if ((increase.test(text) || decrease.test(text)) && !value.startsWith('to ')) return;
-    outputs.add(value.replace(connector, ''));
-  };
-  const subject = text.replace(article, '');
-  take(subject);
-  const command = text.replace(action, '').replace(article, '');
-  take(command);
-  // "Use jade for pot color" and "switch shadows off".
-  for (const separator of [' for ', ' on ', ' to ']) {
-    const cut = command.lastIndexOf(separator);
-    if (cut > 0 && !increase.test(text) && !decrease.test(text) &&
-        command.slice(cut + separator.length).replace(article, '') === name) {
-      outputs.add(command.slice(0, cut));
+  // Invert a complete noun phrase, retaining every word of the label.
+  for (const name of [...names]) {
+    const pair = /^([\p{L} ]+) (\p{L}+)$/u.exec(name);
+    if (pair && !/\b(?:and|of|by|for|in|to|on|with)\b/u.test(name)) {
+      names.add(pair[2] + ' of the ' + pair[1]);
     }
   }
-  if (positive.test(text) && text.replace(positive, '').replace(article, '') === name) outputs.add('true');
-  if (negative.test(text) && text.replace(negative, '').replace(article, '') === name) outputs.add('false');
-  return outputs;
+  for (const name of names) {
+    if (/\bcolour\b/u.test(name)) names.add(name.replace(/\bcolour\b/gu, 'color'));
+    else if (/\bcolor\b/u.test(name)) names.add(name.replace(/\bcolor\b/gu, 'colour'));
+  }
+  names.delete('');
+  return names;
 }
 
-export function resolveDirection(controls, request, consumers = () => []) {
+const preserve = /^(keep|leave|preserve|hold|keeping|leaving|preserving|without (?:changing|touching|altering|affecting|adjusting|modifying)) (.+)$/u;
+const asIs = / (?:unchanged|the same|as (?:it is|they are|is)|where (?:it is|they are)|intact|alone|untouched|fixed|as before|as they were|as it was)$/u;
+
+// Only discard a clause after validating it against the project. In
+// particular, never ignore everything after a word such as "preserve".
+function guarded(text) {
+  let match = /^(.+?)[.;,] (?:but |then |and )?(.+)$/u.exec(text);
+  if (!match) match = /^(.+?) and (.+)$/u.exec(text);
+  if (match && preserve.test(match[1])) return [match[2], preserve.exec(match[1])];
+  match = /(?:[,.;] ?| )(?:and |while )?((?:keep|leave|preserve|hold|keeping|leaving|preserving|without) .+)$/u.exec(text);
+  if (match && preserve.test(match[1])) return [text.slice(0, match.index), preserve.exec(match[1])];
+  return [text];
+}
+
+function protectedEdit(guard, vocab, outputs, control, affects) {
+  const [, verb, phrase] = guard;
+  const unchanged = phrase.replace(asIs, '');
+  const explicitState = /^(?:keep|leave|hold)/u.test(verb) && unchanged === phrase;
+  if (/^(?:everything else|all else|all other (?:settings|controls)|the remaining (?:settings|controls))$/u.test(unchanged)) {
+    return false;
+  }
+  for (const item of unchanged.split(' and ')) {
+    const name = withoutArticle(item);
+    const exports = outputs.filter(({ names }) => names.has(name) || names.has(item));
+    const state = explicitState && / (on|off|disabled|enabled|true|false)$/u.exec(name);
+    const key = state ? name.slice(0, state.index) : name;
+    const matches = vocab.filter(v => v.names.has(key) || (!state && v.names.has(item)));
+    if (exports.length) {
+      if (matches.length || explicitState || exports.some(output => affects.includes(output.name))) return true;
+      continue;
+    }
+    if (matches.length !== 1 || matches[0].control.id === control.id) return true;
+    const other = matches[0].control;
+    if (state && (other.kind !== 'boolean' || other.value !== /^(?:on|enabled|true)$/u.test(state[1]))) return true;
+  }
+  return false;
+}
+
+function context(text, target) {
+  if (target) for (const name of namesOf(target)) {
+    for (const prefix of ['for ', 'in ', 'on ']) {
+      const marker = prefix + name + ', ';
+      if (text.startsWith(marker)) return text.slice(marker.length).replace(lead, '');
+    }
+  }
+  return text;
+}
+
+function direction(request, target) {
+  const parsed = unpack(request);
+  if (!parsed) return;
+  const { quotes } = parsed;
+  const raw = context(parsed.text.replace(lead, ''), target);
+  let [body, guard] = guarded(raw);
+  let before, correction;
+  const swap = /^(?:swap|replace|change) («value») (?:with|for|to) («second») (?:in|on|for|as) (.+)$/u.exec(body);
+  const replace = /^(?:set|change|switch|rename|update) (.+?) from (.+?) to (.+)$/u.exec(body);
+  if (replace) {
+    before = replace[2];
+    body = replace[1] + ' to ' + replace[3];
+  } else if (swap) {
+    before = swap[1];
+    body = swap[3] + ' to ' + swap[2];
+  } else {
+    // A correction must name exactly one original edit. Both values
+    // must be meaningful for that same control.
+    const fix = /^(.+?)[.,;] (?:sorry,? )?(?:i meant|i mean|make that|actually,?(?: use)?) (.+)$/u.exec(body);
+    const rethink = /^i had (.+) in mind for (.+), but use (.+) instead$/u.exec(body);
+    if (fix) {
+      body = fix[1].replace(/^i said /u, 'use ');
+      correction = fix[2];
+    } else if (rethink) {
+      body = 'use ' + rethink[1] + ' for ' + rethink[2];
+      correction = rethink[3];
+    }
+  }
+  if (/[,;!?]/u.test(body) || /\b(?:unless|except|never|then|instead|not|but|if|or)\b/u.test(body)) return;
+  return { body: body.replace(lead, ''), guard, correction, before, quotes };
+}
+
+// Preserve the identity of the matched subject even if a supplied
+// literal is invalid. Retrying on a shorter subject could edit another
+// control. Value-first readings have a separate, directional grammar.
+function readings({ body }, target) {
+  const attempts = [];
+  const put = (text, reverse, sign = 0) => {
+    const rest = text.replace(/^(?:just|only) /u, '');
+    for (const subject of new Set([rest, withoutArticle(rest)])) {
+      if (subject) attempts.push({ subject, sign, reverse });
+    }
+  };
+  const up = increase.test(body), down = decrease.test(body);
+  const verb = (up ? increase : down ? decrease : action).exec(body)?.[0] ?? '';
+  const rest = body.slice(verb.length);
+  const absolute = /^(?:activate|enable|show|turn on|switch on|put on|deactivate|disable|hide|turn off|switch off|shut off) (.+)$/u.exec(body);
+  if (absolute) {
+    const negative = /^(?:deactivate|disable|hide|turn off|switch off|shut off) /u.test(body);
+    put(absolute[1], { bool: !negative });
+  }
+  if (target) for (const name of namesOf(target)) {
+    for (const prefix of ['see ', 'show ', 'show me ', 'render ', 'preview ']) {
+      for (const word of ['with', 'without']) {
+        const start = prefix + name + ' ' + word + ' ';
+        if (body.startsWith(start)) put(body.slice(start.length), { bool: word === 'with' });
+      }
+    }
+  }
+  put(body);
+  if (verb) put(rest, undefined, up ? 1 : down ? -1 : 0);
+  if (!verb || /^(?:use|choose|select|go with|try|apply|pick|put|paint|repaint|give|give me|write|make|have|get) $/u.test(verb)) {
+    for (const separator of [' for ', ' on ', ' as ', ' in ', ' to ']) {
+      if (separator === ' to ' && !/^(?:apply|give|give me) $/u.test(verb)) continue;
+      const cut = rest.lastIndexOf(separator);
+      if (cut > 0) put(rest.slice(cut + separator.length), { value: rest.slice(0, cut) });
+    }
+  }
+  return attempts;
+}
+
+function readValue(control, text, quotes) {
+  if (text === '«second»') return literals(control, '«value»', quotes[1]);
+  const values = literals(control, text, quotes[0]);
+  // Only exact presets can take articles and nouns such as "setting".
+  const option = withoutArticle(text).replace(/ (?:preset|setting|option|finish)$/u, '');
+  for (const choice of control.choices ?? []) {
+    if (words(choice.label) === option) values.add(choice.value);
+  }
+  return values;
+}
+
+function readAfter(subject, sign, name) {
+  if (!subject.startsWith(name + ' ')) return;
+  const rest = subject.slice(name.length + 1);
+  if (rest.startsWith('+') || /^(?:by|from|plus|minus) /u.test(rest)) return;
+  const trend = /^(up|down) to (.+)$/u.exec(rest);
+  if (trend) {
+    const requested = trend[1] === 'up' ? 1 : -1;
+    if (sign && sign !== requested) return;
+    return { text: trend[2], sign: requested };
+  }
+  if (sign && !rest.startsWith('to ')) return;
+  return { text: rest.replace(connector, ''), sign };
+}
+
+const same = (a, b) => a === b || (isHex6(a) && isHex6(b) && controlKey(a) === controlKey(b));
+
+export function resolveDirection(controls, request, consumers = () => [], target, exports = []) {
   if (typeof request !== 'string' || !request.trim() || request.length > 512) {
     throw new Diagnostic('RG429', 'Supply a single nonempty control direction of up to 512 characters.');
   }
   const candidates = new Set();
   const refuse = reason => ({ reason, candidates: [...candidates].slice(0, 8) });
-  const parsed = clause(request);
+  const parsed = direction(request, target);
   if (!parsed) return refuse('Give one direct change, with one subject and one value.');
-  const { text, quote, keep } = parsed;
+  const vocab = controls.map(control => ({ control, names: namesFor(control) }));
+  const { guard, correction, before, quotes } = parsed;
+  const attempts = readings(parsed, target);
   const matches = [];
   const subjects = new Map();
-  for (const control of controls) {
-    const names = subjectNames(control);
+  for (const { control, names } of vocab) {
     const values = new Map();
     for (const name of names) {
-      for (const rest of readings(text, name)) {
+      for (const { subject, sign, reverse } of attempts) {
+        let reading;
+        if (reverse) {
+          if (subject !== name) continue;
+          reading = { text: reverse.value, bool: reverse.bool };
+        } else reading = readAfter(subject, sign, name);
+        if (!reading) continue;
+        // Bare value-first readings must consume the entire named subject.
+        if (reading.bool !== undefined && control.kind !== 'boolean') continue;
         candidates.add(control.id);
         if (!subjects.has(name)) subjects.set(name, new Set());
         subjects.get(name).add(control.id);
-        for (const value of literals(control, rest, quote)) values.set(value, name);
+        const options = reading.bool === undefined ? readValue(control, reading.text, quotes) : new Set([reading.bool]);
+        if (options.size !== 1) {
+          if (options.size > 1) return refuse('That value has more than one meaning. Use an explicit value.');
+          continue;
+        }
+        if (before) {
+          const prior = readValue(control, before, quotes);
+          if (prior.size !== 1 || !same(prior.values().next().value, control.value)) continue;
+        }
+        const final = correction ? readValue(control, correction, quotes) : options;
+        for (const value of final) values.set(value, { name, sign: reading.sign });
       }
     }
-    if (!values.size) continue;
-    if (keep && [control.name, ...names].some(name => protectedName(keep, name))) {
-      return refuse('The same control is marked for change and preservation.');
-    }
-    for (const [value, subject] of values) matches.push({ control, value, subject });
+    for (const [value, { name, sign }] of values) matches.push({ control, value, name, sign });
   }
-  if (matches.length > 1 || (matches.length && subjects.get(matches[0].subject).size > 1)) {
+  if (matches.length > 1 || (matches.length && subjects.get(matches[0].name).size > 1)) {
     return refuse('More than one control or value matches. Use a unique name and explicit value.');
   }
   if (!matches.length) return refuse(candidates.size
     ? 'Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.'
     : 'Name one reachable control by label, alias or source name.');
-  const { control, value } = matches[0];
-  if (control.value === value || (isHex6(value) && isHex6(control.value) && controlKey(control.value) === controlKey(value))) {
-    return refuse('The value is already set.');
+  const { control, value, name, sign } = matches[0];
+  for (const [other, ids] of subjects) {
+    if ((other.endsWith(' ' + name) || other.startsWith(name + ' ')) && [...ids].some(id => id !== control.id)) {
+      return refuse('Overlapping names match different controls. Use a unique label or the source ID.');
+    }
   }
-  if ((increase.test(text) && !(typeof value === 'number' && value > control.value)) ||
-      (decrease.test(text) && !(typeof value === 'number' && value < control.value))) {
+  if (same(control.value, value)) return refuse('The value is already set.');
+  if (sign && (typeof value !== 'number' || Math.sign(value - control.value) !== sign)) {
     return refuse('That value conflicts with the requested direction.');
   }
-  if (keep && consumers(control.id).some(name => protectedName(keep, name))) {
-    return refuse('An export marked for preservation depends on this control.');
+  if (guard) {
+    const outputs = Array.from(exports, name => ({ name, names: namesOf(name) }));
+    if (protectedEdit(guard, vocab, outputs, control, consumers(control.id))) {
+      return refuse('The preservation request is unclear or conflicts with this edit. Check the shared controls and exports.');
+    }
   }
   return { control, value };
 }

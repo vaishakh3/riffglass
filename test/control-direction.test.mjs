@@ -168,3 +168,51 @@ test('a shared control cannot silently violate a named preservation instruction'
   }
   assert.deepEqual(project.proposeControl(name, 'Creek span: 6m, leave Canal Crossing unchanged').affectedTargets, [name]);
 });
+
+test('questions, explicit directions, typed corrections and quoted replacements agree with one reachable control', t => {
+  const { project, saved } = setup(t, palette
+    .replace('aliases = ["count"]', 'label = "Blocks by row", aliases = ["count"]')
+    .replace('"Shell", "Body paint"', '"Shell", "Body paint", "Hull colour"'));
+  const initial = saved();
+  for (const [target, text, name, value] of [
+    ['Gallery', 'For Gallery, repaint the shell in Ocean.', 'enamel', '#15688a'],
+    ['Gallery', 'Use the Ocean preset on the hull color.', 'enamel', '#15688a'],
+    ['Gallery', 'Can we get the finish of the body in peach?', 'enamel', '#fcd594'],
+    ['Gallery', 'Change the shell from #602812 to Ocean.', 'enamel', '#15688a'],
+    ['Gallery', 'Please keep the pedestal on and set the width to 25cm.', 'width', 0.25],
+    ['Gallery', 'Leave count and gloss as they are, but set the width to 24cm.', 'width', 0.24],
+    ['Gallery', 'Could you bring the count up to 7?', 'copies', 7],
+    ['Gallery', 'Take blocks by row down to 1.', 'copies', 1],
+    ['Gallery', 'Give me a count of 5.', 'copies', 5],
+    ['Gallery', 'Make the gloss .65. Sorry, I meant 75%.', 'gloss', 0.75],
+    ['Gallery', 'I said 5 for count. Make that 4.', 'copies', 4],
+    ['Gallery', 'I had Peach in mind for shell, but use Ocean instead.', 'enamel', '#15688a'],
+    ['Gallery', 'Can we see Gallery without the pedestal?', 'shown', false],
+    ['Reel', 'Can the title read “  Cedar, and ‘Pear’  ”?', 'caption', '  Cedar, and ‘Pear’  '],
+    ['Reel', 'Swap "Here" for "Out There" in the title.', 'caption', 'Out There'],
+    ['Reel', 'I’d like a beat of 0.75 seconds.', 'beat', 750],
+    ['Reel', 'Change caption from "Here" to "2² and ½".', 'caption', '2² and ½'],
+    ['Reel', 'Could you change the title to "RED"?', 'caption', 'RED'],
+    ['Reel', 'Set caption to "Tea". Actually, use "Coffee".', 'caption', 'Coffee'],
+  ]) {
+    const edit = project.proposeControl(target, text);
+    assert.deepEqual([edit.status, edit.name, edit.value], ['proposed', name, value], text);
+  }
+  for (const text of [
+    'I’d like the hue of the shell to be Peach.', 'For Empty, repaint the shell in Ocean', 'Raise count down to 2',
+    'Bring count down to 8', 'Bring the count up to 1', 'Change count from 4 to 7',
+    'Adjust count by 2', 'Set count to 3³', 'Set count to 2, keep the pedestal off',
+    'Set shell to Ocean. Actually, turn off the pedestal.',
+    'Preserve the shell, but change the body finish to Ocean',
+    'Set Shell to Ocean while keeping Empty as is', 'Set count to 4 and show pedestal',
+    'Leave gloss the same, but turn off the pedestal and raise count to 8',
+    'Set width to 25cm without changing the location', 'Turn the pedestal off unless gloss is low',
+    'Set width to 25cm, preserve pedestal, never mind', 'Preserve the count and set it to 7',
+    'Set width to 22cm if possible', 'Set shell to Ocean or Peach',
+  ]) assert.equal(project.proposeControl('Gallery', text).status, 'declined', text);
+  for (const text of [
+    'Swap "here" for "GOODBYE" in the title', 'Change title from "Earlier" to "NOW"',
+    'Title: "One". I meant "Two" and set beat to .75s', 'Set caption to "Tea" or "Coffee"',
+  ]) assert.equal(project.proposeControl('Reel', text).status, 'declined', text);
+  assert.deepEqual(saved(), initial);
+});

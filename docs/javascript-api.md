@@ -74,6 +74,10 @@ Give a short, direct instruction in English. Use a control's label, alias, sourc
 
 In your own projects, try `Turn shadows off`, `Set title to "Sea and Sky"` or `Use Jade for pot color` when the author exposes those names. Quote literal text to preserve capitalization and spaces. Numeric quantities need units. Lengths accept m, cm or mm, time accepts s or ms, angles accept deg or ° and pixels accept px. A Float bounded by 0 and 1 also accepts percentages. Colors use six hex digits after `#` or a supplied preset. Unknown, unchanged, ambiguous or out-of-range requests can yield `declined`. Empty input or more than 512 UTF-16 code units raises `RG429`.
 
+The editor checks the source for `Change title from "Here" to "There"`. If the value has moved on, the proposal is declined. You can also say `Set title to "Tea". Actually, use "Coffee".` A correction can change the value of one named control. Give a separate instruction for a second control.
+
+You can ask to preserve a named control or a separate export, for example `Leave CanalCrossing unchanged, but set creek span to 625cm`. The editor uses declared dependencies and compares current control values. It cannot infer that an arbitrary description of a visible object refers to a particular control. A shared setting can still change several outputs. [See which directions were understood](benchmarks/authoring/directions/).
+
 A proposal is a candidate edit. Inspect its source fragment and picture before saving. `offset` is a zero-based UTF-16 index into the original file. `before` and `after` include any quotes or units. `expectedSha256` identifies that module, and `revision` binds the target, control and value to the manifest and all loaded source modules. `affectedTargets` follows source dependencies, including unused branches and frame-rate expressions. It cannot tell whether a change is visible, respects every preservation instruction or even renders successfully. Use a checked preview for that.
 
 ### Try it at the command line

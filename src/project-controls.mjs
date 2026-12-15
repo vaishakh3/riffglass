@@ -55,7 +55,8 @@ export function affectedTargets(program, id) {
 export function proposeControl(project, sources, target, request) {
   const controls = targetControls(project, sources, target);
   let affected;
-  const decision = resolveDirection(controls, request, id => affected = affectedTargets(project.program, id));
+  const decision = resolveDirection(controls, request, id => affected = affectedTargets(project.program, id),
+    target, project.program.exports.keys());
   if (!decision.control) return { target, status: 'declined', ...decision };
   const { control, value } = decision;
   const { id, name, path, type, sha256: expectedSha256 } = control;
