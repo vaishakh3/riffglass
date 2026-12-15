@@ -1,0 +1,321 @@
+{
+  "node": "v24.22.3",
+  "flags": [
+    "--max-old-space-size=55",
+    "--max-semi-space-size=2",
+    "--expose-gc",
+    "--permission",
+    "--allow-fs-read=*"
+  ],
+  "runner": "0f6cfaada159752d7539697a9cd513e623b64ef4d3d233202a8c8c3551313acd",
+  "reference": "d40810fe1f5f94684a9dc6702c09706073378f6742348b2f1acbe66fc3fb2ad7",
+  "base": {
+    "api": "7a9766e0a490f4ba064588724c3cca0bec59a728fb0ca73873d7ebbedd7eec63",
+    "project": "eea21a182db3c552401d3041430a3618d45005928727e1c0d250213ca70ad322",
+    "control-preview": "41e5f4d137d7c6487bba9f31dbcc1679006f8129161add5e5dc6dcde35c165b9",
+    "inspection": "0da5a1156008035b6f3204dfd5ac19ee49e77593075c23dd9b4254426e96a7c8"
+  },
+  "candidate": {
+    "api": "7a9766e0a490f4ba064588724c3cca0bec59a728fb0ca73873d7ebbedd7eec63",
+    "project": "4c5c32aba53c93e3226ded0fb21dd84a5dccfd3e0d922ef762b468cb3d587775",
+    "control-preview": "32ccc66530b8df0682c477ed9c1d40f62eeaf8ea4d054dba52050300d599db82",
+    "inspection": "0da5a1156008035b6f3204dfd5ac19ee49e77593075c23dd9b4254426e96a7c8"
+  },
+  "reports": {
+    "motion": "9734ad5fb61a9dd1209d7d5cd54d36f67612a2332ed336547c8a6b26602c5572",
+    "posts": "d743865043e527d86bd51165d43b9c91eeee070caf6b8134ef5b72f53626ad35",
+    "automatic": "1e12d1973079c3bb2ec08abf7012ae206367fc2bb5ed2afb2d41a7ff65174877",
+    "hidden": "92b19ace7be98169338bc2b91f419511fc946cdedcfb3a14067958ee802a0a2b",
+    "glaze": "2ac8d3fe5aa1440fe6851e452a21967e01aa85bf61b9eba0e47a85c29c98cf27"
+  },
+  "pairs": [
+    {
+      "base": {
+        "maxRssKiB": 130212,
+        "elapsedMs": {
+          "motion": 73.75,
+          "posts": 371.449,
+          "automatic": 834.659,
+          "hidden": 279.331,
+          "glaze": 4360.909
+        },
+        "cpuMs": {
+          "motion": 80.56,
+          "posts": 371.663,
+          "automatic": 833.322,
+          "hidden": 279.395,
+          "glaze": 4333.713
+        }
+      },
+      "candidate": {
+        "maxRssKiB": 131828,
+        "elapsedMs": {
+          "motion": 108.002,
+          "posts": 270.941,
+          "automatic": 57.466,
+          "hidden": 311.569,
+          "glaze": 1887.865
+        },
+        "cpuMs": {
+          "motion": 82.58,
+          "posts": 270.911,
+          "automatic": 57.56,
+          "hidden": 311.639,
+          "glaze": 1888.081
+        }
+      }
+    },
+    {
+      "candidate": {
+        "maxRssKiB": 126640,
+        "elapsedMs": {
+          "motion": 132.228,
+          "posts": 298.001,
+          "automatic": 95.65,
+          "hidden": 262.614,
+          "glaze": 1881.779
+        },
+        "cpuMs": {
+          "motion": 145.017,
+          "posts": 298.055,
+          "automatic": 95.718,
+          "hidden": 262.631,
+          "glaze": 1881.924
+        }
+      },
+      "base": {
+        "maxRssKiB": 127608,
+        "elapsedMs": {
+          "motion": 61.052,
+          "posts": 474.104,
+          "automatic": 95.323,
+          "hidden": 288.3,
+          "glaze": 2212.91
+        },
+        "cpuMs": {
+          "motion": 64.545,
+          "posts": 474.136,
+          "automatic": 95.39,
+          "hidden": 288.266,
+          "glaze": 2213.174
+        }
+      }
+    },
+    {
+      "base": {
+        "maxRssKiB": 130984,
+        "elapsedMs": {
+          "motion": 78.829,
+          "posts": 520.84,
+          "automatic": 128.026,
+          "hidden": 598.469,
+          "glaze": 2393.448
+        },
+        "cpuMs": {
+          "motion": 82.734,
+          "posts": 520.946,
+          "automatic": 128.127,
+          "hidden": 583.384,
+          "glaze": 2394.746
+        }
+      },
+      "candidate": {
+        "maxRssKiB": 130180,
+        "elapsedMs": {
+          "motion": 83.325,
+          "posts": 499.394,
+          "automatic": 76.909,
+          "hidden": 322.714,
+          "glaze": 2234.4
+        },
+        "cpuMs": {
+          "motion": 90.151,
+          "posts": 452.48,
+          "automatic": 81.007,
+          "hidden": 322.738,
+          "glaze": 2239.201
+        }
+      }
+    },
+    {
+      "candidate": {
+        "maxRssKiB": 133560,
+        "elapsedMs": {
+          "motion": 79.447,
+          "posts": 312.658,
+          "automatic": 75.768,
+          "hidden": 908.218,
+          "glaze": 3268.621
+        },
+        "cpuMs": {
+          "motion": 84.526,
+          "posts": 312.717,
+          "automatic": 75.848,
+          "hidden": 908.127,
+          "glaze": 3268.744
+        }
+      },
+      "base": {
+        "maxRssKiB": 133664,
+        "elapsedMs": {
+          "motion": 132.452,
+          "posts": 447.321,
+          "automatic": 252.914,
+          "hidden": 731.847,
+          "glaze": 3100.903
+        },
+        "cpuMs": {
+          "motion": 136.719,
+          "posts": 288.813,
+          "automatic": 135.344,
+          "hidden": 453.799,
+          "glaze": 3070.656
+        }
+      }
+    },
+    {
+      "base": {
+        "maxRssKiB": 131904,
+        "elapsedMs": {
+          "motion": 71.106,
+          "posts": 443.296,
+          "automatic": 128.538,
+          "hidden": 264.328,
+          "glaze": 2024.52
+        },
+        "cpuMs": {
+          "motion": 75.092,
+          "posts": 454.303,
+          "automatic": 128.606,
+          "hidden": 264.396,
+          "glaze": 2028.709
+        }
+      },
+      "candidate": {
+        "maxRssKiB": 129976,
+        "elapsedMs": {
+          "motion": 65.627,
+          "posts": 302.384,
+          "automatic": 184.637,
+          "hidden": 415.957,
+          "glaze": 6724.682
+        },
+        "cpuMs": {
+          "motion": 69.392,
+          "posts": 302.546,
+          "automatic": 127.059,
+          "hidden": 275.393,
+          "glaze": 3587.466
+        }
+      }
+    },
+    {
+      "candidate": {
+        "maxRssKiB": 134312,
+        "elapsedMs": {
+          "motion": 268.459,
+          "posts": 636.505,
+          "automatic": 173.654,
+          "hidden": 273.263,
+          "glaze": 1609.592
+        },
+        "cpuMs": {
+          "motion": 186.852,
+          "posts": 368.591,
+          "automatic": 112.227,
+          "hidden": 246.935,
+          "glaze": 1609.755
+        }
+      },
+      "base": {
+        "maxRssKiB": 130328,
+        "elapsedMs": {
+          "motion": 68.211,
+          "posts": 257.272,
+          "automatic": 63.487,
+          "hidden": 228.032,
+          "glaze": 2480.372
+        },
+        "cpuMs": {
+          "motion": 72.304,
+          "posts": 257.337,
+          "automatic": 63.556,
+          "hidden": 228.095,
+          "glaze": 2476.072
+        }
+      }
+    },
+    {
+      "base": {
+        "maxRssKiB": 130956,
+        "elapsedMs": {
+          "motion": 72.844,
+          "posts": 309.512,
+          "automatic": 219.184,
+          "hidden": 533.524,
+          "glaze": 4079.345
+        },
+        "cpuMs": {
+          "motion": 80.137,
+          "posts": 242.574,
+          "automatic": 126.531,
+          "hidden": 347.722,
+          "glaze": 2285.826
+        }
+      },
+      "candidate": {
+        "maxRssKiB": 125712,
+        "elapsedMs": {
+          "motion": 72.556,
+          "posts": 256.759,
+          "automatic": 59.78,
+          "hidden": 320.956,
+          "glaze": 2107.403
+        },
+        "cpuMs": {
+          "motion": 76.139,
+          "posts": 256.744,
+          "automatic": 59.838,
+          "hidden": 321.011,
+          "glaze": 2107.855
+        }
+      }
+    },
+    {
+      "candidate": {
+        "maxRssKiB": 134188,
+        "elapsedMs": {
+          "motion": 62.587,
+          "posts": 279.559,
+          "automatic": 65.175,
+          "hidden": 559.666,
+          "glaze": 2483.349
+        },
+        "cpuMs": {
+          "motion": 66.857,
+          "posts": 277.167,
+          "automatic": 65.238,
+          "hidden": 397.18,
+          "glaze": 2351.965
+        }
+      },
+      "base": {
+        "maxRssKiB": 130544,
+        "elapsedMs": {
+          "motion": 73.768,
+          "posts": 270.488,
+          "automatic": 65.749,
+          "hidden": 502.251,
+          "glaze": 2235.374
+        },
+        "cpuMs": {
+          "motion": 77.948,
+          "posts": 270.284,
+          "automatic": 65.741,
+          "hidden": 413.913,
+          "glaze": 2149.17
+        }
+      }
+    }
+  ]
+}

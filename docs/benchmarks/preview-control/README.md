@@ -46,3 +46,37 @@ node --test test/preview-control-benchmark.test.mjs
 ```
 
 The runner's SHA-256 before measurement was `1663add0df37beef859a76c3feed47e61032784bbafd5bfed6e5d83fd386e669`.
+
+## Reusing the saved program
+
+The next comparison isolates a change to `previewControl`. Compiling only the draft removes one compilation per comparison. Both versions evaluated the saved project and the draft afresh. The candidate had a lower elapsed median on four of five examples. OrbitStudy was slower. **Every interval includes a tie**, so these samples do not establish a speed gain.
+
+| Target | Elapsed ms, base / reuse | Reuse / base [95%] | CPU ms, base / reuse | Reuse / base [95%] |
+| --- | ---: | ---: | ---: | ---: |
+| OrbitStudy | 73.30 / 81.39 | 1.255 (0.880–1.896) | 79.04 / 83.55 | 1.148 (0.856–1.596) |
+| CreekCrossing | 407.37 / 300.19 | 0.904 (0.717–1.246) | 330.24 / 300.30 | 0.904 (0.755–1.087) |
+| Slide | 128.28 / 76.34 | 0.582 (0.266–1.183) | 127.33 / 78.43 | 0.614 (0.304–1.046) |
+| Badge | 395.28 / 321.84 | 0.981 (0.764–1.228) | 317.99 / 316.33 | 1.015 (0.809–1.293) |
+| Cup | 2436.91 / 2170.90 | 0.905 (0.628–1.402) | 2340.29 / 2173.53 | 0.899 (0.687–1.164) |
+| All five | 3433.62 / 3089.11 | 0.914 (0.663–1.309) | 3116.44 / 2990.00 | 0.901 (0.707–1.111) |
+
+The [native measurements](plan.json) use eight pairs of fresh Node processes, alternating order. Each process runs the five examples in order. Before timing one call per example the [runner](../../../benchmarks/preview-plan.mjs) opens the project, warms up once, checks the result and requests a garbage collection. The table shows medians over processes. The last row sums each process's five measurements before taking the median. Ratios are geometric means of paired time ratios. The [offline check](../../../test/preview-plan-benchmark.test.mjs) computes exploratory percentile intervals by resampling eight whole pairs with replacement, weighting all possible outcomes exactly.
+
+All 80 measured calls and their warmups matched the recorded proposals, tile order, image hashes and pixel counts. Report fields also matched across processes after excluding the engine fingerprint, which changes when the loader changes. Each child ran with filesystem writes disabled. The checks exclude process startup, opening the project, the requested collection and result verification. Use this table only for the two native implementations. The earlier comparison used a different process and collection schedule.
+
+This test used Node 24.22.3 on logical CPU 4 of the same Linux host. The four-CPU quota was shared with other work. The one-minute system load average went from 3.01 to 5.43. V8 old space was limited to 55 MiB and semi-space to 2 MiB. Peak process RSS across children was 133,664 KiB for the base and 134,312 KiB for reuse.
+
+Use the same base SDK at `361460a` in both directories and replace only `src/project.mjs` and `src/control-preview.mjs` in the second copy. The measured candidate preceded its commit. The raw report records the module and runner hashes. From the checkout with the runner and dependencies installed, choose a CPU and ensure the two build subdirectories are new.
+
+```sh
+set -e
+cpu=4
+mkdir -p build
+work=$(mktemp -d build/preview-plan.XXXXXX)
+mkdir "$work/base"
+git archive 361460a9b6c95c8824faf869c9d09c4fcc09a458 src package.json templates docs/examples/workshop | tar -x -C "$work/base"
+cp -R "$work/base" "$work/reuse"
+cp src/project.mjs src/control-preview.mjs "$work/reuse/src/"
+taskset -c "$cpu" node benchmarks/preview-plan.mjs "$work/base" "$work/reuse" > "$work/plan.json"
+node --test test/preview-plan-benchmark.test.mjs
+```
