@@ -182,7 +182,8 @@ export function filmText(text, role, width, height, style = defaults, color, lab
   if (row.unsupported.length) {
     throw new Diagnostic('RG438', `No font covers ${row.unsupported.map(glyph => `U+${glyph.codePointAt(0).toString(16).toUpperCase()}`).join(', ')} in the ${role}.`);
   }
-  if (row.overflow) throw new Diagnostic('RG438', `The shaped ${role} does not fit in its ${row.availableWidth}x${row.availableHeight} safe area.`);
+  if (row.overflow) throw new Diagnostic('RG438', `The shaped ${role} does not fit in its ${row.availableWidth}x${row.availableHeight} safe area.`, undefined, [],
+    { kind: 'text-overflow', parameter: role });
   let tile = images.get(key);
   if (tile) {
     images.delete(key);

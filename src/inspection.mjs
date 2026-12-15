@@ -173,6 +173,35 @@ function probeScene(scene, data) {
   return { ...scene, light: { ...light, shadowMaps: { ...light.shadowMaps, size: limit } } };
 }
 
+// Shaping has a minimum legible size. A safe area that fails on a small
+// private probe can still fit the requested tile. Reduce the painted tile
+// to the same grid as every other probe, preserving captions and layers.
+function probePixels(scene, data) {
+  const { width, height } = data.tile;
+  const w = Math.round(width / 4), h = Math.round(height / 4);
+  try {
+    return draw(scene, w, h).pixels;
+  } catch (error) {
+    if (error.code !== 'RG438' || error.context?.kind !== 'text-overflow') throw error;
+  }
+  const { pixels } = draw(scene, width, height);
+  const output = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const left = Math.round(x * width / w), right = Math.round((x + 1) * width / w);
+    const top = Math.round(y * height / h), bottom = Math.round((y + 1) * height / h);
+    const size = (bottom - top) * (right - left);
+    for (let channel = 0; channel < 4; channel++) {
+      let sum = 0;
+      for (let j = top; j < bottom; j++) for (let i = left; i < right; i++) {
+        sum += pixels[(j * width + i) * 4 + channel];
+      }
+      output[(y * w + x) * 4 + channel] = sum / size;
+    }
+  }
+  data.textProbes = (data.textProbes ?? 0) + 1;
+  return output;
+}
+
 function pack(data, entries, sceneFor, options, parts) {
   const { width, height } = data.tile;
   const columns = Math.min(entries.length, entries.length <= 4 ? 2 : entries.length <= 6 ? 3 : 4);
@@ -250,7 +279,7 @@ export function inspectTarget(project, item, options = {}, checkedPlan) {
     const base = scene.kind === 'layered' ? scene.base : scene;
     const position = options.subject && base.kind === 'scene3d'
       ? base.objects.find(o => o.id === options.subject)?.position : undefined;
-    const { pixels } = draw(probeScene(scene, data), Math.max(16, Math.round(width / 4)), Math.max(16, Math.round(height / 4)));
+    const pixels = probePixels(probeScene(scene, data), data);
     return { pixels, position };
   });
   Object.assign(data, notes, { quality: 'layout', grid: width >= height ? [65, 37] : [37, 65],

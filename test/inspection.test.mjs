@@ -252,3 +252,21 @@ test('inspection bounds work before writing, scopes paths, and refuses inapplica
   assert.equal(hash(readFileSync(join(root, report.output))), same.report.sha256);
   assert.equal(report.flagged, 1);
 });
+
+test('automatic selection respects text that fits the film tile but overflows on thumbnails', () => {
+  const project = openProject(fileURLToPath(new URL('../templates/motion', import.meta.url)));
+  for (const size of [undefined, '192x108', '108x192', '226x134']) {
+    const { png, report } = project.inspect('OrbitStudy', { size, count: 5 });
+    assert.ok(report.textProbes > 0 && report.textProbes <= report.probes && report.probes <= 16);
+    assert.equal(report.tiles.length, 5);
+    const frames = report.tiles.map(tile => tile.frame);
+    const manual = project.inspect('OrbitStudy', { size, frames });
+    assert.equal(manual.report.probes, 0);
+    assert.equal(manual.report.textProbes, undefined);
+    assert.deepEqual(png, manual.png);
+  }
+  for (const selection of [{ count: 5 }, { frames: [321, 0, 60, 449] }]) {
+    assert.throws(() => project.inspect('OrbitStudy', { size: '64x64', ...selection }), error =>
+      error.code === 'RG438' && error.context?.kind === 'text-overflow');
+  }
+});

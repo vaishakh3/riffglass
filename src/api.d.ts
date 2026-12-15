@@ -405,6 +405,8 @@ export interface InspectionReport {
   contacts?: PartContactReport;
   frames?: number; fps?: string; duration?: string; range?: [number, number];
   cuts?: number; eventFrames?: number; eventFraction?: string; keyFrames?: number; probes?: number; probeShadowLimit?: number; markerLimit?: number;
+  /** Automatic probes resized from the requested tile when small text would overflow. */
+  textProbes?: number;
   subject?: string; margin?: number;
   visibleKeys?: string[]; visibleKeysTotal?: number; unsampledKeys?: string[]; unsampledKeysTotal?: number;
   /** Number of distinct base camera and rigid subject transforms across sampled tiles. */
