@@ -2546,7 +2546,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       const type = node.target.type;
       if (type === 'Clip' || type === 'Take' || type === 'AudioLevels' || type.startsWith('Events<') || type.startsWith('Event<')) {
         editClip ??= tools.createClipEditor({
-          fault, charge, plans, schema, payload, zero, one, fraction, add, sub, mul, div, compare, show, tickTime, timeAt,
+          fault, charge, builtin, plans, schema, payload, zero, one, fraction, add, sub, mul, div, compare, show, tickTime, timeAt,
           rigChannels, sameRigidRig, reflectionProblem, validSceneMeshes, visibleObject, pathWake, lighting,
           cameraKeys, easings, curvedView, blendView, focusDistance, shutterAngle, validId, validAudioLevels, fullFrame, gainClip,
         });

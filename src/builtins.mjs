@@ -628,6 +628,7 @@ export const methods = {
     aimOnRail: rail,
     withShadowMaps: { params: shadowMaps, result: 'Clip' },
     withView: { params: [parameter('view', 'View3D')], result: 'Clip' },
+    moveView: { params: [parameter('from', 'View3D'), parameter('to', 'View3D'), parameter('easing', 'String', 'inOut')], result: 'Clip' },
     withViews: { params: [parameter('keys', 'List<ViewKey>'), parameter('path', 'String', 'straight')], result: 'Clip' },
     pathTraced: { params: [
       parameter('samples', 'Int', 32), parameter('bounces', 'Int', 3), parameter('seed', 'Int', 0),

@@ -94,12 +94,68 @@ test('moves a scene shot camera between view keys with each easing, through trim
   assert.notDeepEqual(framePng(at(edit, 1), 160, 90), framePng(at(edit, 2), 160, 90));
 });
 
+test('moveView spans the current scene shot with the same easing and pictures as two straight keys', t => {
+  const root = workspace(t, 'stage', views + `
+const push = sceneShot(installation(far), 2s).withView(moveC).moveView(from = moveA, to = moveB)
+video Push { sequence [push] }
+video PushCut { sequence [push.trim(500ms, 1500ms).retime(2)] }
+video Locked { sequence [push.withView(moveC)] }
+video Level { sequence [push.moveView(near.rolled(-8deg), near, easing = "out")] }
+`);
+  const push = timeline(root, 'Push'), manual = timeline(root, 'MoveDefault');
+  for (const frame of [47, 12, 0, 24]) {
+    const time = core.fraction(BigInt(frame), 24n);
+    assert.deepEqual(push.cameraAt(time), manual.cameraAt(time));
+    assert.deepEqual(framePng(push.sample(time), 96, 54), framePng(manual.sample(time), 96, 54));
+  }
+  near(at(push, 0.5).view.eye, [7.25, 4.875, 9], 'default inOut at a quarter');
+  assert.deepEqual(at(timeline(root, 'PushCut'), 0).view, at(push, 0.5).view);
+  near(at(timeline(root, 'Locked'), 0.25).view.eye, [-4, 9, 1], 'later withView wins');
+  const level = at(timeline(root, 'Level'), 1).view;
+  assert.equal(level.mode, 'orthographic');
+  assert.equal(level.roll, -1);
+});
+
+test('moveView on an edited recording keeps the exact cut, score, tracking and camera report', t => {
+  const root = workspace(t, 'stage', views + `
+fn arrivalLeg() -> Clip {
+    return docking.window(250ms, 1250ms).interpolated().trim(250ms, 1s)
+        .fitDuration(seconds(31, 24fps)).score(tone(440, 100ms), 500ms).shot("arrival")
+}
+video Track { sequence [arrivalLeg().moveView(moveA, moveB, "linear").travelingWith("cargo")] }
+video Keys {
+    let leg = arrivalLeg()
+    sequence [leg.withViews([viewKey(0s, moveA), viewKey(leg.duration(), moveB, "linear")]).travelingWith("cargo")]
+}
+`);
+  capture(loadProject(root), 'DockingBay', 'takes/final.take', undefined, 'solve.json');
+  const project = loadProject(root);
+  function report(name) {
+    const item = project.target(name);
+    return cameraCurve({ item, plan: project.plan(item) }, 12, false);
+  }
+  const track = timeline(root, 'Track'), manual = timeline(root, 'Keys');
+  const camera = report('Track');
+  assert.deepEqual(camera.keys.map(key => key.filmTime), ['0', '31/24']);
+  assert.deepEqual(camera, { ...report('Keys'), target: 'Track' });
+  assert.deepEqual(track.shots.map(shot => [shot.name, core.show(shot.end)]), [['arrival', '31/24']]);
+  assert.equal(track.audio.length > 0, true);
+  assert.deepEqual(mixWav(track), mixWav(manual));
+  const mid = track.sample(core.fraction(31n, 48n));
+  const cargo = mid.objects.find(object => object.id === 'cargo');
+  near(mid.view.eye.map((v, i) => v - cargo.position[i]), [2, 4, 9], 'halfway through the edit');
+});
+
 test('refuses view tracks that cannot be followed', t => {
   const refuse = (source, code, message) => {
     const root = workspace(t, 'stage', `${views}\nvideo Bad { sequence [${source}] }\n`);
     assert.throws(() => timeline(root, 'Bad'), { code, message }, source);
   };
   const shot = 'sceneShot(installation(far), duration = 2s)';
+  refuse(`${shot}.moveView(moveA, moveB, "constructor")`, 'RG308', /Camera easing/);
+  refuse(`${shot}.moveView(moveA, near)`, 'RG308', /same projection/);
+  refuse(`${shot}.moveView(moveA, perspective(point3(0m, 1m, 0m), point3(8m, 5m, 9m)))`, 'RG308', /through its target/);
+  refuse('card("A", "B", 2s).moveView(moveA, moveB)', 'RG305', /scene shot or a captured 3D game clip/);
   refuse(`${shot}.withViews([])`, 'RG308', /1–64 keys with increasing times/);
   refuse(`${shot}.withViews([viewKey(1s, moveA), viewKey(1s, moveB)])`, 'RG308', /increasing times/);
   refuse(`${shot}.withViews([viewKey(0s, moveA, "bounce")])`, 'RG308', /"linear", "in", "out" or "inOut"/);

@@ -116,6 +116,19 @@ Run `node benchmarks/authoring/signatures.mjs "$tools"` with the tokenizer direc
 
 The [one-scene guide](../../author.md) keeps the manual setup and now also shows a shortcut. With the arrays topic the guide is now 671 tokens on the same tokenizer. For an author who wants the standard lit scene, the seven lines from `const hub` through `video Spin` (343 bytes, 134 tokens) become `video Spin { sequence [Rotor.turntable(3s, id = "blade")] }` (59 bytes, 18 tokens). Both turn the same actor through 360° in three seconds. The [shortcut](../../scenes.md#fit-a-rotating-model) chooses different lighting and a fitted lens. Tests check motion, identity and every frame of five edge cases.
 
+### Move a camera over a clip
+
+The short form takes its timing from the edited clip. On a recorded glider flight, `leg.moveView(a, b, "linear")` replaces `leg.withViews([viewKey(0s, a), viewKey(leg.duration(), b, "linear")])`. A hold, curved path or intermediate view still needs [explicit keys](../../scenes.md#fitting-a-shot).
+
+| Main module | Tokens in edited expressions | Tokens in entire module | Camera and shutter samples | Matching layout frames |
+| --- | ---: | ---: | ---: | ---: |
+| Solstice, two shots | 42 → 13 | 6,553 → 6,524 | 120/120 | 6/6 |
+| Zephyr, one shared camera function | 24 → 10 | 5,805 → 5,791 | 240/240 | 6/6 |
+
+Both versions also matched named cut times and the full stereo WAV. The expression counts cover just the three substitutions, 66 → 23 tokens. The effect on the two complete modules was smaller, 12,358 → 12,315 tokens. Counts exclude imports, model context and inference. Layout samples at 192×108 check the cut and selected frames. They do not establish full-resolution render equivalence.
+
+Run [the comparison](../../../benchmarks/authoring/move-view.mjs) with `node benchmarks/authoring/move-view.mjs --tokens DIR` and `js-tiktoken@1.0.21` in DIR for o200k_base. Omit the token flag to check source bytes and output hashes with the normal package dependencies. See [the measured hashes](move-view.json).
+
 ### Repeated parts
 
 Eight tabs in a line or a ring. Each definition includes the name `Model` and every part carries a distinct stable key. [Three versions of each](../../../benchmarks/authoring/repetition.mjs) produce deeply equal meshes including the winding, coordinates, paint and part order. The common tab and export are excluded.

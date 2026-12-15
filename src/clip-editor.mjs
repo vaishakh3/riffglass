@@ -1,7 +1,7 @@
 // The evaluator owns the weak maps for recorded appearances and object names.
 // Standalone games that never edit a clip or take can omit this whole module.
 export function createClipEditor({
-  fault, charge, plans, schema, payload, zero, one, fraction, add, sub, mul, div, compare, show, tickTime, timeAt,
+  fault, charge, builtin, plans, schema, payload, zero, one, fraction, add, sub, mul, div, compare, show, tickTime, timeAt,
   rigChannels, sameRigidRig, reflectionProblem, validSceneMeshes, visibleObject, pathWake, lighting,
   cameraKeys, easings, curvedView, blendView, focusDistance, shutterAngle, validId, validAudioLevels, fullFrame, gainClip,
 }) {
@@ -120,6 +120,13 @@ export function createClipEditor({
       }
       const amplitude = edge === 0 ? target.levels.at(-1) : target.levels[Number(time.n * 1000n / time.d)];
       return node.name === 'db' ? 20 * Math.log10(Math.max(amplitude, 1e-6)) : amplitude;
+    }
+    if (node.name === 'moveView') {
+      // Expand on the edited clock before mapping the keys back to source time.
+      const [from, to, easing] = values;
+      const keys = [builtin('viewKey', [zero, from, 'inOut'], node.loc),
+        builtin('viewKey', [target.duration, to, easing], node.loc)];
+      return editShot({ ...node, name: 'withViews' }, target, [keys, 'straight']);
     }
     if (node.target.type === 'Clip' && !clock && shotMethods.has(node.name)) return editShot(node, target, values);
     const [a, b, c, d, e, f, g, h, i] = values;

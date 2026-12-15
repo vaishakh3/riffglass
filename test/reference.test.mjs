@@ -56,6 +56,9 @@ test('short reference covers every registered function and method with its curre
   }
   const { signatures } = compactReference('poseKey object3d Node3D.motion poseKey');
   assert.equal(signatures.length, 3);
+  for (const topic of ['camera', 'motion', 'film']) {
+    assert.ok(compactReference(topic).signatures.includes('Clip.moveView(from:View3D,to:View3D,easing:String="inOut")->Clip'));
+  }
   assert.match(signatures[0], /^poseKey\(time:Time,at:Point3,yaw:Angle=0deg/);
   assert.ok(signatures[2].includes('rotation:String="shortest"'));
   assert.ok(!referenceText(compactReference('withFog')).includes('null'));

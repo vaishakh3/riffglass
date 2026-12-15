@@ -1,0 +1,143 @@
+{
+  "tokenizer": "js-tiktoken@1.0.21/o200k_base",
+  "results": [
+    {
+      "target": "Solstice",
+      "expressions": [
+        [
+          {
+            "bytes": 56,
+            "tokens": 21
+          },
+          {
+            "bytes": 24,
+            "tokens": 7
+          }
+        ],
+        [
+          {
+            "bytes": 53,
+            "tokens": 21
+          },
+          {
+            "bytes": 21,
+            "tokens": 6
+          }
+        ]
+      ],
+      "fullSource": [
+        {
+          "bytes": 14756,
+          "tokens": 6553
+        },
+        {
+          "bytes": 14692,
+          "tokens": 6524
+        }
+      ],
+      "frames": 120,
+      "cuts": [
+        [
+          "blossom",
+          "0",
+          "7/4"
+        ],
+        [
+          "solstice",
+          "7/4",
+          "5"
+        ]
+      ],
+      "cameras": "d1b9e4224d653fe45ace39969e670ceea866025486ebb6fedad7afbbfc47952a",
+      "audio": "4b9d097fcd7a3e64e402130940b07151b2eaeef67f35bb0608b99a82dbca91a9",
+      "sample": [
+        0,
+        24,
+        41,
+        42,
+        78,
+        119
+      ],
+      "layout": "3358a4ed8e2b39200dd993bdff3b799749b37fb77a5c63b98ec75cfc052f9ead"
+    },
+    {
+      "target": "FirstClass",
+      "expressions": [
+        [
+          {
+            "bytes": 69,
+            "tokens": 24
+          },
+          {
+            "bytes": 28,
+            "tokens": 10
+          }
+        ]
+      ],
+      "fullSource": [
+        {
+          "bytes": 15938,
+          "tokens": 5805
+        },
+        {
+          "bytes": 15897,
+          "tokens": 5791
+        }
+      ],
+      "frames": 240,
+      "cuts": [
+        [
+          "slipstream",
+          "0",
+          "3/2"
+        ],
+        [
+          "first",
+          "3/2",
+          "5/2"
+        ],
+        [
+          "bank",
+          "5/2",
+          "4"
+        ],
+        [
+          "second",
+          "4",
+          "5"
+        ],
+        [
+          "updraft",
+          "5",
+          "13/2"
+        ],
+        [
+          "third",
+          "13/2",
+          "15/2"
+        ],
+        [
+          "outbox",
+          "15/2",
+          "17/2"
+        ],
+        [
+          "touchdown",
+          "17/2",
+          "10"
+        ]
+      ],
+      "cameras": "ae12c610838bf066116088251cf25c270f4ad5ed17c2580f3207f687a8bbb628",
+      "audio": "70e39ff75dab9e64bc893eea134122ccab10f5d800bbc3bc39a2821c19432dec",
+      "sample": [
+        0,
+        48,
+        108,
+        168,
+        204,
+        239
+      ],
+      "layout": "522ef1195952b0354ceb970102b62976796dd2fafd7ef2532dd975f132004baa"
+    }
+  ]
+}
