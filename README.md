@@ -38,10 +38,10 @@ let coast = race.window(finish.time - 1s, finish.time + 2s).interpolated()
 
 Keep the performance. Change the [camera and focus](docs/render-quality.md), [trace light through glass](docs/path-tracing.md), or [mix a new score](docs/audio-mix.md). Export [GLB](docs/scenes.md), [OpenEXR](docs/path-tracing.md#linear-openexr-plates) or MP4 with stereo sound.
 
-| [Watch *Evening Service* · 12 s proxy](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/benchmarks/demos/tidelands/Evening.mp4) | [Watch *Les Heures* · 5 s at 720p](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/benchmarks/demos/solstice-campaign/golden-hour-720p.mp4) |
+| [Watch *Evening Service* · 12 s proxy](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/benchmarks/demos/tidelands/Evening.mp4) | [Watch *Solstice* · 5 s at 1080p](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/benchmarks/films/Solstice.mp4) |
 | :--- | :--- |
-| [![A paddle ferry sails beneath the lantern bridge at sunset](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/examples/tidelands/opening.jpg)](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/benchmarks/demos/tidelands/Evening.mp4) | [![A strip light catches the gold stopper of a green perfume bottle](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/examples/solstice-campaign/key-art.jpg)](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/benchmarks/demos/solstice-campaign/golden-hour-720p.mp4) |
-| [Steer the ferry in **Tidelands**](docs/examples/tidelands/README.md#cast-off). [Cut your crossing into six shots](docs/examples/tidelands/README.md#film-the-crossing). | [Edit the **Golden Hour** brief](docs/solstice-campaign.md#direct-an-edition). One name changes both the bottle and the title. |
+| [![A paddle ferry sails beneath the lantern bridge at sunset](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/examples/tidelands/opening.jpg)](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/benchmarks/demos/tidelands/Evening.mp4) | [![Light shines through a perfume bottle between a whole orange and a cut half](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/benchmarks/films/Solstice-film.jpg)](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/benchmarks/films/Solstice.mp4) |
+| [Steer the ferry in **Tidelands**](docs/examples/tidelands/README.md#cast-off). [Cut your crossing into six shots](docs/examples/tidelands/README.md#film-the-crossing). | [Trace sunlight through **Solstice**](docs/path-tracing.md#solstice) or [direct a new edition](docs/solstice-campaign.md#direct-an-edition). |
 
 ## Measured against Three.js
 

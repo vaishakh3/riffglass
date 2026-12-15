@@ -1,0 +1,90 @@
+{
+  "target": "Solstice",
+  "manifest": "build/solstice.1080p.aa1.t8-s82.video.manifest.json",
+  "output": "build/solstice.1080p.aa1.t8-s82.mp4",
+  "sha256": "f7d76681cd17716066fb5d79d7aa857a2f80cd8003ebe9f1c2b350ecee234063",
+  "files": 5,
+  "video": {
+    "frames": 120,
+    "range": [
+      0,
+      120
+    ],
+    "width": 1920,
+    "height": 1080,
+    "rate": "24",
+    "codec": "h264",
+    "pixelFormat": "yuv420p",
+    "color": "bt709",
+    "rangeMode": "limited"
+  },
+  "comparison": {
+    "frameDigest": "b20588c901652403b85ac07615317dc339a612dfe0d791c284aefdd0b92e0762",
+    "digestInManifest": false,
+    "meanSSIM": 0.993848,
+    "minSSIM": 0.991686,
+    "worstSSIM": 19,
+    "psnrDb": 47.652846,
+    "minPsnrDb": 46.122654,
+    "worstPSNR": 75
+  },
+  "audio": {
+    "rate": 48000,
+    "channels": 2,
+    "samples": 240000,
+    "containerSamples": 240000,
+    "decodedSamples": 240640,
+    "comparedSamples": 240000,
+    "master": {
+      "samplePeak": [
+        0.77230835,
+        0.778045654
+      ],
+      "peakDbfs": [
+        -2.244185,
+        -2.179898
+      ],
+      "clippedSamples": [
+        0,
+        0
+      ],
+      "truePeak": [
+        0.773470568,
+        0.778045654
+      ],
+      "truePeakDbtp": [
+        -2.23,
+        -2.18
+      ],
+      "loudnessLufs": -16.01
+    },
+    "decoded": {
+      "samplePeak": [
+        0.772513509,
+        0.769841194
+      ],
+      "peakDbfs": [
+        -2.241878,
+        -2.271977
+      ],
+      "clippedSamples": [
+        0,
+        0
+      ],
+      "truePeak": [
+        0.773089582,
+        0.769841194
+      ],
+      "truePeakDbtp": [
+        -2.24,
+        -2.27
+      ],
+      "loudnessLufs": -16.02
+    },
+    "snrDb": 29.512542
+  },
+  "warnings": [
+    "This older manifest has no PNG digest. Only individual frame checksums were available.",
+    "This older manifest does not record its alpha conversion. The comparison assumes opaque frames."
+  ]
+}

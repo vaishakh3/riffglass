@@ -1,0 +1,202 @@
+{
+  "format": "riffglass.artifacts/1",
+  "toolchain": "0.1.0",
+  "target": "main.rg#Solstice",
+  "fingerprint": "0c1c36abb8572ed432b07d1a628121a224f4d8a2338af94c035231f4d7dc4dc4",
+  "inputs": {},
+  "profile": {
+    "target": "Solstice",
+    "frames": 120,
+    "rate": "24",
+    "duration": "5",
+    "width": 1920,
+    "height": 1080,
+    "preset": "1080p",
+    "quality": {
+      "spatial": 1,
+      "temporal": 8,
+      "shutterDegrees": 82,
+      "rasterSize": [
+        1920,
+        1080
+      ]
+    },
+    "renderer": {
+      "backend": "software"
+    },
+    "layout": "landscape",
+    "sampleRate": 48000,
+    "sequence": "build/_frames/3e185d097b80f03ffad6b24d",
+    "cacheKey": "f6fe7c6bc9900208cc92123854e92391f5062ff53f0e9d8dc5d961b3cf338943",
+    "mix": {
+      "kind": "wave-pcm-s16le",
+      "sampleRate": 48000,
+      "channels": 2,
+      "sampleRange": [
+        0,
+        240000
+      ],
+      "panLaw": "linear-stereo-balance",
+      "automation": "linear",
+      "clipping": "hard",
+      "buses": [
+        {
+          "name": "breeze",
+          "gain": 1,
+          "pan": 0
+        },
+        {
+          "name": "glass",
+          "gain": 1,
+          "pan": 0
+        },
+        {
+          "name": "strings",
+          "gain": 1,
+          "pan": 0
+        }
+      ],
+      "loudnessTarget": -16,
+      "videoAudioCodec": "aac-lc"
+    },
+    "stems": {
+      "breeze": "build/solstice.1080p.aa1.t8-s82.stems/f6fe7c6bc9900208cc921238/breeze.wav",
+      "glass": "build/solstice.1080p.aa1.t8-s82.stems/f6fe7c6bc9900208cc921238/glass.wav",
+      "strings": "build/solstice.1080p.aa1.t8-s82.stems/f6fe7c6bc9900208cc921238/strings.wav"
+    },
+    "video": {
+      "codec": "h264",
+      "pixelFormat": "yuv420p",
+      "primaries": "bt709",
+      "transfer": "bt709",
+      "matrix": "bt709",
+      "range": "limited",
+      "alphaBackdrop": "#000000"
+    },
+    "meters": {
+      "master": {
+        "samplePeak": [
+          0.772338794,
+          0.778066393
+        ],
+        "peakDbfs": [
+          -2.243843,
+          -2.179667
+        ],
+        "clippedSamples": [
+          0,
+          0
+        ],
+        "truePeak": [
+          0.773506398,
+          0.778066393
+        ],
+        "truePeakDbtp": [
+          -2.23,
+          -2.18
+        ],
+        "loudnessLufs": -16
+      },
+      "loudness": {
+        "targetLufs": -16,
+        "measuredLufs": -20.17,
+        "gainDb": 4.17,
+        "limiterDb": 0,
+        "limited": false
+      },
+      "stems": {
+        "breeze": {
+          "samplePeak": [
+            0.080822445,
+            0.061583598
+          ],
+          "peakDbfs": [
+            -21.84936,
+            -24.210699
+          ],
+          "clippedSamples": [
+            0,
+            0
+          ],
+          "truePeak": [
+            0.084906118,
+            0.062298282
+          ],
+          "truePeakDbtp": [
+            -21.42,
+            -24.11
+          ],
+          "loudnessLufs": -34.68
+        },
+        "glass": {
+          "samplePeak": [
+            0.225529284,
+            0.237251936
+          ],
+          "peakDbfs": [
+            -12.935941,
+            -12.495805
+          ],
+          "clippedSamples": [
+            0,
+            0
+          ],
+          "truePeak": [
+            0.225777955,
+            0.237266069
+          ],
+          "truePeakDbtp": [
+            -12.93,
+            -12.5
+          ],
+          "loudnessLufs": -21.14
+        },
+        "strings": {
+          "samplePeak": [
+            0.640370407,
+            0.639349794
+          ],
+          "peakDbfs": [
+            -3.871375,
+            -3.885229
+          ],
+          "clippedSamples": [
+            0,
+            0
+          ],
+          "truePeak": [
+            0.64039472,
+            0.63936928
+          ],
+          "truePeakDbtp": [
+            -3.87,
+            -3.88
+          ],
+          "loudnessLufs": -17.39
+        }
+      }
+    }
+  },
+  "outputs": {
+    "solstice.1080p.aa1.t8-s82.wav": {
+      "size": 960044,
+      "sha256": "bdcf8ea23dd58c52eec4cf5c6fc841bddc8e01ca6e44a0320ded86e0d2c11350"
+    },
+    "solstice.1080p.aa1.t8-s82.stems/f6fe7c6bc9900208cc921238/breeze.wav": {
+      "size": 960044,
+      "sha256": "107c41f358845e782e6ca0f77934c861cb2bc23718b501fee5be78ed94922108"
+    },
+    "solstice.1080p.aa1.t8-s82.stems/f6fe7c6bc9900208cc921238/glass.wav": {
+      "size": 960044,
+      "sha256": "67351b66d007432411cdac868663b290238575ff10c8078b68d5bedc3216bae8"
+    },
+    "solstice.1080p.aa1.t8-s82.stems/f6fe7c6bc9900208cc921238/strings.wav": {
+      "size": 960044,
+      "sha256": "5da5765ae640d4d7936ff9dcfa3cb8bae13477937f535e81b80500290577c0bf"
+    },
+    "solstice.1080p.aa1.t8-s82.mp4": {
+      "size": 4990571,
+      "sha256": "f7d76681cd17716066fb5d79d7aa857a2f80cd8003ebe9f1c2b350ecee234063"
+    }
+  }
+}

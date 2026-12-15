@@ -31,6 +31,8 @@ Start with 4–8 samples and 1–2 bounces while moving the lights. Increase the
 
 ## Solstice
 
+[Watch the five-second film · 1080p · stereo](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/benchmarks/films/Solstice.mp4) · [Edit the source](examples/solstice.rg) · [Direct a related campaign](solstice-campaign.md#direct-an-edition)
+
 [Solstice](examples/solstice.rg) is a five-second product film. The opening follows the blossoms up to raised lettering. At frame 42 a second camera reveals the bottle, a cut orange and a moving branch. A warm sun shines through two nested dielectric solids onto the stone. Three strips of emissive geometry shape highlights on the glass and ribbed cap. The score uses seven glass strikes with inharmonic partials, a sustained chord and two filtered noise sweeps around the cut.
 
 ```sh
@@ -43,6 +45,20 @@ node bin/riffglass.mjs render Solstice --project citrus --preset 1080p --tempora
 ```
 
 The final command estimates the job. Remove `--check` to render all 120 frames. Budget hours on a multicore CPU for 5,971,968,000 camera paths plus secondary rays and 105,381,888 solar photons. Rerun with the same settings to reuse complete frames. Each shot uses three paths per pose and eight poses per frame. Try `--shot blossom` or `--shot solstice` to select one shot. The 16,112-triangle bottle can be built and loaded independently as `build/bottle.glb`.
+
+### How the film held up in the encode
+
+The [renderer and scene at 4241a79](https://github.com/vaishakh3/riffglass/blob/4241a79f187d083224a6cccd65c4554b0e1efa8b/docs/examples/solstice.rg) produced 120 frames at 24 fps. The [comparison](https://github.com/vaishakh3/riffglass/blob/main/docs/benchmarks/films/Solstice.json) with the decoded H.264 film measured **0.993848 mean SSIM**, with a minimum of 0.991686 at frame 19. The stereo master measured −16.01 LUFS. The decoded AAC track measured −16.02 LUFS with a −2.24 dBTP peak over the 240,000 samples per channel in the cut. SSIM here measures the effect of encoding.
+
+The [original manifest](https://github.com/vaishakh3/riffglass/blob/main/docs/benchmarks/films/Solstice-manifest.json) predates two fields. It has no ordered PNG digest and leaves the alpha conversion unspecified. Both warnings remain in the report. A [separate read](https://github.com/vaishakh3/riffglass/blob/main/docs/benchmarks/films/Solstice-frames.json) checked each PNG against its individual checksum, reproduced the comparison’s ordered digest and found all 248,832,000 pixels opaque. The individual checks cannot establish when the order was fixed.
+
+To repeat those checks, keep the rendered project with its PNGs and stems. Use the [verification checkout at b05a028](https://github.com/vaishakh3/riffglass/tree/b05a028731ba54b7d471f4b97c5150ec33c42387) for the first command and the current repository for the second. The standalone script expects the original manifest format. New renders record both fields.
+
+```sh
+manifest=build/solstice.1080p.aa1.t8-s82.video.manifest.json
+node "$VERIFY/bin/riffglass.mjs" verify-film "$manifest" --project citrus --compare --json
+node benchmarks/solstice-frames.mjs citrus "$manifest"
+```
 
 ## Linear OpenEXR plates
 
