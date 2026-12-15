@@ -129,3 +129,39 @@ test('visibility audit includes all evaluated plans and distinguishes asset, mot
     assert.equal(hash(png), buoy[key]);
   }
 });
+
+test('placement replay preserves all recovered trials, failures and visual checks', async () => {
+  const { pilotSummary } = await import('../benchmarks/authoring/summarize.mjs');
+  const file = read('docs/release/agent-proof/placement.json');
+  const raw = JSON.parse(file);
+  const { recovery, modes: { absolute, relative } } = pilotSummary(raw);
+  assert.equal(recovery.completedBeforeInterruption, 15);
+  assert.equal(absolute.failures.budget, 1);
+  assert.deepEqual([absolute.tokens, relative.tokens], [23337, 23583]);
+  assert.deepEqual([absolute.identicalRetries, relative.identicalRetries], [6, 5]);
+  assert.deepEqual([absolute.calls, relative.calls], [17, 18]);
+  for (const arm of [absolute, relative]) {
+    for (const step of [arm.first, arm.last]) {
+      assert.equal(step.asset, 0);
+      assert.equal(step.passed, 0);
+    }
+  }
+  assert.deepEqual([absolute.first.motion, absolute.last.motion, relative.first.motion, relative.last.motion], [5, 4, 6, 5]);
+
+  const visible = JSON.parse(read('docs/release/agent-proof/placement-visibility.json'));
+  assert.equal(visible.input, hash(file));
+  assert.equal(visible.sampled, 150);
+  assert.equal(visible.rows.length, absolute.calls + relative.calls);
+  assert.deepEqual(visible.totals.absolute, { final: 9, inspected: 8, parts: 131, frontMisses: 109,
+    sixViewMisses: 17, filmMisses: 26, staticImages: 0, framesFlagged: 0 });
+  assert.deepEqual(visible.totals.relative, { final: 9, inspected: 7, parts: 63, frontMisses: 14,
+    sixViewMisses: 9, filmMisses: 10, staticImages: 2, framesFlagged: 0 });
+  for (const [name, id] of [['float', 2], ['bench', 22], ['signal', 28]]) {
+    const png = readFileSync(new URL(`../docs/release/agent-proof/placement-${name}.png`, import.meta.url));
+    const row = visible.rows.find(row => row.id === id);
+    assert.equal(row.final, true);
+    assert.equal(hash(png), row.modelSheet);
+  }
+  raw.cases[0].attempts[0].text = 'substituted response';
+  assert.throws(() => pilotSummary(raw), /interrupted trial/);
+});

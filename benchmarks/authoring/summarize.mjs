@@ -53,6 +53,18 @@ export function pilotSummary(data) {
   assert.equal(data.schema, 'riffglass.pilot/1');
   assert.equal(data.complete, true);
   const { limits, cases, prompts } = data;
+  if (data.recovery) {
+    // Reconstruct the exact checkpoint without shipping another copy of the log.
+    const { recovery: r, complete, elapsedMs, ...before } = data;
+    assert.ok(Number.isSafeInteger(r.completedBeforeInterruption) &&
+      r.completedBeforeInterruption > 0 && r.completedBeforeInterruption < cases.length);
+    before.cases = cases.slice(0, r.completedBeforeInterruption);
+    before.machine = { ...data.machine, load: r.originalLoad };
+    before.model = { ...data.model, loadMs: r.firstRunModelLoadMs };
+    assert.equal(before.cases.flatMap(c => c.attempts).length, r.completedAttempts);
+    assert.equal(digest(JSON.stringify(before, null, 2) + '\n'), r.interruptedResultsSha256,
+      'The interrupted trial checkpoint has changed.');
+  }
   const modes = Object.keys(prompts);
   assert.equal(modes.length, 2);
   assert.equal(cases.length, modes.length * limits.pilot.length * limits.seeds.length);
@@ -91,6 +103,7 @@ export function pilotSummary(data) {
     }
   }
   return { schema: 'riffglass.pilot-summary/1', revision: data.revision, cases: cases.length, elapsedMs: data.elapsedMs,
+    ...(data.recovery && { recovery: data.recovery }),
     model: data.model.name, weights: data.model.sha256,
     modes: Object.fromEntries(modes.map(mode => [mode, summarize(cases.filter(c => c.mode === mode))])),
     trials: cases.map(({ task, seed, mode, attempts }) => ({

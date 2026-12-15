@@ -196,3 +196,25 @@ The first pilot repeatedly produced valid solids at incorrect coordinates, dupli
 [Both grammars](../../../benchmarks/authoring/placement-prompts.mjs) constrain the model to 3–24 primitives, sequential IDs and a compact JSON layout. Both use the model's chosen `height` and the same uniform scale, lights, camera, turn and exports. The model chooses shape, size, color and placement for **every** part. In `absolute`, every part has a center. In `relative`, the first part has a center and each later part specifies a previous ID, side and XYZ offset. Each model response goes to the unchanged plan checker. Record the full grammar separately from model input tokens. The grammars themselves are applied in the sampler and add compute time.
 
 Compare complete passes per arm on the first attempt and within two attempts. Also report compiler and scene success, geometry and motion checks, error classes, unchanged retries, tokens, elapsed time and representative pictures. Inspect visible parts, physical contact, proportions and prompt fidelity separately. Repeated seeds can give identical outputs. Treat three briefs as three design problems, even when repeated.
+
+### Placement results
+
+**0/18 complete**, including one timeout. [Responses and checks](placement.json) from [4830ecc](https://github.com/vaishakh3/riffglass/tree/4830eccb69f9abc7b3ac6791e471d7e7843a4a25) retain all 35 saved attempts. The same 1.5B model got two CPU threads. The checker evaluates motion even for incorrect geometry. Neither arm reached the final media build.
+
+| Placement | Trials | Evaluated first / last | Geometry first / last | Motion first / last | Unchanged retries | Input + output | Median tokens / trial | Median wall / trial |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Coordinates | 9 | 8 / 8 | 0 / 0 | 5 / 4 | 6 of 8 | 12,677 + 10,660 | 2,434 | 249.1 s |
+| Relative | 9 | 7 / 7 | 0 / 0 | 6 / 5 | 5 of 9 | 13,752 + 9,831 | 1,509 | 176.3 s |
+
+Seven of the 15 evaluated final answers filled all 24 slots. Two relative answers ended in incomplete JSON. The absolute signal at seed 83 exhausted its 900 s generation budget and received no retry. Fewer trials passed motion after feedback in both groups. The relative arm used fewer tokens at the median but **more** in total. No basis here to infer a success or speed advantage.
+
+[Rechecking](placement-visibility.json) reproduced all 150 sampled film frames across 30 evaluated responses. Of the 131 named parts in final coordinate scenes, 109 were invisible from the front and 17 stayed invisible across six views. Relative scenes missed 14 of 63 and nine of 63 respectively. Two relative floats showed identical pictures across five poses. The counts pool parts, so runaway repetition dominates them. A clean framing check can still hide a failed design.
+
+| Coordinate float, seed 17 | Relative bench, seed 83 | Relative signal, seed 17 |
+| --- | --- | --- |
+| ![A column of extra cylinders extends into the distance](placement-float.png) | ![Both supports are beside the seat](placement-bench.png) | ![The orange board extends in depth instead of to the right](placement-signal.png) |
+| The front hides a long chain. | Blue supports flank the seat at the same height. | The cap extends on Z instead of X. |
+
+The host filesystem became read-only after 15 trials. We copied the 30 saved answers byte for byte, checked the pinned protocol, skipped completed trials and ran the remaining three on temporary storage. An interrupted generation for absolute signal seed 43 had no saved answer or counters. It restarted from the same seed. Aggregate usage covers saved answers only. The report's top-level elapsed time and model load describe only the continuation. Per-trial clocks exclude downtime. Treat all timing as descriptive under changing shared load. No inference cost or cache stats were available.
+
+Run `node benchmarks/authoring/summarize.mjs docs/release/agent-proof/placement.json` for the scores and `node benchmarks/authoring/inspect-pilot.mjs docs/release/agent-proof/placement.json` for the frame replay. The [portable export control](../../../benchmarks/authoring/portable/PROTOCOL.md) separately fixes geometry before comparing toolchains.
