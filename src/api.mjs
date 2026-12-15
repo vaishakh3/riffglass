@@ -14,6 +14,7 @@ import { build as buildTarget, deliverWith, prepareRender, render, renderBrowser
 import { core, language, loadProject, version } from './project.mjs';
 
 export { Diagnostic, language, version };
+export { composeModel } from './model-plan.mjs';
 export { verifyFilm } from './verify-film.mjs';
 
 function deliverySettings({ size, preset, portrait, shot, loudness, audioOnly, stems, pngOnly, spatial, temporal, shutter }) {

@@ -281,6 +281,39 @@ export interface Project {
   build(name: string): BuildResult;
 }
 
+type Vector3 = readonly [number, number, number];
+export type ModelPart = {
+  id: string;
+  /** Position of the primitive center in metres. */
+  at: Vector3;
+  /** Base sRGB color, #RRGGBB. */
+  color: string;
+  metallic?: number;
+  roughness?: number;
+  /** Rotation about X, Y, Z in degrees before translation. */
+  rotate?: Vector3;
+} & (
+  | { shape: 'box'; size: Vector3 }
+  | { shape: 'roundedBox'; size: readonly [width: number, height: number, depth: number, radius: number] }
+  | { shape: 'sphere'; size: readonly [radius: number] }
+  | { shape: 'cylinder' | 'cone'; size: readonly [radius: number, height: number] }
+  | { shape: 'torus'; size: readonly [radius: number, tube: number] }
+);
+export interface ModelPlan {
+  parts: readonly ModelPart[];
+  background?: string;
+  /** Duration in seconds. Defaults to 2. */
+  duration?: number;
+  fps?: number;
+  /** Unwrapped yaw in degrees. */
+  yaw?: number;
+  elevation?: number;
+  /** Output width divided by height. */
+  aspect?: number;
+  padding?: number;
+}
+/** Generate ordinary, editable Riffglass source for a model and a turntable clip. No file operations. */
+export declare function composeModel(plan: ModelPlan): string;
 export declare function openProject(directory: string): Project;
 export declare function checkSource(text: string, file?: string): DiagnosticJSON[];
 export declare function formatSource(text: string, file?: string): string;

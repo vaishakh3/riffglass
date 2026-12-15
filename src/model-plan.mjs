@@ -1,0 +1,94 @@
+// A small, optional input surface for models and tools. The output is normal
+// source with no dependency on this module. All geometry stays in the engine.
+import { Diagnostic } from './diagnostic.mjs';
+
+function issue(path, message) {
+  throw new Diagnostic('RG446', `${path} ${message}`, undefined, [], { kind: 'model-plan', parameter: path });
+}
+
+function record(value, path, keys) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value) ||
+      ![Object.prototype, null].includes(Object.getPrototypeOf(value))) issue(path, 'must be an object.');
+  for (const key of Object.keys(value)) {
+    if (!keys.includes(key)) issue(path, `has an unknown field. Use ${keys.join(', ')}.`);
+  }
+}
+
+function number(value, path, min, max) {
+  if (!Number.isFinite(value) || value < min || value > max) issue(path, `must be a number from ${min} to ${max}.`);
+  // Never silently change an authored dimension, even at the lower limit.
+  if (Number(value.toFixed(6)) !== value) issue(path, 'takes up to six decimal places.');
+  return String(value);
+}
+
+function tuple(values, path, length, min, max, suffix) {
+  if (!Array.isArray(values) || values.length !== length) issue(path, `needs ${length} numbers.`);
+  return Array.from(values, (v, i) => number(v, `${path}[${i}]`, min, max) + suffix).join(', ');
+}
+
+function color(value, path) {
+  if (typeof value !== 'string' || !/^#[\da-f]{6}$/i.test(value)) issue(path, 'must be a six-digit #RRGGBB color.');
+  return JSON.stringify(value);
+}
+
+const counts = Object.freeze({ box: 3, roundedBox: 4, sphere: 1, cylinder: 2, cone: 2, torus: 2 });
+const optional = (o, key, fallback) => Object.hasOwn(o, key) ? o[key] : fallback;
+export function composeModel(plan) {
+  record(plan, 'plan', ['parts', 'background', 'duration', 'fps', 'yaw', 'elevation', 'aspect', 'padding']);
+  if (!Object.hasOwn(plan, 'parts') || !Array.isArray(plan.parts) || !plan.parts.length || plan.parts.length > 24) {
+    issue('parts', 'needs 1 to 24 parts.');
+  }
+  const names = new Set(), source = [];
+  for (let i = 0; i < plan.parts.length; i++) {
+    const part = plan.parts[i], path = `parts[${i}]`;
+    record(part, path, ['id', 'shape', 'size', 'at', 'color', 'metallic', 'roughness', 'rotate']);
+    for (const field of ['id', 'shape', 'size', 'at', 'color']) {
+      if (!Object.hasOwn(part, field)) issue(`${path}.${field}`, 'is required.');
+    }
+    const { id, shape, size } = part;
+    if (typeof id !== 'string' || !/^[a-z][a-z0-9_]{0,39}$/.test(id)) {
+      issue(path + '.id', 'needs a lowercase letter followed by up to 39 lowercase letters, digits or underscores.');
+    }
+    if (names.has(id)) issue(path + '.id', 'must be unique.');
+    names.add(id);
+    if (typeof shape !== 'string' || !Object.hasOwn(counts, shape)) {
+      issue(path + '.shape', `must be one of ${Object.keys(counts).join(', ')}.`);
+    }
+    const dims = tuple(size, path + '.size', counts[shape], 0.001, 100, 'm');
+    if (shape === 'cone' && size[0] * size[1] < 0.000002) {
+      issue(path + '.size', 'needs radius times height of at least 0.000002 square metres.');
+    }
+    if (shape === 'roundedBox' && 2 * size[3] > Math.min(...size.slice(0, 3))) {
+      issue(path + '.size[3]', 'must be at most half the shortest side.');
+    }
+    if (shape === 'torus' && size[1] >= size[0]) issue(path + '.size[1]', 'must be smaller than the ring radius.');
+    let mesh = `${shape}(${dims})`;
+    if (!['box', 'roundedBox'].includes(shape)) mesh += '.smooth()';
+    if (Object.hasOwn(part, 'rotate')) mesh += `.rotate(${tuple(part.rotate, path + '.rotate', 3, -360, 360, 'deg')})`;
+    mesh += `.at(${tuple(part.at, path + '.at', 3, -100, 100, 'm')})`;
+    const metal = number(optional(part, 'metallic', 0), path + '.metallic', 0, 1);
+    const rough = number(optional(part, 'roughness', 0.36), path + '.roughness', 0, 1);
+    source.push(`const color_${id}: String = control(${color(part.color, path + '.color')})`,
+      `const part_${id} = ${mesh}`,
+      `    .paint(color_${id}).material(${metal}, ${rough}).namedPart("${id}")`, '');
+  }
+  const value = (key, fallback, min, max) => number(optional(plan, key, fallback), key, min, max);
+  const duration = value('duration', 2, 0.1, 60);
+  const yaw = value('yaw', 360, -3600, 3600);
+  const elevation = value('elevation', 12, -89, 89);
+  const padding = value('padding', 0.1, 0, 0.45);
+  const fps = value('fps', 24, 1, 120);
+  if (!Number.isInteger(Number(fps))) issue('fps', 'must be a whole number.');
+  const aspect = Object.hasOwn(plan, 'aspect') ? `, aspect = ${value('aspect', 1, 0.1, 10)}` : '';
+  const backdrop = color(optional(plan, 'background', '#182339'), 'background');
+  source.push(`const Model = merge([${Array.from(names, id => 'part_' + id).join(', ')}])`,
+    'export Model to "model.glb"', '',
+    `const backdrop: String = control(${backdrop})`,
+    `const duration: Time = control(${duration}s, min = 0.1s, max = 60s, step = 0.01s)`,
+    `const elevation: Angle = control(${elevation}deg, min = -89deg, max = 89deg, step = 1deg)`,
+    `const padding: Float = control(${padding}, min = 0, max = 0.45, step = 0.01)`,
+    `const spin = Model.turntable(duration, yaw = ${yaw}deg, elevation = elevation${aspect},`,
+    '    padding = padding, background = backdrop)',
+    'video Film { sequence [spin] }', `export Film to "film.mp4" at ${fps}fps`, '');
+  return source.join('\n');
+}

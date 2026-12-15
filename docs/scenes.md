@@ -26,6 +26,8 @@ Rendering with `--size 640x360` and probing the MP4 yields 30 H.264 frames and 1
 
 ## Fit a rotating model
 
+From JSON, [compose a model](javascript-api.md#start-from-a-model-plan) and get controls for color, timing and framing. From source, attach the shot directly to an existing mesh.
+
 ```riffglass
 const Jar = cylinder(0.3m, 0.5m, 48).smooth().paint("#43b9bd").material(0.12, 0.3)
 const Handle = torus(0.15m, 0.024m).rotate(90deg, 0deg, 0deg).at(0.3m, 0m, 0m).smooth()

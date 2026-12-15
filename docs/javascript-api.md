@@ -37,6 +37,50 @@ Only what `riffglass` exports is supported, and it follows the package version. 
 
 Not offered yet: WebGL film delivery, a single frame or frame range written to disk, rally games, a game's sound, saves and browser page, Studio panels, and hooks that run inside a build. A tool runs your own code with your own permissions; it is not sandboxed the way `.rg` source is.
 
+## Start from a model plan
+
+A client can describe a prop as JSON, then use `composeModel(plan)` or `riffglass compose` to get a single editable module. [Try a pocket radio](examples/radio.json) from the repository root in a new directory.
+
+```sh
+riffglass init receiver --template asset
+riffglass compose docs/examples/radio.json > receiver/main.rg
+cd receiver
+riffglass check
+riffglass build Model
+riffglass render Film --frame 10 --size 640x360
+riffglass render Film --size 640x360
+```
+
+The redirection replaces the new template's `main.rg`. For an existing project, inspect stdout first. The command reads one project-relative JSON file up to 32 KiB or `-` for stdin, and prints source. Add `--json` for `{"source":"…"}`. It writes no files itself and needs no model or credentials.
+
+```js
+import { composeModel, checkSource } from 'riffglass';
+
+const source = composeModel({
+  parts: [
+    { id: 'shell', shape: 'roundedBox', size: [0.8, 0.5, 0.3, 0.05], at: [0, 0.25, 0], color: '#ba5038' },
+    { id: 'button', shape: 'sphere', size: [0.09], at: [0.2, 0.25, 0.14], color: '#c4da92' }
+  ],
+  duration: 3,
+  background: '#152936'
+});
+console.log(checkSource(source));
+```
+
+Give each of 1–24 parts a unique `id` of up to 40 lowercase letters, digits or underscores, starting with a letter. `color` is a six-digit sRGB hex string. `at` locates the primitive center in metres, XYZ within ±100, Y up. Optional `rotate` angles in degrees from −360 to 360 apply in XYZ order before translation. `metallic` and `roughness` run from 0 to 1 and default to 0 and 0.36. Round solids use smooth normals.
+
+| `shape` | `size` in metres |
+| --- | --- |
+| `box` | width, height, depth |
+| `roundedBox` | width, height, depth, corner radius up to half the shortest side |
+| `cylinder` or `cone` | radius, height along Y |
+| `sphere` | radius |
+| `torus` | ring radius, smaller tube radius |
+
+Write `size` as an array, including for a sphere. Use 0.001–100 m per dimension, up to six decimal places for all numbers. Cone radius times height must reach 0.000002 m². The optional `duration` is 0.1–60 seconds (default 2), `fps` a whole number from 1 to 120 (default 24), `yaw` from −3600 to 3600 degrees (default 360). `elevation`, `aspect`, `padding` and `background` follow [turntable defaults](scenes.md#fit-a-rotating-model). Unknown fields and invalid data raise `RG446` with the field in `context.parameter`. Normal project limits and evaluation checks still apply.
+
+Keep the resulting `.rg` as the source of truth. `part_shell` and `part_button` are individually reusable meshes. The corresponding keys travel with `Model`. Studio and MCP discover the color controls, backdrop, duration, elevation and padding. Changing a control edits one literal. The plan has no import, output-path or code fields and does not attempt to express the full language. To add sound, further shots or an interactive scene, edit the source.
+
 ## Render and verify a film
 
 ```js

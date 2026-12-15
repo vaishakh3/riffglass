@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { writeFileSync } from 'node:fs';
+import { realpathSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -16,6 +16,7 @@ const help = `Riffglass ${version}
 
 Usage: riffglass <command> [target] [options]
 
+  compose <plan>         Print editable model and turntable source from local JSON or -
   reference [query]      Show a complete scene or look up function signatures
   init [directory]       Create a project from a template
   check                 Compile the project
@@ -109,12 +110,12 @@ function closeOnSignal(close) {
   process.once('SIGTERM', stop);
 }
 
-async function standardInput(limit) {
+async function standardInput(limit, code = 'RG436', subject = 'A batch spec') {
   const chunks = [];
   let size = 0;
   for await (const chunk of process.stdin) {
     size += chunk.length;
-    if (size > limit) throw new Diagnostic('RG436', `A batch spec can use up to ${limit} bytes.`);
+    if (size > limit) throw new Diagnostic(code, `${subject} can use up to ${limit} bytes.`);
     chunks.push(chunk);
   }
   return Buffer.concat(chunks, size);
@@ -149,7 +150,7 @@ try {
   });
   structured = values.json;
   const [command, name, path] = positionals;
-  const arity = { reference: [0, 1], init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], trace: [1, 1], migrate: [0, 0], 'migrate-save': [2, 2], render: [1, 1], framing: [1, 1], 'render-batch': [1, 1], 'verify-film': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], credits: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0], doctor: [0, 0] };
+  const arity = { compose: [1, 1], reference: [0, 1], init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], trace: [1, 1], migrate: [0, 0], 'migrate-save': [2, 2], render: [1, 1], framing: [1, 1], 'render-batch': [1, 1], 'verify-film': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], credits: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0], doctor: [0, 0] };
   const settings = {
     glb: values.glb, exr: values.exr, passes: values.passes, frame: values.frame, range: values.range, shot: values.shot, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
     chrome: values.chrome, audioOnly: values['audio-only'], stems: values.stems, renderer: values.renderer, preset: values.preset,
@@ -226,7 +227,17 @@ try {
       throw new Diagnostic('RG000', 'Use --chrome with --renderer webgl or --renderer webgpu.');
     }
     if (values.compare && command !== 'verify-film') throw new Diagnostic('RG000', '--compare is only available for verify-film.');
-    if (command === 'reference') {
+    if (command === 'compose') {
+      const { composeModel } = await import('../src/model-plan.mjs');
+      const { readProjectFile, parseJson } = await import('../src/project.mjs');
+      const limit = 32 * 1024;
+      if (name !== '-' && !name.endsWith('.json')) throw new Diagnostic('RG446', 'Use a local .json plan or - for standard input.');
+      const bytes = name === '-' ? await standardInput(limit, 'RG446', 'A model plan') :
+        readProjectFile(realpathSync(values.project ?? '.'), name, limit);
+      const source = composeModel(parseJson(bytes, name));
+      if (structured) report({ source });
+      else process.stdout.write(source);
+    } else if (command === 'reference') {
       const { compactReference, referenceText } = await import('../src/reference.mjs');
       const result = compactReference(name, Number(values.offset ?? 0));
       report(result, referenceText(result));
