@@ -7,6 +7,7 @@ import { draftModel } from '../brief.mjs';
 import { composeModel } from '../model-plan.mjs';
 import { repaintModel } from '../repaint.mjs';
 import { parseJson } from '../project.mjs';
+import { recipe, recipeNames } from '../recipes.mjs';
 
 // Always reconstruct the draft from its original description. A color
 // change is addressed by group, even when two groups share a text span.
@@ -29,8 +30,20 @@ export function briefSource(text, repaints = []) {
   return { source: composeModel(plan), inventory, plan, changes, height: plan.height, defaultHeight: !height };
 }
 
-export function previewOrSaveBrief(project, { text, repaints, ...options }, draft, apply = false) {
-  if (!repaints) return project.patch({ ...options, text, mode: 'brief', target: 'Film' }, apply);
+// Recipe IDs select bundled declarations only. Materialize their current
+// defaults so the downloaded plan and all exposed controls agree.
+export function modelSource({ text, repaints, recipe: name, args }) {
+  if (name === undefined) return briefSource(text, repaints);
+  if (!recipeNames.includes(name)) throw new Diagnostic('RG446', 'Select a bundled recipe.');
+  // An optional swatch seeds the picker. Omitting it keeps the recipe's original finish.
+  const defaults = recipe(name).params.filter(param => param.preset === undefined).map(({ name, value }) => [name, value]);
+  const settings = Object.fromEntries([...defaults, ...Object.entries(args ?? {})]);
+  const plan = { parts: [{ id: 'prop', recipe: name, args: settings, at: [0, 0, 0] }] };
+  return { source: composeModel(plan), plan, recipe: name };
+}
+
+export function previewOrSaveBrief(project, { text, repaints, recipe: name, args, ...options }, draft, apply = false) {
+  if (!repaints && !name) return project.patch({ ...options, text, mode: 'brief', target: 'Film' }, apply);
   // The generic plan API also supports imported modules. Studio only
   // replaces the entry, so enforce the same constraint for this overlay.
   if (parseJson(project.readManifest(), 'riffglass.json').entry !== options.path) {
@@ -45,8 +58,9 @@ if (workerData?.kind === 'riffglass.monitor') {
     ['inspect', project.inspect], ['frame', project.frame], ['hierarchy', project.hierarchy],
     ['motion', project.motion], ['camera', project.camera], ['renderEstimate', project.renderEstimate],
     ['waveform', project.waveform], ['audioPreview', project.audioPreview],
+    ['recipes', () => recipeNames.map(name => ({ name, params: recipe(name).params }))],
     ['briefPreview', options => {
-      const draft = briefSource(options.text, options.repaints);
+      const draft = modelSource(options);
       const { details, bytes } = previewOrSaveBrief(project, options, draft);
       if (project.source(options.path).sha256 !== options.expectedSha256) {
         throw new Diagnostic('RG411', 'The entry changed while drawing this draft. Reload the project.');

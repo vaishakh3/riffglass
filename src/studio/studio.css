@@ -327,6 +327,73 @@ kbd {padding:2px 5px; border:1px solid var(--edge); border-radius:3px; color:var
 #open-model-draft svg {color:var(--signal)}
 #model-draft {width:min(800px,calc(100% - 24px)); max-width:100%; font-size:13px; margin:clamp(12px,10dvh,92px) auto auto; max-height:calc(100dvh - clamp(24px,12dvh,112px))}
 #model-draft .review-heading {position:sticky; top:0; background:var(--panel); z-index:1}
+#draft-mode {display:inline-flex; margin:13px 18px 0; padding:3px; gap:4px; border:1px solid var(--edge); border-radius:6px; background:var(--base)}
+#draft-mode label {display:flex; align-items:center; justify-content:center; position:relative; padding:5px 12px; color:var(--muted); font-size:12px; font-weight:620; border-radius:4px; min-height:30px; cursor:pointer}
+#draft-mode label:has(:checked) {background:var(--raised); color:var(--signal)}
+#draft-mode label:has(:focus-visible) {outline:2px solid var(--signal)}
+#draft-mode input {position:absolute; inset:0; margin:0; width:100%; height:100%; opacity:0; cursor:pointer}
+#brief-problems {grid-column:1; grid-row:2}
+#brief-problems:not(:has(#brief-error:not(:empty))) {display:none}
+#brief-monitor {grid-column:2; grid-row:1 / span 2}
+#recipe-options {display:flex; flex-wrap:wrap; gap:6px}
+#recipe-options button {flex:1 1 calc((100% - 12px)/3); min-width:0; display:grid; gap:5px; place-items:center; min-height:65px; padding:7px 3px; font-size:12px; color:var(--muted)}
+#recipe-options:has(:nth-child(7)) button {flex-basis:20%; min-width:min-content; padding-inline:2px}
+@media (max-width:790px) {
+  #recipe-options:has(:nth-child(7)) button {font-size:11px; letter-spacing:-.02em}
+}
+#recipe-options svg {width:23px; height:23px; color:var(--accent); stroke-width:1.5}
+#recipe-options button[aria-pressed="true"] {border-color:var(--signal); background:#353c29; color:var(--signal)}
+#recipe-options button[aria-pressed="true"] svg {color:currentColor}
+#recipe-settings {margin-top:12px; border-top:1px solid var(--hair)}
+#recipe-settings h3 {color:var(--ink)}
+#recipe-fields {display:grid; gap:6px}
+#recipe-error {color:var(--warn); font-size:12px; overflow-wrap:anywhere; scroll-margin:8px}
+@media (min-width:681px) {
+  #model-draft:has(#recipe-mode:checked) .brief-layout {row-gap:0}
+}
+@media (min-width:681px) and (max-height:860px) {
+  #model-draft {margin-top:12px; max-height:calc(100dvh - 24px)}
+  #model-draft .review-heading {padding-block:5px}
+  #draft-mode {margin-top:8px}
+  #recipe-options button {min-height:50px; gap:3px; padding-block:4px}
+  #recipe-settings {margin-top:8px}
+  #recipe-fields {gap:4px}
+}
+.recipe-field {display:flex; align-items:center; gap:7px; min-width:0; min-height:33px}
+.recipe-field label {display:flex; justify-content:space-between; align-items:center; gap:4px; flex:0 0 37%; font-size:12px; color:var(--muted)}
+.recipe-field label span {color:var(--faint); font-size:11px}
+.recipe-field input {width:100%; min-width:0; margin:0; min-height:31px; padding:4px 6px; font:12px var(--mono); background:var(--base); accent-color:var(--signal)}
+.recipe-field input:is([type="range"],[type="color"],[type="checkbox"]) {padding:0; cursor:pointer}
+.recipe-field input[type="checkbox"] {width:17px; min-height:17px; height:17px}
+.recipe-field input[type="color"] {width:37px; flex:none; padding:0 3px}
+.recipe-field input[type="range"] {min-width:42px; flex:1 1 100px}
+.recipe-field:has([type="range"]) input[type="number"] {flex:0 1 79px}
+.recipe-finish {display:grid; gap:4px; min-width:0}
+.recipe-finish p {font-size:12px; line-height:1.5; color:var(--muted)}
+.recipe-field.recipe-flag {justify-content:flex-start}
+.recipe-field.recipe-flag label {cursor:pointer}
+@media (forced-colors:active) {
+  #draft-mode label:has(:checked),#recipe-options button[aria-pressed="true"] {outline:2px solid Highlight}
+}
+@media (max-width:680px) {
+  #draft-mode {margin:10px 12px 0; display:flex; min-width:0}
+  #draft-mode label {padding:6px; flex:auto; min-height:34px}
+  #recipe-panel {display:contents}
+  #recipe-options {grid-row:1; margin-top:8px}
+  #recipe-options button {display:flex; gap:6px; justify-content:center; min-height:45px}
+  #recipe-options:has(:nth-child(7)) button {display:grid; gap:3px}
+  #recipe-options svg {width:18px; height:18px}
+  #recipe-settings {grid-row:3; margin-top:6px}
+  #brief-problems {grid-column:1; grid-row:auto}
+  #brief-monitor {grid-column:1; grid-row:auto}
+  #model-draft:has(#recipe-mode:checked) #brief-monitor {grid-row:2}
+  #model-draft:has(#recipe-mode:checked) #brief-problems {grid-row:4}
+  .recipe-field input {min-height:36px; font-size:16px}
+  .recipe-field label {font-size:13px}
+}
+@media (max-width:390px) {
+  #recipe-options button {min-height:54px; display:grid; gap:3px; font-size:11px}
+}
 .brief-layout {display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); gap:20px; padding:12px 18px}
 .brief-row {display:flex; align-items:center; justify-content:space-between; min-height:35px; gap:6px}
 .brief-row label,#brief-details summary,#brief-download {font-weight:650}
@@ -358,6 +425,7 @@ kbd {padding:2px 5px; border:1px solid var(--edge); border-radius:3px; color:var
 #brief-palette:not(:empty) {margin-bottom:6px}
 #brief-stage {position:relative; display:grid; place-items:center; aspect-ratio:16/9; background:var(--stage); border-radius:4px; overflow:hidden}
 #brief-picture {position:absolute; width:100%; height:100%; object-fit:contain}
+#brief-stage:has(#brief-loading:not([hidden])) #brief-picture {opacity:.48}
 #brief-loading {position:relative; color:var(--muted); background:var(--stage); padding:4px 8px; border-radius:4px; font-size:12px}
 #brief-angle {width:100%; height:25px; margin:6px 0 2px; accent-color:var(--signal)}
 .brief-code {position:relative; margin:0 18px 12px; border-top:1px solid var(--edge)}

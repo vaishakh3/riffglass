@@ -1,3 +1,5 @@
+import { recipeDialog } from './recipe-dialog.mjs';
+
 // The dialog has its own working copy. A preview never mutates the editor,
 // stored drafts, timeline or the undo stack.
 export function modelDraft({ api, blocked, saved }) {
@@ -13,16 +15,20 @@ export function modelDraft({ api, blocked, saved }) {
   const paint = get('paint');
   const confirm = get('confirm');
   const apply = get('apply');
+  const recipes = recipeDialog({ api, schedule, adjust: delay => schedule(delay, { adjusting: true }) });
   let entry, request, timer, preview, span, saving = false;
 
-  function clearMedia() {
-    if (image.src) URL.revokeObjectURL(image.src);
+  function clearMedia(keepImage = false) {
+    if (!keepImage) {
+      if (image.src) URL.revokeObjectURL(image.src);
+      image.removeAttribute('src');
+      image.hidden = true;
+    } else if (!image.hidden) image.alt = 'Previous preview';
     if (download.href) URL.revokeObjectURL(download.href);
     if (planLink.href) URL.revokeObjectURL(planLink.href);
-    image.removeAttribute('src');
     download.removeAttribute('href');
     planLink.removeAttribute('href');
-    planLink.hidden = download.hidden = image.hidden = true;
+    planLink.hidden = download.hidden = true;
     source.value = '';
   }
 
@@ -42,7 +48,8 @@ export function modelDraft({ api, blocked, saved }) {
     get('find').textContent = repaint ? 'Show in color request' : 'Show in parts list';
     text.setAttribute('aria-invalid', String(!repaint && problem?.code === 'RG448'));
     paint.setAttribute('aria-invalid', String(repaint));
-    get('error').textContent = problem ? [problem.code, problem.message].filter(Boolean).join(' · ') : '';
+    const message = problem ? [problem.code, problem.message].filter(Boolean).join(' · ') : '';
+    get('error').textContent = recipes.issue(problem, message) ? '' : message;
   }
 
   const kept = [];
@@ -91,7 +98,7 @@ export function modelDraft({ api, blocked, saved }) {
             swatchId = id;
             paint.value = 'Repaint id ' + id + ' ' + input.value;
           } else text.setRangeText(input.value, swatch, swatch + 7, 'preserve');
-          schedule(150, true);
+          schedule(150, { keepColors: true });
         });
       }
       colors.get(id).value = plan.parts.find(part => part.id === id).color;
@@ -102,10 +109,13 @@ export function modelDraft({ api, blocked, saved }) {
   async function draw() {
     const controller = request = new AbortController();
     const { signal } = controller;
-    const repaints = commands();
-    const input = { ...entry, text: text.value, ...(repaints.length && { repaints }) };
     const frame = Number(angle.value);
     try {
+      if (recipes.active()) await recipes.load(signal);
+      if (signal.aborted || !dialog.open) return;
+      const repaints = recipes.active() ? [] : commands();
+      const content = recipes.active() ? recipes.read() : { text: text.value, ...(repaints.length && { repaints }) };
+      const input = { ...entry, ...content };
       if (new TextEncoder().encode(repaints.join('')).length > 8192) {
         throw { code: 'RG448', repaint: kept.length, message: 'Keep all color requests within 8,192 UTF-8 bytes.' };
       }
@@ -116,25 +126,37 @@ export function modelDraft({ api, blocked, saved }) {
       image.src = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
       await image.decode();
       if (signal.aborted || !dialog.open) return;
-      const count = draft.inventory.reduce((n, row) => n + row.count, 0);
-      const placements = draft.inventory.filter(row => row.defaultSide).length;
-      const scale = draft.height + ' m' + (draft.defaultHeight ? ' by default' : '');
-      const parts = count + (count === 1 ? ' part' : ' parts');
-      image.alt = 'Draft turntable, frame ' + frame + '. ' + draft.inventory.map(row => row.count + ' × ' + row.shape).join(', ');
+      const rate = draft.frames + ' frames at ' + draft.fps + ' fps';
+      if (draft.recipe) {
+        const name = recipes.title(draft.recipe);
+        image.alt = name + ' turntable, frame ' + frame;
+        get('summary').textContent = name + ' · ' + rate;
+      } else {
+        const count = draft.inventory.reduce((n, row) => n + row.count, 0);
+        const placements = draft.inventory.filter(row => row.defaultSide).length;
+        const scale = draft.height + ' m' + (draft.defaultHeight ? ' by default' : '');
+        const parts = count + (count === 1 ? ' part' : ' parts');
+        image.alt = 'Draft turntable, frame ' + frame + '. ' + draft.inventory.map(row => row.count + ' × ' + row.shape).join(', ');
+        get('summary').textContent = parts + ' · ' + scale + ' · ' + rate +
+          (placements ? ' · Placed above by default for ' + placements + (placements === 1 ? ' group' : ' groups') : '');
+      }
       image.hidden = false;
       get('loading').hidden = true;
-      get('summary').textContent = parts + ' · ' + scale + ' · ' + draft.frames + ' frames at ' + draft.fps + ' fps' +
-        (placements ? ' · Placed above by default for ' + placements + (placements === 1 ? ' group' : ' groups') : '');
       angle.disabled = false;
       angle.max = draft.frames - 1;
       source.value = draft.source;
+      download.download = (draft.recipe ?? 'model') + '.rg';
+      planLink.download = (draft.recipe ?? 'model') + '.json';
       download.href = URL.createObjectURL(new Blob([draft.source], { type: 'text/plain;charset=utf-8' }));
       planLink.href = URL.createObjectURL(new Blob([JSON.stringify(draft.plan, null, 2) + '\n'], { type: 'application/json' }));
       planLink.hidden = download.hidden = false;
       preview = { ...input, previewFingerprint: draft.fingerprint, draftSha256: draft.sha256,
+        ...(draft.recipeToken && { recipeToken: draft.recipeToken }),
         ...(draft.repaintToken && { repaintToken: draft.repaintToken }) };
-      swatches(draft);
-      palette.hidden = false;
+      if (!draft.recipe) {
+        swatches(draft);
+        palette.hidden = false;
+      }
       review();
     } catch (problem) {
       if (signal.aborted || !dialog.open) return;
@@ -146,7 +168,7 @@ export function modelDraft({ api, blocked, saved }) {
     }
   }
 
-  function schedule(delay = 0, keepColors = false, seeking = false) {
+  function schedule(delay = 0, { keepColors, seeking, adjusting } = {}) {
     request?.abort();
     clearTimeout(timer);
     preview = undefined;
@@ -154,14 +176,16 @@ export function modelDraft({ api, blocked, saved }) {
     review();
     issue();
     if (!seeking) {
-      clearMedia();
+      // Keep the previous angle visible during a parameter drag, but
+      // immediately remove the old program and its download links.
+      clearMedia(adjusting);
       angle.disabled = true;
       if (!keepColors) {
         colors.clear();
         palette.replaceChildren();
       }
       get('summary').textContent = '';
-      repaintControls();
+      if (!recipes.active()) repaintControls();
     } else get('keep').disabled = true;
     get('frame').textContent = 'Frame ' + angle.value;
     angle.setAttribute('aria-valuetext', 'Frame ' + angle.value);
@@ -172,10 +196,16 @@ export function modelDraft({ api, blocked, saved }) {
 
   async function replace() {
     review();
-    if (apply.disabled || preview.text !== text.value ||
-        JSON.stringify(preview.repaints ?? []) !== JSON.stringify(commands())) return;
+    if (apply.disabled || recipes.active() !== Boolean(preview.recipe)) return;
+    if (preview.recipe) {
+      try {
+        const { recipe, args } = recipes.read();
+        if (recipe !== preview.recipe || JSON.stringify(args) !== JSON.stringify(preview.args)) return schedule();
+      } catch { return schedule(); }
+    } else if (preview.text !== text.value || JSON.stringify(preview.repaints ?? []) !== JSON.stringify(commands())) return;
     saving = true;
-    const fields = [text, paint, angle, get('reset'), get('close'), get('keep'), get('undo'), ...colors.values()];
+    const fields = [text, paint, angle, get('reset'), get('close'), get('keep'), get('undo'), ...colors.values(),
+      ...dialog.querySelectorAll('#draft-mode input, #recipe-panel input, #recipe-panel button')];
     const enabled = fields.filter(field => !field.disabled);
     for (const field of enabled) field.disabled = true;
     review();
@@ -212,7 +242,7 @@ export function modelDraft({ api, blocked, saved }) {
   });
   paint.addEventListener('input', () => {
     swatchId = undefined;
-    schedule(320, true);
+    schedule(320, { keepColors: true });
   });
   get('keep').addEventListener('click', () => {
     if (!preview || !paint.value.trim() || kept.length >= 11) return;
@@ -220,7 +250,7 @@ export function modelDraft({ api, blocked, saved }) {
     paint.value = '';
     swatchId = undefined;
     paint.focus();
-    schedule(0, true);
+    schedule(0, { keepColors: true });
   });
   get('undo').addEventListener('click', () => {
     if (!paint.value.trim()) kept.pop();
@@ -229,7 +259,7 @@ export function modelDraft({ api, blocked, saved }) {
     paint.focus();
     schedule();
   });
-  angle.addEventListener('input', () => schedule(70, true, true));
+  angle.addEventListener('input', () => schedule(70, { seeking: true }));
   get('reset').addEventListener('click', () => {
     resetColors();
     text.value = text.defaultValue;
@@ -262,6 +292,7 @@ export function modelDraft({ api, blocked, saved }) {
     get('replace').textContent = 'Replace all of ' + entry.path + ' with this model and Film.';
     get('details').open = false;
     dialog.showModal();
+    if (recipes.active()) document.getElementById('recipe-mode').focus();
     dialog.scrollTop = 0;
     schedule();
   };

@@ -9,7 +9,8 @@ import { projectService, sourcePath } from '../mcp/project-service.mjs';
 import { inspectionWorker } from '../mcp/inspection-worker.mjs';
 import { projectJobs } from '../mcp/jobs.mjs';
 import { hash, json, version } from '../project.mjs';
-import { briefSource, previewOrSaveBrief, studioMonitor } from './monitor.mjs';
+import { recipeNames } from '../recipes.mjs';
+import { modelSource, previewOrSaveBrief, studioMonitor } from './monitor.mjs';
 import { studioDrafts } from './drafts.mjs';
 import { audioRate } from '../media-format.mjs';
 import { controlInput, controlPreviewInput, editInput, estimateInput, inspectionInput, jobInput, jobId, listInput, cameraInput, filmPreviewInput, previewInput, sourceInput, targetInput, waveformInput } from '../workspace-input.mjs';
@@ -26,6 +27,7 @@ const files = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/studio.css', ['studio.css', 'text/css; charset=utf-8']],
   ['/studio.mjs', ['studio.mjs', 'text/javascript; charset=utf-8']],
+  ['/recipe-dialog.mjs', ['recipe-dialog.mjs', 'text/javascript; charset=utf-8']],
   ['/model-draft.mjs', ['model-draft.mjs', 'text/javascript; charset=utf-8']],
   ['/control-presets.mjs', ['control-presets.mjs', 'text/javascript; charset=utf-8']],
   ['/contact-sheet.mjs', ['contact-sheet.mjs', 'text/javascript; charset=utf-8']],
@@ -49,6 +51,22 @@ const briefInput = sourceInput.extend({
   text: z.string().max(8192), expectedSha256: revision,
   repaints: z.array(z.string().min(1).max(8192)).min(1).max(12).optional(),
 });
+const recipeInput = sourceInput.extend({
+  expectedSha256: revision, recipe: z.enum(recipeNames),
+  // A flat map of at most eight control values. Check the exact names,
+  // types, color syntax and numeric limits in composeModel.
+  args: z.custom(args => args && Object.getPrototypeOf(args) === Object.prototype &&
+    Object.keys(args).length <= 8 && Object.entries(args).every(([key, value]) =>
+      /^[a-z][a-zA-Z0-9]{0,31}$/.test(key) &&
+      (Number.isFinite(value) || typeof value === 'boolean' || (typeof value === 'string' && value.length <= 7)))).optional(),
+});
+const previewFields = { frame: previewInput.shape.frame.max(47) };
+const reviewFields = { previewFingerprint: revision, draftSha256: revision };
+export const modelPreview = z.union([briefInput.extend(previewFields), recipeInput.extend(previewFields)]);
+export const modelApply = z.union([
+  briefInput.extend({ ...reviewFields, repaintToken: revision.optional() }),
+  recipeInput.extend({ ...reviewFields, recipeToken: revision }),
+]);
 const audioInput = targetInput.extend({
   fingerprint: revision, start: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER - audioRate * 2),
   count: z.number().int().min(1).max(audioRate * 2),
@@ -57,6 +75,7 @@ const audioInput = targetInput.extend({
 function diagnostic(error) {
   if (typeof error?.code === 'string' && /^RG\d+$/.test(error.code)) {
     return { code: error.code, message: error.message, location: error.location, notes: error.notes ?? [],
+      ...(error.code === 'RG446' && error.context?.parameter && { parameter: error.context.parameter }),
       ...(Number.isInteger(error.context?.repaint) && { repaint: error.context.repaint }),
       ...(error.code === 'RG448' && error.context?.start && { span: [Number(error.context.start), Number(error.context.end)] }) };
   }
@@ -149,6 +168,8 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
   const modelToken = (path, before, after) => createHmac('sha256', historyKey)
     .update(JSON.stringify([path, ...[before, after].sort()])).digest('hex');
   const readBrief = monitor.read('briefPreview');
+  const recipeToken = ({ path, expectedSha256, recipe, args }, sha256, fingerprint) => createHmac('sha256', historyKey)
+    .update(JSON.stringify(['recipe', path, expectedSha256, recipe, Object.entries(args ?? {}).sort(), sha256, fingerprint])).digest('hex');
   const repaintToken = ({ path, expectedSha256, text, repaints }, sha256, fingerprint) => createHmac('sha256', historyKey)
     .update(JSON.stringify(['repaint', path, expectedSha256, text, repaints, sha256, fingerprint])).digest('hex');
   // Replacing the entry can make other modules and their controls disappear.
@@ -199,18 +220,24 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
     ['edit_preview', [editInput, editing(project.edit, false)]],
     ['edit_apply', [editInput, editing(project.edit, true)]],
     ['sheet_apply', [reviewedEdit, editing(({ apply, ...input }) => project.patch({ ...input, mode: 'file' }, apply).details, true)]],
-    ['brief_preview', [briefInput.extend({ frame: previewInput.shape.frame.max(47) }), async (input, response) => {
+    ['recipes', [z.strictObject({}), monitor.read('recipes')]],
+    ['brief_preview', [modelPreview, async (input, response) => {
       const draft = await readBrief(input, response);
+      if (input.recipe) draft.recipeToken = recipeToken(input, draft.sha256, draft.fingerprint);
       if (input.repaints) draft.repaintToken = repaintToken(input, draft.sha256, draft.fingerprint);
       return draft;
     }]],
-    ['brief_apply', [briefInput.extend({ previewFingerprint: revision, draftSha256: revision, repaintToken: revision.optional() }),
-      editing(({ apply, draftSha256, repaintToken: reviewed, ...input }) => modelEdit(input, () => {
+    ['brief_apply', [modelApply,
+      editing(({ apply, draftSha256, repaintToken: reviewed, recipeToken: signed, ...input }) => modelEdit(input, () => {
+        if (input.recipe && !timingSafeEqual(Buffer.from(signed),
+          Buffer.from(recipeToken(input, draftSha256, input.previewFingerprint)))) {
+          throw new Diagnostic('RG426', 'Review the current recipe settings before replacing the entry.');
+        }
         if (input.repaints ? !reviewed || !timingSafeEqual(Buffer.from(reviewed),
           Buffer.from(repaintToken(input, draftSha256, input.previewFingerprint))) : reviewed) {
           throw new Diagnostic('RG426', 'Review the current color changes before replacing the entry.');
         }
-        const draft = briefSource(input.text, input.repaints);
+        const draft = modelSource(input);
         if (hash(draft.source) !== draftSha256) {
           throw new Diagnostic('RG426', 'The generated source changed. Preview this draft again.');
         }

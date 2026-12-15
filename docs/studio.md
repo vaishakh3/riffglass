@@ -34,6 +34,16 @@ Choose **Draft model** in the project navigator. Studio starts with a small benc
 - **Replace file** replaces the **entire entry module** with the generated `Model` and `Film`. For a separate project, run `riffglass init bench --template asset` and open Studio there. Saving requires `--allow-write`, a project that compiles, no pending source or control edits, and the confirmation checkbox. Studio rechecks the original revision, generated source and reviewed Film before writing. Other files stay on disk even when the new entry no longer imports them.
 - Studio opens **Split** at the reviewed frame. Edit the program or use **Controls** to adjust the colors, camera elevation, framing and duration. **Undo** and **Redo** in Controls can restore the full entry in the same tab while the saved revision matches. Use **Delivery** with jobs enabled to export.
 
+#### Build a workshop prop
+
+Choose **Workshop recipes** in **Draft a model**. Try **Arc Lamp**, set **Hinge height** to 240 mm, then change **Enamel** to `#ac507a`. Turn the lamp with the frame slider. Other props include **Desk Fan**, **Flat File**, **Sketchbook**, **Cedar Pencil** and **Pencil Cup**. Each offers its own controls. Select **Reset prop** to restore the current recipe’s defaults.
+
+**Desk Plant** starts with an indigo and terracotta pot. Check **Custom glaze** to use one color instead. Enter a six-digit `#RRGGBB` value or choose a swatch. Uncheck it to restore the original finish. The plan omits `pot` unless the custom glaze is on.
+
+Switch between **Write a brief** and **Workshop recipes** with the arrow keys while the selector has focus. Studio keeps each prop’s settings, your parts list and its repaint requests separate until you reload. Invalid values hide the preview and downloads until corrected. **Plan JSON** includes the current settings, with distances in metres and angles in degrees. **Download .rg** includes an editable standalone program with the recipe and a two-second turntable. Both downloads work in read-only mode.
+
+**Replace file** follows the same review and undo process as a parts list. This replaces the whole entry, including any existing game or movie. Select **Generated source** before saving to check the result.
+
 #### Repaint one group
 
 In **Parts list**, try `A #314562 box panel. Two #ff9836 spheres lamps on the front and back of the panel.` Then enter `Repaint the front lamp (+Z) #55bbff. Keep the rear lamp #ff9836.` in **Repaint one group**. The preview identifies `lamps_front` and shows the old and new colors. Scrub half a turn to see the orange rear lamp. Use **Keep change** before editing another group, or **Undo color** to remove the last request. Both downloads include the current preview.

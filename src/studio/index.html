@@ -331,8 +331,13 @@
     <h2 id="brief-title">Draft a model</h2>
     <button type="button" id="brief-close" class="icon-button" aria-label="Close model draft" title="Close (Esc)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
   </div>
+  <fieldset id="draft-mode">
+    <legend class="sr-only">Model starting point</legend>
+    <label><input type="radio" name="draft-mode" id="brief-mode" checked>Write a brief</label>
+    <label><input type="radio" name="draft-mode" id="recipe-mode">Workshop recipes</label>
+  </fieldset>
   <div class="brief-layout">
-    <div>
+    <div id="brief-parts">
       <div class="brief-row">
         <label for="brief-text">Parts list</label>
         <button type="button" id="brief-reset" class="plain-button">Reset example</button>
@@ -350,10 +355,23 @@
       </div>
       <p id="brief-guidance"></p>
       <ul id="brief-changes" aria-label="Color changes" aria-live="polite"></ul>
+    </div>
+    <section id="recipe-panel" aria-label="Workshop recipes" hidden>
+      <div id="recipe-options" role="group" aria-label="Choose a prop"></div>
+      <button type="button" id="recipe-retry" hidden>Retry loading recipes</button>
+      <div id="recipe-settings" hidden>
+        <div class="brief-row">
+          <h3 id="recipe-name"></h3>
+          <button type="button" class="plain-button" id="recipe-reset">Reset prop</button>
+        </div>
+        <div id="recipe-fields" role="group" aria-labelledby="recipe-name"></div>
+      </div>
+    </section>
+    <div id="brief-problems">
       <p id="brief-error" role="alert"></p>
       <button type="button" id="brief-find" hidden>Show in parts list</button>
     </div>
-    <div>
+    <div id="brief-monitor">
       <div class="brief-row">
         <label for="brief-angle">Turntable</label><span id="brief-frame" class="path"></span>
       </div>
