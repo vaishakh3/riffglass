@@ -117,7 +117,7 @@ fn salon(nodes: List<Node3D>, view: View3D, sun: String, sky: String) -> Scene3D
         .lit(point3(-0.71m, 0.96m, 0.59m), sun, 1.64, sky, 0.29)
         .withPanel(point3(-0.36m, 0.477m, 0.396m), subject, 0.35m, 0.5m, "#ffdcab", 2.52, -16deg)
         .withPanel(point3(0.38m, 0.355m, -0.15m), subject, 0.18m, 0.57m, "#b7fffb", 3.88)
-        .withShadows(0.84).withShadowMaps(1024, 1).withBloom(0.12, 1.12).graded(0.69, "aces")
+        .withShadows(0.84).withShadowMaps(2048, 2).withBloom(0.12, 1.12).graded(0.69, "aces")
 }
 
 input sign: Mesh = textMesh(tagline, 0.038m, 0.002m, tracking = 0.007m, steps = 4)

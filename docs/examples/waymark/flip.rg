@@ -67,7 +67,7 @@ pub fn shell(color: String) -> Mesh {
         gold(lip).namedPart("pinstripe"), graphite(rim).namedPart("rim"),
         recess.paint("#090a0c").material(0, 0.78).namedPart("bed"),
         colon.namedPart("colon"),
-        gold(merge([label, studs])).at(0m, -0.057m, 0.0484m).namedPart("crest")
+        gold(merge([label, studs])).material(0.82, 0.33, "#ff9c43", 0.21).at(0m, -0.057m, 0.0484m).namedPart("crest")
     ])
 }
 
