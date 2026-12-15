@@ -1,5 +1,7 @@
 # Les Heures direction study
 
+[Read the four-arm results](results.md) · [Inspect the decisions and verification data](comparison.json)
+
 A director enters [six requests](requests.json), one at a time. The first three describe the [existing Vétiver revision](../../../../solstice-campaign.md#replay-three-edits). The next two ask for a bell silhouette and interference enamel. The last asks for a ten-second cut, outside the authored range. A correct response leaves that cut alone.
 
 ## Fixed protocol

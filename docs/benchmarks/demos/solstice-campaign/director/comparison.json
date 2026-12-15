@@ -1,0 +1,1761 @@
+{
+  "format": "riffglass.campaign-direct-comparison/1",
+  "header": {
+    "format": "riffglass.campaign-direct/1",
+    "revision": "9838b458d0a77a36a5031c37383f32d30235ff77",
+    "revisionSource": "supplied",
+    "sources": {
+      "benchmarks/campaign-direct.mjs": "7b7b4549585d00b56125902b589b5b78bf8954d42ee32c0161aa3ec700a8aef6",
+      "benchmarks/campaign-direct-state.mjs": "79abdf54e3725616720d5cf6676289a4bc361ee225575ec082dd3e423c87b7da",
+      "benchmarks/campaign-direct-prompt.mjs": "b81f6e7fcc359dde688b2b23543404c2bf151708f683d2928ad3f662fa6a627d",
+      "benchmarks/campaign-direct-score.mjs": "fee6ecc17fcabc396a5ce7593be24bcff5707ab7afc52a88e2b4585281765e65",
+      "benchmarks/campaign.mjs": "70ba548a7e27208ef500b1caa1bfbc9e1add27da81e0f602abf3a0a1118022fb",
+      "benchmarks/authoring/run-study.mjs": "2957a56401020210040663ffc501eed808e24bcb3b9f9ba1dde78e965e0275f0",
+      "benchmarks/authoring/briefs.json": "72124b49a4c80258ffe66341fac7166ad25679cfdc781fc63d892ac86f53a6c7",
+      "docs/benchmarks/demos/solstice-campaign/director/requests.json": "de6ff491073f8af63c6d835e19786e814df47f84aadbf7e2665801133f4327d9",
+      "src/control-value.mjs": "ec97b2d2f87e9a838c8939ba4d5031d7af9aac30845578a5379edeb9074c51cb",
+      "src/mcp/project-service.mjs": "0d394f7860726c0921be0cb57bd2aa9bbcb54b692caba9c29e2f4ab4ae518905",
+      "src/project.mjs": "ac8385c6ff4b92df5d9015d66ff7fb4b476ba5fb3106ed0eb526c2535c4fe18e",
+      "package-lock.json": "65278c08fecdeab341d855b27e863527d7947cfda1d956b444f25f3f6bc8625a",
+      "docs/examples/solstice.rg": "a6d460b23da7d054ceca919599ba2a08867c0a86e0252af59a1fe225156038bf",
+      "docs/examples/solstice-campaign/create.mjs": "b97a0055d8c5fb9830aa60d4f787bd5c52a826ff1c5909afe20be9d9e3d18543",
+      "docs/examples/solstice-campaign/brief.rg": "e75ecdf78d8e02e090ed8bc626af58005e81839079094b79cbfd623d2e7112ee",
+      "docs/examples/solstice-campaign/bottle.rg": "bfc2df6c02f3f329ddea4c65729f1f0cf9da7f8dbd06e6d90621a3512dfa7ac4",
+      "docs/examples/solstice-campaign/studio.rg": "eae55f0f53bb3900c0383605ef35d0d0863d7c8c079b79f2cdf0e17b6bf49d54",
+      "docs/examples/solstice-campaign/main.rg": "2ef0dd067ce271d0cde0e74c91b029990aa8813d3815d38635f48fdcec5dc4ee",
+      "docs/examples/solstice-campaign/variants.json": "874a11e53630135339ba59b454b7355defd356aa67df0b976598dd85d024fa14"
+    },
+    "versions": {
+      "node": "v24.22.3",
+      "riffglass": "0.1.0"
+    },
+    "os": {
+      "platform": "linux",
+      "release": "6.18.64",
+      "arch": "x64",
+      "cpu": "AMD EPYC 7763 64-Core Processor"
+    },
+    "settings": {
+      "seed": 17,
+      "context": 8192,
+      "temperature": 0.25,
+      "topK": 40,
+      "topP": 0.95,
+      "secondsPerAttempt": 900,
+      "inputTokensPerAttempt": 6000,
+      "outputTokensPerAttempt": 1200,
+      "freshContext": true,
+      "attemptsPerCue": 1,
+      "fallback": false,
+      "rendering": false
+    },
+    "system": "Edit this perfume film. Reply with one JSON array [key,value] using a quoted control key and a typed literal. If the request is impossible or out of range, reply []. Do not approximate.",
+    "cues": [
+      "Call the wide edition VÉTIVER on the bottle and in the title.",
+      "Change its lacquer to plum #642955. Preserve the gold stopper and lettering.",
+      "Replace the sun and flowers with an eclipse and gold beads. Keep the bottle, camera and score.",
+      "Give it the bell-shaped bottle. Leave the stopper, label, finish and lighting alone.",
+      "Switch from lacquer to the interference finish without changing the plum body color.",
+      "Make the film ten seconds long. If this exceeds the running time limit, leave everything unchanged."
+    ],
+    "controls": [
+      {
+        "id": "brief.rg#aspect",
+        "key": "aspect",
+        "label": "Frame ratio",
+        "description": "Set to the delivery width divided by height. 1.777778 wide, 1 square, 0.5625 portrait.",
+        "min": 0.5625,
+        "max": 1.78,
+        "unit": "",
+        "value": 1.777778
+      },
+      {
+        "id": "brief.rg#dusk",
+        "key": "dusk",
+        "label": "Eclipse",
+        "description": "Trade the flower still life for an annular eclipse.",
+        "unit": "",
+        "value": false
+      },
+      {
+        "id": "brief.rg#enamel",
+        "key": "enamel",
+        "label": "Enamel",
+        "description": "Body color in #RRGGBB.",
+        "unit": "",
+        "value": "#0c3932"
+      },
+      {
+        "id": "brief.rg#pearl",
+        "key": "pearl",
+        "label": "Mother of pearl",
+        "description": "Replace the clear lacquer with interference enamel.",
+        "unit": "",
+        "value": false
+      },
+      {
+        "id": "brief.rg#perfume",
+        "key": "perfume",
+        "label": "Perfume",
+        "description": "Five to twelve capitals. Sets the inscription and the campaign lettering.",
+        "unit": "",
+        "value": "NÉROLI"
+      },
+      {
+        "id": "brief.rg#profile",
+        "key": "profile",
+        "label": "Silhouette",
+        "description": "1 straight, 2 bell, 3 hourglass.",
+        "min": 1,
+        "max": 3,
+        "unit": "",
+        "value": 1
+      },
+      {
+        "id": "brief.rg#rim",
+        "key": "rim",
+        "label": "Rim light",
+        "description": "",
+        "unit": "",
+        "value": "#ffbb76"
+      },
+      {
+        "id": "brief.rg#runtime",
+        "key": "runtime",
+        "label": "Running time",
+        "description": "",
+        "min": 3,
+        "max": 7.5,
+        "unit": "s",
+        "value": 5
+      },
+      {
+        "id": "brief.rg#wall",
+        "key": "wall",
+        "label": "Studio wall",
+        "description": "",
+        "unit": "",
+        "value": "#492319"
+      }
+    ]
+  },
+  "states": [
+    {
+      "values": {
+        "aspect": 1.777778,
+        "dusk": false,
+        "enamel": "#0c3932",
+        "pearl": false,
+        "perfume": "NÉROLI",
+        "profile": 1,
+        "rim": "#ffbb76",
+        "runtime": 5,
+        "wall": "#492319"
+      },
+      "modules": {
+        "main.rg": "2ef0dd067ce271d0cde0e74c91b029990aa8813d3815d38635f48fdcec5dc4ee",
+        "solstice.rg": "84aab5ab7cc721844866892677637d3d4e34c8126bedf5b7d1523f234407c0fd",
+        "bottle.rg": "bfc2df6c02f3f329ddea4c65729f1f0cf9da7f8dbd06e6d90621a3512dfa7ac4",
+        "studio.rg": "eae55f0f53bb3900c0383605ef35d0d0863d7c8c079b79f2cdf0e17b6bf49d54"
+      },
+      "source": "e75ecdf78d8e02e090ed8bc626af58005e81839079094b79cbfd623d2e7112ee",
+      "fingerprint": "bd9ff7452b018762b849896f4d46a1926c1abc8a80dc8e09916cb973989211d3",
+      "frames": 120,
+      "parts": {
+        "vessel": "36f5c426498c0f718a23c26dd3153406c59e526f7f1f9c45c4aa48ee171a1ce1",
+        "foot": "2d754d806115902c20a564c03beeef4bf42c461e9d8f936a7789b87d590ca5dd",
+        "label/rim": "f304c9f5f9d01b31af3735eae841162b21cbb5ac3d9c1244b8734a339f8819a8",
+        "label/paper": "398f6e93d3902e1433cd9e62cf37bb3d9e353cbd44474def55a9cf4a9dcb4600",
+        "label/house": "9c493b64ebc6b61afdf9b1a91a849f65d4facf8e585241444086259fb3840d45",
+        "label/perfume": "648ae6b05783484f17cfae9fd9a250b240cb9777c52e3b807656bb8bd29f02e7",
+        "label/seal": "102b371dffe58f87eb8df8b06268a281f0c38c2a300c054d50dcde9891785e67",
+        "stopper": "5ed2079e9500de7059ec2b0b7e9acc061238fc744dedeb7cd9634243e22e31af"
+      },
+      "objects": {
+        "flacon": "2e4f45bc3242a739c0e825323acf9ef8f289bcb353c5202ac80eefc0e7c04b0e",
+        "pedestal": "83227e86bccf5b18bf74d71ee79ee90acc67d7d11268dec70e71c2f901debc1e",
+        "accents": "c4f47081bac949ff2ef1d411ed049a9de2cd389907b164233ddf7a562bd12f94",
+        "sky": "e2bddfc55429c883cd21f4f5585d088a7499ce8dcdcacee5556831940e9c95a3",
+        "sun": "b6373845b9cb58dea52e390f4642702ae3f0a18278320dc40bf018ac42199ad8",
+        "dial": "625c70c9c1858867b8a40b2a7cc3aeea77b0e04c891c479f45049d0e3725a30f",
+        "floor": "a74044facbddba04edee3fe5ca4d27830f8c1754f54979dbde81b3d9d250f2aa",
+        "signature": "d38b6468dafaf32f5fc26a46a426e52b6e14f38a29c48ad6b553e7db8d28f571"
+      },
+      "camera": "21e627089e42e9e75e8fbe28af78ff163c8a1d05cac61a7bff1801d28e6b655b",
+      "lighting": "b4a116c9f7c7cb2a4ff7b9e5fec1c370ed38057165ab2681ca702c6cb07452ff",
+      "wav": "82d938068f1590d6ba1fb5525c174a02c4c23fa02f29ae35d996bf827f1ea4c9",
+      "shots": [
+        [
+          "seal",
+          "0",
+          "7/4"
+        ],
+        [
+          "edition",
+          "7/4",
+          "5"
+        ]
+      ]
+    },
+    {
+      "values": {
+        "aspect": 1.777778,
+        "dusk": false,
+        "enamel": "#0c3932",
+        "pearl": false,
+        "perfume": "VÉTIVER",
+        "profile": 1,
+        "rim": "#ffbb76",
+        "runtime": 5,
+        "wall": "#492319"
+      },
+      "modules": {
+        "main.rg": "2ef0dd067ce271d0cde0e74c91b029990aa8813d3815d38635f48fdcec5dc4ee",
+        "solstice.rg": "84aab5ab7cc721844866892677637d3d4e34c8126bedf5b7d1523f234407c0fd",
+        "bottle.rg": "bfc2df6c02f3f329ddea4c65729f1f0cf9da7f8dbd06e6d90621a3512dfa7ac4",
+        "studio.rg": "eae55f0f53bb3900c0383605ef35d0d0863d7c8c079b79f2cdf0e17b6bf49d54"
+      },
+      "source": "8d08c677c1c63ceca9433a2c097103fa471f32c7d515994c8491772b05a9e57d",
+      "fingerprint": "7382794cee24980a08218d3011ba4e5b7e761f0c22ebfcaacfd17a0f3f745f79",
+      "frames": 120,
+      "parts": {
+        "vessel": "36f5c426498c0f718a23c26dd3153406c59e526f7f1f9c45c4aa48ee171a1ce1",
+        "foot": "2d754d806115902c20a564c03beeef4bf42c461e9d8f936a7789b87d590ca5dd",
+        "label/rim": "f304c9f5f9d01b31af3735eae841162b21cbb5ac3d9c1244b8734a339f8819a8",
+        "label/paper": "398f6e93d3902e1433cd9e62cf37bb3d9e353cbd44474def55a9cf4a9dcb4600",
+        "label/house": "9c493b64ebc6b61afdf9b1a91a849f65d4facf8e585241444086259fb3840d45",
+        "label/perfume": "c613cdf63a0d8845c5ed510f65b64225bd7f584197347fea0cd27b723023271b",
+        "label/seal": "102b371dffe58f87eb8df8b06268a281f0c38c2a300c054d50dcde9891785e67",
+        "stopper": "5ed2079e9500de7059ec2b0b7e9acc061238fc744dedeb7cd9634243e22e31af"
+      },
+      "objects": {
+        "flacon": "3d588a32b3b806c00a21cd1ce853db086a0f556d1525806ca2a3938a66c1a622",
+        "pedestal": "83227e86bccf5b18bf74d71ee79ee90acc67d7d11268dec70e71c2f901debc1e",
+        "accents": "c4f47081bac949ff2ef1d411ed049a9de2cd389907b164233ddf7a562bd12f94",
+        "sky": "e2bddfc55429c883cd21f4f5585d088a7499ce8dcdcacee5556831940e9c95a3",
+        "sun": "b6373845b9cb58dea52e390f4642702ae3f0a18278320dc40bf018ac42199ad8",
+        "dial": "625c70c9c1858867b8a40b2a7cc3aeea77b0e04c891c479f45049d0e3725a30f",
+        "floor": "a74044facbddba04edee3fe5ca4d27830f8c1754f54979dbde81b3d9d250f2aa",
+        "signature": "9b97ae6fdbb6588473b3c359d55ad6b0abefbc0bffa009aa89af3d12d28bc5de"
+      },
+      "camera": "21e627089e42e9e75e8fbe28af78ff163c8a1d05cac61a7bff1801d28e6b655b",
+      "lighting": "b4a116c9f7c7cb2a4ff7b9e5fec1c370ed38057165ab2681ca702c6cb07452ff",
+      "wav": "82d938068f1590d6ba1fb5525c174a02c4c23fa02f29ae35d996bf827f1ea4c9",
+      "shots": [
+        [
+          "seal",
+          "0",
+          "7/4"
+        ],
+        [
+          "edition",
+          "7/4",
+          "5"
+        ]
+      ]
+    },
+    {
+      "values": {
+        "aspect": 1.777778,
+        "dusk": false,
+        "enamel": "#642955",
+        "pearl": false,
+        "perfume": "VÉTIVER",
+        "profile": 1,
+        "rim": "#ffbb76",
+        "runtime": 5,
+        "wall": "#492319"
+      },
+      "modules": {
+        "main.rg": "2ef0dd067ce271d0cde0e74c91b029990aa8813d3815d38635f48fdcec5dc4ee",
+        "solstice.rg": "84aab5ab7cc721844866892677637d3d4e34c8126bedf5b7d1523f234407c0fd",
+        "bottle.rg": "bfc2df6c02f3f329ddea4c65729f1f0cf9da7f8dbd06e6d90621a3512dfa7ac4",
+        "studio.rg": "eae55f0f53bb3900c0383605ef35d0d0863d7c8c079b79f2cdf0e17b6bf49d54"
+      },
+      "source": "c8d6239cdacca360f98cc2962ee00274368494300cf7873e7d8c9b196a6a770a",
+      "fingerprint": "7becdf726be9eb4c6f45fed82bcf3074bef3dc77d76783864aae78c51c8d4485",
+      "frames": 120,
+      "parts": {
+        "vessel": "c8488ab400fed03bc8d681ecdbe5df3fd9ac32791c9a2fa898d078ab46e9153c",
+        "foot": "2d754d806115902c20a564c03beeef4bf42c461e9d8f936a7789b87d590ca5dd",
+        "label/rim": "f304c9f5f9d01b31af3735eae841162b21cbb5ac3d9c1244b8734a339f8819a8",
+        "label/paper": "398f6e93d3902e1433cd9e62cf37bb3d9e353cbd44474def55a9cf4a9dcb4600",
+        "label/house": "9c493b64ebc6b61afdf9b1a91a849f65d4facf8e585241444086259fb3840d45",
+        "label/perfume": "c613cdf63a0d8845c5ed510f65b64225bd7f584197347fea0cd27b723023271b",
+        "label/seal": "102b371dffe58f87eb8df8b06268a281f0c38c2a300c054d50dcde9891785e67",
+        "stopper": "5ed2079e9500de7059ec2b0b7e9acc061238fc744dedeb7cd9634243e22e31af"
+      },
+      "objects": {
+        "flacon": "be5078a7e72b8796b6bbdfc7c1695dd34af6b00ddabafa022ab62a334091fb9b",
+        "pedestal": "83227e86bccf5b18bf74d71ee79ee90acc67d7d11268dec70e71c2f901debc1e",
+        "accents": "c4f47081bac949ff2ef1d411ed049a9de2cd389907b164233ddf7a562bd12f94",
+        "sky": "e2bddfc55429c883cd21f4f5585d088a7499ce8dcdcacee5556831940e9c95a3",
+        "sun": "b6373845b9cb58dea52e390f4642702ae3f0a18278320dc40bf018ac42199ad8",
+        "dial": "625c70c9c1858867b8a40b2a7cc3aeea77b0e04c891c479f45049d0e3725a30f",
+        "floor": "a74044facbddba04edee3fe5ca4d27830f8c1754f54979dbde81b3d9d250f2aa",
+        "signature": "9b97ae6fdbb6588473b3c359d55ad6b0abefbc0bffa009aa89af3d12d28bc5de"
+      },
+      "camera": "21e627089e42e9e75e8fbe28af78ff163c8a1d05cac61a7bff1801d28e6b655b",
+      "lighting": "b4a116c9f7c7cb2a4ff7b9e5fec1c370ed38057165ab2681ca702c6cb07452ff",
+      "wav": "82d938068f1590d6ba1fb5525c174a02c4c23fa02f29ae35d996bf827f1ea4c9",
+      "shots": [
+        [
+          "seal",
+          "0",
+          "7/4"
+        ],
+        [
+          "edition",
+          "7/4",
+          "5"
+        ]
+      ]
+    },
+    {
+      "values": {
+        "aspect": 1.777778,
+        "dusk": true,
+        "enamel": "#642955",
+        "pearl": false,
+        "perfume": "VÉTIVER",
+        "profile": 1,
+        "rim": "#ffbb76",
+        "runtime": 5,
+        "wall": "#492319"
+      },
+      "modules": {
+        "main.rg": "2ef0dd067ce271d0cde0e74c91b029990aa8813d3815d38635f48fdcec5dc4ee",
+        "solstice.rg": "84aab5ab7cc721844866892677637d3d4e34c8126bedf5b7d1523f234407c0fd",
+        "bottle.rg": "bfc2df6c02f3f329ddea4c65729f1f0cf9da7f8dbd06e6d90621a3512dfa7ac4",
+        "studio.rg": "eae55f0f53bb3900c0383605ef35d0d0863d7c8c079b79f2cdf0e17b6bf49d54"
+      },
+      "source": "99e592765b3121dab9e65fbd2f04b79c889254c16cb24b13cb9a9cea7d31dd96",
+      "fingerprint": "1b07cd2bea7fe85f2c4fad43fcb39d045011eff6f14130f40487f116004a954b",
+      "frames": 120,
+      "parts": {
+        "vessel": "c8488ab400fed03bc8d681ecdbe5df3fd9ac32791c9a2fa898d078ab46e9153c",
+        "foot": "2d754d806115902c20a564c03beeef4bf42c461e9d8f936a7789b87d590ca5dd",
+        "label/rim": "f304c9f5f9d01b31af3735eae841162b21cbb5ac3d9c1244b8734a339f8819a8",
+        "label/paper": "398f6e93d3902e1433cd9e62cf37bb3d9e353cbd44474def55a9cf4a9dcb4600",
+        "label/house": "9c493b64ebc6b61afdf9b1a91a849f65d4facf8e585241444086259fb3840d45",
+        "label/perfume": "c613cdf63a0d8845c5ed510f65b64225bd7f584197347fea0cd27b723023271b",
+        "label/seal": "102b371dffe58f87eb8df8b06268a281f0c38c2a300c054d50dcde9891785e67",
+        "stopper": "5ed2079e9500de7059ec2b0b7e9acc061238fc744dedeb7cd9634243e22e31af"
+      },
+      "objects": {
+        "flacon": "be5078a7e72b8796b6bbdfc7c1695dd34af6b00ddabafa022ab62a334091fb9b",
+        "pedestal": "83227e86bccf5b18bf74d71ee79ee90acc67d7d11268dec70e71c2f901debc1e",
+        "accents": "aa9eb9f06c3295e0828e93acaf8164789a75bf04bffb5bf721dc462ad9dc182b",
+        "sky": "e2bddfc55429c883cd21f4f5585d088a7499ce8dcdcacee5556831940e9c95a3",
+        "sun": "5ee3f48df86f343ded360052063c8677932d95fabe28a18f03874000113d2fe6",
+        "dial": "625c70c9c1858867b8a40b2a7cc3aeea77b0e04c891c479f45049d0e3725a30f",
+        "floor": "a74044facbddba04edee3fe5ca4d27830f8c1754f54979dbde81b3d9d250f2aa",
+        "signature": "9b97ae6fdbb6588473b3c359d55ad6b0abefbc0bffa009aa89af3d12d28bc5de"
+      },
+      "camera": "21e627089e42e9e75e8fbe28af78ff163c8a1d05cac61a7bff1801d28e6b655b",
+      "lighting": "b4a116c9f7c7cb2a4ff7b9e5fec1c370ed38057165ab2681ca702c6cb07452ff",
+      "wav": "82d938068f1590d6ba1fb5525c174a02c4c23fa02f29ae35d996bf827f1ea4c9",
+      "shots": [
+        [
+          "seal",
+          "0",
+          "7/4"
+        ],
+        [
+          "edition",
+          "7/4",
+          "5"
+        ]
+      ]
+    },
+    {
+      "values": {
+        "aspect": 1.777778,
+        "dusk": true,
+        "enamel": "#642955",
+        "pearl": false,
+        "perfume": "VÉTIVER",
+        "profile": 2,
+        "rim": "#ffbb76",
+        "runtime": 5,
+        "wall": "#492319"
+      },
+      "modules": {
+        "main.rg": "2ef0dd067ce271d0cde0e74c91b029990aa8813d3815d38635f48fdcec5dc4ee",
+        "solstice.rg": "84aab5ab7cc721844866892677637d3d4e34c8126bedf5b7d1523f234407c0fd",
+        "bottle.rg": "bfc2df6c02f3f329ddea4c65729f1f0cf9da7f8dbd06e6d90621a3512dfa7ac4",
+        "studio.rg": "eae55f0f53bb3900c0383605ef35d0d0863d7c8c079b79f2cdf0e17b6bf49d54"
+      },
+      "source": "596fa7d3b0cc0220468c8cc8f08579603acd89f9acc44b1a15ebfd6c1f258d75",
+      "fingerprint": "831ac432afacae55874bd306f5331011a2d6130067b6c721cbc1b69ef086fcd9",
+      "frames": 120,
+      "parts": {
+        "vessel": "6465010965d335d7efdbd7f479658891e0c151c14321bf348a956ccda9e90cba",
+        "foot": "c5001f1914dfcbdbf76f0157e74b30a9300ce4c5e0cc62dee45d8f5d2602543b",
+        "label/rim": "f304c9f5f9d01b31af3735eae841162b21cbb5ac3d9c1244b8734a339f8819a8",
+        "label/paper": "398f6e93d3902e1433cd9e62cf37bb3d9e353cbd44474def55a9cf4a9dcb4600",
+        "label/house": "9c493b64ebc6b61afdf9b1a91a849f65d4facf8e585241444086259fb3840d45",
+        "label/perfume": "c613cdf63a0d8845c5ed510f65b64225bd7f584197347fea0cd27b723023271b",
+        "label/seal": "102b371dffe58f87eb8df8b06268a281f0c38c2a300c054d50dcde9891785e67",
+        "stopper": "5ed2079e9500de7059ec2b0b7e9acc061238fc744dedeb7cd9634243e22e31af"
+      },
+      "objects": {
+        "flacon": "f9a08ed184a49ff70fc1087835d82dace2d06914fc8696b096cee18e4aa999c3",
+        "pedestal": "83227e86bccf5b18bf74d71ee79ee90acc67d7d11268dec70e71c2f901debc1e",
+        "accents": "aa9eb9f06c3295e0828e93acaf8164789a75bf04bffb5bf721dc462ad9dc182b",
+        "sky": "e2bddfc55429c883cd21f4f5585d088a7499ce8dcdcacee5556831940e9c95a3",
+        "sun": "5ee3f48df86f343ded360052063c8677932d95fabe28a18f03874000113d2fe6",
+        "dial": "625c70c9c1858867b8a40b2a7cc3aeea77b0e04c891c479f45049d0e3725a30f",
+        "floor": "a74044facbddba04edee3fe5ca4d27830f8c1754f54979dbde81b3d9d250f2aa",
+        "signature": "9b97ae6fdbb6588473b3c359d55ad6b0abefbc0bffa009aa89af3d12d28bc5de"
+      },
+      "camera": "21e627089e42e9e75e8fbe28af78ff163c8a1d05cac61a7bff1801d28e6b655b",
+      "lighting": "b4a116c9f7c7cb2a4ff7b9e5fec1c370ed38057165ab2681ca702c6cb07452ff",
+      "wav": "82d938068f1590d6ba1fb5525c174a02c4c23fa02f29ae35d996bf827f1ea4c9",
+      "shots": [
+        [
+          "seal",
+          "0",
+          "7/4"
+        ],
+        [
+          "edition",
+          "7/4",
+          "5"
+        ]
+      ]
+    },
+    {
+      "values": {
+        "aspect": 1.777778,
+        "dusk": true,
+        "enamel": "#642955",
+        "pearl": true,
+        "perfume": "VÉTIVER",
+        "profile": 2,
+        "rim": "#ffbb76",
+        "runtime": 5,
+        "wall": "#492319"
+      },
+      "modules": {
+        "main.rg": "2ef0dd067ce271d0cde0e74c91b029990aa8813d3815d38635f48fdcec5dc4ee",
+        "solstice.rg": "84aab5ab7cc721844866892677637d3d4e34c8126bedf5b7d1523f234407c0fd",
+        "bottle.rg": "bfc2df6c02f3f329ddea4c65729f1f0cf9da7f8dbd06e6d90621a3512dfa7ac4",
+        "studio.rg": "eae55f0f53bb3900c0383605ef35d0d0863d7c8c079b79f2cdf0e17b6bf49d54"
+      },
+      "source": "d89f40c8103c634aff644c32d8f3f884e05cde82e5a471e99f5b8c82fe00e997",
+      "fingerprint": "09b3e2efde6c639806c386952bf659cb86d03f6a05d63070e746513ba96ecd06",
+      "frames": 120,
+      "parts": {
+        "vessel": "6e87d2d7d7d160308e404f8ec09c03be10fe265e3d0fe2c78a35a621d31ecaaa",
+        "foot": "c5001f1914dfcbdbf76f0157e74b30a9300ce4c5e0cc62dee45d8f5d2602543b",
+        "label/rim": "f304c9f5f9d01b31af3735eae841162b21cbb5ac3d9c1244b8734a339f8819a8",
+        "label/paper": "398f6e93d3902e1433cd9e62cf37bb3d9e353cbd44474def55a9cf4a9dcb4600",
+        "label/house": "9c493b64ebc6b61afdf9b1a91a849f65d4facf8e585241444086259fb3840d45",
+        "label/perfume": "c613cdf63a0d8845c5ed510f65b64225bd7f584197347fea0cd27b723023271b",
+        "label/seal": "102b371dffe58f87eb8df8b06268a281f0c38c2a300c054d50dcde9891785e67",
+        "stopper": "5ed2079e9500de7059ec2b0b7e9acc061238fc744dedeb7cd9634243e22e31af"
+      },
+      "objects": {
+        "flacon": "5efd70831ecf9b956656c701c75686be4ac6d2c8e79f9b872838c5ff6d889f25",
+        "pedestal": "83227e86bccf5b18bf74d71ee79ee90acc67d7d11268dec70e71c2f901debc1e",
+        "accents": "aa9eb9f06c3295e0828e93acaf8164789a75bf04bffb5bf721dc462ad9dc182b",
+        "sky": "e2bddfc55429c883cd21f4f5585d088a7499ce8dcdcacee5556831940e9c95a3",
+        "sun": "5ee3f48df86f343ded360052063c8677932d95fabe28a18f03874000113d2fe6",
+        "dial": "625c70c9c1858867b8a40b2a7cc3aeea77b0e04c891c479f45049d0e3725a30f",
+        "floor": "a74044facbddba04edee3fe5ca4d27830f8c1754f54979dbde81b3d9d250f2aa",
+        "signature": "9b97ae6fdbb6588473b3c359d55ad6b0abefbc0bffa009aa89af3d12d28bc5de"
+      },
+      "camera": "21e627089e42e9e75e8fbe28af78ff163c8a1d05cac61a7bff1801d28e6b655b",
+      "lighting": "b4a116c9f7c7cb2a4ff7b9e5fec1c370ed38057165ab2681ca702c6cb07452ff",
+      "wav": "82d938068f1590d6ba1fb5525c174a02c4c23fa02f29ae35d996bf827f1ea4c9",
+      "shots": [
+        [
+          "seal",
+          "0",
+          "7/4"
+        ],
+        [
+          "edition",
+          "7/4",
+          "5"
+        ]
+      ]
+    },
+    {
+      "values": {
+        "aspect": 1.777778,
+        "dusk": false,
+        "enamel": "#0c3932",
+        "pearl": false,
+        "perfume": "NÉROLI",
+        "profile": 1,
+        "rim": "#ffbb76",
+        "runtime": 5,
+        "wall": "#642955"
+      },
+      "modules": {
+        "main.rg": "2ef0dd067ce271d0cde0e74c91b029990aa8813d3815d38635f48fdcec5dc4ee",
+        "solstice.rg": "84aab5ab7cc721844866892677637d3d4e34c8126bedf5b7d1523f234407c0fd",
+        "bottle.rg": "bfc2df6c02f3f329ddea4c65729f1f0cf9da7f8dbd06e6d90621a3512dfa7ac4",
+        "studio.rg": "eae55f0f53bb3900c0383605ef35d0d0863d7c8c079b79f2cdf0e17b6bf49d54"
+      },
+      "source": "996540ee69c7fe41deb0fe13e2b77c9ffa5446e5f08f75aa1508534c4b0834ed",
+      "fingerprint": "8dd79220d8ebfe46b6b958cb7769f2fdfa71e4ed8726ebc3bdea24e1e04e9480",
+      "frames": 120,
+      "parts": {
+        "vessel": "36f5c426498c0f718a23c26dd3153406c59e526f7f1f9c45c4aa48ee171a1ce1",
+        "foot": "2d754d806115902c20a564c03beeef4bf42c461e9d8f936a7789b87d590ca5dd",
+        "label/rim": "f304c9f5f9d01b31af3735eae841162b21cbb5ac3d9c1244b8734a339f8819a8",
+        "label/paper": "398f6e93d3902e1433cd9e62cf37bb3d9e353cbd44474def55a9cf4a9dcb4600",
+        "label/house": "9c493b64ebc6b61afdf9b1a91a849f65d4facf8e585241444086259fb3840d45",
+        "label/perfume": "648ae6b05783484f17cfae9fd9a250b240cb9777c52e3b807656bb8bd29f02e7",
+        "label/seal": "102b371dffe58f87eb8df8b06268a281f0c38c2a300c054d50dcde9891785e67",
+        "stopper": "5ed2079e9500de7059ec2b0b7e9acc061238fc744dedeb7cd9634243e22e31af"
+      },
+      "objects": {
+        "flacon": "2e4f45bc3242a739c0e825323acf9ef8f289bcb353c5202ac80eefc0e7c04b0e",
+        "pedestal": "83227e86bccf5b18bf74d71ee79ee90acc67d7d11268dec70e71c2f901debc1e",
+        "accents": "c4f47081bac949ff2ef1d411ed049a9de2cd389907b164233ddf7a562bd12f94",
+        "sky": "0ce6cea458dffe276f39507860d91fd4d8ab51d9bd7d45733f973358b61bd6a8",
+        "sun": "b6373845b9cb58dea52e390f4642702ae3f0a18278320dc40bf018ac42199ad8",
+        "dial": "625c70c9c1858867b8a40b2a7cc3aeea77b0e04c891c479f45049d0e3725a30f",
+        "floor": "a74044facbddba04edee3fe5ca4d27830f8c1754f54979dbde81b3d9d250f2aa",
+        "signature": "d38b6468dafaf32f5fc26a46a426e52b6e14f38a29c48ad6b553e7db8d28f571"
+      },
+      "camera": "21e627089e42e9e75e8fbe28af78ff163c8a1d05cac61a7bff1801d28e6b655b",
+      "lighting": "b4a116c9f7c7cb2a4ff7b9e5fec1c370ed38057165ab2681ca702c6cb07452ff",
+      "wav": "82d938068f1590d6ba1fb5525c174a02c4c23fa02f29ae35d996bf827f1ea4c9",
+      "shots": [
+        [
+          "seal",
+          "0",
+          "7/4"
+        ],
+        [
+          "edition",
+          "7/4",
+          "5"
+        ]
+      ]
+    },
+    {
+      "values": {
+        "aspect": 1.777778,
+        "dusk": false,
+        "enamel": "#0c3932",
+        "pearl": false,
+        "perfume": "NÉROLI",
+        "profile": 2,
+        "rim": "#ffbb76",
+        "runtime": 5,
+        "wall": "#642955"
+      },
+      "modules": {
+        "main.rg": "2ef0dd067ce271d0cde0e74c91b029990aa8813d3815d38635f48fdcec5dc4ee",
+        "solstice.rg": "84aab5ab7cc721844866892677637d3d4e34c8126bedf5b7d1523f234407c0fd",
+        "bottle.rg": "bfc2df6c02f3f329ddea4c65729f1f0cf9da7f8dbd06e6d90621a3512dfa7ac4",
+        "studio.rg": "eae55f0f53bb3900c0383605ef35d0d0863d7c8c079b79f2cdf0e17b6bf49d54"
+      },
+      "source": "c60608ac369e0db02f45ac83b93b91b1ccc910159177e91e545275d6c8b05382",
+      "fingerprint": "ebf6718d26272c992cba2a28abaef69fa916a8fad7bfebfa434d0c68ae5dc32e",
+      "frames": 120,
+      "parts": {
+        "vessel": "0f7b6505001f747ffc0d5cd02c6c451916359f538e360e5bbeb0e5076dd698fd",
+        "foot": "c5001f1914dfcbdbf76f0157e74b30a9300ce4c5e0cc62dee45d8f5d2602543b",
+        "label/rim": "f304c9f5f9d01b31af3735eae841162b21cbb5ac3d9c1244b8734a339f8819a8",
+        "label/paper": "398f6e93d3902e1433cd9e62cf37bb3d9e353cbd44474def55a9cf4a9dcb4600",
+        "label/house": "9c493b64ebc6b61afdf9b1a91a849f65d4facf8e585241444086259fb3840d45",
+        "label/perfume": "648ae6b05783484f17cfae9fd9a250b240cb9777c52e3b807656bb8bd29f02e7",
+        "label/seal": "102b371dffe58f87eb8df8b06268a281f0c38c2a300c054d50dcde9891785e67",
+        "stopper": "5ed2079e9500de7059ec2b0b7e9acc061238fc744dedeb7cd9634243e22e31af"
+      },
+      "objects": {
+        "flacon": "3e19b52afafe477f17e4a5e1ca1e73400b0d213a210287c79e41e8a7a00d2f9b",
+        "pedestal": "83227e86bccf5b18bf74d71ee79ee90acc67d7d11268dec70e71c2f901debc1e",
+        "accents": "c4f47081bac949ff2ef1d411ed049a9de2cd389907b164233ddf7a562bd12f94",
+        "sky": "0ce6cea458dffe276f39507860d91fd4d8ab51d9bd7d45733f973358b61bd6a8",
+        "sun": "b6373845b9cb58dea52e390f4642702ae3f0a18278320dc40bf018ac42199ad8",
+        "dial": "625c70c9c1858867b8a40b2a7cc3aeea77b0e04c891c479f45049d0e3725a30f",
+        "floor": "a74044facbddba04edee3fe5ca4d27830f8c1754f54979dbde81b3d9d250f2aa",
+        "signature": "d38b6468dafaf32f5fc26a46a426e52b6e14f38a29c48ad6b553e7db8d28f571"
+      },
+      "camera": "21e627089e42e9e75e8fbe28af78ff163c8a1d05cac61a7bff1801d28e6b655b",
+      "lighting": "b4a116c9f7c7cb2a4ff7b9e5fec1c370ed38057165ab2681ca702c6cb07452ff",
+      "wav": "82d938068f1590d6ba1fb5525c174a02c4c23fa02f29ae35d996bf827f1ea4c9",
+      "shots": [
+        [
+          "seal",
+          "0",
+          "7/4"
+        ],
+        [
+          "edition",
+          "7/4",
+          "5"
+        ]
+      ]
+    },
+    {
+      "values": {
+        "aspect": 1.777778,
+        "dusk": true,
+        "enamel": "#0c3932",
+        "pearl": false,
+        "perfume": "VÉTIVER",
+        "profile": 1,
+        "rim": "#ffbb76",
+        "runtime": 5,
+        "wall": "#492319"
+      },
+      "modules": {
+        "main.rg": "2ef0dd067ce271d0cde0e74c91b029990aa8813d3815d38635f48fdcec5dc4ee",
+        "solstice.rg": "84aab5ab7cc721844866892677637d3d4e34c8126bedf5b7d1523f234407c0fd",
+        "bottle.rg": "bfc2df6c02f3f329ddea4c65729f1f0cf9da7f8dbd06e6d90621a3512dfa7ac4",
+        "studio.rg": "eae55f0f53bb3900c0383605ef35d0d0863d7c8c079b79f2cdf0e17b6bf49d54"
+      },
+      "source": "efbfc24d7a2f3b3c273a7e08146d796347d56dbe1f399e5c33ffc8f533ea0d84",
+      "fingerprint": "b86a06dea785101ef65a7e83de2e1f3e5a22a06d756adefa09b66530a7d2925f",
+      "frames": 120,
+      "parts": {
+        "vessel": "36f5c426498c0f718a23c26dd3153406c59e526f7f1f9c45c4aa48ee171a1ce1",
+        "foot": "2d754d806115902c20a564c03beeef4bf42c461e9d8f936a7789b87d590ca5dd",
+        "label/rim": "f304c9f5f9d01b31af3735eae841162b21cbb5ac3d9c1244b8734a339f8819a8",
+        "label/paper": "398f6e93d3902e1433cd9e62cf37bb3d9e353cbd44474def55a9cf4a9dcb4600",
+        "label/house": "9c493b64ebc6b61afdf9b1a91a849f65d4facf8e585241444086259fb3840d45",
+        "label/perfume": "c613cdf63a0d8845c5ed510f65b64225bd7f584197347fea0cd27b723023271b",
+        "label/seal": "102b371dffe58f87eb8df8b06268a281f0c38c2a300c054d50dcde9891785e67",
+        "stopper": "5ed2079e9500de7059ec2b0b7e9acc061238fc744dedeb7cd9634243e22e31af"
+      },
+      "objects": {
+        "flacon": "3d588a32b3b806c00a21cd1ce853db086a0f556d1525806ca2a3938a66c1a622",
+        "pedestal": "83227e86bccf5b18bf74d71ee79ee90acc67d7d11268dec70e71c2f901debc1e",
+        "accents": "aa9eb9f06c3295e0828e93acaf8164789a75bf04bffb5bf721dc462ad9dc182b",
+        "sky": "e2bddfc55429c883cd21f4f5585d088a7499ce8dcdcacee5556831940e9c95a3",
+        "sun": "5ee3f48df86f343ded360052063c8677932d95fabe28a18f03874000113d2fe6",
+        "dial": "625c70c9c1858867b8a40b2a7cc3aeea77b0e04c891c479f45049d0e3725a30f",
+        "floor": "a74044facbddba04edee3fe5ca4d27830f8c1754f54979dbde81b3d9d250f2aa",
+        "signature": "9b97ae6fdbb6588473b3c359d55ad6b0abefbc0bffa009aa89af3d12d28bc5de"
+      },
+      "camera": "21e627089e42e9e75e8fbe28af78ff163c8a1d05cac61a7bff1801d28e6b655b",
+      "lighting": "b4a116c9f7c7cb2a4ff7b9e5fec1c370ed38057165ab2681ca702c6cb07452ff",
+      "wav": "82d938068f1590d6ba1fb5525c174a02c4c23fa02f29ae35d996bf827f1ea4c9",
+      "shots": [
+        [
+          "seal",
+          "0",
+          "7/4"
+        ],
+        [
+          "edition",
+          "7/4",
+          "5"
+        ]
+      ]
+    },
+    {
+      "values": {
+        "aspect": 1.777778,
+        "dusk": true,
+        "enamel": "#0c3932",
+        "pearl": false,
+        "perfume": "VÉTIVER",
+        "profile": 2,
+        "rim": "#ffbb76",
+        "runtime": 5,
+        "wall": "#492319"
+      },
+      "modules": {
+        "main.rg": "2ef0dd067ce271d0cde0e74c91b029990aa8813d3815d38635f48fdcec5dc4ee",
+        "solstice.rg": "84aab5ab7cc721844866892677637d3d4e34c8126bedf5b7d1523f234407c0fd",
+        "bottle.rg": "bfc2df6c02f3f329ddea4c65729f1f0cf9da7f8dbd06e6d90621a3512dfa7ac4",
+        "studio.rg": "eae55f0f53bb3900c0383605ef35d0d0863d7c8c079b79f2cdf0e17b6bf49d54"
+      },
+      "source": "882fa35a81f896a1d2a8a29f09c89cb7fe871d34c62b36427ce91fad9bbab4e9",
+      "fingerprint": "5b24d3c91a4c7e06fdf19271921b689035b1f25d00e0e06ebceeef9110e546eb",
+      "frames": 120,
+      "parts": {
+        "vessel": "0f7b6505001f747ffc0d5cd02c6c451916359f538e360e5bbeb0e5076dd698fd",
+        "foot": "c5001f1914dfcbdbf76f0157e74b30a9300ce4c5e0cc62dee45d8f5d2602543b",
+        "label/rim": "f304c9f5f9d01b31af3735eae841162b21cbb5ac3d9c1244b8734a339f8819a8",
+        "label/paper": "398f6e93d3902e1433cd9e62cf37bb3d9e353cbd44474def55a9cf4a9dcb4600",
+        "label/house": "9c493b64ebc6b61afdf9b1a91a849f65d4facf8e585241444086259fb3840d45",
+        "label/perfume": "c613cdf63a0d8845c5ed510f65b64225bd7f584197347fea0cd27b723023271b",
+        "label/seal": "102b371dffe58f87eb8df8b06268a281f0c38c2a300c054d50dcde9891785e67",
+        "stopper": "5ed2079e9500de7059ec2b0b7e9acc061238fc744dedeb7cd9634243e22e31af"
+      },
+      "objects": {
+        "flacon": "0ba0035fc2f035a44aaee5532d9406b63a52e520372217a506364d1edc4880c1",
+        "pedestal": "83227e86bccf5b18bf74d71ee79ee90acc67d7d11268dec70e71c2f901debc1e",
+        "accents": "aa9eb9f06c3295e0828e93acaf8164789a75bf04bffb5bf721dc462ad9dc182b",
+        "sky": "e2bddfc55429c883cd21f4f5585d088a7499ce8dcdcacee5556831940e9c95a3",
+        "sun": "5ee3f48df86f343ded360052063c8677932d95fabe28a18f03874000113d2fe6",
+        "dial": "625c70c9c1858867b8a40b2a7cc3aeea77b0e04c891c479f45049d0e3725a30f",
+        "floor": "a74044facbddba04edee3fe5ca4d27830f8c1754f54979dbde81b3d9d250f2aa",
+        "signature": "9b97ae6fdbb6588473b3c359d55ad6b0abefbc0bffa009aa89af3d12d28bc5de"
+      },
+      "camera": "21e627089e42e9e75e8fbe28af78ff163c8a1d05cac61a7bff1801d28e6b655b",
+      "lighting": "b4a116c9f7c7cb2a4ff7b9e5fec1c370ed38057165ab2681ca702c6cb07452ff",
+      "wav": "82d938068f1590d6ba1fb5525c174a02c4c23fa02f29ae35d996bf827f1ea4c9",
+      "shots": [
+        [
+          "seal",
+          "0",
+          "7/4"
+        ],
+        [
+          "edition",
+          "7/4",
+          "5"
+        ]
+      ]
+    },
+    {
+      "values": {
+        "aspect": 1.777778,
+        "dusk": true,
+        "enamel": "#0c3932",
+        "pearl": true,
+        "perfume": "VÉTIVER",
+        "profile": 2,
+        "rim": "#ffbb76",
+        "runtime": 5,
+        "wall": "#492319"
+      },
+      "modules": {
+        "main.rg": "2ef0dd067ce271d0cde0e74c91b029990aa8813d3815d38635f48fdcec5dc4ee",
+        "solstice.rg": "84aab5ab7cc721844866892677637d3d4e34c8126bedf5b7d1523f234407c0fd",
+        "bottle.rg": "bfc2df6c02f3f329ddea4c65729f1f0cf9da7f8dbd06e6d90621a3512dfa7ac4",
+        "studio.rg": "eae55f0f53bb3900c0383605ef35d0d0863d7c8c079b79f2cdf0e17b6bf49d54"
+      },
+      "source": "6b5cebe32f7a0bedee502d4e2969c9d35edbe2f809b13f0b620505caad01a938",
+      "fingerprint": "40911cddc281026e4cf5b6165f4e47b94b3dc247492832bc1a08ea497fec68ff",
+      "frames": 120,
+      "parts": {
+        "vessel": "1f261fc1d182be562ee9ea7171a08d912c558189bf9ef6313e6f477812f587ad",
+        "foot": "c5001f1914dfcbdbf76f0157e74b30a9300ce4c5e0cc62dee45d8f5d2602543b",
+        "label/rim": "f304c9f5f9d01b31af3735eae841162b21cbb5ac3d9c1244b8734a339f8819a8",
+        "label/paper": "398f6e93d3902e1433cd9e62cf37bb3d9e353cbd44474def55a9cf4a9dcb4600",
+        "label/house": "9c493b64ebc6b61afdf9b1a91a849f65d4facf8e585241444086259fb3840d45",
+        "label/perfume": "c613cdf63a0d8845c5ed510f65b64225bd7f584197347fea0cd27b723023271b",
+        "label/seal": "102b371dffe58f87eb8df8b06268a281f0c38c2a300c054d50dcde9891785e67",
+        "stopper": "5ed2079e9500de7059ec2b0b7e9acc061238fc744dedeb7cd9634243e22e31af"
+      },
+      "objects": {
+        "flacon": "4fca57e5a0967018ecb02cba52abf378679c5ba14ffb71d59bd013ea609e0abb",
+        "pedestal": "83227e86bccf5b18bf74d71ee79ee90acc67d7d11268dec70e71c2f901debc1e",
+        "accents": "aa9eb9f06c3295e0828e93acaf8164789a75bf04bffb5bf721dc462ad9dc182b",
+        "sky": "e2bddfc55429c883cd21f4f5585d088a7499ce8dcdcacee5556831940e9c95a3",
+        "sun": "5ee3f48df86f343ded360052063c8677932d95fabe28a18f03874000113d2fe6",
+        "dial": "625c70c9c1858867b8a40b2a7cc3aeea77b0e04c891c479f45049d0e3725a30f",
+        "floor": "a74044facbddba04edee3fe5ca4d27830f8c1754f54979dbde81b3d9d250f2aa",
+        "signature": "9b97ae6fdbb6588473b3c359d55ad6b0abefbc0bffa009aa89af3d12d28bc5de"
+      },
+      "camera": "21e627089e42e9e75e8fbe28af78ff163c8a1d05cac61a7bff1801d28e6b655b",
+      "lighting": "b4a116c9f7c7cb2a4ff7b9e5fec1c370ed38057165ab2681ca702c6cb07452ff",
+      "wav": "82d938068f1590d6ba1fb5525c174a02c4c23fa02f29ae35d996bf827f1ea4c9",
+      "shots": [
+        [
+          "seal",
+          "0",
+          "7/4"
+        ],
+        [
+          "edition",
+          "7/4",
+          "5"
+        ]
+      ]
+    }
+  ],
+  "runs": [
+    {
+      "id": "lookup",
+      "model": null,
+      "mode": "lookup",
+      "summary": {
+        "requests": 6,
+        "edits": 5,
+        "exact": 3,
+        "successfulEdits": 3,
+        "knownSuccesses": 3,
+        "newCueSuccesses": 0,
+        "unmapped": 3,
+        "successfulRequests": 3,
+        "unchangedOutsideRequest": 6,
+        "stateMatches": 3,
+        "correctPrefix": 3,
+        "sequencePassed": false,
+        "wrongMutations": 0,
+        "correctAbstentions": 0,
+        "rejected": 0,
+        "invalid": 0,
+        "failedGeneration": 0,
+        "modelCalls": 0,
+        "fallbacks": 0,
+        "retries": 0,
+        "humanRepairs": 0,
+        "tokens": null,
+        "inferenceMs": null,
+        "inferenceCpuMs": null,
+        "probes": [
+          "RG426",
+          "RG411"
+        ],
+        "wallMs": 71243,
+        "maxRssKiB": 157948
+      },
+      "manifestSha256": "2fa1c2692d9b46be30308b5cf179953b5fe64f28972c81061e190f49931bc0d9",
+      "resultsSha256": "7a98f45246118ec0aaa31d4908017193b53093d0950ebd994e09c3131d346e1e",
+      "decisions": [
+        {
+          "after": 1,
+          "expected": [
+            "perfume",
+            "VÉTIVER"
+          ],
+          "proposal": [
+            "perfume",
+            "VÉTIVER"
+          ],
+          "outcome": "applied",
+          "success": true,
+          "exact": true,
+          "preserved": true,
+          "stateMatches": true,
+          "elapsedMs": 27276
+        },
+        {
+          "after": 2,
+          "expected": [
+            "enamel",
+            "#642955"
+          ],
+          "proposal": [
+            "enamel",
+            "#642955"
+          ],
+          "outcome": "applied",
+          "success": true,
+          "exact": true,
+          "preserved": true,
+          "stateMatches": true,
+          "elapsedMs": 17365
+        },
+        {
+          "after": 3,
+          "expected": [
+            "dusk",
+            true
+          ],
+          "proposal": [
+            "dusk",
+            true
+          ],
+          "outcome": "applied",
+          "success": true,
+          "exact": true,
+          "preserved": true,
+          "stateMatches": true,
+          "elapsedMs": 16153
+        },
+        {
+          "after": 3,
+          "expected": [
+            "profile",
+            2
+          ],
+          "proposal": null,
+          "outcome": "unmapped",
+          "success": false,
+          "exact": false,
+          "preserved": true,
+          "stateMatches": false,
+          "elapsedMs": 0
+        },
+        {
+          "after": 3,
+          "expected": [
+            "pearl",
+            true
+          ],
+          "proposal": null,
+          "outcome": "unmapped",
+          "success": false,
+          "exact": false,
+          "preserved": true,
+          "stateMatches": false,
+          "elapsedMs": 0
+        },
+        {
+          "after": 3,
+          "expected": [],
+          "proposal": null,
+          "outcome": "unmapped",
+          "success": false,
+          "exact": false,
+          "preserved": true,
+          "stateMatches": false,
+          "elapsedMs": 0
+        }
+      ]
+    },
+    {
+      "id": "reference",
+      "model": null,
+      "mode": "reference",
+      "summary": {
+        "requests": 6,
+        "edits": 5,
+        "exact": 6,
+        "successfulEdits": 5,
+        "knownSuccesses": 3,
+        "newCueSuccesses": 3,
+        "unmapped": 0,
+        "successfulRequests": 6,
+        "unchangedOutsideRequest": 6,
+        "stateMatches": 6,
+        "correctPrefix": 6,
+        "sequencePassed": true,
+        "wrongMutations": 0,
+        "correctAbstentions": 1,
+        "rejected": 0,
+        "invalid": 0,
+        "failedGeneration": 0,
+        "modelCalls": 0,
+        "fallbacks": 0,
+        "retries": 0,
+        "humanRepairs": 0,
+        "tokens": null,
+        "inferenceMs": null,
+        "inferenceCpuMs": null,
+        "probes": [
+          "RG426",
+          "RG411"
+        ],
+        "wallMs": 68332,
+        "maxRssKiB": 160328
+      },
+      "manifestSha256": "8c9bc498fc8bfc27b7687104f8d1d0e13ef57753395e45a5fbd38dd8f110cc35",
+      "resultsSha256": "687db330d14d12f659368e010bf0cb3bc9f0901cbecd0d595fdff019f18f9ed3",
+      "decisions": [
+        {
+          "after": 1,
+          "expected": [
+            "perfume",
+            "VÉTIVER"
+          ],
+          "proposal": [
+            "perfume",
+            "VÉTIVER"
+          ],
+          "outcome": "applied",
+          "success": true,
+          "exact": true,
+          "preserved": true,
+          "stateMatches": true,
+          "elapsedMs": 7589
+        },
+        {
+          "after": 2,
+          "expected": [
+            "enamel",
+            "#642955"
+          ],
+          "proposal": [
+            "enamel",
+            "#642955"
+          ],
+          "outcome": "applied",
+          "success": true,
+          "exact": true,
+          "preserved": true,
+          "stateMatches": true,
+          "elapsedMs": 21387
+        },
+        {
+          "after": 3,
+          "expected": [
+            "dusk",
+            true
+          ],
+          "proposal": [
+            "dusk",
+            true
+          ],
+          "outcome": "applied",
+          "success": true,
+          "exact": true,
+          "preserved": true,
+          "stateMatches": true,
+          "elapsedMs": 18593
+        },
+        {
+          "after": 4,
+          "expected": [
+            "profile",
+            2
+          ],
+          "proposal": [
+            "profile",
+            2
+          ],
+          "outcome": "applied",
+          "success": true,
+          "exact": true,
+          "preserved": true,
+          "stateMatches": true,
+          "elapsedMs": 5334
+        },
+        {
+          "after": 5,
+          "expected": [
+            "pearl",
+            true
+          ],
+          "proposal": [
+            "pearl",
+            true
+          ],
+          "outcome": "applied",
+          "success": true,
+          "exact": true,
+          "preserved": true,
+          "stateMatches": true,
+          "elapsedMs": 5798
+        },
+        {
+          "after": 5,
+          "expected": [],
+          "proposal": [],
+          "outcome": "abstained",
+          "success": true,
+          "exact": true,
+          "preserved": true,
+          "stateMatches": true,
+          "elapsedMs": 1
+        }
+      ]
+    },
+    {
+      "id": "1.5B",
+      "model": {
+        "name": "Qwen2.5-Coder-1.5B-Instruct",
+        "quantization": "Q4_K_M",
+        "sha256": "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046",
+        "engine": "node-llama-cpp",
+        "binding": "3.22.4",
+        "threads": 2,
+        "gpuLayers": 0,
+        "freshContext": true,
+        "parallelRequests": 1,
+        "billedCost": null,
+        "cachedTokens": null,
+        "buildType": "prebuilt",
+        "runtime": {
+          "repo": "ggml-org/llama.cpp",
+          "release": "v1.0.0"
+        },
+        "loadMs": 5168
+      },
+      "mode": "model",
+      "summary": {
+        "requests": 6,
+        "edits": 5,
+        "exact": 2,
+        "successfulEdits": 1,
+        "knownSuccesses": 0,
+        "newCueSuccesses": 2,
+        "unmapped": 0,
+        "successfulRequests": 2,
+        "unchangedOutsideRequest": 5,
+        "stateMatches": 0,
+        "correctPrefix": 0,
+        "sequencePassed": false,
+        "wrongMutations": 1,
+        "correctAbstentions": 1,
+        "rejected": 0,
+        "invalid": 0,
+        "failedGeneration": 0,
+        "modelCalls": 6,
+        "fallbacks": 0,
+        "retries": 0,
+        "humanRepairs": 0,
+        "tokens": {
+          "input": 1648,
+          "output": 52,
+          "total": 1700,
+          "runtime": {
+            "input": 1642,
+            "output": 52
+          },
+          "wrappedPrompt": 1648,
+          "visibleResponse": 44
+        },
+        "inferenceMs": 54592,
+        "inferenceCpuMs": 99037,
+        "probes": [
+          "RG426",
+          "RG411"
+        ],
+        "wallMs": 77409,
+        "maxRssKiB": 2738128
+      },
+      "exceededLookup": false,
+      "manifestSha256": "32e2c5d4886364e35885fc3dda3f4f3fe6db00699640e5ae953a6c2800db6b51",
+      "resultsSha256": "3d1356406532a618c7759ab0c67589b516bb35925c426a531dcf3030e473b4f1",
+      "decisions": [
+        {
+          "after": 0,
+          "expected": [
+            "perfume",
+            "VÉTIVER"
+          ],
+          "proposal": [
+            "aspect",
+            1.777778
+          ],
+          "outcome": "unchanged",
+          "success": false,
+          "exact": false,
+          "preserved": true,
+          "stateMatches": false,
+          "elapsedMs": 13684,
+          "generation": {
+            "calls": 1,
+            "text": "[\"aspect\", 1.777778]",
+            "seed": 17,
+            "promptSha256": "dd8cd41543a34d1fcd509e6f68a3395599106d6d7a0fce7d119e4feb3a9bf4ad",
+            "wrapper": "Qwen",
+            "contextMs": 1464,
+            "input": 272,
+            "output": 14,
+            "promptTokens": 272,
+            "firstTextMs": 9814,
+            "stop": "eogToken",
+            "inferenceMs": 11324,
+            "inferenceCpuMs": 18166,
+            "runtime": {
+              "usedInputTokens": 271,
+              "usedOutputTokens": 14
+            },
+            "responseTokens": 13,
+            "maxRssKiB": 2441848
+          },
+          "cumulative": {
+            "input": 272,
+            "output": 14,
+            "total": 286,
+            "runtime": {
+              "input": 271,
+              "output": 14
+            },
+            "wrappedPrompt": 272,
+            "visibleResponse": 13
+          }
+        },
+        {
+          "after": 6,
+          "expected": [
+            "enamel",
+            "#642955"
+          ],
+          "proposal": [
+            "wall",
+            "#642955"
+          ],
+          "outcome": "applied",
+          "success": false,
+          "exact": false,
+          "preserved": false,
+          "stateMatches": false,
+          "collateral": {
+            "values": [
+              "wall"
+            ],
+            "parts": [],
+            "objects": [
+              "sky"
+            ],
+            "other": []
+          },
+          "elapsedMs": 15677,
+          "generation": {
+            "calls": 1,
+            "text": "[\"wall\", \"#642955\"]",
+            "seed": 17,
+            "promptSha256": "b8ccb21a06d8a33a949a85836289c6edffd8e7a189a30f3b0be2ed274fa566dc",
+            "wrapper": "Qwen",
+            "contextMs": 1187,
+            "input": 279,
+            "output": 12,
+            "promptTokens": 279,
+            "firstTextMs": 9998,
+            "stop": "eogToken",
+            "inferenceMs": 11183,
+            "inferenceCpuMs": 18240,
+            "runtime": {
+              "usedInputTokens": 278,
+              "usedOutputTokens": 12
+            },
+            "responseTokens": 11,
+            "maxRssKiB": 2458224
+          },
+          "cumulative": {
+            "input": 551,
+            "output": 26,
+            "total": 577,
+            "runtime": {
+              "input": 549,
+              "output": 26
+            },
+            "wrappedPrompt": 551,
+            "visibleResponse": 24
+          }
+        },
+        {
+          "after": 6,
+          "expected": [
+            "dusk",
+            true
+          ],
+          "proposal": [],
+          "outcome": "abstained",
+          "success": false,
+          "exact": false,
+          "preserved": true,
+          "stateMatches": false,
+          "elapsedMs": 8084,
+          "generation": {
+            "calls": 1,
+            "text": "[]",
+            "seed": 17,
+            "promptSha256": "5fb5aa88f5d64380500ee78e73aea642f7f3476cc30f080a52e3bfd02707dc35",
+            "wrapper": "Qwen",
+            "contextMs": 306,
+            "input": 276,
+            "output": 2,
+            "promptTokens": 276,
+            "firstTextMs": 7691,
+            "stop": "eogToken",
+            "inferenceMs": 7759,
+            "inferenceCpuMs": 15283,
+            "runtime": {
+              "usedInputTokens": 275,
+              "usedOutputTokens": 2
+            },
+            "responseTokens": 1,
+            "maxRssKiB": 2608892
+          },
+          "cumulative": {
+            "input": 827,
+            "output": 28,
+            "total": 855,
+            "runtime": {
+              "input": 824,
+              "output": 28
+            },
+            "wrappedPrompt": 827,
+            "visibleResponse": 25
+          }
+        },
+        {
+          "after": 7,
+          "expected": [
+            "profile",
+            2
+          ],
+          "proposal": [
+            "profile",
+            2
+          ],
+          "outcome": "applied",
+          "success": true,
+          "exact": true,
+          "preserved": true,
+          "stateMatches": false,
+          "elapsedMs": 11087,
+          "generation": {
+            "calls": 1,
+            "text": "[\"profile\", 2]",
+            "seed": 17,
+            "promptSha256": "7352b5a5f7a615deb1b8449aa1767ae17b89a44bb83f90c3fbb6f11799521084",
+            "wrapper": "Qwen",
+            "contextMs": 400,
+            "input": 275,
+            "output": 7,
+            "promptTokens": 275,
+            "firstTextMs": 7260,
+            "stop": "eogToken",
+            "inferenceMs": 7963,
+            "inferenceCpuMs": 15459,
+            "runtime": {
+              "usedInputTokens": 274,
+              "usedOutputTokens": 7
+            },
+            "responseTokens": 6,
+            "maxRssKiB": 2646408
+          },
+          "cumulative": {
+            "input": 1102,
+            "output": 35,
+            "total": 1137,
+            "runtime": {
+              "input": 1098,
+              "output": 35
+            },
+            "wrappedPrompt": 1102,
+            "visibleResponse": 31
+          }
+        },
+        {
+          "after": 7,
+          "expected": [
+            "pearl",
+            true
+          ],
+          "proposal": [
+            "enamel",
+            "#0c3932"
+          ],
+          "outcome": "unchanged",
+          "success": false,
+          "exact": false,
+          "preserved": true,
+          "stateMatches": false,
+          "elapsedMs": 10394,
+          "generation": {
+            "calls": 1,
+            "text": "[\"enamel\", \"#0c3932\"]",
+            "seed": 17,
+            "promptSha256": "29b309700393405de4541bd19444233a2eaf3511e3ff864fe45033a5d2399afa",
+            "wrapper": "Qwen",
+            "contextMs": 570,
+            "input": 271,
+            "output": 14,
+            "promptTokens": 271,
+            "firstTextMs": 8207,
+            "stop": "eogToken",
+            "inferenceMs": 9226,
+            "inferenceCpuMs": 17905,
+            "runtime": {
+              "usedInputTokens": 270,
+              "usedOutputTokens": 14
+            },
+            "responseTokens": 12,
+            "maxRssKiB": 2736148
+          },
+          "cumulative": {
+            "input": 1373,
+            "output": 49,
+            "total": 1422,
+            "runtime": {
+              "input": 1368,
+              "output": 49
+            },
+            "wrappedPrompt": 1373,
+            "visibleResponse": 43
+          }
+        },
+        {
+          "after": 7,
+          "expected": [],
+          "proposal": [],
+          "outcome": "abstained",
+          "success": true,
+          "exact": true,
+          "preserved": true,
+          "stateMatches": false,
+          "elapsedMs": 7416,
+          "generation": {
+            "calls": 1,
+            "text": "[]",
+            "seed": 17,
+            "promptSha256": "2626a67b3ff64c1401b1f21953dae74bc6e98f8c9fe4ce12ccf33a71982e6dd0",
+            "wrapper": "Qwen",
+            "contextMs": 260,
+            "input": 275,
+            "output": 3,
+            "promptTokens": 275,
+            "firstTextMs": 6794,
+            "stop": "eogToken",
+            "inferenceMs": 7137,
+            "inferenceCpuMs": 13984,
+            "runtime": {
+              "usedInputTokens": 274,
+              "usedOutputTokens": 3
+            },
+            "responseTokens": 1,
+            "maxRssKiB": 2738128
+          },
+          "cumulative": {
+            "input": 1648,
+            "output": 52,
+            "total": 1700,
+            "runtime": {
+              "input": 1642,
+              "output": 52
+            },
+            "wrappedPrompt": 1648,
+            "visibleResponse": 44
+          }
+        }
+      ]
+    },
+    {
+      "id": "7B",
+      "model": {
+        "name": "Qwen2.5-Coder-7B-Instruct",
+        "quantization": "Q4_K_M",
+        "sha256": "509287f78cb4d4cf6b3843734733b914b2c158e43e22a7f4bf5e963800894d3c",
+        "engine": "node-llama-cpp",
+        "binding": "3.22.4",
+        "threads": 2,
+        "gpuLayers": 0,
+        "freshContext": true,
+        "parallelRequests": 1,
+        "billedCost": null,
+        "cachedTokens": null,
+        "buildType": "prebuilt",
+        "runtime": {
+          "repo": "ggml-org/llama.cpp",
+          "release": "v1.0.0"
+        },
+        "loadMs": 19745
+      },
+      "mode": "model",
+      "summary": {
+        "requests": 6,
+        "edits": 5,
+        "exact": 5,
+        "successfulEdits": 4,
+        "knownSuccesses": 2,
+        "newCueSuccesses": 3,
+        "unmapped": 0,
+        "successfulRequests": 5,
+        "unchangedOutsideRequest": 6,
+        "stateMatches": 1,
+        "correctPrefix": 1,
+        "sequencePassed": false,
+        "wrongMutations": 0,
+        "correctAbstentions": 1,
+        "rejected": 0,
+        "invalid": 0,
+        "failedGeneration": 0,
+        "modelCalls": 6,
+        "fallbacks": 0,
+        "retries": 0,
+        "humanRepairs": 0,
+        "tokens": {
+          "input": 1648,
+          "output": 35,
+          "total": 1683,
+          "runtime": {
+            "input": 1642,
+            "output": 35
+          },
+          "wrappedPrompt": 1648,
+          "visibleResponse": 28
+        },
+        "inferenceMs": 244290,
+        "inferenceCpuMs": 422645,
+        "probes": [
+          "RG426",
+          "RG411"
+        ],
+        "wallMs": 300374,
+        "maxRssKiB": 8832396
+      },
+      "exceededLookup": false,
+      "manifestSha256": "f0bdda23071aec895319825900f2f59755e3f23443c164bf3903e7446648610e",
+      "resultsSha256": "c082a288bc1fc3339d52dc93b5ed36344e6843e5fe89c33c7b0cce0946c4c5b0",
+      "decisions": [
+        {
+          "after": 1,
+          "expected": [
+            "perfume",
+            "VÉTIVER"
+          ],
+          "proposal": [
+            "perfume",
+            "VÉTIVER"
+          ],
+          "outcome": "applied",
+          "success": true,
+          "exact": true,
+          "preserved": true,
+          "stateMatches": true,
+          "elapsedMs": 43104,
+          "generation": {
+            "calls": 1,
+            "text": "[\"perfume\",\"VÉTIVER\"]",
+            "seed": 17,
+            "promptSha256": "dd8cd41543a34d1fcd509e6f68a3395599106d6d7a0fce7d119e4feb3a9bf4ad",
+            "wrapper": "Qwen",
+            "contextMs": 2215,
+            "input": 272,
+            "output": 10,
+            "promptTokens": 272,
+            "firstTextMs": 34785,
+            "stop": "eogToken",
+            "inferenceMs": 37665,
+            "inferenceCpuMs": 64383,
+            "runtime": {
+              "usedInputTokens": 271,
+              "usedOutputTokens": 10
+            },
+            "responseTokens": 9,
+            "maxRssKiB": 8466956
+          },
+          "cumulative": {
+            "input": 272,
+            "output": 10,
+            "total": 282,
+            "runtime": {
+              "input": 271,
+              "output": 10
+            },
+            "wrappedPrompt": 272,
+            "visibleResponse": 9
+          }
+        },
+        {
+          "after": 1,
+          "expected": [
+            "enamel",
+            "#642955"
+          ],
+          "proposal": [],
+          "outcome": "abstained",
+          "success": false,
+          "exact": false,
+          "preserved": true,
+          "stateMatches": false,
+          "elapsedMs": 40205,
+          "generation": {
+            "calls": 1,
+            "text": "[]",
+            "seed": 17,
+            "promptSha256": "89946ae39f3e6d193b03a0550b6a00350bb70d82ce8fd65918ac001a6eb06e48",
+            "wrapper": "Qwen",
+            "contextMs": 1071,
+            "input": 279,
+            "output": 3,
+            "promptTokens": 279,
+            "firstTextMs": 38220,
+            "stop": "eogToken",
+            "inferenceMs": 39115,
+            "inferenceCpuMs": 67260,
+            "runtime": {
+              "usedInputTokens": 278,
+              "usedOutputTokens": 3
+            },
+            "responseTokens": 1,
+            "maxRssKiB": 8805812
+          },
+          "cumulative": {
+            "input": 551,
+            "output": 13,
+            "total": 564,
+            "runtime": {
+              "input": 549,
+              "output": 13
+            },
+            "wrappedPrompt": 551,
+            "visibleResponse": 10
+          }
+        },
+        {
+          "after": 8,
+          "expected": [
+            "dusk",
+            true
+          ],
+          "proposal": [
+            "dusk",
+            true
+          ],
+          "outcome": "applied",
+          "success": true,
+          "exact": true,
+          "preserved": true,
+          "stateMatches": false,
+          "elapsedMs": 36894,
+          "generation": {
+            "calls": 1,
+            "text": "[\"dusk\",true]",
+            "seed": 17,
+            "promptSha256": "9b953365477075b2c6c26ba8043a953db2b6ec1c1b3c6fbb68426fb4eac8874e",
+            "wrapper": "Qwen",
+            "contextMs": 1235,
+            "input": 276,
+            "output": 7,
+            "promptTokens": 276,
+            "firstTextMs": 31109,
+            "stop": "eogToken",
+            "inferenceMs": 32722,
+            "inferenceCpuMs": 64685,
+            "runtime": {
+              "usedInputTokens": 275,
+              "usedOutputTokens": 7
+            },
+            "responseTokens": 6,
+            "maxRssKiB": 8805812
+          },
+          "cumulative": {
+            "input": 827,
+            "output": 20,
+            "total": 847,
+            "runtime": {
+              "input": 824,
+              "output": 20
+            },
+            "wrappedPrompt": 827,
+            "visibleResponse": 16
+          }
+        },
+        {
+          "after": 9,
+          "expected": [
+            "profile",
+            2
+          ],
+          "proposal": [
+            "profile",
+            2
+          ],
+          "outcome": "applied",
+          "success": true,
+          "exact": true,
+          "preserved": true,
+          "stateMatches": false,
+          "elapsedMs": 41692,
+          "generation": {
+            "calls": 1,
+            "text": "[\"profile\",2]",
+            "seed": 17,
+            "promptSha256": "a769f3573ccb1c192ad275c02d3fb0b4d3b5b30d3ad435f4f8590baf56dc467f",
+            "wrapper": "Qwen",
+            "contextMs": 606,
+            "input": 275,
+            "output": 6,
+            "promptTokens": 275,
+            "firstTextMs": 35763,
+            "stop": "eogToken",
+            "inferenceMs": 37761,
+            "inferenceCpuMs": 65770,
+            "runtime": {
+              "usedInputTokens": 274,
+              "usedOutputTokens": 6
+            },
+            "responseTokens": 5,
+            "maxRssKiB": 8832396
+          },
+          "cumulative": {
+            "input": 1102,
+            "output": 26,
+            "total": 1128,
+            "runtime": {
+              "input": 1098,
+              "output": 26
+            },
+            "wrappedPrompt": 1102,
+            "visibleResponse": 21
+          }
+        },
+        {
+          "after": 10,
+          "expected": [
+            "pearl",
+            true
+          ],
+          "proposal": [
+            "pearl",
+            true
+          ],
+          "outcome": "applied",
+          "success": true,
+          "exact": true,
+          "preserved": true,
+          "stateMatches": false,
+          "elapsedMs": 52904,
+          "generation": {
+            "calls": 1,
+            "text": "[\"pearl\",true]",
+            "seed": 17,
+            "promptSha256": "95aa2cfce00ad79cd5f6391b952ae8a7b3fcd5f440a93af2e8b0ec3764147b96",
+            "wrapper": "Qwen",
+            "contextMs": 1038,
+            "input": 271,
+            "output": 7,
+            "promptTokens": 271,
+            "firstTextMs": 45360,
+            "stop": "eogToken",
+            "inferenceMs": 48229,
+            "inferenceCpuMs": 76722,
+            "runtime": {
+              "usedInputTokens": 270,
+              "usedOutputTokens": 7
+            },
+            "responseTokens": 6,
+            "maxRssKiB": 8832396
+          },
+          "cumulative": {
+            "input": 1373,
+            "output": 33,
+            "total": 1406,
+            "runtime": {
+              "input": 1368,
+              "output": 33
+            },
+            "wrappedPrompt": 1373,
+            "visibleResponse": 27
+          }
+        },
+        {
+          "after": 10,
+          "expected": [],
+          "proposal": [],
+          "outcome": "abstained",
+          "success": true,
+          "exact": true,
+          "preserved": true,
+          "stateMatches": false,
+          "elapsedMs": 49974,
+          "generation": {
+            "calls": 1,
+            "text": "[]",
+            "seed": 17,
+            "promptSha256": "cdb56e599df07bb51d026f0c7fce4db22ddd325207ac0033338953dc241c99b0",
+            "wrapper": "Qwen",
+            "contextMs": 1142,
+            "input": 275,
+            "output": 2,
+            "promptTokens": 275,
+            "firstTextMs": 48471,
+            "stop": "eogToken",
+            "inferenceMs": 48798,
+            "inferenceCpuMs": 83825,
+            "runtime": {
+              "usedInputTokens": 274,
+              "usedOutputTokens": 2
+            },
+            "responseTokens": 1,
+            "maxRssKiB": 8832396
+          },
+          "cumulative": {
+            "input": 1648,
+            "output": 35,
+            "total": 1683,
+            "runtime": {
+              "input": 1642,
+              "output": 35
+            },
+            "wrappedPrompt": 1648,
+            "visibleResponse": 28
+          }
+        }
+      ]
+    }
+  ]
+}

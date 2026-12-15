@@ -71,7 +71,7 @@ To estimate this render, run the first command with `--check` and leave off `> f
 
 The [synchronized comparison](benchmarks/demos/solstice-campaign/revisions.mp4) plays the original on the left and the final revision on the right. It preserves the original AAC packets.
 
-The [benchmark](../benchmarks/campaign.mjs) pairs each request with an explicit edit. It checks the result and measures what it costs to express the change. The mapping is scripted, so model interpretation remains untested.
+The [benchmark](../benchmarks/campaign.mjs) pairs each request with an explicit edit. It checks the result and measures what it costs to express the change. The mapping is scripted. In a [separate six-request trial](benchmarks/demos/solstice-campaign/director/results.md), local Qwen 7B followed five requests and 1.5B followed two. Neither reached the intended final scene. The larger model skipped the plum lacquer change, so each later state still had the wrong color.
 
 | Request for Golden Hour | Typed control | Changed bottle part |
 | --- | --- | --- |
