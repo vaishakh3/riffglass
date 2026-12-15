@@ -548,7 +548,7 @@ kbd {padding:2px 5px; border:1px solid var(--edge); border-radius:3px; color:var
 #sheet-frames {width:146px}
 #sheet-count {width:57px}
 #sheet-margin {width:76px}
-#sheet-shot,#sheet-subject,#sheet-event {width:126px}
+#sheet-shot,#sheet-subject,#sheet-key,#sheet-event {width:126px}
 #sheet-update {margin-left:auto}
 #sheet-compare {color:var(--accent)}
 .sheet-bar {align-items:center; color:var(--muted); background:var(--base)}

@@ -9,8 +9,11 @@ const angles = ['front', 'quarter', 'right', 'back', 'left', 'high', 'low', 'rea
 const names = { quarter: 'Three-quarter', high: 'High angle', low: 'Low angle', rear: 'Rear quarter' };
 const flagLabels = {
   'no-camera': 'No 3D camera', missing: 'Subject missing', unsampled: 'Subject not sampled',
+  'missing-part': 'Part missing', sparse: 'Too few rays',
   margin: 'Outside margin', blocked: 'Blocked', 'mostly-blocked': 'Mostly blocked', clearance: 'Camera too close',
 };
+const warnings = (report, tile) => tile.flags.map(flag =>
+  report.part && flag === 'unsampled' ? 'Part not sampled' : flagLabels[flag] ?? flag).join(' · ');
 const label = tile => tile.view ? names[tile.view] ?? tile.view[0].toUpperCase() + tile.view.slice(1) : `Frame ${tile.frame}`;
 const count = (object, key) => object[key + 'Total'] ?? object[key]?.length ?? 0;
 
@@ -25,7 +28,7 @@ function describe(report, tile) {
   const add = (key, value) => {
     if (value !== '' && value !== undefined) dl.append(make('dt', key), make('dd', value));
   };
-  const heading = make('p', tile.flags.map(flag => flagLabels[flag] ?? flag).join(' · '), 'sheet-warning');
+  const heading = make('p', warnings(report, tile), 'sheet-warning');
   const vector = v => v.map(rounded).join(', ') + ' m';
   if (report.type === 'Mesh') {
     const part = i => report.parts[i] ?? `Part index ${i}`;
@@ -43,14 +46,18 @@ function describe(report, tile) {
     }
     const { subject, pose, camera } = tile;
     if (report.subject) add('Subject', report.subject);
+    add('Part', report.part);
     if (subject) {
       add('Frame filled', percent(subject.coverage));
-      add('Visible', subject.visibility === null ? 'No rays hit' : percent(subject.visibility));
-      add('Blocked by', list(subject, 'blockers', ({ object, count }) => `${object} (${count})`));
+      const unknown = subject.potential ? 'Unknown' : 'No rays hit';
+      add('Visible', subject.visibility === null ? unknown : percent(subject.visibility));
+      if (report.part && subject.potential) add('Clear rays', `${subject.visible} of ${subject.potential}`);
+      add('Blocked by', list(subject, 'blockers', ({ object, part, count }) =>
+        `${part ? object + '/' + part : object} (${count})`));
       add('Outside', subject.extent?.outside.join(', '));
     }
     if (pose) {
-      add('Position', vector(pose.position));
+      add(report.part ? 'Object position' : 'Position', vector(pose.position));
       add('Turn / scale', `${rounded(pose.yaw)}° / ${rounded(pose.scale)}×`);
     }
     if (camera) {
@@ -74,7 +81,8 @@ function summary(report) {
   return [
     `Frames ${report.range[0]}–${report.range[1] - 1}`, `${report.fps} fps`,
     plural(report.distinctImages, 'distinct picture'), plural(report.cameraStates, 'camera state'),
-    ...(report.subject ? [plural(report.subjectPoses, 'subject pose')] : []), `${report.flagged} flagged`,
+    ...(report.subject ? [plural(report.subjectPoses, 'subject pose')] : []),
+    ...(report.part ? [`Part ${report.part}`] : []), `${report.flagged} flagged`,
   ].join(' · ');
 }
 
@@ -129,7 +137,7 @@ function drawGrid(report, image, currentFrame, seek) {
     const picture = make('span', undefined, 'sheet-crop');
     picture.append(canvas);
     button.append(picture, caption);
-    if (tile.flags.length) button.append(make('span', tile.flags.map(f => flagLabels[f] ?? f).join(' · '), 'sheet-warning'));
+    if (tile.flags.length) button.append(make('span', warnings(report, tile), 'sheet-warning'));
     button.addEventListener('click', () => choose(tile));
     button.addEventListener('keydown', event => {
       if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -214,7 +222,7 @@ function syncFields() {
   const pick = get('mode').value === 'pick';
   get('frames-label').hidden = get('frames').disabled = !pick;
   get('count-label').hidden = get('count').disabled = pick;
-  get('margin').disabled = !get('subject').value.trim();
+  get('margin').disabled = get('key').disabled = !get('subject').value.trim();
 }
 
 function sampling(film) {
@@ -223,10 +231,12 @@ function sampling(film) {
     return get('views').value === 'six' ? {} : { views: views[get('views').value] };
   }
   const subject = get('subject').value.trim();
+  const part = get('key').value.trim();
   const shot = get('shot').value.trim();
   const eventFraction = get('event').value.trim();
   const selection = {
     ...(subject && { subject, margin: Number(get('margin').value) / 100 }),
+    ...(subject && part && { part }),
     ...(shot && { shot }), ...(eventFraction && { eventFraction }),
   };
   if (get('mode').value === 'auto') return { ...selection, count: Number(get('count').value) };
@@ -242,6 +252,8 @@ function sampling(film) {
 function note(report) {
   const notes = report.type === 'Mesh' ? ['Studio lighting.'] : ['Layout preview. Measurements use the base scene.'];
   notes.push(`${report.grid.join(' × ')} rays treat glass as opaque and can miss thin parts.`);
+  if (report.part) notes.push('Coverage and visibility apply to the part. Fewer than four rays leave visibility unknown.');
+  if (report.visibleKeysTotal || report.unsampledKeysTotal) notes.push('Key suggestions are incomplete. You can enter an exact key.');
   if (report.markerLimit) notes.push(`Landmarks limited to ${report.markerLimit} entries.`);
   if (report.partsTotal) notes.push(`The part finder lists the first ${report.parts.length} of ${report.partsTotal} parts.`);
   if (report.draft && report.type === 'Video') notes.push('A preview does not change the saved timeline.');
@@ -267,7 +279,8 @@ export function contactSheet({ api, seek, reveal }) {
     let savedUrl;
     try {
       const selection = report.type === 'Video'
-        ? { frames: report.tiles.map(t => t.frame), subject: options.subject, margin: options.margin, eventFraction: options.eventFraction }
+        ? { frames: report.tiles.map(t => t.frame), subject: options.subject, part: options.part,
+          margin: options.margin, eventFraction: options.eventFraction }
         : { views: report.tiles.map(t => t.view) };
       const { png } = await api('contact_sheet', { target: info.target, fingerprint: info.fingerprint, ...selection }, request.signal);
       if (!active()) return;
@@ -343,6 +356,12 @@ export function contactSheet({ api, seek, reveal }) {
         seek(frame);
       } : undefined;
       drawGrid(report, image, currentFrame, jump);
+      // Reuse the inspected subject's bounded key lists. A hidden part may be
+      // exactly what needs reviewing. Never require a match in these lists.
+      if (report.subject) {
+        const keys = [...(report.visibleKeys ?? []), ...(report.unsampledKeys ?? [])];
+        get('keys').replaceChildren(...keys.sort().map(key => new Option(key, key)));
+      }
       get('note').textContent = note(report);
       if (useDraft) {
         get('after').textContent = proposal ? 'Proposed' : 'Draft';
@@ -391,7 +410,11 @@ export function contactSheet({ api, seek, reveal }) {
   }
 
   get('mode').addEventListener('change', syncFields);
-  get('subject').addEventListener('input', syncFields);
+  get('subject').addEventListener('input', () => {
+    get('key').value = '';
+    get('keys').replaceChildren();
+    syncFields();
+  });
   form.addEventListener('input', event => {
     if ([revision, get('part')].includes(event.target)) return;
     clear();
@@ -400,7 +423,10 @@ export function contactSheet({ api, seek, reveal }) {
     get('update').disabled = revision.disabled = false;
     form.setAttribute('aria-busy', 'false');
   });
-  revision.addEventListener('change', () => { if (form.reportValidity()) void update(); });
+  revision.addEventListener('change', () => {
+    get('keys').replaceChildren();
+    if (form.reportValidity()) void update();
+  });
   form.addEventListener('submit', event => {
     event.preventDefault();
     void update();
@@ -418,6 +444,7 @@ export function contactSheet({ api, seek, reveal }) {
     const film = info.type === 'Video';
     form.reset();
     get('part').replaceChildren();
+    get('keys').replaceChildren();
     get('title').textContent = 'Contact sheet · ' + info.target;
     get('revision-label').hidden = !draft;
     revision.options[1].textContent = proposal ? 'Proposed' : 'Draft';

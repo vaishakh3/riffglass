@@ -194,6 +194,27 @@ test('Studio contact sheets enforce the local gate, source revision and selected
   assert.equal(await failure({ target: saved.target, draft }), 'RG411');
 });
 
+test('Studio measures only the requested named part and keeps the film fingerprint guard', {
+  skip: process.env.RIFFGLASS_STUDIO_TEST !== '1',
+}, async t => {
+  const { request, data, root } = await reviewSession(t);
+  const target = 'Pass', source = join(root, 'main.rg');
+  writeFileSync(source, reviewSource.replace('"core"', '"case/core"'));
+  const { fingerprint } = await data('inspect', { target });
+  const selection = { subject: 'lead', part: 'case/core', frames: [0, 12] };
+  const input = { target, fingerprint, ...selection };
+  const { report } = await data('contact_sheet', input);
+  assert.deepEqual(report, openProject(root).inspect(target, selection).report);
+  assert.equal(report.part, 'case/core');
+  assert.deepEqual(report.tiles.map(t => t.flags), [['blocked'], ['blocked']]);
+  assert.equal(report.tiles[0].subject.blockers[0].part, 'shell');
+  assert.equal(report.tiles[1].subject.blockers[0].object, 'screen');
+  const failure = async input => (await (await request('contact_sheet', input)).json()).diagnostic.code;
+  assert.equal(await failure({ ...input, subject: undefined }), 'RG405');
+  writeFileSync(source, reviewSource);
+  assert.equal(await failure(input), 'RG426');
+});
+
 async function sheetPage(t, url) {
   const { chromium } = await import('playwright');
   const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
@@ -287,6 +308,56 @@ test('Studio crops exact review frames, tracks a blocked subject and seeks the s
   await dialog.getByRole('button', { name: 'Go to frame 0' }).click();
   await page.locator('#view-empty').filter({ hasText: 'RG426' }).waitFor();
   assert.ok(await page.locator('#picture').isHidden());
+});
+
+test('Studio suggests hidden keys and explains part visibility in drafts and saved comparisons', {
+  skip: process.env.RIFFGLASS_STUDIO_TEST !== '1' || !process.env.RIFFGLASS_CHROME,
+  timeout: 90_000 * patience,
+}, async t => {
+  const { root, url } = await reviewSession(t);
+  const { page, dialog, tiles, review } = await sheetPage(t, url);
+  await page.locator('[role="treeitem"][data-node="lead"]').click();
+  await page.getByRole('tab', { name: 'Split' }).click();
+  const small = reviewSource.replace('box(0.4m, 0.4m, 0.4m)', 'box(0.04m, 0.04m, 0.04m)');
+  await page.locator('#editor').fill(small);
+  const requests = [];
+  page.on('request', request => {
+    const body = request.postDataJSON();
+    if (body?.action === 'contact_sheet') requests.push(body.input);
+  });
+  const draft = await review(() => page.getByRole('button', { name: 'Review draft' }).click());
+  assert.equal(draft.report.subject, 'lead');
+  const key = dialog.getByLabel('Part key');
+  const keys = dialog.locator('#sheet-keys option');
+  assert.deepEqual(await keys.evaluateAll(items => items.map(item => item.value)), ['core', 'knob', 'shell']);
+  const update = () => dialog.getByRole('button', { name: 'Update' }).click();
+  await key.fill('core');
+  assert.equal(await tiles.count(), 0);
+  const focused = await review(update);
+  assert.equal(focused.report.part, 'core');
+  assert.equal(requests.length, 2);
+  assert.match(await dialog.locator('#sheet-summary').textContent(), /Part core · 6 flagged/);
+  assert.equal(requests[1].fingerprint, draft.report.fingerprint);
+  await tiles.first().click();
+  const details = dialog.locator('#sheet-facts');
+  assert.equal(await details.getAttribute('aria-live'), 'polite');
+  assert.match(await tiles.first().textContent(), /Too few rays/);
+  assert.match(await details.textContent(), /Partcore.*VisibleUnknown.*Clear rays0 of 1.*Blocked bylead\/shell/);
+  await dialog.getByRole('button', { name: 'Compare with saved' }).click();
+  await dialog.getByRole('slider', { name: 'Saved portion' }).waitFor();
+  assert.equal(requests[2].part, 'core');
+  assert.equal(requests[2].draft, undefined);
+  assert.deepEqual(requests[2].frames, focused.report.tiles.map(tile => tile.frame));
+  await key.fill('case/absent');
+  await review(update);
+  assert.match(await tiles.first().textContent(), /Part missing/);
+  await dialog.getByLabel('Subject', { exact: true }).fill('');
+  assert.equal(await key.inputValue(), '');
+  assert.ok(await key.isDisabled());
+  assert.equal(await keys.count(), 0);
+  assert.equal(await tiles.count(), 0);
+  assert.equal(requests.length, 4);
+  assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), reviewSource);
 });
 
 test('Studio finds a part across angles and compares a guarded control proposal with the saved mesh', {
