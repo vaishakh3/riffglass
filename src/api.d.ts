@@ -413,6 +413,10 @@ export interface ModelPlan {
 }
 /** Generate a self-contained model and turntable clip. Recipes read bundled modules. No project writes. */
 export declare function composeModel(plan: ModelPlan): string;
+/** Archive the exact UTF-8 bytes of a Riffglass stage capture (/1, /2 or /3) as RGTA/1. */
+export declare function packTakeStorage(bytes: Uint8Array): Uint8Array;
+/** Validate an RGTA/1 archive and restore the original .take bytes. */
+export declare function unpackTakeStorage(bytes: Uint8Array): Uint8Array;
 export declare function openProject(directory: string): Project;
 export declare function checkSource(text: string, file?: string): DiagnosticJSON[];
 export declare function formatSource(text: string, file?: string): string;

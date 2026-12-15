@@ -141,6 +141,21 @@ The compiler copies just the needed declarations from the installed library, onc
 
 [Try all five on a desk](examples/desk.json) · [Watch the four-second turn](benchmarks/demos/desk/Desk.mp4) · [Reproduce the measurements](benchmarks/demos/desk/README.md)
 
+## Archive a stage capture
+
+```js
+import { readFileSync, writeFileSync } from 'node:fs';
+import { packTakeStorage, unpackTakeStorage } from 'riffglass';
+
+const take = readFileSync('takes/evening.take');
+const archive = packTakeStorage(take);
+writeFileSync('evening.rgta', archive, { flag: 'wx' });
+const restored = unpackTakeStorage(archive);
+writeFileSync('restored.take', restored, { flag: 'wx' });
+```
+
+Both functions accept and return `Uint8Array` bytes. They validate the data synchronously without loading a game. A restored stage capture retains its original SHA-256. See [take storage](take-storage.md) for supported versions, limits and measurements.
+
 ## Render and verify a film
 
 ```js

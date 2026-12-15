@@ -26,6 +26,8 @@ Usage: riffglass <command> [target] [options]
   play <game>            Build the game and print its standalone HTML path
   package <game>         Build a desktop game ZIP for this host
   capture <game>         Drive a scripted run and write a take and input replay
+  pack-take <file.take>  Archive a stage recording with --out <file.rgta>
+  unpack-take <file.rgta>  Restore the original bytes with --out <file.take>
   replay <game> <path>   Verify a saved input replay
   trace <game>           Play an --input script and print each tick's state changes, events and step time
   migrate               Upgrade the manifest, lock and source to this toolchain; preview with --dry-run
@@ -55,7 +57,7 @@ Options:
   --json                 Print machine-readable results or diagnostics
   --dry-run              Print what migrate would change, as a diff, without writing
   --check                Check formatting, render settings, framing or credits without writes
-  --out <path>           Capture alias, new .rgsave, build/_inspection/name.png or doctor report
+  --out <path>           Capture alias, new .take, .rgta or .rgsave, build/_inspection/name.png or doctor report
   --ticks <number>       Limit a scripted capture
   --compact              Store a 3D game's take with shared poses and lossless asset compression
   --editable             Build model GLBs with one mesh node per named part
@@ -156,7 +158,7 @@ try {
   });
   structured = values.json;
   const [command, name, path] = positionals;
-  const arity = { compose: [1, 1], reference: [0, 1], init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], trace: [1, 1], migrate: [0, 0], 'migrate-save': [2, 2], render: [1, 1], inspect: [1, 1], framing: [1, 1], 'render-batch': [1, 1], 'verify-film': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], credits: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0], doctor: [0, 0] };
+  const arity = { compose: [1, 1], reference: [0, 1], init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], 'pack-take': [1, 1], 'unpack-take': [1, 1], replay: [2, 2], trace: [1, 1], migrate: [0, 0], 'migrate-save': [2, 2], render: [1, 1], inspect: [1, 1], framing: [1, 1], 'render-batch': [1, 1], 'verify-film': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], credits: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0], doctor: [0, 0] };
   const settings = {
     glb: values.glb, exr: values.exr, passes: values.passes, frame: values.frame, range: values.range, shot: values.shot, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
     chrome: values.chrome, audioOnly: values['audio-only'], stems: values.stems, renderer: values.renderer, preset: values.preset,
@@ -176,7 +178,7 @@ try {
     if (values.editable && command !== 'build') throw new Diagnostic('RG000', '--editable is only available for build.');
     for (const option of ['out', 'ticks', 'input', 'frame', 'range', 'shot', 'portrait', 'size', 'preset', 'spatial', 'temporal', 'shutter', 'glb', 'exr', 'passes', 'png-only', 'audio-only', 'stems', 'loudness', 'renderer', 'chrome']) {
       if (values[option] === undefined) continue;
-      const supported = ['out', 'ticks', 'input'].includes(option) ? command === 'capture' || (['migrate-save', 'doctor', 'inspect'].includes(command) && option === 'out') || (command === 'trace' && option === 'input') :
+      const supported = ['out', 'ticks', 'input'].includes(option) ? command === 'capture' || (['migrate-save', 'doctor', 'inspect', 'pack-take', 'unpack-take'].includes(command) && option === 'out') || (command === 'trace' && option === 'input') :
         command === 'render' || (command === 'inspect' && ['shot', 'size'].includes(option)) || (command === 'framing' && ['frame', 'range', 'shot', 'portrait', 'size', 'preset'].includes(option)) ||
         (command === 'trace' && option === 'range') || (command === 'render-batch' && ['renderer', 'chrome'].includes(option)) ||
         (command === 'demo' && ['size', 'png-only'].includes(option)) || ((localHost || command === 'doctor') && option === 'chrome');
@@ -254,6 +256,10 @@ try {
       const { compactReference, referenceText } = await import('../src/reference.mjs');
       const result = compactReference(name, Number(values.offset ?? 0));
       report(result, referenceText(result));
+    } else if (command === 'pack-take' || command === 'unpack-take') {
+      const { storeTakeFile } = await import('../src/take-storage.mjs');
+      const result = storeTakeFile(realpathSync(values.project ?? '.'), name, values.out, command === 'pack-take');
+      report(result, `${result.output}  ${result.inputBytes} → ${result.bytes} bytes  sha256 ${result.sha256}`);
     } else if (command === 'verify-film') {
       const { verifyFilm, verificationText } = await import('../src/verify-film.mjs');
       const result = await verifyFilm(values.project ?? '.', name, { compare: values.compare });

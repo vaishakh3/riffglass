@@ -17,6 +17,7 @@ import { core, language, loadProject, version } from './project.mjs';
 export { Diagnostic, language, version };
 export { composeModel } from './model-plan.mjs';
 export { verifyFilm } from './verify-film.mjs';
+export { packTakeStorage, unpackTakeStorage } from './take-storage.mjs';
 
 function deliverySettings({ size, preset, portrait, shot, loudness, audioOnly, stems, pngOnly, spatial, temporal, shutter }) {
   if (audioOnly && (pngOnly || portrait || [size, preset, spatial, temporal, shutter].some(value => value !== undefined))) {
