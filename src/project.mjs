@@ -3,6 +3,7 @@ import {
 } from 'node:fs';
 import { resolve, dirname, relative, isAbsolute, sep } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
+import { fileMetadata } from './file-metadata.mjs';
 import { compile, encodeProgram, reachable } from './compiler.mjs';
 import { coreTools, createCore } from './core.mjs';
 import { stageFiles } from './graphics.mjs';
@@ -120,6 +121,21 @@ export function readProjectFile(root, path, limit, location) {
   const stats = statSync(file);
   if (!stats.isFile() || stats.size > limit) throw new Diagnostic('RG401', `Input ${path} must be a file no larger than ${limit} bytes.`, location);
   return readFileSync(file);
+}
+
+// Compare the exact inputs observed by a previous load. Large assets use
+// streaming SHA-256, so validation need not allocate another copy of each.
+export function inputsMatch(root, files) {
+  try {
+    for (const [path, { sha256, size }] of files) {
+      const digest = size <= 1_048_576 ? hash(readProjectFile(root, path, size)) :
+        fileMetadata(fileInside(root, path), size)?.sha256;
+      if (digest !== sha256) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function parseJson(bytes, path, location) {

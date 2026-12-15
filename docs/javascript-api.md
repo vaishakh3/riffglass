@@ -87,6 +87,30 @@ You can ask to preserve a named control or a separate export, for example `Leave
 
 A proposal is a candidate edit. Inspect its source fragment and picture before saving. `offset` is a zero-based UTF-16 index into the original file. `before` and `after` include any quotes or units. `expectedSha256` identifies that module, and `revision` binds the target, control and value to the manifest and all loaded source modules. `affectedTargets` follows source dependencies, including unused branches and frame-rate expressions. It cannot tell whether a change is visible, respects every preservation instruction or even renders successfully. Use a checked preview for that.
 
+### Preview before saving
+
+Use `previewControl` with the same request or selection as `proposeControl`. It evaluates the edit in memory. A refusal has the same shape as the proposal and does no rendering. By default an accepted edit adds a single [inspection](inspection.md) of the proposed model or film.
+
+```js
+const draft = project.previewControl('CreekCrossing', 'Set deck finish to #233748', {
+  compare: true, size: '200x160', views: ['front', 'quarter', 'high', 'back']
+});
+if (draft.status === 'proposed' && draft.comparison) {
+  const { saved, changedPixels } = draft.comparison;
+  console.log(draft.affectedTargets);
+  // [ 'CreekCrossing', 'CanalCrossing' ]
+  console.log(changedPixels);
+  // [ 964, 3788, 5288, 964 ]
+  // Display saved.png and draft.inspection.png side by side.
+}
+```
+
+`compare: true` adds the saved sheet at the same angles or absolute frame numbers. For automatic selection the draft picks the frames. If the saved timeline or named shot does not include a requested frame, RG405 asks for a valid range. Choose explicit frames in both cuts or preview the draft alone. Changing the frame rate can put the same frame number at a different time.
+
+`changedPixels` counts each picture pixel whose RGBA differs, once per pixel. Labels, warnings and unused tiles are excluded. Check the reports too. A fitted view can hide a change of scale, a rear detail can be invisible from the front, and two different programs can render the same images. An affected export needs its own review.
+
+The preview checks loaded modules, the manifest, lock and loaded package archives against the project you opened. It also checks the assets read during preview before returning. Reopen and repeat after RG411. Each new compilation allows up to 512 modules and 4 MiB of source. The SDK does no saving and takes no write lock. For a checked write, use the [MCP edit workflow](mcp.md#local-source-edits).
+
 ### Give an agent the available controls
 
 Use the sheet when the agent needs to discover names, units or presets. Keep the revision and preservation rules in your app. Give the agent the user’s request and the remaining sheet as data. Ask for one JSON pair `[id, value]` or `null` if the request is ambiguous, relative or needs multiple changes.

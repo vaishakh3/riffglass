@@ -202,7 +202,7 @@ function probePixels(scene, data) {
   return output;
 }
 
-function pack(data, entries, sceneFor, options, parts) {
+function pack(data, entries, sceneFor, options, parts, observeTile) {
   const { width, height } = data.tile;
   const columns = Math.min(entries.length, entries.length <= 4 ? 2 : entries.length <= 6 ? 3 : 4);
   const rows = Math.ceil(entries.length / columns);
@@ -214,6 +214,7 @@ function pack(data, entries, sceneFor, options, parts) {
     const x = i % columns * width, y = Math.floor(i / columns) * (height + band);
     const scene = sceneFor(entry);
     const tile = draw(scene, width, height);
+    observeTile?.(tile.pixels, i);
     const facts = sceneFacts(scene, data, rays, options, parts);
     const digest = hash(tile.pixels);
     frames.add(digest);
@@ -244,7 +245,7 @@ function pack(data, entries, sceneFor, options, parts) {
     distinctImages: frames.size, flagged: tiles.filter(t => t.flags.length).length, sha256: hash(bytes) } };
 }
 
-export function inspectTarget(project, item, options = {}, checkedPlan) {
+export function inspectTarget(project, item, options = {}, checkedPlan, observeTile) {
   const plan = checkedPlan ?? project.plan(item);
   const data = setup(item, plan, options);
   const { width, height } = data.tile;
@@ -267,7 +268,7 @@ export function inspectTarget(project, item, options = {}, checkedPlan) {
     data.quality = 'studio';
     const views = options.views ?? inspectionViews.slice(0, 6);
     const scene = modelCamera(mesh, data.bounds, width, height);
-    return pack(data, views.map(view => ({ view })), e => scene(e.view), options, parts);
+    return pack(data, views.map(view => ({ view })), e => scene(e.view), options, parts, observeTile);
   }
 
   const prepared = prepareTimeline(project, item, { size: width + 'x' + height, shot: options.shot }, plan);
@@ -290,5 +291,5 @@ export function inspectTarget(project, item, options = {}, checkedPlan) {
     data.seen = new Set();
     data.keys = new Set();
   }
-  return pack(data, selection, entry => at(entry.frame), options);
+  return pack(data, selection, entry => at(entry.frame), options, undefined, observeTile);
 }

@@ -7,7 +7,7 @@ import { removalFix, unusedNames } from '../lint.mjs';
 import { Diagnostic } from '../diagnostic.mjs';
 import { parse } from '../parser.mjs';
 import { readSection, revisionError, spliceSource } from './source-edit.mjs';
-import { core, version, hash, loadProject, readProjectFile, fileInside, atomic } from '../project.mjs';
+import { core, version, hash, loadProject, readProjectFile, fileInside, inputsMatch, atomic } from '../project.mjs';
 import { reachable } from '../compiler.mjs';
 import { createAudioMeter, describeAsset, describeAudioMeter, describeMask, framePng, mixWav, sampleBoundary, wavBlocks, waveformPeaks } from '../artifacts.mjs';
 import { audioRate } from '../media-format.mjs';
@@ -17,7 +17,6 @@ import { controlRevision, controlSheet, proposeControl } from '../project-contro
 import { cameraCurve } from './camera.mjs';
 import { inspectTarget } from '../inspection.mjs';
 import { previewScene } from '../film-preview.mjs';
-import { fileMetadata } from '../file-metadata.mjs';
 import { estimateRender, prepareRender, prepareTimeline } from '../jobs.mjs';
 import { maxGameScriptBytes } from '../game-input.mjs';
 import { validateCommands } from '../game-recording.mjs';
@@ -143,16 +142,8 @@ export function projectService(directory) {
   let film;
   function remembered(name) {
     if (film?.name !== name) return;
-    try {
-      for (const [path, { sha256, size }] of film.files) {
-        const digest = size <= 1_048_576 ? hash(readProjectFile(root, path, size)) :
-          fileMetadata(fileInside(root, path), size)?.sha256;
-        if (digest !== sha256) { film = undefined; break; }
-      }
-    } catch {
-      // Always use the normal compiler path for diagnostics.
-      film = undefined;
-    }
+    // Use the normal compiler path for any diagnostics on changed inputs.
+    if (!inputsMatch(root, film.files)) film = undefined;
     return film?.checked;
   }
 

@@ -496,6 +496,21 @@ export interface ControlSelection {
   readonly preserveTargets?: readonly string[];
 }
 
+export interface ControlPreviewOptions extends InspectionOptions {
+  /** Also inspect the saved values at the same angles or absolute frames. */
+  compare?: boolean;
+}
+
+export type ControlPreview = Extract<ControlProposal, { status: 'declined' }> |
+  (Extract<ControlProposal, { status: 'proposed' }> & {
+    readonly inspection: Inspection;
+    readonly comparison?: {
+      readonly saved: Inspection;
+      /** Exact RGBA changes per picture in sheet order, excluding the label band. */
+      readonly changedPixels: readonly number[];
+    };
+  });
+
 export interface Project {
   root: string;
   name: string | null;
@@ -506,6 +521,8 @@ export interface Project {
   controlSheet(name: string): ControlSheet;
   /** Propose one changed literal on this source snapshot. No evaluation or disk writes. */
   proposeControl(name: string, request: string | ControlSelection): ControlProposal;
+  /** Inspect an unsaved control change. Refuses stale input. No file writes. */
+  previewControl(name: string, request: string | ControlSelection, options?: ControlPreviewOptions): ControlPreview;
   /** In-memory labelled contact sheet of a model or film. No file operations on output. */
   inspect(name: string, options?: InspectionOptions): Inspection;
   mesh(name: string): Mesh;

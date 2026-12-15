@@ -1,6 +1,6 @@
 // Type-check the public package entry and its discriminated unions without emitting JavaScript.
 import { openProject } from 'riffglass';
-import type { ControlProposal, Project, ProjectControl } from 'riffglass';
+import type { ControlPreview, ControlProposal, Project, ProjectControl } from 'riffglass';
 
 function display(control: ProjectControl): string {
   switch (control.kind) {
@@ -19,6 +19,22 @@ export function preview(folder: string, target: string, request: string): string
   const value = proposal.type === 'Bool' ? (proposal.value ? 'on' : 'off') :
     proposal.type === 'String' ? proposal.value : proposal.value.toString() + original.unit;
   return original.label + '  ' + display(original) + ' → ' + value + ' (' + proposal.affectedTargets.join(', ') + ')';
+}
+
+export function changes(project: Project, name: string, id: string, value: number): readonly number[] {
+  const result: ControlPreview = project.previewControl(name, {
+    sheetRevision: project.controlSheet(name).sheetRevision, selection: [id, value],
+  }, { compare: true, size: '144x144' });
+  if (result.status === 'declined') {
+    // @ts-expect-error A declined request has no pictures.
+    result.inspection;
+    return [];
+  }
+  const pictures: Uint8Array = result.inspection.png;
+  if (!pictures.length) throw new Error('Empty inspection');
+  // @ts-expect-error A comparison is optional.
+  result.comparison.saved.png;
+  return result.comparison?.changedPixels ?? [];
 }
 
 // Intentionally invalid uses. An unused @ts-expect-error is a type-check failure.

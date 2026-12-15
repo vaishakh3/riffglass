@@ -101,7 +101,7 @@
     "docs/examples/workshop/lib/{book.rg,fan.rg,file.rg,finishes.rg,lamp.rg,pencils.rg,plant.rg,set.rg}",
     "docs/examples/zephyr/{README.md,create.mjs,flight.json,glider.rg,mail.rg,main.rg,room.rg,title.jpg}",
     "src/{anisotropy,api,artifacts,audio-mix,authored-player,bake,batch,brief,builtins,chase,clip-editor}.mjs",
-    "src/{collision3d,compiler,control-direction,control-value,core,credits,cryptomatte,csg,curves,deform,desktop,diagnostic,doctor}.mjs",
+    "src/{collision3d,compiler,control-direction,control-preview,control-value,core,credits,cryptomatte,csg,curves,deform,desktop,diagnostic,doctor}.mjs",
     "src/{draco,fields,file-metadata,film-plate,film-preview,font-import,format,frame-input,framing,freeze-surface}.mjs",
     "src/{game-audio,game-controls,game-input,game-recording,game-saves,game-title,glb-parts,glb,gltf-import}.mjs",
     "src/{graphics,ground-walk,ingest,inspect-frames,inspection,jobs,lens-depth,lettering,lint,loft,media-format}.mjs",
