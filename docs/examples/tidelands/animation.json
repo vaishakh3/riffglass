@@ -1,0 +1,51 @@
+{
+  "threeRevision": "187",
+  "target": "EveningService",
+  "kind": "glb",
+  "range": [
+    244,
+    288
+  ],
+  "frames": 44,
+  "rate": "24",
+  "width": 480,
+  "height": 270,
+  "scene": {
+    "units": "meters",
+    "coordinates": "right-handed-y-up",
+    "objects": 209,
+    "meshes": 26,
+    "triangles": 213432,
+    "storedTriangles": 38362,
+    "camera": "Camera",
+    "lights": 4,
+    "omitted": [
+      "background",
+      "sound",
+      "mirror and water shading",
+      "shadow settings",
+      "environment lighting",
+      "fog",
+      "display effects"
+    ],
+    "animation": {
+      "name": "EveningService",
+      "range": [
+        244,
+        288
+      ],
+      "fps": "24",
+      "seconds": 1.8333333333333333,
+      "channels": 47,
+      "skeletons": 0
+    }
+  },
+  "output": "build/film/evening.scene/480x270/clip-000244-000288.glb",
+  "sha256": "0a92bc407f7a8091e31a1f29789e0027ef5ef900019757c2d89f69280d2f31f9",
+  "manifest": "build/film/evening.scene/480x270/clip-000244-000288.manifest.json",
+  "bytes": 2857744,
+  "poses": 9240,
+  "maxDistanceMetres": 0.0000013164741090151805,
+  "maxAngleRadians": 0.0000017965634909989883,
+  "maxScaleError": 1.5359976601736491e-7
+}

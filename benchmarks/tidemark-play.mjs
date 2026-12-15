@@ -13,10 +13,10 @@ import { core, loadProject } from '../src/project.mjs';
 
 const { values } = parseArgs({ options: {
   aphelion: { type: 'boolean' }, carillon: { type: 'boolean' }, input: { type: 'string' },
-  out: { type: 'string' }, pelagic: { type: 'boolean' }, rimepost: { type: 'boolean' },
+  out: { type: 'string' }, pelagic: { type: 'boolean' }, rimepost: { type: 'boolean' }, tidelands: { type: 'boolean' },
   mesa: { type: 'boolean' }, chrome: { type: 'string' }, gpu: { type: 'boolean' }, webgpu: { type: 'boolean' }, pictures: { type: 'boolean' },
 } });
-if ([values.aphelion, values.pelagic, values.rimepost, values.carillon].filter(Boolean).length > 1) throw new Error('Choose one game to verify.');
+if ([values.aphelion, values.pelagic, values.rimepost, values.carillon, values.tidelands].filter(Boolean).length > 1) throw new Error('Choose one game to verify.');
 if (values.mesa && (values.gpu || values.webgpu)) throw new Error('Choose one graphics profile.');
 const methods = values.aphelion ? ['touch', 'mouse'] : values.carillon
   ? ['mouse', 'touch', 'buttons', 'digits', 'keyboard', 'gamepad'] : ['keyboard'];
@@ -32,6 +32,10 @@ const { game, script, sources, pictures, award, clock, sounds, rate = 30 } = val
   pictures: [28, 44, 63, 72, 180, 302, 360, 379],
   sources: ['bells.rg', 'harbour.rg', 'tower.rg', 'village.rg'],
   award: 'Perfect echo', clock: '1200 pts', sounds: 7,
+} : values.tidelands ? {
+  game: 'Tidelands', script: 'route.json', pictures: [28, 55, 101, 129, 162, 198, 240, 284],
+  sources: ['ferry.rg', 'headland.rg', 'inlet.rg', 'score.rg', 'signals.rg', 'wharf.rg'],
+  award: 'Evening express', clock: '9.47 s', sounds: 10,
 } : values.rimepost ? {
   game: 'Rimepost', script: 'route.json', pictures: [40, 54, 117, 126, 169, 299, 385, 417],
   sources: ['alpine.rg', 'hare.rg', 'route.rg', 'village.rg', 'ropeway.rg', 'weather.rg'],
@@ -127,7 +131,7 @@ async function drive(browser, built) {
   const height = width * 9 / 16;
   const buttons = { action: 0, up: 12, down: 13, left: 14, right: 15 };
   let tick = 0;
-  const sampleShots = values.carillon || values.aphelion;
+  const sampleShots = values.carillon || values.aphelion || values.tidelands;
   const milliseconds = t => t ? Math.ceil(1000 * t / rate + 0.2) : 0;
   for (const step of route) {
     const { ticks, keys, pointer } = step;
@@ -243,8 +247,8 @@ try {
   } finally {
     await browser.close();
   }
-  const path = values.aphelion ? 'takes/orbit.take' : 'takes/test.take';
-  const info = capture(loadProject(root), game, path, undefined, 'recorded.json', { compact: !!values.aphelion });
+  const path = values.aphelion ? 'takes/orbit.take' : values.tidelands ? 'takes/evening.take' : 'takes/test.take';
+  const info = capture(loadProject(root), game, path, undefined, 'recorded.json', { compact: !!(values.aphelion || values.tidelands) });
   const verified = replay(loadProject(root), game, info.replay);
   assert.equal(verified.ticks, result.tick);
   const { samples, ...played } = result;
@@ -283,6 +287,23 @@ try {
     recording = {
       input, format: take.format, bytes: read(info.output).length, sha256: info.content,
       notes: reply.map(e => e.fields.key), points: end.fields.points,
+    };
+  }
+  if (values.tidelands) {
+    const bells = take.events.filter(e => e.id === 'main.rg#Toll').map(e => e.tick);
+    assert.deepEqual(bells, [55, 129, 198]);
+    const arrival = take.events.at(-1);
+    assert.equal(arrival.id, 'main.rg#Arrived');
+    assert.equal(arrival.tick, 284);
+    const film = loadProject(root);
+    const edit = core.timeline(film.plan(film.target('EveningService')).value);
+    const landing = edit.audio.find(cue => cue.media.id === 'score.rg#Landing');
+    assert.deepEqual(landing.start, core.tickTime(arrival.tick, take.tickRate));
+    assert.equal(edit.shots.length, 6);
+    assert.equal(core.asNumber(edit.duration), verified.ticks / take.tickRate);
+    recording = {
+      format: take.format, bytes: read(info.output).length, sha256: info.content,
+      bells, arrival: arrival.tick, shots: edit.shots.length, seconds: core.asNumber(edit.duration),
     };
   }
   if (values.pelagic) {
@@ -326,6 +347,7 @@ try {
     bytes: read(built.output).length, build: built.fingerprint, replay: verified.digest, recording, buffers,
   };
   const json = JSON.stringify(report, null, 2) + '\n';
+  if (values.tidelands) writeFileSync(join(out, 'session.inputs.json'), read('recorded.json'));
   writeFileSync(join(out, 'route.json'), json);
   process.stdout.write(json);
 } finally {

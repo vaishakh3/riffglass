@@ -1,0 +1,285 @@
+{
+  "node": "v24.22.3",
+  "host": "linux",
+  "cpu": "AMD EPYC 7763 64-Core Processor",
+  "threeRevision": "187",
+  "models": {
+    "Packet": {
+      "bytes": 516916,
+      "triangles": 12144,
+      "pieces": 92,
+      "namedParts": 21,
+      "importedMeshes": 29,
+      "withVertexColor": 29,
+      "withEmission": 2
+    },
+    "Workshop": {
+      "bytes": 132696,
+      "triangles": 1920,
+      "pieces": 92,
+      "namedParts": 5,
+      "importedMeshes": 18,
+      "withVertexColor": 18,
+      "withEmission": 2
+    },
+    "Loft": {
+      "bytes": 145948,
+      "triangles": 2096,
+      "pieces": 110,
+      "namedParts": 5,
+      "importedMeshes": 18,
+      "withVertexColor": 18,
+      "withEmission": 2
+    },
+    "Tower": {
+      "bytes": 179336,
+      "triangles": 2660,
+      "pieces": 124,
+      "namedParts": 5,
+      "importedMeshes": 19,
+      "withVertexColor": 19,
+      "withEmission": 3
+    },
+    "Arch": {
+      "bytes": 174296,
+      "triangles": 3792,
+      "pieces": 92,
+      "namedParts": 2,
+      "importedMeshes": 9,
+      "withVertexColor": 0,
+      "withEmission": 0
+    },
+    "Tree": {
+      "bytes": 556400,
+      "triangles": 5504,
+      "pieces": 20,
+      "namedParts": 2,
+      "importedMeshes": 2,
+      "withVertexColor": 2,
+      "withEmission": 0
+    },
+    "Basalt": {
+      "bytes": 54268,
+      "triangles": 520,
+      "pieces": 1,
+      "namedParts": 1,
+      "importedMeshes": 1,
+      "withVertexColor": 1,
+      "withEmission": 0
+    },
+    "Grass": {
+      "bytes": 52176,
+      "triangles": 560,
+      "pieces": 14,
+      "namedParts": 1,
+      "importedMeshes": 1,
+      "withVertexColor": 1,
+      "withEmission": 0
+    },
+    "Summit": {
+      "bytes": 30600,
+      "triangles": 288,
+      "pieces": 2,
+      "namedParts": 1,
+      "importedMeshes": 1,
+      "withVertexColor": 1,
+      "withEmission": 0
+    }
+  },
+  "gameBytes": 2673376,
+  "crossing": {
+    "ticks": 360,
+    "events": [
+      [
+        "main.rg#Toll",
+        55
+      ],
+      [
+        "main.rg#Toll",
+        129
+      ],
+      [
+        "main.rg#Toll",
+        198
+      ],
+      [
+        "main.rg#Arrived",
+        284
+      ]
+    ],
+    "peakObjects": 231,
+    "peakWakeSamples": 10,
+    "peakTriangles": 165180,
+    "summedTriangles": 51282834,
+    "summedFullDetailTriangles": 77265424,
+    "reductionPercent": 33.63,
+    "stepWithLayoutMs": {
+      "p50": 24.1648,
+      "p95": 88.2577
+    }
+  },
+  "capture": {
+    "inputs": "session.inputs.json",
+    "elapsedMs": 15237.91,
+    "bytes": 20569856,
+    "sha256": "3359dd293292ad4d54f27dabb8186bc5753257a8be30aaac397cac3a2eacc1d4",
+    "replayDigest": "65ab3259d6657cf2a68a101e539ff9e7ba5b0c2435d8b98300c690af5e709637",
+    "sounds": 10,
+    "cues": 6,
+    "events": 4
+  },
+  "cut": {
+    "frames": 288,
+    "duration": "12",
+    "rate": "24",
+    "shots": [
+      [
+        "inlet",
+        "0",
+        "257/150"
+      ],
+      [
+        "signal",
+        "257/150",
+        "71/20"
+      ],
+      [
+        "bridge",
+        "71/20",
+        "99/20"
+      ],
+      [
+        "loft",
+        "99/20",
+        "349/50"
+      ],
+      [
+        "mooring",
+        "349/50",
+        "722/75"
+      ],
+      [
+        "evening",
+        "722/75",
+        "12"
+      ]
+    ],
+    "arrivalTick": 284,
+    "firstDockedFrame": 228,
+    "landingSample": 454400,
+    "stereoPairs": 576000,
+    "wavSHA256": "f8ebe0cb9af9b8aac7dac15c58b67303f720f77bee9fe4c10c750ea59a537d65",
+    "exactUncutMix": true,
+    "sightlines": {
+      "grid": [
+        65,
+        37
+      ],
+      "margin": 0.05,
+      "flags": 0,
+      "minimumVisibility": 0.782991
+    }
+  },
+  "movie": {
+    "elapsedMs": 1138678.77,
+    "renderer": {
+      "backend": "webgl2",
+      "chrome": "159.0.8154.6",
+      "canvas": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "device": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+      "samples": 4
+    },
+    "landingLag": {
+      "samples": 0,
+      "frames": 0,
+      "correlation": 0.999894
+    },
+    "verification": {
+      "target": "EveningService",
+      "manifest": "build/film/evening.proxy.webgl.video.manifest.json",
+      "output": "build/film/evening.proxy.webgl.mp4",
+      "sha256": "5acbf441f0adbb9ad06fe0666bf3c279aca9e112fd0ddb091e7542a676d595c4",
+      "files": 2,
+      "video": {
+        "frames": 288,
+        "range": [
+          0,
+          288
+        ],
+        "width": 480,
+        "height": 270,
+        "rate": "24",
+        "codec": "h264",
+        "pixelFormat": "yuv420p",
+        "color": "bt709",
+        "rangeMode": "limited"
+      },
+      "comparison": {
+        "frameDigest": "2ab12d05f2453c267608aaaf74275665511a04c72e9109b738b755330014d4df",
+        "digestInManifest": true,
+        "meanSSIM": 0.984081,
+        "minSSIM": 0.9754,
+        "worstSSIM": 84,
+        "psnrDb": 41.107197,
+        "minPsnrDb": 38.357572,
+        "worstPSNR": 83
+      },
+      "audio": {
+        "rate": 48000,
+        "channels": 2,
+        "samples": 576000,
+        "containerSamples": 576000,
+        "decodedSamples": 576512,
+        "comparedSamples": 576000,
+        "master": {
+          "samplePeak": [
+            0.782012939,
+            0.811248779
+          ],
+          "peakDbfs": [
+            -2.135721,
+            -1.816919
+          ],
+          "clippedSamples": [
+            0,
+            0
+          ],
+          "truePeak": [
+            0.783302801,
+            0.812570972
+          ],
+          "truePeakDbtp": [
+            -2.12,
+            -1.8
+          ],
+          "loudnessLufs": -16
+        },
+        "decoded": {
+          "samplePeak": [
+            0.77862972,
+            0.803047359
+          ],
+          "peakDbfs": [
+            -2.17338,
+            -1.905177
+          ],
+          "clippedSamples": [
+            0,
+            0
+          ],
+          "truePeak": [
+            0.781912325,
+            0.806394525
+          ],
+          "truePeakDbtp": [
+            -2.14,
+            -1.87
+          ],
+          "loudnessLufs": -16.05
+        },
+        "snrDb": 26.873079
+      },
+      "warnings": []
+    }
+  }
+}

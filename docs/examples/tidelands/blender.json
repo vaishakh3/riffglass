@@ -1,0 +1,59 @@
+{
+  "blender": "4.3.2",
+  "models": {
+    "bridge": {
+      "triangles": 3792,
+      "namedParts": 2,
+      "colorLayers": 0,
+      "maxBoundsErrorMetres": 1.87e-7
+    },
+    "ferry": {
+      "triangles": 12144,
+      "namedParts": 21,
+      "colorLayers": 1,
+      "maxBoundsErrorMetres": 1.09e-7
+    },
+    "headland": {
+      "triangles": 288,
+      "namedParts": 1,
+      "colorLayers": 1,
+      "maxBoundsErrorMetres": 3.12e-7
+    },
+    "loft": {
+      "triangles": 2096,
+      "namedParts": 5,
+      "colorLayers": 1,
+      "maxBoundsErrorMetres": 1.26e-7
+    },
+    "pine": {
+      "triangles": 5504,
+      "namedParts": 2,
+      "colorLayers": 1,
+      "maxBoundsErrorMetres": 2.33e-7
+    },
+    "sedge": {
+      "triangles": 560,
+      "namedParts": 1,
+      "colorLayers": 1,
+      "maxBoundsErrorMetres": 1.8e-8
+    },
+    "stack": {
+      "triangles": 520,
+      "namedParts": 1,
+      "colorLayers": 1,
+      "maxBoundsErrorMetres": 1.14e-7
+    },
+    "tower": {
+      "triangles": 2660,
+      "namedParts": 5,
+      "colorLayers": 1,
+      "maxBoundsErrorMetres": 9.2e-8
+    },
+    "workshop": {
+      "triangles": 1920,
+      "namedParts": 5,
+      "colorLayers": 1,
+      "maxBoundsErrorMetres": 1.64e-7
+    }
+  }
+}

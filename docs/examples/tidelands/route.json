@@ -1,0 +1,14 @@
+{
+  "commands": [
+    {"keys":["up","left","action"],"ticks":5},
+    {"keys":["up","left"],"ticks":17},
+    {"keys":["up"],"ticks":42},
+    {"keys":["up","right"],"ticks":42},
+    {"keys":["up"],"ticks":29},
+    {"keys":["up","left"],"ticks":42},
+    {"keys":["up"],"ticks":31},
+    {"keys":["up","right"],"ticks":34},
+    {"keys":["up"],"ticks":64},
+    {"keys":[],"ticks":54}
+  ]
+}
