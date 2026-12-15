@@ -466,14 +466,43 @@ export type ControlProposal = ControlAssignment & {
   readonly candidates: readonly string[];
 };
 
+/** Options present only when applicable. Values and inclusive bounds use the authored unit. */
+export interface ControlSheetOptions {
+  readonly label?: string;
+  readonly unit?: Exclude<ProjectControl['unit'], ''>;
+  readonly range?: readonly [min: number, max: number];
+  readonly step?: number;
+  readonly format?: 'hex6';
+  readonly readOnly?: boolean;
+  readonly aliases?: readonly string[];
+  readonly choices?: readonly (readonly [label: string, value: ProjectControl['value']])[];
+  /** Other exports using this control, including dormant branches and settings. */
+  readonly also?: readonly string[];
+}
+
+export interface ControlSheet {
+  readonly target: string;
+  readonly sheetRevision: string;
+  readonly columns: readonly ['id', 'type', 'value', 'options?'];
+  readonly rows: readonly (readonly [id: string, type: ProjectControl['type'], value: ProjectControl['value'], options?: ControlSheetOptions])[];
+}
+
+export interface ControlSelection {
+  readonly sheetRevision: string;
+  readonly selection: readonly [id: string, value: ProjectControl['value']] | null;
+  readonly preserveTargets?: readonly string[];
+}
+
 export interface Project {
   root: string;
   name: string | null;
   targets(): Target[];
   /** Authoring controls reachable from this export, including read-only imports. */
   controls(name: string): ProjectControl[];
+  /** Compact controls and a revision bound to this export and all loaded modules. */
+  controlSheet(name: string): ControlSheet;
   /** Propose one changed literal on this source snapshot. No evaluation or disk writes. */
-  proposeControl(name: string, request: string): ControlProposal;
+  proposeControl(name: string, request: string | ControlSelection): ControlProposal;
   /** In-memory labelled contact sheet of a model or film. No file operations on output. */
   inspect(name: string, options?: InspectionOptions): Inspection;
   mesh(name: string): Mesh;

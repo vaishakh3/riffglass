@@ -1,0 +1,160 @@
+{
+  "tokenizer": "js-tiktoken@1.0.21/o200k_base",
+  "runs": [
+    {
+      "target": "Campaign",
+      "controls": "enamel",
+      "total": 9,
+      "briefRows": 9,
+      "pages": 1,
+      "sdk": {
+        "bytes": 4147,
+        "tokens": 1372
+      },
+      "sheet": {
+        "bytes": 1593,
+        "tokens": 513
+      },
+      "forModel": {
+        "bytes": 1510,
+        "tokens": 473
+      },
+      "briefCheck": {
+        "bytes": 1244,
+        "tokens": 446
+      },
+      "allPages": {
+        "bytes": 2208,
+        "tokens": 697
+      },
+      "oneMatch": {
+        "bytes": 485,
+        "tokens": 185
+      }
+    },
+    {
+      "target": "Workshop",
+      "controls": "glaze",
+      "total": 7,
+      "briefRows": 7,
+      "pages": 1,
+      "sdk": {
+        "bytes": 2228,
+        "tokens": 781
+      },
+      "sheet": {
+        "bytes": 795,
+        "tokens": 266
+      },
+      "forModel": {
+        "bytes": 712,
+        "tokens": 232
+      },
+      "briefCheck": {
+        "bytes": 907,
+        "tokens": 328
+      },
+      "allPages": {
+        "bytes": 1015,
+        "tokens": 347
+      },
+      "oneMatch": {
+        "bytes": 328,
+        "tokens": 130
+      }
+    },
+    {
+      "target": "Breeze",
+      "controls": "speed",
+      "total": 10,
+      "briefRows": 10,
+      "pages": 1,
+      "sdk": {
+        "bytes": 4071,
+        "tokens": 1373
+      },
+      "sheet": {
+        "bytes": 1766,
+        "tokens": 567
+      },
+      "forModel": {
+        "bytes": 1683,
+        "tokens": 527
+      },
+      "briefCheck": {
+        "bytes": 1241,
+        "tokens": 446
+      },
+      "allPages": {
+        "bytes": 2249,
+        "tokens": 711
+      },
+      "oneMatch": {
+        "bytes": 460,
+        "tokens": 166
+      }
+    },
+    {
+      "target": "Film",
+      "controls": "duration",
+      "total": 37,
+      "briefRows": 32,
+      "pages": 3,
+      "sdk": {
+        "bytes": 12694,
+        "tokens": 4472
+      },
+      "sheet": {
+        "bytes": 3245,
+        "tokens": 1207
+      },
+      "forModel": {
+        "bytes": 3162,
+        "tokens": 1166
+      },
+      "briefCheck": {
+        "bytes": 3676,
+        "tokens": 1318
+      },
+      "allPages": {
+        "bytes": 4592,
+        "tokens": 1680
+      },
+      "oneMatch": {
+        "bytes": 329,
+        "tokens": 136
+      }
+    },
+    {
+      "target": "Tiles",
+      "controls": "row7.rg#ink31",
+      "total": 256,
+      "briefRows": 32,
+      "pages": 16,
+      "sdk": {
+        "bytes": 77513,
+        "tokens": 29378
+      },
+      "sheet": {
+        "bytes": 14153,
+        "tokens": 5950
+      },
+      "forModel": {
+        "bytes": 14070,
+        "tokens": 5907
+      },
+      "briefCheck": {
+        "bytes": 3047,
+        "tokens": 1151
+      },
+      "allPages": {
+        "bytes": 25241,
+        "tokens": 9590
+      },
+      "oneMatch": {
+        "bytes": 305,
+        "tokens": 123
+      }
+    }
+  ]
+}

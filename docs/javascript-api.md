@@ -80,6 +80,32 @@ You can ask to preserve a named control or a separate export, for example `Leave
 
 A proposal is a candidate edit. Inspect its source fragment and picture before saving. `offset` is a zero-based UTF-16 index into the original file. `before` and `after` include any quotes or units. `expectedSha256` identifies that module, and `revision` binds the target, control and value to the manifest and all loaded source modules. `affectedTargets` follows source dependencies, including unused branches and frame-rate expressions. It cannot tell whether a change is visible, respects every preservation instruction or even renders successfully. Use a checked preview for that.
 
+### Give an agent the available controls
+
+Use the sheet when the agent needs to discover names, units or presets. Keep the revision and preservation rules in your app. Give the agent the user’s request and the remaining sheet as data. Ask for one JSON pair `[id, value]` or `null` if the request is ambiguous, relative or needs multiple changes.
+
+```js
+const { sheetRevision, ...sheet } = project.controlSheet('CreekCrossing');
+console.log(JSON.stringify(sheet));
+
+// Example answer for a span of 6.25 metres
+const selection = JSON.parse('["main.rg#creekSpan",6.25]');
+const result = openProject('bridges').proposeControl(sheet.target, {
+  sheetRevision, selection, preserveTargets: ['CanalCrossing']
+});
+if (result.status === 'proposed') {
+  console.log(result.before, result.after, result.affectedTargets);
+} else {
+  console.log(result.reason);
+}
+```
+
+Each row gives the **full ID, type and current value**, followed by optional settings. Labels and aliases are for discovery. Select by full ID. Send numbers in the row’s `unit`, inside its inclusive `range`. The displayed `step` guides interactive adjustments. Choose the value from each `[label, value]` preset. Other strings stay literal. A declared hex format or current six-digit hex color requires `#RRGGBB`. The `also` list names other exports using that control.
+
+The app can protect exact export names with `preserveTargets`. Unknown or affected exports, unknown IDs, read-only controls, unchanged values and invalid literals yield `declined`. Malformed input raises `RG429`. Reopen before proposing to catch changed sources, aliases and consumers with `RG411`. Refresh the sheet and review the request again. A valid tuple can still misunderstand the user. Check the patch and preview before applying.
+
+For Campaign’s nine controls, the sheet costs 513 tokens including its revision, versus 1,372 for `controls()` using o200k_base. These counts cover one compact JSON serialization and exclude prompts and previews. For a known ID, a [filtered MCP lookup](mcp.md#find-a-control-without-reading-the-entire-target) can be smaller. See the [five-project measurements](benchmarks/README.md#finding-the-right-control) or [compare payload sizes](../benchmarks/control-sheet.mjs) with `node benchmarks/control-sheet.mjs`. Add `--tokens DIR` for token counts with `js-tiktoken@1.0.21` installed in that directory.
+
 ### Try it at the command line
 
 ```sh

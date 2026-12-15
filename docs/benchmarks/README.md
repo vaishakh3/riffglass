@@ -22,6 +22,22 @@ npm run benchmark -- --view chase --size 1920x1080 --output /tmp/rover-rally-108
 
 Pass `--chrome /path/to/chrome` to try the same browser build as the published run. Pass `--smoke` for a shorter correctness check. `--swiftshader` enables a software WebGL adapter for machines without hardware acceleration. The report records the actual adapter and whether GPU timing was available.
 
+## Finding the right control
+
+A model choosing one change needs the possible names, values, units and shared outputs. The [SDK control sheet](../javascript-api.md#give-an-agent-the-available-controls) sends those once per target. The host can keep the revision and ask the model for one ID and typed literal or `null`. Complete sheets used **58.7–79.7% fewer tokens** than complete SDK control lists on these five projects. When you know the name, a filtered MCP page costs less.
+
+| Target | Controls | SDK list | Full sheet | Host keeps revision | All MCP pages | MCP exact match |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Campaign | 9 | 1,372 | 513 | 473 | 697 | 185 |
+| Workshop | 7 | 781 | 266 | 232 | 347 | 130 |
+| Breeze | 10 | 1,373 | 567 | 527 | 711 | 166 |
+| Desk film | 37 | 4,472 | 1,207 | 1,166 | 1,680 | 136 |
+| Tiles | 256 | 29,378 | 5,950 | 5,907 | 9,590 | 123 |
+
+[Raw counts](authoring/directions/sheets.json) use `o200k_base` on compact JSON with Node 24.22.3. Each MCP page counts once. The SDK list includes source spans and per-module hashes. The sheet omits these and descriptions. MCP pages have a different set of fields and the filtered column assumes an exact query. Request text, model output, tool schemas, previews and inference time are outside this comparison. These sizes say nothing about whether an agent will choose the right change.
+
+To reproduce, run `node benchmarks/control-sheet.mjs --tokens DIR` with `js-tiktoken@1.0.21` installed in `DIR`. Omit `--tokens DIR` for byte counts only.
+
 ## Building turned shapes
 
 A sphere, cylinder, cone, torus and custom profile form 12,140 faces. Sharing the rings of the surface keeps both ends of a texture seam distinct. All five meshes matched the previous engine at every corner, including signed zero, and produced identical GLB bytes.
