@@ -173,7 +173,7 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
 
     tool(server, 'riffglass_project', 'List project targets, sources and enabled agent capabilities.', z.strictObject(detail), readOnly,
       args => result({ ...describe(args.detail), capabilities }));
-    tool(server, 'riffglass_reference', 'Set compact for a complete scene, or add query for signatures by name or topic. Otherwise list or search manual sections. Use example for bundled .rg code.',
+    tool(server, 'riffglass_reference', 'Set compact for a complete scene, or query signatures by name or topic, "plan" or "recipes". Otherwise list or search manual sections. Use example for bundled .rg code.',
       z.strictObject({ compact: z.boolean().optional(), query: z.string().min(1).max(200).optional(), example: z.string().regex(/^[a-z0-9-]{1,40}(\.rg)?$/).optional(), offset: z.number().int().min(0).max(1000).optional() }), readOnly,
       args => result((args.compact ?? authoring) && !args.example ? compactReference(args.query, args.offset) : lookUp(args.query, args.offset, args.example)));
     tool(server, 'riffglass_source_read', 'Read a source with SHA-256. Choose the whole file, one declaration, outline with offset or 1-based fromLine and lines.', sectionInput, readOnly,

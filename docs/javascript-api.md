@@ -83,11 +83,11 @@ const source = composeModel({
 console.log(checkSource(source));
 ```
 
-Give each of 1–24 parts a unique `id` of up to 40 lowercase letters, digits or underscores, starting with a letter. `color` is a six-digit sRGB hex string. `at` locates the primitive center in metres, XYZ within ±100, Y up. Optional `rotate` angles in degrees from −360 to 360 apply in XYZ order before translation. `metallic` and `roughness` run from 0 to 1 and default to 0 and 0.36. Round solids use smooth normals.
+For [assembled props](#start-from-an-editable-prop), see the five bundled recipes below. Give each of 1–24 parts a unique `id` of up to 40 lowercase letters, digits or underscores, starting with a letter. `color` is a six-digit sRGB hex string. `at` locates the primitive center in metres, XYZ within ±100, Y up. Optional `rotate` angles in degrees from −360 to 360 apply in XYZ order before translation. `metallic` and `roughness` run from 0 to 1 and default to 0 and 0.36. Round solids use smooth normals.
 
 For relative positioning, replace a part's `at` with e.g. `"place":{"part":"shell","side":"above","align":[0.8,0,0],"gap":-0.01}`. Name an earlier part. This keeps the relationship in the generated source, so resizing `part_shell` also moves the button. Optional `offset` adds an XYZ translation after alignment. Use ±100 m for each offset or gap. See [mesh placement](language.md) for all seven sides and edge alignment. An optional top-level `height` from 0.001 to 100 m scales the **whole assembled model** uniformly. The individual declarations keep their original dimensions.
 
-To repeat one design, give its part either `"row":{"count":2,"gap":0.6}` or `"radial":{"count":6,"radius":0.35}`. Set `axis` to `"x"`, `"y"` or `"z"` in that object to change direction. Rows default to X and a zero gap. Radial copies start on +Z and turn about Y by default. Give a positive integer count and keep the **expanded** model within 24 parts. Gaps range from −100 to 100 m and require positive spacing. Radii range from 0 to 100 m. Each part has one color control. The copies get individual keys like `copy2/leg` for overrides in the generated source.
+To repeat one design, give its part either `"row":{"count":2,"gap":0.6}` or `"radial":{"count":6,"radius":0.35}`. Set `axis` to `"x"`, `"y"` or `"z"` in that object to change direction. Rows default to X and a zero gap. Radial copies start on +Z and turn about Y by default. Give a positive integer count and keep the **expanded** model within 24 parts. Gaps range from −100 to 100 m and require positive spacing. Radii range from 0 to 100 m. Each primitive design has one color control. The copies get individual keys like `copy2/leg` for overrides in the generated source.
 
 The order is rotate, repeat, then place the whole group. Later parts can use the group's original `id` as a reference. For example, these two legs touch the underside of the bench, even after the seat thickness changes.
 
@@ -111,6 +111,35 @@ The order is rotate, repeat, then place the whole group. Later parts can use the
 Write `size` as an array, including for a sphere. Use 0.001–100 m per dimension, up to six decimal places for all numbers. Cone radius times height must reach 0.000002 m². The optional `duration` is 0.1–60 seconds (default 2), `fps` a whole number from 1 to 120 (default 24), `yaw` from −3600 to 3600 degrees (default 360). `elevation`, `aspect`, `padding` and `background` follow [turntable defaults](scenes.md#fit-a-rotating-model). Unknown fields and invalid data raise `RG446` with the field in `context.parameter`. Normal project limits and evaluation checks still apply.
 
 Keep the resulting `.rg` as the source of truth. `part_shell` and `part_button` are individually reusable meshes. The corresponding keys travel with `Model`. Studio and MCP discover the color controls, backdrop, duration, elevation and padding. Changing a control edits one literal. The plan has no import, output-path or code fields and does not attempt to express the full language. To add sound, further shots or an interactive scene, edit the source.
+
+### Start from an editable prop
+
+Use `recipe` and optional `args` in place of a primitive's `shape`, `size`, `color`, `metallic` and `roughness`. This puts a reading lamp on a drawer unit. Change `cfg_files_drawers` after generating the scene and the lamp follows the new top.
+
+```json
+{
+  "parts": [
+    {"id":"files","recipe":"FlatFile","args":{"drawers":2,"color":"#136664"},"at":[0,0,0]},
+    {"id":"lamp","recipe":"ArcLamp","args":{"reach":0.18,"tilt":-14},"place":{"part":"files","side":"above","align":[0.9,0,0]}}
+  ]
+}
+```
+
+Run `riffglass reference recipes` for the catalogue or `riffglass reference ArcLamp` for one example with every default and range. Inputs are JSON numbers in metres or degrees, whole numbers for `Int`, booleans and six-digit hex colors. Use `fine: false` where available for fewer faces.
+
+| Recipe | Origin and key controls |
+| --- | --- |
+| [ArcLamp](examples/workshop/lib/lamp.rg) | Base under the foot. The shade reaches toward −X. Height locates the hinge. Tilt aims the shade. Glow controls the bulb material. |
+| [FlatFile](examples/workshop/lib/file.rg) | Feet on the floor. Choose 1–5 drawers. `open` moves the top drawer toward +Z from shut (0) to full travel (1). The GLB includes an opening clip. |
+| [Sketchbook](examples/workshop/lib/book.rg) | Flat on the table, spine on −X. Choose the page dimensions, cover, stamped motif and ribbon colors. |
+| [CedarPencil](examples/workshop/lib/pencils.rg) | Flat end at the origin, tip up. Rotate 90° around Z to lay the pencil down, then use `place` to rest it on a surface. |
+| [PencilCup](examples/workshop/lib/pencils.rg) | Base on the table. `seed` varies the tilted pencils. `count` can be zero. `grouped: true` combines their keys and packs their colors into vertices. |
+
+`at` moves each recipe's authored origin. `place` aligns its actual bounding box. Rotation, repetition, overall scale and turntable settings work for both primitives and recipes. A recipe occupies one of the 24 plan slots per copy. Its internal pieces count toward the 512-piece merge limit and your [project budget](formats.md). An open drawer also affects the measured center. Use `offset` for a deliberate overhang.
+
+The compiler copies just the needed declarations from the installed library, once each. No generated import or external texture is required. The resulting module can move to another project. Each argument becomes a typed `cfg_<id>_<argument>` control. Part names include the instance ID, such as `lamp/arm`. A row of two pencils shares controls and exposes individual keys such as `copy2/pencil/lead`.
+
+[Try all five on a desk](examples/desk.json) · [Watch the four-second turn](benchmarks/demos/desk/Desk.mp4) · [Reproduce the measurements](benchmarks/demos/desk/README.md)
 
 ## Render and verify a film
 

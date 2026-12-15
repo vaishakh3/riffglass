@@ -3,7 +3,7 @@
 // not a substitute for permissions or for project isolation.
 export const authoringTools = new Map(Object.entries({
   project: 'List targets, source revisions and permissions. detail returns full data.',
-  reference: 'Starter program, or query signatures or "plan". Set compact false for manuals.',
+  reference: 'Starter program, or query signatures, "plan" or "recipes". Set compact false for manuals.',
   source_read: 'Read a module, declaration, paged outline or lines with SHA-256.',
   check: 'Check project or inspect a target and its controls. detail returns full data.',
   patch_preview: 'Try append, unique replace (also for more), file or plan (JSON text to file). Give target and frame for PNG.',

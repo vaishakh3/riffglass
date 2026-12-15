@@ -1,6 +1,7 @@
 // A small, optional input surface for models and tools. The output is normal
 // source with no dependency on this module. All geometry stays in the engine.
 import { Diagnostic } from './diagnostic.mjs';
+import { recipe, recipeNames, recipeSource } from './recipes.mjs';
 
 function issue(path, message) {
   throw new Diagnostic('RG446', `${path} ${message}`, undefined, [], { kind: 'model-plan', parameter: path });
@@ -83,48 +84,92 @@ function repetition(part, path) {
   return { count, call: `.${method}(${args.join(', ')})` };
 }
 
+function primitive(part, path) {
+  const { shape, size, id } = part;
+  for (const field of ['shape', 'size', 'color']) {
+    if (!Object.hasOwn(part, field)) issue(`${path}.${field}`, 'is required.');
+  }
+  if (typeof shape !== 'string' || !Object.hasOwn(counts, shape)) {
+    issue(path + '.shape', `must be one of ${Object.keys(counts).join(', ')}.`);
+  }
+  const dims = tuple(size, path + '.size', counts[shape], 0.001, 100, 'm');
+  if (shape === 'cone' && size[0] * size[1] < 0.000002) {
+    issue(path + '.size', 'needs radius times height of at least 0.000002 square metres.');
+  }
+  if (shape === 'roundedBox' && 2 * size[3] > Math.min(...size.slice(0, 3))) {
+    issue(path + '.size[3]', 'must be at most half the shortest side.');
+  }
+  if (shape === 'torus' && size[1] >= size[0]) issue(path + '.size[1]', 'must be smaller than the ring radius.');
+  let mesh = `${shape}(${dims})`;
+  if (!['box', 'roundedBox'].includes(shape)) mesh += '.smooth()';
+  const metal = number(optional(part, 'metallic', 0), path + '.metallic', 0, 1);
+  const rough = number(optional(part, 'roughness', 0.36), path + '.roughness', 0, 1);
+  return {
+    mesh,
+    controls: [`const color_${id}: String = control(${color(part.color, path + '.color')})`],
+    finish: `.paint(color_${id}).material(${metal}, ${rough}).namedPart("${id}")`,
+  };
+}
+
+function setting(value, { type, unit, bounds }, path) {
+  if (type === 'String') return color(value, path);
+  if (type === 'Bool') {
+    if (typeof value !== 'boolean') issue(path, 'must be true or false.');
+    return String(value);
+  }
+  const [min, max, step] = bounds;
+  const literal = number(value, path, min, max);
+  if (type === 'Int' && !Number.isInteger(value)) issue(path, 'must be a whole number.');
+  return `${literal}${unit}, min = ${min}${unit}, max = ${max}${unit}, step = ${step}${unit}`;
+}
+
+function assembly(part, path, used) {
+  const { id, recipe: name } = part;
+  if (!recipeNames.includes(name)) issue(path + '.recipe', `must be one of ${recipeNames.join(', ')}.`);
+  const { params } = recipe(name);
+  const args = optional(part, 'args', {});
+  record(args, path + '.args', params.map(param => param.name));
+  used.add(name);
+  const controls = [], values = [];
+  for (const param of params) {
+    const key = `cfg_${id}_${param.name}`;
+    const value = optional(args, param.name, param.value);
+    const input = setting(value, param, path + '.args.' + param.name);
+    controls.push(`const ${key}: ${param.type} = control(${input})`);
+    values.push(`${param.name} = ${key}`);
+  }
+  return { controls, mesh: `${name}(\n    ${values.join(',\n    ')}\n).namespaceParts("${id}")` };
+}
+
+const common = ['id', 'at', 'place', 'rotate', 'row', 'radial'];
+const primitiveFields = [...common, 'shape', 'size', 'color', 'metallic', 'roughness'];
+const recipeFields = [...common, 'recipe', 'args'];
+
 export function composeModel(plan) {
   record(plan, 'plan', ['parts', 'height', 'background', 'duration', 'fps', 'yaw', 'elevation', 'aspect', 'padding']);
   if (!Object.hasOwn(plan, 'parts') || !Array.isArray(plan.parts) || !plan.parts.length || plan.parts.length > 24) {
     issue('parts', 'needs 1 to 24 parts.');
   }
-  const names = new Set(), source = [];
+  const names = new Set(), used = new Set(), source = [];
   let total = 0;
   for (let i = 0; i < plan.parts.length; i++) {
     const part = plan.parts[i], path = `parts[${i}]`;
-    record(part, path, ['id', 'shape', 'size', 'at', 'place', 'color', 'metallic', 'roughness', 'rotate', 'row', 'radial']);
-    for (const field of ['id', 'shape', 'size', 'color']) {
-      if (!Object.hasOwn(part, field)) issue(`${path}.${field}`, 'is required.');
-    }
-    const { id, shape, size } = part;
+    const isRecipe = part != null && Object.hasOwn(part, 'recipe');
+    record(part, path, isRecipe ? recipeFields : primitiveFields);
+    const id = optional(part, 'id');
     if (typeof id !== 'string' || !/^[a-z][a-z0-9_]{0,39}$/.test(id)) {
       issue(path + '.id', 'needs a lowercase letter followed by up to 39 lowercase letters, digits or underscores.');
     }
     if (names.has(id)) issue(path + '.id', 'must be unique.');
-    if (typeof shape !== 'string' || !Object.hasOwn(counts, shape)) {
-      issue(path + '.shape', `must be one of ${Object.keys(counts).join(', ')}.`);
-    }
-    const dims = tuple(size, path + '.size', counts[shape], 0.001, 100, 'm');
-    if (shape === 'cone' && size[0] * size[1] < 0.000002) {
-      issue(path + '.size', 'needs radius times height of at least 0.000002 square metres.');
-    }
-    if (shape === 'roundedBox' && 2 * size[3] > Math.min(...size.slice(0, 3))) {
-      issue(path + '.size[3]', 'must be at most half the shortest side.');
-    }
-    if (shape === 'torus' && size[1] >= size[0]) issue(path + '.size[1]', 'must be smaller than the ring radius.');
-    let mesh = `${shape}(${dims})`;
-    if (!['box', 'roundedBox'].includes(shape)) mesh += '.smooth()';
+    let { mesh, finish, controls } = isRecipe ? assembly(part, path, used) : primitive(part, path);
     if (Object.hasOwn(part, 'rotate')) mesh += `.rotate(${tuple(part.rotate, path + '.rotate', 3, -360, 360, 'deg')})`;
     const { count, call } = repetition(part, path);
     if ((total += count) > 24) issue(path, 'exceeds the 24-part limit after repetition.');
     const position = placement(part, path, names);
     if (!call) mesh += position;
     names.add(id);
-    const metal = number(optional(part, 'metallic', 0), path + '.metallic', 0, 1);
-    const rough = number(optional(part, 'roughness', 0.36), path + '.roughness', 0, 1);
-    source.push(`const color_${id}: String = control(${color(part.color, path + '.color')})`,
-      `const part_${id} = ${mesh}`,
-      `    .paint(color_${id}).material(${metal}, ${rough}).namedPart("${id}")`);
+    source.push(...controls, `const part_${id} = ${mesh}`);
+    if (finish) source.push('    ' + finish);
     if (call) source.push(`    ${call}${position}`);
     source.push('');
   }
@@ -147,5 +192,6 @@ export function composeModel(plan) {
     `const spin = Model.turntable(duration, yaw = ${yaw}deg, elevation = elevation${aspect},`,
     '    padding = padding, background = backdrop)',
     'video Film { sequence [spin] }', `export Film to "film.mp4" at ${fps}fps`, '');
+  if (used.size) source.unshift(recipeSource(used), '');
   return source.join('\n');
 }

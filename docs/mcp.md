@@ -65,7 +65,7 @@ riffglass mcp --project ./fresh --authoring --allow-write --allow-jobs
 ```
 
 1. Call `riffglass_project` for an existing project, or `riffglass_initialize({"template":"asset"})` in an empty directory. The latter returns `entry` and its `sha256`.
-2. `riffglass_reference({})` gives a complete example. A `query` like `"roundedBox"` gives short signatures, `"plan"` explains the optional JSON route and `compact: false` opens manual search.
+2. `riffglass_reference({})` gives a complete example. A `query` like `"roundedBox"` gives short signatures, `"plan"` explains the JSON route, `"recipes"` lists editable props and `compact: false` opens manual search.
 3. To start from a model plan, send a JSON string as `text` to `riffglass_patch_preview`. Use the actual entry revision. This replaces a whole module. Use a starter file you intend to replace.
 
 ```json
@@ -140,7 +140,7 @@ For example, read `{"path":"main.rg","declaration":"deckFinish"}` in the asset t
 
 - `replace` matches a literal fragment exactly once within the declaration, or the file if no declaration is given. Multiple matches, including overlapping ones, fail with `RG447`. All surrounding bytes survive.
 - To change several places at once, add `"also":[{"declaration":"trim","find":"0.1m","text":"0.2m"}]` to a `replace` patch. Each of up to 15 extra replacements is resolved against the same original file. They must be unambiguous and disjoint. Order does not matter. One failed match, overlap, stale revision or compile error rejects the entire patch. The [float repair](release/agent-proof/README.md#an-inspected-repair) checks two sets of pictures before saving three changes together.
-- `plan` takes up to 32 KiB of [model JSON](javascript-api.md#start-from-a-model-plan) as `text` and writes generated source with the same revision guard as `file`. Use neither `find` nor `declaration`. Only the resulting `.rg` file is needed afterwards.
+- `plan` takes up to 32 KiB of [model JSON](javascript-api.md#start-from-a-model-plan) as `text` and writes generated source with the same revision guard as `file`. Use neither `find` nor `declaration`. Only the resulting `.rg` file is needed afterwards. For [bundled props](javascript-api.md#start-from-an-editable-prop), try `riffglass_reference({"compact":true,"query":"ArcLamp"})`. Each argument becomes a control. For example, change `main.rg#cfg_lamp_tilt` with `riffglass_control_preview` on a lamp whose plan ID is `lamp`. Use `riffglass_check` with `detail: true` when the list exceeds 32 controls.
 - `append` adds the supplied `text` exactly. Include a leading newline where needed. `file` replaces the file or creates one with `expectedSha256: null`. These two modes take neither `find` nor `declaration`.
 - An optional `target` triggers evaluation. Add `frame` for a 320 × 180 layout PNG from a video. A bad target, failed evaluation or failed frame stops the write. Without a target, the project compiles, and a new module outside the entry graph is parsed only. Check `reachable`.
 - With `--allow-write`, `riffglass_patch_apply` takes the same arguments. It repeats validation under the project writer lock and checks the revision again before saving. On `RG411`, `context.currentSha256` and, when available, a short current declaration excerpt help locate changes. Read the current source, reconcile the edit and make a new proposal. External editors do not take this lock.

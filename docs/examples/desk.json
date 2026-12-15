@@ -1,0 +1,16 @@
+{
+  "parts": [
+    {"id":"desk","shape":"roundedBox","size":[0.87,0.037,0.49,0.014],"at":[0,-0.0185,0],"color":"#4d2434","roughness":0.39},
+    {"id":"file","recipe":"FlatFile","args":{"open":0.54,"drawers":3,"color":"#046968"},"at":[-0.217,0,-0.064]},
+    {"id":"book","recipe":"Sketchbook","args":{"color":"#eda431"},"rotate":[0,76,0],"place":{"part":"file","side":"above","offset":[-0.022,0,-0.039]}},
+    {"id":"lamp","recipe":"ArcLamp","args":{"height":0.363,"reach":0.279,"color":"#ef4e28","tilt":-24},"at":[0.287,0,-0.117]},
+    {"id":"cup","recipe":"PencilCup","args":{"seed":48,"count":7,"color":"#236399"},"at":[0.107,0,-0.06]},
+    {"id":"pencil","recipe":"CedarPencil","args":{"color":"#ffb32f"},"rotate":[0,0,90],"row":{"count":2,"axis":"z","gap":0.009},"place":{"part":"desk","side":"above","offset":[0.188,0,0.104]}}
+  ],
+  "background":"#f1d9be",
+  "padding":0.069,
+  "aspect":1.333333,
+  "elevation":18,
+  "duration":4,
+  "fps":24
+}

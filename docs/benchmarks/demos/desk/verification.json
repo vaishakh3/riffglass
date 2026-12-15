@@ -1,0 +1,129 @@
+{
+  "plan": "docs/examples/desk.json",
+  "source": {
+    "sha256": "06e04621cd6ad1d633b13ae40b6241d5c6ddb35d367752626d901feeb90bc8ed",
+    "bytes": 20812,
+    "controls": 37
+  },
+  "tokens": {
+    "tokenizer": "js-tiktoken 1.0.21",
+    "encoding": "o200k_base",
+    "minifiedPlan": 346,
+    "source": 8089
+  },
+  "mesh": {
+    "triangles": 23316,
+    "parts": 87,
+    "primitivePieces": 117,
+    "compactBytes": 1139356,
+    "editableBytes": 1248828,
+    "validatorMessages": [
+      0,
+      0
+    ],
+    "threeRevision": "187"
+  },
+  "quality": {
+    "spatial": 2,
+    "temporal": 2,
+    "shutterDegrees": 144,
+    "rasterSize": [
+      1280,
+      960
+    ]
+  },
+  "renderer": {
+    "backend": "webgl2",
+    "chrome": "159.0.8154.6",
+    "canvas": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "device": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+    "samples": 4
+  },
+  "delivery": {
+    "target": "Film",
+    "manifest": "build/film.640x480.aa2.t2-s144.webgl.video.manifest.json",
+    "output": "build/film.640x480.aa2.t2-s144.webgl.mp4",
+    "sha256": "fff1b91e1721ad57c24c12585b19e9caf12e9ce011022c85285826081e97f602",
+    "files": 2,
+    "video": {
+      "frames": 96,
+      "range": [
+        0,
+        96
+      ],
+      "width": 640,
+      "height": 480,
+      "rate": "24",
+      "codec": "h264",
+      "pixelFormat": "yuv420p",
+      "color": "bt709",
+      "rangeMode": "limited"
+    },
+    "comparison": {
+      "frameDigest": "167fdc63765b2bf095b9024e10233f117753de8ebcf3aaf1eeb46e133bcff9b4",
+      "digestInManifest": true,
+      "meanSSIM": 0.9984,
+      "minSSIM": 0.997838,
+      "worstSSIM": 94,
+      "psnrDb": 50.722528,
+      "minPsnrDb": 49.013588,
+      "worstPSNR": 95
+    },
+    "audio": {
+      "rate": 48000,
+      "channels": 2,
+      "samples": 192000,
+      "containerSamples": 192000,
+      "decodedSamples": 192512,
+      "comparedSamples": 192000,
+      "master": {
+        "samplePeak": [
+          0,
+          0
+        ],
+        "peakDbfs": [
+          null,
+          null
+        ],
+        "clippedSamples": [
+          0,
+          0
+        ],
+        "truePeak": [
+          0,
+          0
+        ],
+        "truePeakDbtp": [
+          null,
+          null
+        ],
+        "loudnessLufs": null
+      },
+      "decoded": {
+        "samplePeak": [
+          0,
+          0
+        ],
+        "peakDbfs": [
+          null,
+          null
+        ],
+        "clippedSamples": [
+          0,
+          0
+        ],
+        "truePeak": [
+          0,
+          0
+        ],
+        "truePeakDbtp": [
+          null,
+          null
+        ],
+        "loudnessLufs": null
+      },
+      "snrDb": null
+    },
+    "warnings": []
+  }
+}

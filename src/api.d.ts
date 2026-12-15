@@ -346,12 +346,8 @@ export interface ModelPlacement {
   /** Add a final XYZ translation in metres. */
   offset?: Vector3;
 }
-export type ModelPart = {
+type PartPlacement = {
   id: string;
-  /** Base sRGB color, #RRGGBB. */
-  color: string;
-  metallic?: number;
-  roughness?: number;
   /** Rotation about X, Y, Z in degrees before translation. */
   rotate?: Vector3;
 } & (
@@ -360,15 +356,48 @@ export type ModelPart = {
 ) & (
   | { row?: { count: number; gap?: number; axis?: 'x' | 'y' | 'z' }; radial?: never }
   | { radial: { count: number; radius: number; axis?: 'x' | 'y' | 'z' }; row?: never }
-) & (
+);
+
+export type ModelPart = PartPlacement & {
+  /** Base sRGB color, #RRGGBB. */
+  color: string;
+  metallic?: number;
+  roughness?: number;
+  recipe?: never;
+  args?: never;
+} & (
   | { shape: 'box'; size: Vector3 }
   | { shape: 'roundedBox'; size: readonly [width: number, height: number, depth: number, radius: number] }
   | { shape: 'sphere'; size: readonly [radius: number] }
   | { shape: 'cylinder' | 'cone'; size: readonly [radius: number, height: number] }
   | { shape: 'torus'; size: readonly [radius: number, tube: number] }
 );
+/** Shipped procedural assets. Dimensions in metres, angles in degrees, colors in sRGB #RRGGBB. */
+export type ModelRecipePart = PartPlacement & {
+  shape?: never;
+  size?: never;
+  color?: never;
+  metallic?: never;
+  roughness?: never;
+} & (
+  | { recipe: 'ArcLamp'; args?: {
+      height?: number; reach?: number; tilt?: number; color?: string; glow?: number; fine?: boolean;
+    } }
+  | { recipe: 'FlatFile'; args?: {
+      width?: number; depth?: number; drawers?: number; open?: number; color?: string; ink?: string; fine?: boolean;
+    } }
+  | { recipe: 'Sketchbook'; args?: {
+      width?: number; depth?: number; thickness?: number; color?: string; print?: string; ribbon?: string; fine?: boolean;
+    } }
+  | { recipe: 'CedarPencil'; args?: { length?: number; color?: string; core?: string; tail?: string } }
+  | { recipe: 'PencilCup'; args?: {
+      radius?: number; height?: number; count?: number; seed?: number; color?: string; accent?: string;
+      fine?: boolean; grouped?: boolean;
+    } }
+);
+
 export interface ModelPlan {
-  parts: readonly ModelPart[];
+  parts: readonly (ModelPart | ModelRecipePart)[];
   /** Scale the assembled mesh uniformly to this height in metres. */
   height?: number;
   background?: string;
@@ -382,7 +411,7 @@ export interface ModelPlan {
   aspect?: number;
   padding?: number;
 }
-/** Generate ordinary, editable Riffglass source for a model and a turntable clip. No file operations. */
+/** Generate a self-contained model and turntable clip. Recipes read bundled modules. No project writes. */
 export declare function composeModel(plan: ModelPlan): string;
 export declare function openProject(directory: string): Project;
 export declare function checkSource(text: string, file?: string): DiagnosticJSON[];
