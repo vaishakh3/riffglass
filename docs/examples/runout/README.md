@@ -6,6 +6,10 @@ A red pickup swings over a twelve-inch record. The tip touches down at 2.1 secon
 
 The [whole film](main.rg) fits in one source file, including the instrument voices, record wear, lettering, walnut veneer and five exportable models. No external samples or textures are needed.
 
+[Watch Runout in 1080p](../../benchmarks/films/Runout.mp4) · [Frame and audio checks](../../benchmarks/films/Runout.json)
+
+The [rendered revision](https://github.com/vaishakh3/riffglass/tree/b4aeb67113ca7e789ca2529d1ce8cac28285577e/docs/examples/runout) used WebGL2 on Mesa llvmpipe. All 288 decoded frames matched their source sequence with mean SSIM 0.996717 and minimum 0.993965. The stereo track measured −16.03 LUFS and −1.03 dBTP.
+
 ## Make a cut
 
 From the repository root with Node.js 22+, Chromium and FFmpeg installed, try the needle drop first.
