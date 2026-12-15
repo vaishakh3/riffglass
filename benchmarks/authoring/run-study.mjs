@@ -130,7 +130,9 @@ export function studySchedule(protocol, config) {
   return cases;
 }
 
-async function bindingFor({ weights, tools }) {
+// For other trusted local studies. Keep the native binding and both model
+// checks in one place. Never take the tools directory from model output.
+export async function bindingFor({ weights, tools }) {
   assert.ok(weights && tools, 'Pass a trusted local npm directory and GGUF path.');
   const digest = createHash('sha256');
   for await (const bytes of createReadStream(weights)) digest.update(bytes);
@@ -265,7 +267,8 @@ export async function generate(model, LlamaChatSession, prompt, systemPrompt, se
   }
 }
 
-async function inference(bindingInfo, weights) {
+/** Open a verified local binding, run one context per prompt, then close in finally. */
+export async function inference(bindingInfo, weights) {
   const start = performance.now();
   const { getLlama, LlamaChatSession } = await import(pathToFileURL(bindingInfo.enginePath));
   const llama = await getLlama({ gpu: false, build: 'never', skipDownload: true, progressLogs: false, maxThreads: 2 });
