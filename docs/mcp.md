@@ -117,6 +117,49 @@ The existing control preview tool also accepts a short [English direction](javas
 
 The preview accepts either `request` (up to 512 UTF-16 code units) or the three typed fields `id`, `value` and `expectedSha256`. Both forms accept `fingerprint` and a zero-based `frame`. Asking for a time after a shortened film clamps to its new final frame. A write always takes typed fields. Keep all three revision pins from an English preview together.
 
+### Choose from a control sheet
+
+For a small project, launch either mode with `--control-sheet`. The flag works over stdio and HTTP. It adds no tools or write access.
+
+```sh
+riffglass init bridges --template asset
+riffglass mcp --project bridges --control-sheet
+# Or use the focused catalog
+riffglass mcp --project bridges --authoring --control-sheet
+```
+
+Send `riffglass_check({"target":"CreekCrossing","sheet":true})` with no other fields. Keep the returned `sheetRevision` with the target. [Rows](javascript-api.md#give-an-agent-the-available-controls) give the exact ID, type, current value and optional units, bounds, presets and other exports using that control. Use the ID and typed value in `riffglass_control_preview`. For a 6.5 metre span with the other bridge protected, send
+
+```json
+{
+  "target": "CreekCrossing",
+  "request": {
+    "sheetRevision": "<digest from check>",
+    "selection": ["main.rg#creekSpan", 6.5],
+    "preserveTargets": ["CanalCrossing"]
+  }
+}
+```
+
+Use a number in the displayed unit, an exact string or a boolean. Send `selection: null` to decline. Optional `preserveTargets` lists up to 32 distinct export names. An unknown or affected protected export yields `declined`. Check the patch and all affected targets. With `--allow-write`, save a reviewed change by passing only the preview's `apply` object to `riffglass_control_apply`. Reopen the sheet after an edit or `RG411`, including a change to aliases or consumers. Add an existing target `fingerprint` to the preview for a separate render check (`RG426` on conflict).
+
+A sheet checks source metadata without rendering. The server returns the entire sheet or `RG429` if any ID exceeds 512 characters or the structured reply exceeds 8 KiB. The same byte limit covers a sheet preview’s structured reply, excluding the optional PNG. For a known setting or a large project, [search focused pages](#find-a-control-without-reading-the-entire-target). Leave the flag off for the original schemas. Enabling it adds about 196 o200k_base tokens to a serialized tool catalog and requires JSON Schema 2020-12 tuple support.
+
+#### Choose a discovery method
+
+One [Desk edit](https://github.com/vaishakh3/riffglass/blob/main/benchmarks/mcp-sheet.mjs) changed Film from four to five seconds with the same source hash and target fingerprint in all eight runs.
+
+| Catalog | Discovery | Rows returned | Check + preview + apply tokens |
+| --- | --- | ---: | ---: |
+| Standard | Full preflight | 37 | 9,349 |
+| Standard | Control sheet | 37 | 2,247 |
+| Focused | Control sheet | 37 | 1,820 |
+| Focused | Search for `duration` | 1 | 610 |
+
+A sheet saves 76% over full preflight when exploring this project. Preflight also describes other aspects of the target. When the setting is known, a focused search costs less than sending the full sheet.
+
+[Both protocol versions](https://github.com/vaishakh3/riffglass/blob/main/docs/benchmarks/authoring/directions/mcp-sheet.json) gave the same counts for 2025-11-25 and 2026-07-28. The script tokenizes the compact `{name, arguments}` and `structuredContent` once per call with `o200k_base`. It excludes protocol envelopes, duplicate text, images, prompts and the tool catalog. Enabling the sheet added 196 tokens per catalog with writes enabled and jobs disabled. These are message sizes for a scripted edit. Run `node benchmarks/mcp-sheet.mjs --tokens DIR` in the checkout with `js-tiktoken@1.0.21` installed in `DIR`, or omit the option for bytes alone.
+
 ### Find a control without reading the entire target
 
 In `--authoring`, try `riffglass_check({"target":"Film","controls":"duration"})` on the [Desk plan](examples/desk.json). The ordinary summary stops at 32 controls. Desk’s duration is number 34 of 37. Pass the returned `id` and `fingerprint` to the preview and use `revisions[control.path]` for `expectedSha256`. Apply with the same pins. For example, set `main.rg#duration` to the number `5` in the displayed unit `s`.

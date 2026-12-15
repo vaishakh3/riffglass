@@ -198,3 +198,23 @@ test('focused authoring remains read-only across HTTP handshakes', { skip: !enab
     assert.ok(check.stage.tickRate);
   }
 });
+
+test('read-only sheets pin a typed preview across two HTTP clients', { skip: !enabled, timeout: 20_000 }, async t => {
+  const { configuration: { url, headers }, directory } = await launch(t, { flags: ['--authoring', '--control-sheet'] });
+  const target = 'SignalScope';
+  const file = join(directory, 'main.rg');
+  const before = readFileSync(file, 'utf8');
+  const reader = await connect(t, url, headers.Authorization, 'legacy');
+  const editor = await connect(t, url, headers.Authorization, modern);
+  const { rows, sheetRevision } = await reader.success('check', { target, sheet: true });
+  const id = rows.find(([key]) => key.endsWith('#nearHeight'))[0];
+  const request = { sheetRevision, selection: [id, 6] };
+  const keep = await editor.success('control_preview', { target, request: { ...request, preserveTargets: ['KineticSignal'] } });
+  assert.equal(keep.status, 'declined');
+  const draft = await editor.success('control_preview', { target, request });
+  assert.equal(draft.status, 'proposed');
+  assert.deepEqual([draft.patch.before, draft.patch.after], ['5.3m', '6m']);
+  assert.deepEqual(draft.affectedTargets.sort(), ['KineticSignal', 'SignalBroadcast', 'SignalScope']);
+  assert.equal((await editor.client.listTools()).tools.some(t => t.name === 'riffglass_control_apply'), false);
+  assert.equal(readFileSync(file, 'utf8'), before);
+});

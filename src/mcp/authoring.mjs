@@ -46,7 +46,14 @@ export function briefProject(project) {
 
 // Limit the serialized page and its structured response envelope to 8 KiB.
 // Count escaped UTF-8 including the per-module hashes and continuation.
-const pageBytes = 8192 - 64;
+export const pageBytes = 8192 - 64;
+
+export function boundedControls(data) {
+  if (!data || Buffer.byteLength(JSON.stringify(data)) > pageBytes) {
+    throw new Diagnostic('RG429', 'The full control sheet or preview exceeds 8 KiB. Try a focused control search with --authoring.');
+  }
+  return data;
+}
 
 function controlRow(control) {
   const row = pick(control, ['id', 'type', 'value', 'unit', 'min', 'max', 'step', 'path', 'options']);

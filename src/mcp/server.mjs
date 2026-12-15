@@ -9,7 +9,7 @@ import { Diagnostic } from '../diagnostic.mjs';
 import { hash, version } from '../project.mjs';
 import { inspectionWorker } from './inspection-worker.mjs';
 import { projectService } from './project-service.mjs';
-import { authoringInstructions, authoringTools, briefCheck, briefControl, briefJob, briefProject, controlPage } from './authoring.mjs';
+import { authoringInstructions, authoringTools, briefCheck, briefControl, briefJob, briefProject, boundedControls, controlPage, pageBytes } from './authoring.mjs';
 import { artifactLimit, projectJobs } from './jobs.mjs';
 import { readArtifact } from './history.mjs';
 import { initializeProject, templateNames } from '../templates.mjs';
@@ -131,7 +131,7 @@ function lookUp(query, offset = 0, example) {
   return { query, matches: scored.length, sections: found, ...(next < scored.length && { nextOffset: next }) };
 }
 
-export function createAgent(directory, { allowWrite = false, allowJobs = false, allowGPU = false, chrome, authoring = false } = {}) {
+export function createAgent(directory, { allowWrite = false, allowJobs = false, allowGPU = false, chrome, authoring = false, controlSheet = false } = {}) {
   const project = projectService(directory);
   const sheets = inspectionWorker(project.root);
   const jobs = projectJobs(project.root, { chrome, allowGPU });
@@ -139,7 +139,10 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
   const reference = new URL('../../docs/language.md', import.meta.url);
   function tool(server, name, description, ...rest) {
     if (authoring && !authoringTools.has(name)) return;
-    register(server, name, authoring ? authoringTools.get(name) : description, ...rest);
+    if (authoring) description = authoringTools.get(name);
+    if (controlSheet && name === 'riffglass_check') description += ' Use target and sheet:true alone for a control sheet.';
+    if (controlSheet && name === 'riffglass_control_preview') description += ' A sheet request takes sheetRevision and selection [id,value] or null.';
+    register(server, name, description, ...rest);
   }
   // Printing the expanded UUID grammar on every model request is expensive.
   // A host sees a fixed-length handle and the server still checks the UUID.
@@ -152,9 +155,18 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
   const controlData = details => authoring ? briefControl(details) : details;
   // MCP tools need a single object schema. Only the read-only tool accepts
   // a request, and it cannot override the ID, value or SHA of a typed edit.
+  const sheetInput = controlSheet ? { sheet: z.literal(true).optional() } : {};
+  const direction = controlSheet ? directionInput.extend({
+    request: z.union([directionInput.shape.request, z.strictObject({
+      sheetRevision: controlInput.shape.expectedSha256,
+      selection: z.tuple([controlInput.shape.id, controlInput.shape.value]).nullable(),
+      preserveTargets: z.array(targetName).max(32).refine(names => new Set(names).size === names.length,
+        'Give each export to preserve once.').optional(),
+    })]),
+  }) : directionInput;
   const controlPreview = controlPreviewInput.partial({ id: true, value: true, expectedSha256: true })
-    .extend({ request: directionInput.shape.request.optional() })
-    .refine(args => (args.request === undefined ? controlPreviewInput : directionInput).safeParse(args).success,
+    .extend({ request: direction.shape.request.optional() })
+    .refine(args => (args.request === undefined ? controlPreviewInput : direction).safeParse(args).success,
       'Give target and either request or id, value and expectedSha256.');
   function factory() {
     const server = new McpServer({ name: 'riffglass', version }, {
@@ -187,8 +199,16 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
     tool(server, 'riffglass_source_read', 'Read a source with SHA-256. Choose the whole file, one declaration, outline with offset or 1-based fromLine and lines.', sectionInput, readOnly,
       args => result(project.readSection(args)));
     tool(server, 'riffglass_check', 'Check project source or preflight one target. With no target, also lists locals, constants and functions that are never used and use lines that bring in nothing used. Video inspection includes nested overlays and mask definitions.',
-      z.strictObject({ target: targetName.optional(), ...detail, ...search }), readOnly,
-      ({ target, detail, ...page }) => {
+      z.strictObject({ target: targetName.optional(), ...detail, ...search, ...sheetInput }), readOnly,
+      ({ target, detail, sheet, ...page }) => {
+        if (sheet) {
+          if (!target || detail !== undefined || Object.keys(page).length) throw new Diagnostic('RG429', 'Use only target and sheet: true.');
+          const controls = boundedControls(project.sheet(target, pageBytes));
+          if (controls.rows.some(([id]) => !controlInput.shape.id.safeParse(id).success)) {
+            throw new Diagnostic('RG429', 'A control ID exceeds 512 characters. Use the SDK to read this sheet.');
+          }
+          return result(controls);
+        }
         if (authoring && Object.keys(page).length) {
           if (!target || detail) throw new Diagnostic('RG429', 'Search controls with a target and without detail.');
           return result(controlPage(project.inspect(target), page));
@@ -222,7 +242,8 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
     tool(server, 'riffglass_control_preview', 'Review one control. Supply request (one explicit change in English) or id, value and expectedSha256. Optional frame PNG. Check status and affectedTargets before passing apply to control_apply.',
       controlPreview, readOnly, args => {
         const { details, bytes } = args.request === undefined ? project.editControl(args) : project.previewDirection(args);
-        return result(controlData(details), bytes ? [{ type: 'image', mimeType: 'image/png', data: bytes.toString('base64') }] : []);
+        const data = controlData(details);
+        return result(typeof args.request === 'object' ? boundedControls(data) : data, bytes ? [{ type: 'image', mimeType: 'image/png', data: bytes.toString('base64') }] : []);
       });
     tool(server, 'riffglass_inspect', 'PNG contact sheet. For mesh views, contacts true or [partA, partB] measures surface gaps and crossings in metres. For video (auto-select by default) give a subject ID for poses, occlusion and margin. Optional draft previews an unsaved patch. Tile size 64–320 even pixels.',
       inspectionInput, readOnly, async (args, request) => {

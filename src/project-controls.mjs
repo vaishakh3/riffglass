@@ -62,12 +62,23 @@ function sheetRevision(project, sources, target) {
 
 const color = c => c.format === 'hex6' || isHex6(c.value);
 
-export function controlSheet(project, sources, target) {
+export function controlSheet(project, sources, target, budget = Infinity) {
   const controls = targetControls(project, sources, target);
+  // Even the shortest row has an ID, a type and a value.
+  if (controls.length * 12 > budget) return null;
   const others = new Map(controls.map(c => [c.id, []]));
   for (const item of project.program.exports.values()) {
+    if (!controls.length) break;
     if (item.name === target) continue;
-    for (const id of reachable(project.program, item.id, item.settings).keys()) others.get(id)?.push(item.name);
+    for (const id of reachable(project.program, item.id, item.settings).keys()) {
+      const users = others.get(id);
+      if (!users) continue;
+      // A shared literal can have many consumers. Stop once even their
+      // names alone exceed the caller's limit. The caller checks final bytes.
+      budget -= item.name.length + 2;
+      if (budget < 0) return null;
+      users.push(item.name);
+    }
   }
   const rows = controls.map(c => {
     const options = {};

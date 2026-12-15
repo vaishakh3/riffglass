@@ -13,7 +13,7 @@ import { createAudioMeter, describeAsset, describeAudioMeter, describeMask, fram
 import { audioRate } from '../media-format.mjs';
 import { migrateSave } from '../save-migration.mjs';
 import { applyControlPatch, controlPatch } from '../control-value.mjs';
-import { controlRevision, proposeControl } from '../project-controls.mjs';
+import { controlRevision, controlSheet, proposeControl } from '../project-controls.mjs';
 import { cameraCurve } from './camera.mjs';
 import { inspectTarget } from '../inspection.mjs';
 import { previewScene } from '../film-preview.mjs';
@@ -586,6 +586,11 @@ export function projectService(directory) {
     return { details: { ...details, ...checkedTarget, ...(picture && { picture: picture.meta }) }, bytes: picture?.bytes };
   }
 
+  function sheet(target, budget) {
+    const sources = new Map();
+    return controlSheet(load(sources), sources, target, budget);
+  }
+
   function previewDirection({ target, request, fingerprint, frame, quality }) {
     const sources = new Map();
     const project = load(sources);
@@ -652,7 +657,7 @@ export function projectService(directory) {
     }, bytes: picture?.bytes };
   }
 
-  return { root, describe, source, readManifest, fixes, traceGame, tracePicture, inputScripts, inspect, inspection, hierarchy, motion, camera, frame, renderEstimate, subtitles, targetPicture, waveform, audioMeter, audioPreview, edit, editControl, previewDirection,
+  return { root, describe, source, readManifest, fixes, traceGame, tracePicture, inputScripts, inspect, inspection, hierarchy, motion, camera, frame, renderEstimate, subtitles, targetPicture, waveform, audioMeter, audioPreview, edit, editControl, sheet, previewDirection,
     patch, readSection: args => readSection(source(args.path), args),
     previewSave(target, path) { return migrateSave(load(), target, path); },
   };

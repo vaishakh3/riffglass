@@ -104,6 +104,7 @@ Options:
   --chrome <path>        Use this Chrome executable for browser delivery
   --allow-write          Enable checked source writes through MCP or Studio
   --authoring            Focus MCP tools on editing, previews, builds and film verification
+  --control-sheet        Enable compact control sheets and typed requests for MCP previews
   --allow-jobs           Enable local build, capture and render jobs through MCP or Studio
   --allow-gpu            Enable WebGL and WebGPU jobs with --allow-jobs
   --offset <number>      Continue a reference query at a result index
@@ -182,7 +183,7 @@ try {
       profile: { type: 'string' }, runtime: { type: 'string' }, offline: { type: 'boolean' },
       contacts: { type: 'boolean' }, pair: { type: 'string' },
       frames: { type: 'string' }, views: { type: 'string' }, 'event-fraction': { type: 'string' }, first: { type: 'string' }, count: { type: 'string' }, rate: { type: 'string' },
-      authoring: { type: 'boolean' }, 'allow-write': { type: 'boolean' }, 'allow-jobs': { type: 'boolean' }, 'allow-gpu': { type: 'boolean' },
+      authoring: { type: 'boolean' }, 'control-sheet': { type: 'boolean' }, 'allow-write': { type: 'boolean' }, 'allow-jobs': { type: 'boolean' }, 'allow-gpu': { type: 'boolean' },
       template: { type: 'string' }, offset: { type: 'string' }, 'dry-run': { type: 'boolean' },
       subject: { type: 'string' }, margin: { type: 'string' }, clearance: { type: 'string' }, stride: { type: 'string' },
       check: { type: 'boolean' }, compare: { type: 'boolean' }, budget: { type: 'string', multiple: true },
@@ -220,6 +221,9 @@ try {
       if (!supported) throw new Diagnostic('RG000', `--${option} is unavailable for ${command}.`);
     }
     if (values.authoring && command !== 'mcp') throw new Diagnostic('RG000', '--authoring is only available for mcp.');
+    if (values['control-sheet'] && (command !== 'mcp' || tokens.filter(t => t.kind === 'option' && t.name === 'control-sheet').length !== 1)) {
+      throw new Diagnostic('RG000', 'Use --control-sheet once with mcp.');
+    }
     for (const option of ['allow-write', 'allow-jobs', 'allow-gpu']) {
       if (!localHost && values[option] !== undefined) throw new Diagnostic('RG000', `--${option} is only available for mcp and studio.`);
     }
@@ -361,7 +365,8 @@ try {
       if (values['allow-gpu'] && !values['allow-jobs']) throw new Diagnostic('RG000', 'GPU jobs require --allow-jobs.');
       if (values.chrome && !values['allow-gpu']) throw new Diagnostic('RG000', '--chrome requires --allow-gpu for mcp and studio.');
       const permissions = {
-        authoring: values.authoring, allowJobs: values['allow-jobs'], allowWrite: values['allow-write'], allowGPU: values['allow-gpu'], chrome: values.chrome,
+        authoring: values.authoring, controlSheet: values['control-sheet'],
+        allowJobs: values['allow-jobs'], allowWrite: values['allow-write'], allowGPU: values['allow-gpu'], chrome: values.chrome,
       };
       if (mcpHttp) {
         const { serveAgentHttp } = await import('../src/mcp/http.mjs');
