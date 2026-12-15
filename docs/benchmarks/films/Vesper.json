@@ -1,0 +1,87 @@
+{
+  "target": "Vesper",
+  "manifest": "build/film/vesper.1080p.aa1.t4-s108.webgl.video.manifest.json",
+  "output": "build/film/vesper.1080p.aa1.t4-s108.webgl.mp4",
+  "sha256": "f7a770b9d64339eabab389a3a47647dbee39179d261ac79984f4fc9e8cc26b73",
+  "files": 6,
+  "video": {
+    "frames": 192,
+    "range": [
+      0,
+      192
+    ],
+    "width": 1920,
+    "height": 1080,
+    "rate": "24",
+    "codec": "h264",
+    "pixelFormat": "yuv420p",
+    "color": "bt709",
+    "rangeMode": "limited"
+  },
+  "comparison": {
+    "frameDigest": "e5c8a5d8352f5c9cdae22fcd9e83e59b97de04b75ab403890e22af40c2d2d7af",
+    "digestInManifest": true,
+    "meanSSIM": 0.994187,
+    "minSSIM": 0.992495,
+    "worstSSIM": 93,
+    "psnrDb": 49.29617,
+    "minPsnrDb": 47.187591,
+    "worstPSNR": 99
+  },
+  "audio": {
+    "rate": 48000,
+    "channels": 2,
+    "samples": 384000,
+    "containerSamples": 384000,
+    "decodedSamples": 384000,
+    "comparedSamples": 384000,
+    "master": {
+      "samplePeak": [
+        0.606628418,
+        0.590759277
+      ],
+      "peakDbfs": [
+        -4.341545,
+        -4.571789
+      ],
+      "clippedSamples": [
+        0,
+        0
+      ],
+      "truePeak": [
+        0.606628418,
+        0.592386742
+      ],
+      "truePeakDbtp": [
+        -4.34,
+        -4.55
+      ],
+      "loudnessLufs": -16
+    },
+    "decoded": {
+      "samplePeak": [
+        0.610833228,
+        0.5831725
+      ],
+      "peakDbfs": [
+        -4.281547,
+        -4.684059
+      ],
+      "clippedSamples": [
+        0,
+        0
+      ],
+      "truePeak": [
+        0.61121985,
+        0.5831725
+      ],
+      "truePeakDbtp": [
+        -4.28,
+        -4.68
+      ],
+      "loudnessLufs": -16.04
+    },
+    "snrDb": 28.608599
+  },
+  "warnings": []
+}

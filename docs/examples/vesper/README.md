@@ -37,6 +37,10 @@ Open the GLBs in `docs/examples/vesper/build/models`. Play the `flight` action i
 
 ## Vesper in the forest
 
+[Watch the 1080p master](../../benchmarks/films/Vesper.mp4) · [Decoded frame and audio results](../../benchmarks/films/Vesper.json)
+
+[Revision a193f5a](https://github.com/vaishakh3/riffglass/tree/a193f5a8d42137fc45d6410e5183eb7dc6034e5b) rendered the film with Chromium 159 on Linux and Mesa llvmpipe. The render resumed from 186 verified PNGs after a storage interruption. All 192 H.264 frames were decoded and compared with the source sequence. Mean SSIM was 0.994187, with a minimum of 0.992495 on frame 93. The 384,000 samples per channel measure −16.04 LUFS and peak at −4.28 dBTP after AAC decoding. A whole-film framing scan reports 38 flags as Selene enters the picture. The silk shot uses the stricter check below.
+
 [Vesper](main.rg) runs for eight seconds at 24 fps. The focus moves from a spotted lily to Selene as she enters the clearing. The camera looks down over both pairs of wings, then falls back as she climbs into the light. One motion track and one wing cycle continue across the two cuts.
 
 ```sh
