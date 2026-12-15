@@ -13,6 +13,8 @@ const cut = film.animationGlb({ range: [5, 70], width: 640, height: 360, subdivi
 
 Use an integer from 1 to 8. The default 1 keeps the existing positional API and sample grid. With N displayed frames and s subdivisions the clock has (N − 1) × s + 2 timestamps, including the held endpoint. A still has no animation channels. The 64 MiB channel limit still applies.
 
+For comparison, a [fixed-axis turntable](../portable-subframes/) needed only one key per frame. Across six clips at 24 Hz, Blender’s worst sampled error between frames was under 0.01 mm. Added keys cost 2,840 bytes per Riffglass clip at 4×. The extra samples helped more on the fan’s changing axis and curved path.
+
 ## Same four exports in both viewers
 
 | Subdivisions | Keys per track | GLB bytes | Three.js max (mm) | Blender max (mm) | Median export CPU (ms) | Median elapsed (ms) |

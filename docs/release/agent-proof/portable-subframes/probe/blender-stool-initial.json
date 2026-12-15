@@ -1,0 +1,246 @@
+{
+  "blender": "4.3.2",
+  "id": "stool-initial",
+  "rows": [
+    {
+      "file": "stool-initial-sparse0.glb",
+      "sha256": "2cedafbf94247fc91350a1a761823ff9e0c0130ce0e38afd3443deb975a55896",
+      "original": {
+        "maxVertexErrorMetres": 0.014719712,
+        "worstFrame": 45,
+        "passed": false
+      },
+      "matchesArchive": true,
+      "blender": {
+        "displayed": [
+          14.719349215232421,
+          3.0
+        ],
+        "interior": [
+          14.996110249517953,
+          9.375
+        ],
+        "tail": [
+          9.132653554396429,
+          47.0625
+        ]
+      }
+    },
+    {
+      "file": "stool-initial-blender1.glb",
+      "sha256": "e8153885ab08bbaf7a787e4120eb889e60625015a5d24e0203fbf3d444e59bd6",
+      "original": {
+        "maxVertexErrorMetres": 8.97e-07,
+        "worstFrame": 35,
+        "passed": true
+      },
+      "matchesArchive": true,
+      "blender": {
+        "displayed": [
+          0.00041691124033750864,
+          47.0
+        ],
+        "interior": [
+          0.008829220911240167,
+          39.8125
+        ],
+        "tail": [
+          0.008550466499373478,
+          47.8125
+        ]
+      }
+    },
+    {
+      "file": "stool-initial-riffglass1.glb",
+      "sha256": "d44f4c81e535e451a9677edf9456b37a9e0235f069876188aabf5e5565d7c995",
+      "original": {
+        "maxVertexErrorMetres": 5.79e-07,
+        "worstFrame": 35,
+        "passed": true
+      },
+      "matchesArchive": true,
+      "blender": {
+        "displayed": [
+          0.00039183647634906464,
+          28.0
+        ],
+        "interior": [
+          0.008508815844196842,
+          36.8125
+        ],
+        "tail": [
+          2.3747827847993303e-05,
+          47.0625
+        ]
+      }
+    },
+    {
+      "file": "stool-initial-three1.glb",
+      "sha256": "ee5c33198188f98418e2bc9bb81647e3d812b5fc6d2c3aa86e27a7877593e5b8",
+      "original": {
+        "maxVertexErrorMetres": 5.79e-07,
+        "worstFrame": 35,
+        "passed": true
+      },
+      "matchesArchive": true,
+      "blender": {
+        "displayed": [
+          0.00039183647634906464,
+          28.0
+        ],
+        "interior": [
+          0.008508815844196842,
+          36.8125
+        ],
+        "tail": [
+          0.008328653807694639,
+          47.8125
+        ]
+      }
+    },
+    {
+      "file": "stool-initial-riffglass2.glb",
+      "sha256": "7403d9f6b9273d40a4727199f768dda8bf4d9f0ab06ebb1910838cda556e22e3",
+      "original": {
+        "maxVertexErrorMetres": 5.79e-07,
+        "worstFrame": 35,
+        "passed": true
+      },
+      "matchesArchive": null,
+      "blender": {
+        "displayed": [
+          0.00039183647634906464,
+          28.0
+        ],
+        "interior": [
+          0.001189118341725377,
+          9.375
+        ],
+        "tail": [
+          2.3747827847993303e-05,
+          47.0625
+        ]
+      }
+    },
+    {
+      "file": "stool-initial-three2.glb",
+      "sha256": "a4982a1e534df3bc13c14e368c8dcca792a75cc21f714966e1e734d4380879c8",
+      "original": {
+        "maxVertexErrorMetres": 5.79e-07,
+        "worstFrame": 35,
+        "passed": true
+      },
+      "matchesArchive": null,
+      "blender": {
+        "displayed": [
+          0.00039183647634906464,
+          28.0
+        ],
+        "interior": [
+          0.001189118341725377,
+          9.375
+        ],
+        "tail": [
+          0.0010213463636997836,
+          47.375
+        ]
+      }
+    },
+    {
+      "file": "stool-initial-riffglass4.glb",
+      "sha256": "6ed845dc8f547a370de1e3729fe32104edd37c17654d99fdf87ca6871dbbe1d7",
+      "original": {
+        "maxVertexErrorMetres": 5.79e-07,
+        "worstFrame": 35,
+        "passed": true
+      },
+      "matchesArchive": null,
+      "blender": {
+        "displayed": [
+          0.00039183647634906464,
+          28.0
+        ],
+        "interior": [
+          0.00045170423836678696,
+          25.375
+        ],
+        "tail": [
+          2.3747827847993303e-05,
+          47.0625
+        ]
+      }
+    },
+    {
+      "file": "stool-initial-three4.glb",
+      "sha256": "f9da6db98ea92125f268e477b86f42cd0b5c2790cddeadec6eb4faea0039f894",
+      "original": {
+        "maxVertexErrorMetres": 5.79e-07,
+        "worstFrame": 35,
+        "passed": true
+      },
+      "matchesArchive": null,
+      "blender": {
+        "displayed": [
+          0.00039183647634906464,
+          28.0
+        ],
+        "interior": [
+          0.00045170423836678696,
+          25.375
+        ],
+        "tail": [
+          0.00013903777872816057,
+          47.3125
+        ]
+      }
+    },
+    {
+      "file": "stool-initial-riffglass8.glb",
+      "sha256": "81e91397054c64c4fe1218292d9713d98ab7574fd30a32a2740216b33cb33b0e",
+      "original": {
+        "maxVertexErrorMetres": 5.79e-07,
+        "worstFrame": 35,
+        "passed": true
+      },
+      "matchesArchive": null,
+      "blender": {
+        "displayed": [
+          0.00039183647634906464,
+          28.0
+        ],
+        "interior": [
+          0.00045070737252541704,
+          21.8125
+        ],
+        "tail": [
+          2.3747827847993303e-05,
+          47.0625
+        ]
+      }
+    },
+    {
+      "file": "stool-initial-three8.glb",
+      "sha256": "00b5e68e7dee842f264f28c795c3c13fcde2b73ec7dc355d5545fa4def49b1b7",
+      "original": {
+        "maxVertexErrorMetres": 5.79e-07,
+        "worstFrame": 35,
+        "passed": true
+      },
+      "matchesArchive": null,
+      "blender": {
+        "displayed": [
+          0.00039183647634906464,
+          28.0
+        ],
+        "interior": [
+          0.00045070737252541704,
+          21.8125
+        ],
+        "tail": [
+          4.682162137739512e-05,
+          47.4375
+        ]
+      }
+    }
+  ]
+}

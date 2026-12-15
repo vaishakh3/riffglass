@@ -1,0 +1,2481 @@
+{
+  "protocol": "portable-subframes/1",
+  "node": "v24.22.3",
+  "three": "0.187.0",
+  "validator": "2.0.0-dev.3.10",
+  "archiveCompiler": "bf356e94daa1798f4d998e7896d90c4d90f4b805727dd84d8be74eb781a4bba5",
+  "digests": {
+    "run.mjs": "851bbbf3e35d43e2fa3e6387d40b75205bb7aad498ed39adfa966f5476933ea5",
+    "readback.py": "818445cab0bfc218416142c2903efd18eb290bf0f921b98dcf95539113a477da",
+    "METHOD.md": "714d07e16a1b4ad29b047e4c8636788ec8392a1442788977c678f35d2f96680d",
+    "../../src/scene-glb.mjs": "a9ac6fac196c12aeb586d254f27d7203fd3daa32158ff7e4537b9b5ebc572459",
+    "../../src/api.mjs": "310fad0e7c424df150be4e9b8e66b804811b5edbd5d03309d3c71374697c5854",
+    "../../src/model-plan.mjs": "02d88701ef716e14f212a121fc4410e4049b0e7bb6b597e5f885f1ca2de8e8ab"
+  },
+  "cases": [
+    {
+      "id": "buoy-initial",
+      "parts": {
+        "body": {
+          "color": "#138a88",
+          "bounds": [
+            [
+              -0.48,
+              0.48
+            ],
+            [
+              0,
+              0.75
+            ],
+            [
+              -0.48,
+              0.48
+            ]
+          ]
+        },
+        "collar": {
+          "color": "#f7e7bc",
+          "bounds": [
+            [
+              -0.31,
+              0.31
+            ],
+            [
+              0.75,
+              1.09
+            ],
+            [
+              -0.31,
+              0.31
+            ]
+          ]
+        },
+        "cap": {
+          "color": "#d84336",
+          "bounds": [
+            [
+              -0.21,
+              0.21
+            ],
+            [
+              1.065,
+              1.4849999999999999
+            ],
+            [
+              -0.21,
+              0.21
+            ]
+          ]
+        },
+        "tab": {
+          "color": "#f7e7bc",
+          "bounds": [
+            [
+              0.42000000000000004,
+              0.66
+            ],
+            [
+              0.32999999999999996,
+              0.51
+            ],
+            [
+              -0.115,
+              0.115
+            ]
+          ]
+        }
+      },
+      "parents": {
+        "riffglass": {
+          "path": "1-buoy-riffglass-initial",
+          "motion": "6c76ac4b700f76518117d6a0e41ff0578de96ac8a955fa747d04d37f85139903",
+          "model": "9d5e4fbdcdb229d869e9926acb5a9d467c3f44aa1ef9f45130aa5fe96bfba2d0",
+          "blender": {
+            "triangles": 732,
+            "parts": 4,
+            "maxBoundsErrorMetres": 5.7e-8,
+            "passed": true,
+            "maxVertexErrorMetres": 4.13e-7,
+            "worstFrame": 35,
+            "frames": 48
+          }
+        },
+        "three": {
+          "path": "1-buoy-three-initial",
+          "motion": "4277d19fef1a4b25c1b9313a6b381de2486ac8bcbbc2ae357974ca6cf6232dc7",
+          "model": "73c093f990794072e93798f9a4417d87240ed52c8a4deda8a1c983f9ac7bedcd",
+          "blender": {
+            "triangles": 732,
+            "parts": 4,
+            "maxBoundsErrorMetres": 6.2e-8,
+            "passed": false,
+            "maxVertexErrorMetres": 0.010545139,
+            "worstFrame": 45,
+            "frames": 48
+          },
+          "baked": {
+            "sha256": "871f54bfdd925e2c30d2329dcb42ddea0fec39f72fc9a31796105d26666c7c7c",
+            "blender": {
+              "triangles": 732,
+              "parts": 4,
+              "maxBoundsErrorMetres": 6.2e-8,
+              "passed": true,
+              "maxVertexErrorMetres": 3.91e-7,
+              "worstFrame": 35,
+              "frames": 48
+            }
+          }
+        },
+        "blender": {
+          "path": "1-buoy-blender-initial",
+          "motion": "913d0a9b78cca5ad819677d1d4c657be38a504237b00f71a2b5457edb54da83c",
+          "model": "2838a033585e2bc2e6121e6a6fd788cbb5e52b9d3384e21e3b8aaa1b8bd7a90a",
+          "blender": {
+            "triangles": 732,
+            "parts": 4,
+            "maxBoundsErrorMetres": 1.41e-7,
+            "passed": true,
+            "maxVertexErrorMetres": 6.42e-7,
+            "worstFrame": 35,
+            "frames": 48
+          }
+        }
+      },
+      "rows": [
+        {
+          "file": "buoy-initial-sparse0.glb",
+          "family": "sparse",
+          "n": 0,
+          "hold": false,
+          "sha256": "4277d19fef1a4b25c1b9313a6b381de2486ac8bcbbc2ae357974ca6cf6232dc7",
+          "bytes": 30240,
+          "keys": 5,
+          "payload": 100,
+          "data": "3dfd92b9a316f878e731dfe158a9213705b758f4d40e0b7c399e6fee7730ed01",
+          "triangles": 732,
+          "warnings": 0,
+          "angularTrack": "4da30bad97197aa184a78126bee08203ef3273bcda046086b4ea2b52bebf5fb0",
+          "threeOriginalMm": 0.000032000000000000005,
+          "three": {
+            "displayed": [
+              0.000032429624136307325,
+              36
+            ],
+            "interior": [
+              0.00003221215976930755,
+              35.9375
+            ],
+            "tail": [
+              0.0000010366346382992536,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "buoy-initial-blender1.glb",
+          "family": "blender",
+          "n": 1,
+          "hold": false,
+          "sha256": "913d0a9b78cca5ad819677d1d4c657be38a504237b00f71a2b5457edb54da83c",
+          "bytes": 26940,
+          "keys": 49,
+          "payload": 980,
+          "data": "4101b29ede9e59f836d93e3b2f01bda42006d9a7b65bc9d242b11f3c5cb2a71f",
+          "triangles": 732,
+          "warnings": 0,
+          "angularTrack": "a2a184d8ea3448a087fece625d8c65c52e2a4b587a979b1e8e2463c6a40f8771",
+          "threeOriginalMm": 0.00035999999999999997,
+          "three": {
+            "displayed": [
+              0.00036014492730767093,
+              40
+            ],
+            "interior": [
+              0.00034290774871812845,
+              39.9375
+            ],
+            "tail": [
+              0.00020447809366101966,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "buoy-initial-riffglass1.glb",
+          "family": "riffglass",
+          "n": 1,
+          "hold": true,
+          "sha256": "6c76ac4b700f76518117d6a0e41ff0578de96ac8a955fa747d04d37f85139903",
+          "bytes": 20860,
+          "keys": 49,
+          "payload": 980,
+          "data": "9015c086bb6af2c1eeb791a72021379554a7ae5c6f90e027ae9c8fedf1941f93",
+          "triangles": 732,
+          "warnings": 0,
+          "angularTrack": "155faa8439c1ffe88c7d59ca7983480eb82098e926782b2971542eede4609b61",
+          "threeOriginalMm": 0.000126,
+          "three": {
+            "displayed": [
+              0.0001258002730694405,
+              34
+            ],
+            "interior": [
+              0.00011792176489768341,
+              33.9375
+            ],
+            "tail": [
+              0.000002529869845753567,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "buoy-initial-three1.glb",
+          "family": "three",
+          "n": 1,
+          "hold": false,
+          "sha256": "871f54bfdd925e2c30d2329dcb42ddea0fec39f72fc9a31796105d26666c7c7c",
+          "bytes": 31124,
+          "keys": 49,
+          "payload": 980,
+          "data": "3dfd92b9a316f878e731dfe158a9213705b758f4d40e0b7c399e6fee7730ed01",
+          "triangles": 732,
+          "warnings": 0,
+          "angularTrack": "5f09095f4b031b6399785cf02a48d8614bce5ad701868d0078251b9f8169044c",
+          "threeOriginalMm": 0.000126,
+          "three": {
+            "displayed": [
+              0.0001258002677371164,
+              34
+            ],
+            "interior": [
+              0.00011792175993286663,
+              33.9375
+            ],
+            "tail": [
+              0.00007580471044770168,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "buoy-initial-riffglass2.glb",
+          "family": "riffglass",
+          "n": 2,
+          "hold": true,
+          "sha256": "37e899353ae13205350f111aa9e6b2c6aec29c920db730f26d546e4f5d1924e2",
+          "bytes": 21820,
+          "keys": 96,
+          "payload": 1920,
+          "data": "9015c086bb6af2c1eeb791a72021379554a7ae5c6f90e027ae9c8fedf1941f93",
+          "triangles": 732,
+          "warnings": 0,
+          "angularTrack": "9930a1ce7648ac5e9299df63f30a1234c93a387fa5ebed81936461559f2118be",
+          "threeOriginalMm": 0.000126,
+          "three": {
+            "displayed": [
+              0.00012580023545829871,
+              34
+            ],
+            "interior": [
+              0.00013316719772735162,
+              32.5
+            ],
+            "tail": [
+              0.000002529869845753567,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "buoy-initial-three2.glb",
+          "family": "three",
+          "n": 2,
+          "hold": false,
+          "sha256": "260a777aa87d206d4ac1634f4db0f86cbecc8942219bc559a54b0396b0dc0b4b",
+          "bytes": 32088,
+          "keys": 97,
+          "payload": 1940,
+          "data": "3dfd92b9a316f878e731dfe158a9213705b758f4d40e0b7c399e6fee7730ed01",
+          "triangles": 732,
+          "warnings": 0,
+          "angularTrack": "eee7213c9a91d5ca385f4ee30c747c209b2189f2576522cb8cb29177393fe287",
+          "threeOriginalMm": 0.000126,
+          "three": {
+            "displayed": [
+              0.00012580023012117303,
+              34
+            ],
+            "interior": [
+              0.00013316719210986971,
+              32.5
+            ],
+            "tail": [
+              0.00008391858691778787,
+              47.5
+            ]
+          }
+        },
+        {
+          "file": "buoy-initial-riffglass4.glb",
+          "family": "riffglass",
+          "n": 4,
+          "hold": true,
+          "sha256": "46c6b95eef05ac4b2027ae107faa5711bb4d52dc22954549a85bed85cd24ae2f",
+          "bytes": 23700,
+          "keys": 190,
+          "payload": 3800,
+          "data": "9015c086bb6af2c1eeb791a72021379554a7ae5c6f90e027ae9c8fedf1941f93",
+          "triangles": 732,
+          "warnings": 0,
+          "angularTrack": "a756e02ae5fc9a8ddc2a34aa1c40a1618f719a399aaec0c8e010650947054f5a",
+          "threeOriginalMm": 0.000102,
+          "three": {
+            "displayed": [
+              0.00010168508496962548,
+              34
+            ],
+            "interior": [
+              0.00018164424231903263,
+              35.4375
+            ],
+            "tail": [
+              0.000002529869845753567,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "buoy-initial-three4.glb",
+          "family": "three",
+          "n": 4,
+          "hold": false,
+          "sha256": "d596f6d3a6ffff54e936db09aba75e6cd5611ca2e523f404be452b76243d7a21",
+          "bytes": 34008,
+          "keys": 193,
+          "payload": 3860,
+          "data": "3dfd92b9a316f878e731dfe158a9213705b758f4d40e0b7c399e6fee7730ed01",
+          "triangles": 732,
+          "warnings": 0,
+          "angularTrack": "f9b41a1381f4d396d83834839a2e1ad70ae6fca0647508d2317ad20f24c35697",
+          "threeOriginalMm": 0.000102,
+          "three": {
+            "displayed": [
+              0.00010168508064486298,
+              34
+            ],
+            "interior": [
+              0.0001815457763103173,
+              31.6875
+            ],
+            "tail": [
+              0.0001549745513956599,
+              47.8125
+            ]
+          }
+        },
+        {
+          "file": "buoy-initial-riffglass8.glb",
+          "family": "riffglass",
+          "n": 8,
+          "hold": true,
+          "sha256": "bd750da7519ca08f20d015e0ef3543de1d7c6bab480fb69d5cf3ca90e9ede5dd",
+          "bytes": 27460,
+          "keys": 378,
+          "payload": 7560,
+          "data": "9015c086bb6af2c1eeb791a72021379554a7ae5c6f90e027ae9c8fedf1941f93",
+          "triangles": 732,
+          "warnings": 0,
+          "angularTrack": "703a47cdeefc9c8f720c823a90f870582fece2d8fdf6b68036c879118f0a412c",
+          "threeOriginalMm": 0.000102,
+          "three": {
+            "displayed": [
+              0.00010168772349531202,
+              34
+            ],
+            "interior": [
+              0.00011603231557364006,
+              39.625
+            ],
+            "tail": [
+              0.000002529869845753567,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "buoy-initial-three8.glb",
+          "family": "three",
+          "n": 8,
+          "hold": false,
+          "sha256": "8cf84bd08ef156d67ef1a0dda3bda20f8b4004eda2ff78b290c841a69bfa4614",
+          "bytes": 37848,
+          "keys": 385,
+          "payload": 7700,
+          "data": "3dfd92b9a316f878e731dfe158a9213705b758f4d40e0b7c399e6fee7730ed01",
+          "triangles": 732,
+          "warnings": 0,
+          "angularTrack": "fe84b3eafd5163d08294b469f33efec7c068724ba6876cd0bfe7246108f9a71f",
+          "threeOriginalMm": 0.000102,
+          "three": {
+            "displayed": [
+              0.0001016877191666269,
+              34
+            ],
+            "interior": [
+              0.00011153656342235812,
+              35.5
+            ],
+            "tail": [
+              0.00008439775709559163,
+              47.75
+            ]
+          }
+        }
+      ],
+      "source": "932b9153a6468f800b31547de7f113afa9d1402fd6298a16f19692fa7055f8d3"
+    },
+    {
+      "id": "buoy-revised",
+      "parts": {
+        "body": {
+          "color": "#138a88",
+          "bounds": [
+            [
+              -0.48,
+              0.48
+            ],
+            [
+              0,
+              0.75
+            ],
+            [
+              -0.48,
+              0.48
+            ]
+          ]
+        },
+        "collar": {
+          "color": "#f7e7bc",
+          "bounds": [
+            [
+              -0.31,
+              0.31
+            ],
+            [
+              0.75,
+              1.09
+            ],
+            [
+              -0.31,
+              0.31
+            ]
+          ]
+        },
+        "cap": {
+          "color": "#7650b5",
+          "bounds": [
+            [
+              -0.21,
+              0.21
+            ],
+            [
+              1.065,
+              1.4849999999999999
+            ],
+            [
+              -0.21,
+              0.21
+            ]
+          ]
+        },
+        "tab": {
+          "color": "#f7e7bc",
+          "bounds": [
+            [
+              0.42000000000000004,
+              0.66
+            ],
+            [
+              0.32999999999999996,
+              0.51
+            ],
+            [
+              -0.115,
+              0.115
+            ]
+          ]
+        }
+      },
+      "parents": {
+        "riffglass": {
+          "path": "1-buoy-riffglass-revised",
+          "motion": "3b6eb3024b4fe75359ec7df623a88f5590e6e04ee26019e5bafe3cd927d040cb",
+          "model": "16eda2dcd1391a8f031fd2df42420717fb3e474a91e7518a4334522b69b8e58d",
+          "blender": {
+            "triangles": 732,
+            "parts": 4,
+            "maxBoundsErrorMetres": 5.7e-8,
+            "passed": true,
+            "maxVertexErrorMetres": 4.13e-7,
+            "worstFrame": 35,
+            "frames": 48
+          }
+        },
+        "three": {
+          "path": "1-buoy-three-revised",
+          "motion": "70da5ef507b2845ad147237c754fb9d68968298a26b2ce2e8e8a1431e6f718bd",
+          "model": "97666534b766118f2cc95260ec5f2f3e72d604b34907c5ad6fe3af51f24e7316",
+          "blender": {
+            "triangles": 732,
+            "parts": 4,
+            "maxBoundsErrorMetres": 6.2e-8,
+            "passed": false,
+            "maxVertexErrorMetres": 0.010545139,
+            "worstFrame": 45,
+            "frames": 48
+          },
+          "baked": {
+            "sha256": "6014a415738fe54e94eefd89f41d6c332453107b9f5afbeb732b8fe2aa190086",
+            "blender": {
+              "triangles": 732,
+              "parts": 4,
+              "maxBoundsErrorMetres": 6.2e-8,
+              "passed": true,
+              "maxVertexErrorMetres": 3.91e-7,
+              "worstFrame": 35,
+              "frames": 48
+            }
+          }
+        },
+        "blender": {
+          "path": "1-buoy-blender-revised",
+          "motion": "c4ec6f9e313fdc02b95a8da944cdbe310532db3cdf2f6b690606eeaff20c9dbd",
+          "model": "1a37c039e3d95da2cb2e78c80b8174829efa6233ee31cf7a1184489fd593d3e1",
+          "blender": {
+            "triangles": 732,
+            "parts": 4,
+            "maxBoundsErrorMetres": 1.41e-7,
+            "passed": true,
+            "maxVertexErrorMetres": 6.42e-7,
+            "worstFrame": 35,
+            "frames": 48
+          }
+        }
+      },
+      "rows": [
+        {
+          "file": "buoy-revised-sparse0.glb",
+          "family": "sparse",
+          "n": 0,
+          "hold": false,
+          "sha256": "70da5ef507b2845ad147237c754fb9d68968298a26b2ce2e8e8a1431e6f718bd",
+          "bytes": 30240,
+          "keys": 5,
+          "payload": 100,
+          "data": "3dfd92b9a316f878e731dfe158a9213705b758f4d40e0b7c399e6fee7730ed01",
+          "triangles": 732,
+          "warnings": 0,
+          "angularTrack": "4da30bad97197aa184a78126bee08203ef3273bcda046086b4ea2b52bebf5fb0",
+          "threeOriginalMm": 0.000032000000000000005,
+          "three": {
+            "displayed": [
+              0.000032429624136307325,
+              36
+            ],
+            "interior": [
+              0.00003221215976930755,
+              35.9375
+            ],
+            "tail": [
+              0.0000010366346382992536,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "buoy-revised-blender1.glb",
+          "family": "blender",
+          "n": 1,
+          "hold": false,
+          "sha256": "c4ec6f9e313fdc02b95a8da944cdbe310532db3cdf2f6b690606eeaff20c9dbd",
+          "bytes": 26944,
+          "keys": 49,
+          "payload": 980,
+          "data": "00593080572653478f995a53f78013b128355a7f08885edc9dec283636e6d28a",
+          "triangles": 732,
+          "warnings": 0,
+          "angularTrack": "a2a184d8ea3448a087fece625d8c65c52e2a4b587a979b1e8e2463c6a40f8771",
+          "threeOriginalMm": 0.00035999999999999997,
+          "three": {
+            "displayed": [
+              0.00036014492730767093,
+              40
+            ],
+            "interior": [
+              0.00034290774871812845,
+              39.9375
+            ],
+            "tail": [
+              0.00020447809366101966,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "buoy-revised-riffglass1.glb",
+          "family": "riffglass",
+          "n": 1,
+          "hold": true,
+          "sha256": "3b6eb3024b4fe75359ec7df623a88f5590e6e04ee26019e5bafe3cd927d040cb",
+          "bytes": 20860,
+          "keys": 49,
+          "payload": 980,
+          "data": "9015c086bb6af2c1eeb791a72021379554a7ae5c6f90e027ae9c8fedf1941f93",
+          "triangles": 732,
+          "warnings": 0,
+          "angularTrack": "155faa8439c1ffe88c7d59ca7983480eb82098e926782b2971542eede4609b61",
+          "threeOriginalMm": 0.000126,
+          "three": {
+            "displayed": [
+              0.0001258002730694405,
+              34
+            ],
+            "interior": [
+              0.00011792176489768341,
+              33.9375
+            ],
+            "tail": [
+              0.000002529869845753567,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "buoy-revised-three1.glb",
+          "family": "three",
+          "n": 1,
+          "hold": false,
+          "sha256": "6014a415738fe54e94eefd89f41d6c332453107b9f5afbeb732b8fe2aa190086",
+          "bytes": 31124,
+          "keys": 49,
+          "payload": 980,
+          "data": "3dfd92b9a316f878e731dfe158a9213705b758f4d40e0b7c399e6fee7730ed01",
+          "triangles": 732,
+          "warnings": 0,
+          "angularTrack": "5f09095f4b031b6399785cf02a48d8614bce5ad701868d0078251b9f8169044c",
+          "threeOriginalMm": 0.000126,
+          "three": {
+            "displayed": [
+              0.0001258002677371164,
+              34
+            ],
+            "interior": [
+              0.00011792175993286663,
+              33.9375
+            ],
+            "tail": [
+              0.00007580471044770168,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "buoy-revised-riffglass2.glb",
+          "family": "riffglass",
+          "n": 2,
+          "hold": true,
+          "sha256": "feedbf0116b900492693a519e6dd369a42e2c3a0a8e17e8366e9e9f64a976212",
+          "bytes": 21820,
+          "keys": 96,
+          "payload": 1920,
+          "data": "9015c086bb6af2c1eeb791a72021379554a7ae5c6f90e027ae9c8fedf1941f93",
+          "triangles": 732,
+          "warnings": 0,
+          "angularTrack": "9930a1ce7648ac5e9299df63f30a1234c93a387fa5ebed81936461559f2118be",
+          "threeOriginalMm": 0.000126,
+          "three": {
+            "displayed": [
+              0.00012580023545829871,
+              34
+            ],
+            "interior": [
+              0.00013316719772735162,
+              32.5
+            ],
+            "tail": [
+              0.000002529869845753567,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "buoy-revised-three2.glb",
+          "family": "three",
+          "n": 2,
+          "hold": false,
+          "sha256": "7249651d40e2a39d5e9fd92bdfb660b6857c58c7fd6d058768fbe013fe947ead",
+          "bytes": 32084,
+          "keys": 97,
+          "payload": 1940,
+          "data": "3dfd92b9a316f878e731dfe158a9213705b758f4d40e0b7c399e6fee7730ed01",
+          "triangles": 732,
+          "warnings": 0,
+          "angularTrack": "eee7213c9a91d5ca385f4ee30c747c209b2189f2576522cb8cb29177393fe287",
+          "threeOriginalMm": 0.000126,
+          "three": {
+            "displayed": [
+              0.00012580023012117303,
+              34
+            ],
+            "interior": [
+              0.00013316719210986971,
+              32.5
+            ],
+            "tail": [
+              0.00008391858691778787,
+              47.5
+            ]
+          }
+        },
+        {
+          "file": "buoy-revised-riffglass4.glb",
+          "family": "riffglass",
+          "n": 4,
+          "hold": true,
+          "sha256": "bd68a527729067c322c05dbd073628e9cd35ce93699a3556f906b3296843e70d",
+          "bytes": 23700,
+          "keys": 190,
+          "payload": 3800,
+          "data": "9015c086bb6af2c1eeb791a72021379554a7ae5c6f90e027ae9c8fedf1941f93",
+          "triangles": 732,
+          "warnings": 0,
+          "angularTrack": "a756e02ae5fc9a8ddc2a34aa1c40a1618f719a399aaec0c8e010650947054f5a",
+          "threeOriginalMm": 0.000102,
+          "three": {
+            "displayed": [
+              0.00010168508496962548,
+              34
+            ],
+            "interior": [
+              0.00018164424231903263,
+              35.4375
+            ],
+            "tail": [
+              0.000002529869845753567,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "buoy-revised-three4.glb",
+          "family": "three",
+          "n": 4,
+          "hold": false,
+          "sha256": "fdde041cc859519944c17b0a07bcf668ec9c62f0f3cc21e621b12c7c1fa5b20b",
+          "bytes": 34008,
+          "keys": 193,
+          "payload": 3860,
+          "data": "3dfd92b9a316f878e731dfe158a9213705b758f4d40e0b7c399e6fee7730ed01",
+          "triangles": 732,
+          "warnings": 0,
+          "angularTrack": "f9b41a1381f4d396d83834839a2e1ad70ae6fca0647508d2317ad20f24c35697",
+          "threeOriginalMm": 0.000102,
+          "three": {
+            "displayed": [
+              0.00010168508064486298,
+              34
+            ],
+            "interior": [
+              0.0001815457763103173,
+              31.6875
+            ],
+            "tail": [
+              0.0001549745513956599,
+              47.8125
+            ]
+          }
+        },
+        {
+          "file": "buoy-revised-riffglass8.glb",
+          "family": "riffglass",
+          "n": 8,
+          "hold": true,
+          "sha256": "44186d963b6675b4e8ac6db72d33104d94a50f714cf4953473bb297c2b729d46",
+          "bytes": 27460,
+          "keys": 378,
+          "payload": 7560,
+          "data": "9015c086bb6af2c1eeb791a72021379554a7ae5c6f90e027ae9c8fedf1941f93",
+          "triangles": 732,
+          "warnings": 0,
+          "angularTrack": "703a47cdeefc9c8f720c823a90f870582fece2d8fdf6b68036c879118f0a412c",
+          "threeOriginalMm": 0.000102,
+          "three": {
+            "displayed": [
+              0.00010168772349531202,
+              34
+            ],
+            "interior": [
+              0.00011603231557364006,
+              39.625
+            ],
+            "tail": [
+              0.000002529869845753567,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "buoy-revised-three8.glb",
+          "family": "three",
+          "n": 8,
+          "hold": false,
+          "sha256": "4b38f6ba94e596096fcb8706f6b954c9de8cc12e8085677b3cc8149126c3452d",
+          "bytes": 37848,
+          "keys": 385,
+          "payload": 7700,
+          "data": "3dfd92b9a316f878e731dfe158a9213705b758f4d40e0b7c399e6fee7730ed01",
+          "triangles": 732,
+          "warnings": 0,
+          "angularTrack": "fe84b3eafd5163d08294b469f33efec7c068724ba6876cd0bfe7246108f9a71f",
+          "threeOriginalMm": 0.000102,
+          "three": {
+            "displayed": [
+              0.0001016877191666269,
+              34
+            ],
+            "interior": [
+              0.00011153656342235812,
+              35.5
+            ],
+            "tail": [
+              0.00008439775709559163,
+              47.75
+            ]
+          }
+        }
+      ],
+      "source": "81c89fe7c5b309611bcdee1364debd23f8f26c27c1edee6014d459ab073921fb"
+    },
+    {
+      "id": "stool-initial",
+      "parts": {
+        "seat": {
+          "color": "#e7ad37",
+          "bounds": [
+            [
+              -0.875,
+              0.875
+            ],
+            [
+              0.53,
+              0.6599999999999999
+            ],
+            [
+              -0.33,
+              0.33
+            ]
+          ]
+        },
+        "left": {
+          "color": "#203d73",
+          "bounds": [
+            [
+              -0.69,
+              -0.55
+            ],
+            [
+              0,
+              0.53
+            ],
+            [
+              -0.265,
+              0.265
+            ]
+          ]
+        },
+        "right": {
+          "color": "#203d73",
+          "bounds": [
+            [
+              0.55,
+              0.69
+            ],
+            [
+              0,
+              0.53
+            ],
+            [
+              -0.265,
+              0.265
+            ]
+          ]
+        }
+      },
+      "parents": {
+        "riffglass": {
+          "path": "1-stool-riffglass-initial",
+          "motion": "d44f4c81e535e451a9677edf9456b37a9e0235f069876188aabf5e5565d7c995",
+          "model": "14eace4d90c804db71b33a307e08cf1bf58efd05f7c56360a570039bf9eb6003",
+          "blender": {
+            "triangles": 36,
+            "parts": 3,
+            "maxBoundsErrorMetres": 2.9e-8,
+            "passed": true,
+            "maxVertexErrorMetres": 5.79e-7,
+            "worstFrame": 35,
+            "frames": 48
+          }
+        },
+        "three": {
+          "path": "1-stool-three-initial",
+          "motion": "2cedafbf94247fc91350a1a761823ff9e0c0130ce0e38afd3443deb975a55896",
+          "model": "3829660c5b414c492365f2261a02fc032b7ad93786132e4be106e4ffbc1ab3e3",
+          "blender": {
+            "triangles": 36,
+            "parts": 3,
+            "maxBoundsErrorMetres": 3.1e-8,
+            "passed": false,
+            "maxVertexErrorMetres": 0.014719712,
+            "worstFrame": 45,
+            "frames": 48
+          },
+          "baked": {
+            "sha256": "ee5c33198188f98418e2bc9bb81647e3d812b5fc6d2c3aa86e27a7877593e5b8",
+            "blender": {
+              "triangles": 36,
+              "parts": 3,
+              "maxBoundsErrorMetres": 3.1e-8,
+              "passed": true,
+              "maxVertexErrorMetres": 5.79e-7,
+              "worstFrame": 35,
+              "frames": 48
+            }
+          }
+        },
+        "blender": {
+          "path": "1-stool-blender-initial",
+          "motion": "e8153885ab08bbaf7a787e4120eb889e60625015a5d24e0203fbf3d444e59bd6",
+          "model": "21937d702cbe4b32075fa3b9629ae7db13348e9082c633a2669b8df6822f318a",
+          "blender": {
+            "triangles": 36,
+            "parts": 3,
+            "maxBoundsErrorMetres": 3.1e-8,
+            "passed": true,
+            "maxVertexErrorMetres": 8.97e-7,
+            "worstFrame": 35,
+            "frames": 48
+          }
+        }
+      },
+      "rows": [
+        {
+          "file": "stool-initial-sparse0.glb",
+          "family": "sparse",
+          "n": 0,
+          "hold": false,
+          "sha256": "2cedafbf94247fc91350a1a761823ff9e0c0130ce0e38afd3443deb975a55896",
+          "bytes": 6560,
+          "keys": 5,
+          "payload": 100,
+          "data": "010fd2aac9223ffcdd12aacd67ef02f59dff6667e63cd98c69f866f26b35b2ea",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "15b32ea861ad44c3e686a5cdb5f838721f7f7241e3d74c3922c631fa7e61e0f5",
+          "threeOriginalMm": 0.000044999999999999996,
+          "three": {
+            "displayed": [
+              0.000045267813092886,
+              36
+            ],
+            "interior": [
+              0.00004496425935708905,
+              35.9375
+            ],
+            "tail": [
+              0.0000014470159939812243,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "stool-initial-blender1.glb",
+          "family": "blender",
+          "n": 1,
+          "hold": false,
+          "sha256": "e8153885ab08bbaf7a787e4120eb889e60625015a5d24e0203fbf3d444e59bd6",
+          "bytes": 6804,
+          "keys": 49,
+          "payload": 980,
+          "data": "4069ce7410527a15aa6ec9399e1f07a60308826800fe9638646880a97e979166",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "8f5d91464b2caf362a36dfb599eb9d2ecfb3761bade7b4b02f577bdb988d4a23",
+          "threeOriginalMm": 0.000503,
+          "three": {
+            "displayed": [
+              0.0005027185222791738,
+              40
+            ],
+            "interior": [
+              0.0004786575170431128,
+              39.9375
+            ],
+            "tail": [
+              0.00028542655273964423,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "stool-initial-riffglass1.glb",
+          "family": "riffglass",
+          "n": 1,
+          "hold": true,
+          "sha256": "d44f4c81e535e451a9677edf9456b37a9e0235f069876188aabf5e5565d7c995",
+          "bytes": 6284,
+          "keys": 49,
+          "payload": 980,
+          "data": "ffb7a6df528876a2cb9e9db647a3832789881562be856b42e4aa48e030156ba6",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "ebee621b5806dfdcbe7c048eee171d77fc32a284101558387ff96c86e980a11e",
+          "threeOriginalMm": 0.000176,
+          "three": {
+            "displayed": [
+              0.00017560188098788036,
+              34
+            ],
+            "interior": [
+              0.0001646044418681803,
+              33.9375
+            ],
+            "tail": [
+              0.0000035313906311953874,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "stool-initial-three1.glb",
+          "family": "three",
+          "n": 1,
+          "hold": false,
+          "sha256": "ee5c33198188f98418e2bc9bb81647e3d812b5fc6d2c3aa86e27a7877593e5b8",
+          "bytes": 7444,
+          "keys": 49,
+          "payload": 980,
+          "data": "010fd2aac9223ffcdd12aacd67ef02f59dff6667e63cd98c69f866f26b35b2ea",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "d5c8a4c0c149558986f892b6a06aba82de2cf56c6c0c17e98528d05cd6bdca43",
+          "threeOriginalMm": 0.000176,
+          "three": {
+            "displayed": [
+              0.00017560188098788036,
+              34
+            ],
+            "interior": [
+              0.0001646044418681803,
+              33.9375
+            ],
+            "tail": [
+              0.00010581416076967259,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "stool-initial-riffglass2.glb",
+          "family": "riffglass",
+          "n": 2,
+          "hold": true,
+          "sha256": "7403d9f6b9273d40a4727199f768dda8bf4d9f0ab06ebb1910838cda556e22e3",
+          "bytes": 7240,
+          "keys": 96,
+          "payload": 1920,
+          "data": "ffb7a6df528876a2cb9e9db647a3832789881562be856b42e4aa48e030156ba6",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "b9d54a4b926097179302a5eef5406ec0a85e91fa6c0ae30443788f27b8f59e67",
+          "threeOriginalMm": 0.000176,
+          "three": {
+            "displayed": [
+              0.00017560182850959446,
+              34
+            ],
+            "interior": [
+              0.00018588521187477613,
+              32.5
+            ],
+            "tail": [
+              0.0000035313906311953874,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "stool-initial-three2.glb",
+          "family": "three",
+          "n": 2,
+          "hold": false,
+          "sha256": "a4982a1e534df3bc13c14e368c8dcca792a75cc21f714966e1e734d4380879c8",
+          "bytes": 8404,
+          "keys": 97,
+          "payload": 1940,
+          "data": "010fd2aac9223ffcdd12aacd67ef02f59dff6667e63cd98c69f866f26b35b2ea",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "605965d395435ec92f05bde6cc481b437fdaa109865a04d6181e6043d34f7fcf",
+          "threeOriginalMm": 0.000176,
+          "three": {
+            "displayed": [
+              0.00017560182850959446,
+              34
+            ],
+            "interior": [
+              0.00018588521187477613,
+              32.5
+            ],
+            "tail": [
+              0.00011714014600431292,
+              47.5
+            ]
+          }
+        },
+        {
+          "file": "stool-initial-riffglass4.glb",
+          "family": "riffglass",
+          "n": 4,
+          "hold": true,
+          "sha256": "6ed845dc8f547a370de1e3729fe32104edd37c17654d99fdf87ca6871dbbe1d7",
+          "bytes": 9124,
+          "keys": 190,
+          "payload": 3800,
+          "data": "ffb7a6df528876a2cb9e9db647a3832789881562be856b42e4aa48e030156ba6",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "9d74e75f7b63976478f45f7c0d8533fb90223b36c444c6cf7106f4a0d1da91d7",
+          "threeOriginalMm": 0.000142,
+          "three": {
+            "displayed": [
+              0.00014194001137725476,
+              34
+            ],
+            "interior": [
+              0.0002535532702494956,
+              35.4375
+            ],
+            "tail": [
+              0.0000035313906311953874,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "stool-initial-three4.glb",
+          "family": "three",
+          "n": 4,
+          "hold": false,
+          "sha256": "f9da6db98ea92125f268e477b86f42cd0b5c2790cddeadec6eb4faea0039f894",
+          "bytes": 10328,
+          "keys": 193,
+          "payload": 3860,
+          "data": "010fd2aac9223ffcdd12aacd67ef02f59dff6667e63cd98c69f866f26b35b2ea",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "ddec125ec0b28385921de79e08b5f06eb16385a4fde8abcf0c62abbb839dd53a",
+          "threeOriginalMm": 0.000142,
+          "three": {
+            "displayed": [
+              0.00014194001137725476,
+              34
+            ],
+            "interior": [
+              0.00025341583445307814,
+              31.6875
+            ],
+            "tail": [
+              0.0002163256345233522,
+              47.8125
+            ]
+          }
+        },
+        {
+          "file": "stool-initial-riffglass8.glb",
+          "family": "riffglass",
+          "n": 8,
+          "hold": true,
+          "sha256": "81e91397054c64c4fe1218292d9713d98ab7574fd30a32a2740216b33cb33b0e",
+          "bytes": 12884,
+          "keys": 378,
+          "payload": 7560,
+          "data": "ffb7a6df528876a2cb9e9db647a3832789881562be856b42e4aa48e030156ba6",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "cfdab6237f6c2073f6035d308ba1233207188d7b0345b2eb087ac5cebeb00a72",
+          "threeOriginalMm": 0.000142,
+          "three": {
+            "displayed": [
+              0.00014194369446758043,
+              34
+            ],
+            "interior": [
+              0.00016196700049114887,
+              39.625
+            ],
+            "tail": [
+              0.0000035313906311953874,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "stool-initial-three8.glb",
+          "family": "three",
+          "n": 8,
+          "hold": false,
+          "sha256": "00b5e68e7dee842f264f28c795c3c13fcde2b73ec7dc355d5545fa4def49b1b7",
+          "bytes": 14168,
+          "keys": 385,
+          "payload": 7700,
+          "data": "010fd2aac9223ffcdd12aacd67ef02f59dff6667e63cd98c69f866f26b35b2ea",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "5217d1ae48687e63a6bb63b011a64fdf3142a577e4ffda2f5a9845fbaa51c9cb",
+          "threeOriginalMm": 0.000142,
+          "three": {
+            "displayed": [
+              0.00014194369446758043,
+              34
+            ],
+            "interior": [
+              0.00015569148382432437,
+              35.5
+            ],
+            "tail": [
+              0.00011780900925192156,
+              47.75
+            ]
+          }
+        }
+      ],
+      "source": "3f4a471ad4e56bbc58c77e8a363fe2609dd0b15898c27ba272e92eca7d85871c"
+    },
+    {
+      "id": "stool-revised",
+      "parts": {
+        "seat": {
+          "color": "#37bb99",
+          "bounds": [
+            [
+              -0.875,
+              0.875
+            ],
+            [
+              0.53,
+              0.6599999999999999
+            ],
+            [
+              -0.33,
+              0.33
+            ]
+          ]
+        },
+        "left": {
+          "color": "#203d73",
+          "bounds": [
+            [
+              -0.69,
+              -0.55
+            ],
+            [
+              0,
+              0.53
+            ],
+            [
+              -0.265,
+              0.265
+            ]
+          ]
+        },
+        "right": {
+          "color": "#203d73",
+          "bounds": [
+            [
+              0.55,
+              0.69
+            ],
+            [
+              0,
+              0.53
+            ],
+            [
+              -0.265,
+              0.265
+            ]
+          ]
+        }
+      },
+      "parents": {
+        "riffglass": {
+          "path": "1-stool-riffglass-revised",
+          "motion": "7e2ec982f1016e04b1b92dd1c24b5a2a2c45deab4951a1cb1f8efc9821070758",
+          "model": "c8e5f70ed0f08880e04fd11f76c78cf320fd082e2a1eeb358b7b3c2709ee6ff8",
+          "blender": {
+            "triangles": 36,
+            "parts": 3,
+            "maxBoundsErrorMetres": 2.9e-8,
+            "passed": true,
+            "maxVertexErrorMetres": 5.79e-7,
+            "worstFrame": 35,
+            "frames": 48
+          }
+        },
+        "three": {
+          "path": "1-stool-three-revised",
+          "motion": "651299f1d5453411b00df90033d78072bbf5cc81d81342a82da12667ae00f50a",
+          "model": "f54a94f0f96754a39f5f22db4491c450f7efcfda42e82bff4f4a4d1aaaff803a",
+          "blender": {
+            "triangles": 36,
+            "parts": 3,
+            "maxBoundsErrorMetres": 3.1e-8,
+            "passed": false,
+            "maxVertexErrorMetres": 0.014719712,
+            "worstFrame": 45,
+            "frames": 48
+          },
+          "baked": {
+            "sha256": "94c73eeae6e923c50f58ce8a360de54d1722ba6fe0748d2aa27815c0c301cfbc",
+            "blender": {
+              "triangles": 36,
+              "parts": 3,
+              "maxBoundsErrorMetres": 3.1e-8,
+              "passed": true,
+              "maxVertexErrorMetres": 5.79e-7,
+              "worstFrame": 35,
+              "frames": 48
+            }
+          }
+        },
+        "blender": {
+          "path": "1-stool-blender-revised",
+          "motion": "ab47f0189d99c2712cebb0a0d3717e4b9bd62757e4e2d446b96d0dfc3b28e091",
+          "model": "403d61d17688e91742f66c450e774058022d83efc5607c96034d9674357aa623",
+          "blender": {
+            "triangles": 36,
+            "parts": 3,
+            "maxBoundsErrorMetres": 3.1e-8,
+            "passed": true,
+            "maxVertexErrorMetres": 8.97e-7,
+            "worstFrame": 35,
+            "frames": 48
+          }
+        }
+      },
+      "rows": [
+        {
+          "file": "stool-revised-sparse0.glb",
+          "family": "sparse",
+          "n": 0,
+          "hold": false,
+          "sha256": "651299f1d5453411b00df90033d78072bbf5cc81d81342a82da12667ae00f50a",
+          "bytes": 6560,
+          "keys": 5,
+          "payload": 100,
+          "data": "010fd2aac9223ffcdd12aacd67ef02f59dff6667e63cd98c69f866f26b35b2ea",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "15b32ea861ad44c3e686a5cdb5f838721f7f7241e3d74c3922c631fa7e61e0f5",
+          "threeOriginalMm": 0.000044999999999999996,
+          "three": {
+            "displayed": [
+              0.000045267813092886,
+              36
+            ],
+            "interior": [
+              0.00004496425935708905,
+              35.9375
+            ],
+            "tail": [
+              0.0000014470159939812243,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "stool-revised-blender1.glb",
+          "family": "blender",
+          "n": 1,
+          "hold": false,
+          "sha256": "ab47f0189d99c2712cebb0a0d3717e4b9bd62757e4e2d446b96d0dfc3b28e091",
+          "bytes": 6804,
+          "keys": 49,
+          "payload": 980,
+          "data": "4069ce7410527a15aa6ec9399e1f07a60308826800fe9638646880a97e979166",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "8f5d91464b2caf362a36dfb599eb9d2ecfb3761bade7b4b02f577bdb988d4a23",
+          "threeOriginalMm": 0.000503,
+          "three": {
+            "displayed": [
+              0.0005027185222791738,
+              40
+            ],
+            "interior": [
+              0.0004786575170431128,
+              39.9375
+            ],
+            "tail": [
+              0.00028542655273964423,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "stool-revised-riffglass1.glb",
+          "family": "riffglass",
+          "n": 1,
+          "hold": true,
+          "sha256": "7e2ec982f1016e04b1b92dd1c24b5a2a2c45deab4951a1cb1f8efc9821070758",
+          "bytes": 6284,
+          "keys": 49,
+          "payload": 980,
+          "data": "ffb7a6df528876a2cb9e9db647a3832789881562be856b42e4aa48e030156ba6",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "ebee621b5806dfdcbe7c048eee171d77fc32a284101558387ff96c86e980a11e",
+          "threeOriginalMm": 0.000176,
+          "three": {
+            "displayed": [
+              0.00017560188098788036,
+              34
+            ],
+            "interior": [
+              0.0001646044418681803,
+              33.9375
+            ],
+            "tail": [
+              0.0000035313906311953874,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "stool-revised-three1.glb",
+          "family": "three",
+          "n": 1,
+          "hold": false,
+          "sha256": "94c73eeae6e923c50f58ce8a360de54d1722ba6fe0748d2aa27815c0c301cfbc",
+          "bytes": 7444,
+          "keys": 49,
+          "payload": 980,
+          "data": "010fd2aac9223ffcdd12aacd67ef02f59dff6667e63cd98c69f866f26b35b2ea",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "d5c8a4c0c149558986f892b6a06aba82de2cf56c6c0c17e98528d05cd6bdca43",
+          "threeOriginalMm": 0.000176,
+          "three": {
+            "displayed": [
+              0.00017560188098788036,
+              34
+            ],
+            "interior": [
+              0.0001646044418681803,
+              33.9375
+            ],
+            "tail": [
+              0.00010581416076967259,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "stool-revised-riffglass2.glb",
+          "family": "riffglass",
+          "n": 2,
+          "hold": true,
+          "sha256": "a4d0fcc5a8a452467ee4e42c4c684ffd2ed6b11e13e952910477b4aead2ed4a5",
+          "bytes": 7244,
+          "keys": 96,
+          "payload": 1920,
+          "data": "ffb7a6df528876a2cb9e9db647a3832789881562be856b42e4aa48e030156ba6",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "b9d54a4b926097179302a5eef5406ec0a85e91fa6c0ae30443788f27b8f59e67",
+          "threeOriginalMm": 0.000176,
+          "three": {
+            "displayed": [
+              0.00017560182850959446,
+              34
+            ],
+            "interior": [
+              0.00018588521187477613,
+              32.5
+            ],
+            "tail": [
+              0.0000035313906311953874,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "stool-revised-three2.glb",
+          "family": "three",
+          "n": 2,
+          "hold": false,
+          "sha256": "fb85da69061037ae6d85a2271685627d8a3e80b3c01630d6270d430596a461b3",
+          "bytes": 8408,
+          "keys": 97,
+          "payload": 1940,
+          "data": "010fd2aac9223ffcdd12aacd67ef02f59dff6667e63cd98c69f866f26b35b2ea",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "605965d395435ec92f05bde6cc481b437fdaa109865a04d6181e6043d34f7fcf",
+          "threeOriginalMm": 0.000176,
+          "three": {
+            "displayed": [
+              0.00017560182850959446,
+              34
+            ],
+            "interior": [
+              0.00018588521187477613,
+              32.5
+            ],
+            "tail": [
+              0.00011714014600431292,
+              47.5
+            ]
+          }
+        },
+        {
+          "file": "stool-revised-riffglass4.glb",
+          "family": "riffglass",
+          "n": 4,
+          "hold": true,
+          "sha256": "bdcf5ba3260f9bea8a60ece505e23cdb969ed9cc1b713b7df6f3fe8748e88a2e",
+          "bytes": 9124,
+          "keys": 190,
+          "payload": 3800,
+          "data": "ffb7a6df528876a2cb9e9db647a3832789881562be856b42e4aa48e030156ba6",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "9d74e75f7b63976478f45f7c0d8533fb90223b36c444c6cf7106f4a0d1da91d7",
+          "threeOriginalMm": 0.000142,
+          "three": {
+            "displayed": [
+              0.00014194001137725476,
+              34
+            ],
+            "interior": [
+              0.0002535532702494956,
+              35.4375
+            ],
+            "tail": [
+              0.0000035313906311953874,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "stool-revised-three4.glb",
+          "family": "three",
+          "n": 4,
+          "hold": false,
+          "sha256": "e4b2815fa4431f511e180a42d51620cd523f65306dd0d3856ca8dbebd594b63c",
+          "bytes": 10328,
+          "keys": 193,
+          "payload": 3860,
+          "data": "010fd2aac9223ffcdd12aacd67ef02f59dff6667e63cd98c69f866f26b35b2ea",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "ddec125ec0b28385921de79e08b5f06eb16385a4fde8abcf0c62abbb839dd53a",
+          "threeOriginalMm": 0.000142,
+          "three": {
+            "displayed": [
+              0.00014194001137725476,
+              34
+            ],
+            "interior": [
+              0.00025341583445307814,
+              31.6875
+            ],
+            "tail": [
+              0.0002163256345233522,
+              47.8125
+            ]
+          }
+        },
+        {
+          "file": "stool-revised-riffglass8.glb",
+          "family": "riffglass",
+          "n": 8,
+          "hold": true,
+          "sha256": "9a9818a0f4ca71a29b940c8274d517d036a49716302c6caba4f9eaf5dbecf8ad",
+          "bytes": 12884,
+          "keys": 378,
+          "payload": 7560,
+          "data": "ffb7a6df528876a2cb9e9db647a3832789881562be856b42e4aa48e030156ba6",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "cfdab6237f6c2073f6035d308ba1233207188d7b0345b2eb087ac5cebeb00a72",
+          "threeOriginalMm": 0.000142,
+          "three": {
+            "displayed": [
+              0.00014194369446758043,
+              34
+            ],
+            "interior": [
+              0.00016196700049114887,
+              39.625
+            ],
+            "tail": [
+              0.0000035313906311953874,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "stool-revised-three8.glb",
+          "family": "three",
+          "n": 8,
+          "hold": false,
+          "sha256": "c5057284f8b845c26064662a93b23d8c954ccf8f385d8caaa8fe191a784f1e66",
+          "bytes": 14172,
+          "keys": 385,
+          "payload": 7700,
+          "data": "010fd2aac9223ffcdd12aacd67ef02f59dff6667e63cd98c69f866f26b35b2ea",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "5217d1ae48687e63a6bb63b011a64fdf3142a577e4ffda2f5a9845fbaa51c9cb",
+          "threeOriginalMm": 0.000142,
+          "three": {
+            "displayed": [
+              0.00014194369446758043,
+              34
+            ],
+            "interior": [
+              0.00015569148382432437,
+              35.5
+            ],
+            "tail": [
+              0.00011780900925192156,
+              47.75
+            ]
+          }
+        }
+      ],
+      "source": "3aed01aa1333145a78c2adc4e755fd80fd4c34d00a6223bcb36bfbbd3ffaf273"
+    },
+    {
+      "id": "signal-initial",
+      "parts": {
+        "plinth": {
+          "color": "#172c4d",
+          "bounds": [
+            [
+              -0.44,
+              0.44
+            ],
+            [
+              0,
+              0.18
+            ],
+            [
+              -0.275,
+              0.275
+            ]
+          ]
+        },
+        "post": {
+          "color": "#bccdd2",
+          "bounds": [
+            [
+              -0.065,
+              0.065
+            ],
+            [
+              0.18000000000000016,
+              2.19
+            ],
+            [
+              -0.06,
+              0.06
+            ]
+          ]
+        },
+        "board": {
+          "color": "#f56b31",
+          "bounds": [
+            [
+              -0.29500000000000004,
+              1.0750000000000002
+            ],
+            [
+              1.72,
+              2.18
+            ],
+            [
+              -0.095,
+              0.095
+            ]
+          ]
+        }
+      },
+      "parents": {
+        "riffglass": {
+          "path": "1-signal-riffglass-initial",
+          "motion": "52590b632e32cd6f74cdfea3107d46a1f15502a3b4ec88495a7b2893b497f344",
+          "model": "f179167d06b8e03d01d2563bac83314e2375d52edab65958fa0483f6fa55c722",
+          "blender": {
+            "triangles": 36,
+            "parts": 3,
+            "maxBoundsErrorMetres": 6.7e-8,
+            "passed": true,
+            "maxVertexErrorMetres": 6.44e-7,
+            "worstFrame": 35,
+            "frames": 48
+          }
+        },
+        "three": {
+          "path": "1-signal-three-initial",
+          "motion": "5758b640aa3000b1f5529c55b01151a98a25efbb41cf7fc4438841bed1781f84",
+          "model": "2c7cd17cf8aceb4acd2bd460467e73c8d0ad6b2a4aa965c69c6f264dc9ecbd31",
+          "blender": {
+            "triangles": 36,
+            "parts": 3,
+            "maxBoundsErrorMetres": 6.7e-8,
+            "passed": false,
+            "maxVertexErrorMetres": 0.016986772,
+            "worstFrame": 45,
+            "frames": 48
+          },
+          "baked": {
+            "sha256": "b864911be6627b66a19214146f67bfae85b8d2c7a51d2431e55d4db23549f094",
+            "blender": {
+              "triangles": 36,
+              "parts": 3,
+              "maxBoundsErrorMetres": 6.7e-8,
+              "passed": true,
+              "maxVertexErrorMetres": 6.41e-7,
+              "worstFrame": 35,
+              "frames": 48
+            }
+          }
+        },
+        "blender": {
+          "path": "1-signal-blender-initial",
+          "motion": "8c429cba94fe15f324295648addb490fea39e615e232882280fb02d74efeb013",
+          "model": "9326c6efefed82fc74066d1c37fad4f63f3ad91e0b48d1f5b3a3efcb161b4f87",
+          "blender": {
+            "triangles": 36,
+            "parts": 3,
+            "maxBoundsErrorMetres": 6.7e-8,
+            "passed": true,
+            "maxVertexErrorMetres": 0.000001031,
+            "worstFrame": 35,
+            "frames": 48
+          }
+        }
+      },
+      "rows": [
+        {
+          "file": "signal-initial-sparse0.glb",
+          "family": "sparse",
+          "n": 0,
+          "hold": false,
+          "sha256": "5758b640aa3000b1f5529c55b01151a98a25efbb41cf7fc4438841bed1781f84",
+          "bytes": 6580,
+          "keys": 5,
+          "payload": 100,
+          "data": "d5c7b89b13ac8d85a0538f76bdffe3368b9b5e7b3d0449fa85feb7b4dee7ecde",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "2ce8dccd3a6b362ac7a360b54da721544134a7398d7ed5c47c44cbb826f48423",
+          "threeOriginalMm": 0.000052000000000000004,
+          "three": {
+            "displayed": [
+              0.00005223975287066308,
+              36
+            ],
+            "interior": [
+              0.00005188944722749562,
+              35.9375
+            ],
+            "tail": [
+              0.0000016698787035634548,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "signal-initial-blender1.glb",
+          "family": "blender",
+          "n": 1,
+          "hold": false,
+          "sha256": "8c429cba94fe15f324295648addb490fea39e615e232882280fb02d74efeb013",
+          "bytes": 6800,
+          "keys": 49,
+          "payload": 980,
+          "data": "4069ce7410527a15aa6ec9399e1f07a60308826800fe9638646880a97e979166",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "d009804ac4b2cac6b73d56667727d91a6643321fb4da3d3380d868778286f109",
+          "threeOriginalMm": 0.00058,
+          "three": {
+            "displayed": [
+              0.0005801449026071531,
+              40
+            ],
+            "interior": [
+              0.0005523781327395075,
+              39.9375
+            ],
+            "tail": [
+              0.0003293866295223242,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "signal-initial-riffglass1.glb",
+          "family": "riffglass",
+          "n": 1,
+          "hold": true,
+          "sha256": "52590b632e32cd6f74cdfea3107d46a1f15502a3b4ec88495a7b2893b497f344",
+          "bytes": 6308,
+          "keys": 49,
+          "payload": 980,
+          "data": "3b8cf7c3bc264a83036a12357649b26291509233f259eb7a6df63437579f760f",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "ebee621b5806dfdcbe7c048eee171d77fc32a284101558387ff96c86e980a11e",
+          "threeOriginalMm": 0.000203,
+          "three": {
+            "displayed": [
+              0.00020264728123393016,
+              34
+            ],
+            "interior": [
+              0.0001899560666865101,
+              33.9375
+            ],
+            "tail": [
+              0.000004075279255855234,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "signal-initial-three1.glb",
+          "family": "three",
+          "n": 1,
+          "hold": false,
+          "sha256": "b864911be6627b66a19214146f67bfae85b8d2c7a51d2431e55d4db23549f094",
+          "bytes": 7464,
+          "keys": 49,
+          "payload": 980,
+          "data": "d5c7b89b13ac8d85a0538f76bdffe3368b9b5e7b3d0449fa85feb7b4dee7ecde",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "437174846e98be17cf11cae9fb9f0b7e2824399ad1b4f5fa567f66ffc0b8afc0",
+          "threeOriginalMm": 0.000203,
+          "three": {
+            "displayed": [
+              0.00020264727278953244,
+              34
+            ],
+            "interior": [
+              0.00018995605874657384,
+              33.9375
+            ],
+            "tail": [
+              0.00012211116964488733,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "signal-initial-riffglass2.glb",
+          "family": "riffglass",
+          "n": 2,
+          "hold": true,
+          "sha256": "a0fa51f9b0170cea6d0e8b610203f432f4d8fc34d70405082d331a4baea910ee",
+          "bytes": 7268,
+          "keys": 96,
+          "payload": 1920,
+          "data": "3b8cf7c3bc264a83036a12357649b26291509233f259eb7a6df63437579f760f",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "b9d54a4b926097179302a5eef5406ec0a85e91fa6c0ae30443788f27b8f59e67",
+          "threeOriginalMm": 0.000203,
+          "three": {
+            "displayed": [
+              0.00020264722073718965,
+              34
+            ],
+            "interior": [
+              0.00021451440382466014,
+              32.5
+            ],
+            "tail": [
+              0.000004075279255855234,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "signal-initial-three2.glb",
+          "family": "three",
+          "n": 2,
+          "hold": false,
+          "sha256": "a0eb4eb1ef2bde8b3f4ea2ecf1eeae46d5765160ca209249b3f892f576b9674f",
+          "bytes": 8424,
+          "keys": 97,
+          "payload": 1940,
+          "data": "d5c7b89b13ac8d85a0538f76bdffe3368b9b5e7b3d0449fa85feb7b4dee7ecde",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "5340febcb77518bf4abfceb1303597529c88efa37ee96b12ee329658f6bd7a8b",
+          "threeOriginalMm": 0.000203,
+          "three": {
+            "displayed": [
+              0.0002026472122625578,
+              34
+            ],
+            "interior": [
+              0.00021451439485292291,
+              32.5
+            ],
+            "tail": [
+              0.0001351815309060535,
+              47.5
+            ]
+          }
+        },
+        {
+          "file": "signal-initial-riffglass4.glb",
+          "family": "riffglass",
+          "n": 4,
+          "hold": true,
+          "sha256": "3d5499b118174018305825d87deaf6ace91e93c0c38db9f0b4449af2679aebe1",
+          "bytes": 9148,
+          "keys": 190,
+          "payload": 3800,
+          "data": "3b8cf7c3bc264a83036a12357649b26291509233f259eb7a6df63437579f760f",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "9d74e75f7b63976478f45f7c0d8533fb90223b36c444c6cf7106f4a0d1da91d7",
+          "threeOriginalMm": 0.000164,
+          "three": {
+            "displayed": [
+              0.0001638009640571669,
+              34
+            ],
+            "interior": [
+              0.000292604387681953,
+              35.4375
+            ],
+            "tail": [
+              0.000004075279255855234,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "signal-initial-three4.glb",
+          "family": "three",
+          "n": 4,
+          "hold": false,
+          "sha256": "75e8d973617e5f52a1297daeeca7215c9161e1736c596f6ab1156b8bd11e866d",
+          "bytes": 10348,
+          "keys": 193,
+          "payload": 3860,
+          "data": "d5c7b89b13ac8d85a0538f76bdffe3368b9b5e7b3d0449fa85feb7b4dee7ecde",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "86cf2f79632ba45f164a377536b8dcdba060be96e1ecca6ddeddee9dca99a428",
+          "threeOriginalMm": 0.000164,
+          "three": {
+            "displayed": [
+              0.000163800957232739,
+              34
+            ],
+            "interior": [
+              0.00029244577244744505,
+              31.6875
+            ],
+            "tail": [
+              0.0002496431109122272,
+              47.8125
+            ]
+          }
+        },
+        {
+          "file": "signal-initial-riffglass8.glb",
+          "family": "riffglass",
+          "n": 8,
+          "hold": true,
+          "sha256": "c300f3c536a3155ff2eb0a8f365fd290bfc7557c9995fb2c857698d8e2515af1",
+          "bytes": 12912,
+          "keys": 378,
+          "payload": 7560,
+          "data": "3b8cf7c3bc264a83036a12357649b26291509233f259eb7a6df63437579f760f",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "cfdab6237f6c2073f6035d308ba1233207188d7b0345b2eb087ac5cebeb00a72",
+          "threeOriginalMm": 0.000164,
+          "three": {
+            "displayed": [
+              0.00016380521442405755,
+              34
+            ],
+            "interior": [
+              0.00018691241856592792,
+              39.625
+            ],
+            "tail": [
+              0.000004075279255855234,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "signal-initial-three8.glb",
+          "family": "three",
+          "n": 8,
+          "hold": false,
+          "sha256": "8b1facdca1b4947748e86a95e4644f804ca807fd0c0fee00825092b1a52228ba",
+          "bytes": 14188,
+          "keys": 385,
+          "payload": 7700,
+          "data": "d5c7b89b13ac8d85a0538f76bdffe3368b9b5e7b3d0449fa85feb7b4dee7ecde",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "2f0ceb515fb5e5c0c0f8378b141d4e2f389f8ed91a07e27c48be034e1c71bbab",
+          "threeOriginalMm": 0.000164,
+          "three": {
+            "displayed": [
+              0.00016380520759962965,
+              34
+            ],
+            "interior": [
+              0.00017967036804527218,
+              35.5
+            ],
+            "tail": [
+              0.00013595340945982416,
+              47.75
+            ]
+          }
+        }
+      ],
+      "source": "604d84e360bd4728856e4b6f19afb2d8d076b58e0252233881cfb1e006b9fd8d"
+    },
+    {
+      "id": "signal-revised",
+      "parts": {
+        "plinth": {
+          "color": "#172c4d",
+          "bounds": [
+            [
+              -0.44,
+              0.44
+            ],
+            [
+              0,
+              0.18
+            ],
+            [
+              -0.275,
+              0.275
+            ]
+          ]
+        },
+        "post": {
+          "color": "#bccdd2",
+          "bounds": [
+            [
+              -0.065,
+              0.065
+            ],
+            [
+              0.18000000000000016,
+              2.19
+            ],
+            [
+              -0.06,
+              0.06
+            ]
+          ]
+        },
+        "board": {
+          "color": "#379a6b",
+          "bounds": [
+            [
+              -0.29500000000000004,
+              1.0750000000000002
+            ],
+            [
+              1.72,
+              2.18
+            ],
+            [
+              -0.095,
+              0.095
+            ]
+          ]
+        }
+      },
+      "parents": {
+        "riffglass": {
+          "path": "1-signal-riffglass-revised",
+          "motion": "926ae6e223cf270a3602210652d54f3214791024be0cb8238c6b839a7965a7ac",
+          "model": "1967ec85ae70fd418aee04e7231fe925abbc92efc47499ac1deaa32cd4721f8e",
+          "blender": {
+            "triangles": 36,
+            "parts": 3,
+            "maxBoundsErrorMetres": 6.7e-8,
+            "passed": true,
+            "maxVertexErrorMetres": 6.44e-7,
+            "worstFrame": 35,
+            "frames": 48
+          }
+        },
+        "three": {
+          "path": "1-signal-three-revised",
+          "motion": "17665441c236b852d552875f47c4cdc11585f686d1318502db429db6e9f9fd3b",
+          "model": "a4879904e19069ed7732c5e8d1312beff16dd1810e163834a892f18e701946ae",
+          "blender": {
+            "triangles": 36,
+            "parts": 3,
+            "maxBoundsErrorMetres": 6.7e-8,
+            "passed": false,
+            "maxVertexErrorMetres": 0.016986772,
+            "worstFrame": 45,
+            "frames": 48
+          },
+          "baked": {
+            "sha256": "dea90841a9fe8ac253a0be9ed83d0a62cbe0a524d546c88a835be78721fb1509",
+            "blender": {
+              "triangles": 36,
+              "parts": 3,
+              "maxBoundsErrorMetres": 6.7e-8,
+              "passed": true,
+              "maxVertexErrorMetres": 6.41e-7,
+              "worstFrame": 35,
+              "frames": 48
+            }
+          }
+        },
+        "blender": {
+          "path": "1-signal-blender-revised",
+          "motion": "95e21b49e2dccad6498af6a9187e7090cd127ea1d57a27db0702e6e6c636a182",
+          "model": "75bd32c962eb7eea57373f7b635311763006085de3b153f7e0e15d59008ad8df",
+          "blender": {
+            "triangles": 36,
+            "parts": 3,
+            "maxBoundsErrorMetres": 6.7e-8,
+            "passed": true,
+            "maxVertexErrorMetres": 0.000001031,
+            "worstFrame": 35,
+            "frames": 48
+          }
+        }
+      },
+      "rows": [
+        {
+          "file": "signal-revised-sparse0.glb",
+          "family": "sparse",
+          "n": 0,
+          "hold": false,
+          "sha256": "17665441c236b852d552875f47c4cdc11585f686d1318502db429db6e9f9fd3b",
+          "bytes": 6580,
+          "keys": 5,
+          "payload": 100,
+          "data": "d5c7b89b13ac8d85a0538f76bdffe3368b9b5e7b3d0449fa85feb7b4dee7ecde",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "2ce8dccd3a6b362ac7a360b54da721544134a7398d7ed5c47c44cbb826f48423",
+          "threeOriginalMm": 0.000052000000000000004,
+          "three": {
+            "displayed": [
+              0.00005223975287066308,
+              36
+            ],
+            "interior": [
+              0.00005188944722749562,
+              35.9375
+            ],
+            "tail": [
+              0.0000016698787035634548,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "signal-revised-blender1.glb",
+          "family": "blender",
+          "n": 1,
+          "hold": false,
+          "sha256": "95e21b49e2dccad6498af6a9187e7090cd127ea1d57a27db0702e6e6c636a182",
+          "bytes": 6800,
+          "keys": 49,
+          "payload": 980,
+          "data": "4069ce7410527a15aa6ec9399e1f07a60308826800fe9638646880a97e979166",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "d009804ac4b2cac6b73d56667727d91a6643321fb4da3d3380d868778286f109",
+          "threeOriginalMm": 0.00058,
+          "three": {
+            "displayed": [
+              0.0005801449026071531,
+              40
+            ],
+            "interior": [
+              0.0005523781327395075,
+              39.9375
+            ],
+            "tail": [
+              0.0003293866295223242,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "signal-revised-riffglass1.glb",
+          "family": "riffglass",
+          "n": 1,
+          "hold": true,
+          "sha256": "926ae6e223cf270a3602210652d54f3214791024be0cb8238c6b839a7965a7ac",
+          "bytes": 6308,
+          "keys": 49,
+          "payload": 980,
+          "data": "3b8cf7c3bc264a83036a12357649b26291509233f259eb7a6df63437579f760f",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "ebee621b5806dfdcbe7c048eee171d77fc32a284101558387ff96c86e980a11e",
+          "threeOriginalMm": 0.000203,
+          "three": {
+            "displayed": [
+              0.00020264728123393016,
+              34
+            ],
+            "interior": [
+              0.0001899560666865101,
+              33.9375
+            ],
+            "tail": [
+              0.000004075279255855234,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "signal-revised-three1.glb",
+          "family": "three",
+          "n": 1,
+          "hold": false,
+          "sha256": "dea90841a9fe8ac253a0be9ed83d0a62cbe0a524d546c88a835be78721fb1509",
+          "bytes": 7464,
+          "keys": 49,
+          "payload": 980,
+          "data": "d5c7b89b13ac8d85a0538f76bdffe3368b9b5e7b3d0449fa85feb7b4dee7ecde",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "437174846e98be17cf11cae9fb9f0b7e2824399ad1b4f5fa567f66ffc0b8afc0",
+          "threeOriginalMm": 0.000203,
+          "three": {
+            "displayed": [
+              0.00020264727278953244,
+              34
+            ],
+            "interior": [
+              0.00018995605874657384,
+              33.9375
+            ],
+            "tail": [
+              0.00012211116964488733,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "signal-revised-riffglass2.glb",
+          "family": "riffglass",
+          "n": 2,
+          "hold": true,
+          "sha256": "44c67f3ee058357179b28725e72e7475ebae6650f7d949247d27bafcb9c288a6",
+          "bytes": 7268,
+          "keys": 96,
+          "payload": 1920,
+          "data": "3b8cf7c3bc264a83036a12357649b26291509233f259eb7a6df63437579f760f",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "b9d54a4b926097179302a5eef5406ec0a85e91fa6c0ae30443788f27b8f59e67",
+          "threeOriginalMm": 0.000203,
+          "three": {
+            "displayed": [
+              0.00020264722073718965,
+              34
+            ],
+            "interior": [
+              0.00021451440382466014,
+              32.5
+            ],
+            "tail": [
+              0.000004075279255855234,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "signal-revised-three2.glb",
+          "family": "three",
+          "n": 2,
+          "hold": false,
+          "sha256": "05bd1334b5d76b31c2de0f4657f8be59553ed59a6798378a135ddb385c15683c",
+          "bytes": 8424,
+          "keys": 97,
+          "payload": 1940,
+          "data": "d5c7b89b13ac8d85a0538f76bdffe3368b9b5e7b3d0449fa85feb7b4dee7ecde",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "5340febcb77518bf4abfceb1303597529c88efa37ee96b12ee329658f6bd7a8b",
+          "threeOriginalMm": 0.000203,
+          "three": {
+            "displayed": [
+              0.0002026472122625578,
+              34
+            ],
+            "interior": [
+              0.00021451439485292291,
+              32.5
+            ],
+            "tail": [
+              0.0001351815309060535,
+              47.5
+            ]
+          }
+        },
+        {
+          "file": "signal-revised-riffglass4.glb",
+          "family": "riffglass",
+          "n": 4,
+          "hold": true,
+          "sha256": "ae4f62f51504e2604661540002817b4c3b9bbf33c4188554ba6cc2502fffef89",
+          "bytes": 9148,
+          "keys": 190,
+          "payload": 3800,
+          "data": "3b8cf7c3bc264a83036a12357649b26291509233f259eb7a6df63437579f760f",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "9d74e75f7b63976478f45f7c0d8533fb90223b36c444c6cf7106f4a0d1da91d7",
+          "threeOriginalMm": 0.000164,
+          "three": {
+            "displayed": [
+              0.0001638009640571669,
+              34
+            ],
+            "interior": [
+              0.000292604387681953,
+              35.4375
+            ],
+            "tail": [
+              0.000004075279255855234,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "signal-revised-three4.glb",
+          "family": "three",
+          "n": 4,
+          "hold": false,
+          "sha256": "1e15cddbea81986491a1b6149539ce3fb2201c3ccf7f58861917a4bf85ea5f33",
+          "bytes": 10344,
+          "keys": 193,
+          "payload": 3860,
+          "data": "d5c7b89b13ac8d85a0538f76bdffe3368b9b5e7b3d0449fa85feb7b4dee7ecde",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "86cf2f79632ba45f164a377536b8dcdba060be96e1ecca6ddeddee9dca99a428",
+          "threeOriginalMm": 0.000164,
+          "three": {
+            "displayed": [
+              0.000163800957232739,
+              34
+            ],
+            "interior": [
+              0.00029244577244744505,
+              31.6875
+            ],
+            "tail": [
+              0.0002496431109122272,
+              47.8125
+            ]
+          }
+        },
+        {
+          "file": "signal-revised-riffglass8.glb",
+          "family": "riffglass",
+          "n": 8,
+          "hold": true,
+          "sha256": "fe49653473ff5a92f9ac5e19a029d0162d75f818737fff28fa11251aa8036451",
+          "bytes": 12908,
+          "keys": 378,
+          "payload": 7560,
+          "data": "3b8cf7c3bc264a83036a12357649b26291509233f259eb7a6df63437579f760f",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "cfdab6237f6c2073f6035d308ba1233207188d7b0345b2eb087ac5cebeb00a72",
+          "threeOriginalMm": 0.000164,
+          "three": {
+            "displayed": [
+              0.00016380521442405755,
+              34
+            ],
+            "interior": [
+              0.00018691241856592792,
+              39.625
+            ],
+            "tail": [
+              0.000004075279255855234,
+              47.0625
+            ]
+          }
+        },
+        {
+          "file": "signal-revised-three8.glb",
+          "family": "three",
+          "n": 8,
+          "hold": false,
+          "sha256": "bb9bc41c56621c57c0ffd2dc7a8c5604c2412e4501fb996c56a9dd33a8940926",
+          "bytes": 14188,
+          "keys": 385,
+          "payload": 7700,
+          "data": "d5c7b89b13ac8d85a0538f76bdffe3368b9b5e7b3d0449fa85feb7b4dee7ecde",
+          "triangles": 36,
+          "warnings": 0,
+          "angularTrack": "2f0ceb515fb5e5c0c0f8378b141d4e2f389f8ed91a07e27c48be034e1c71bbab",
+          "threeOriginalMm": 0.000164,
+          "three": {
+            "displayed": [
+              0.00016380520759962965,
+              34
+            ],
+            "interior": [
+              0.00017967036804527218,
+              35.5
+            ],
+            "tail": [
+              0.00013595340945982416,
+              47.75
+            ]
+          }
+        }
+      ],
+      "source": "8bfa4f7e0a2b55536a5341444312119b7cb035a69eacbfc8e747e872df849cbf"
+    }
+  ]
+}

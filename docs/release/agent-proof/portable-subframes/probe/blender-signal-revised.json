@@ -1,0 +1,246 @@
+{
+  "blender": "4.3.2",
+  "id": "signal-revised",
+  "rows": [
+    {
+      "file": "signal-revised-sparse0.glb",
+      "sha256": "17665441c236b852d552875f47c4cdc11585f686d1318502db429db6e9f9fd3b",
+      "original": {
+        "maxVertexErrorMetres": 0.016986772,
+        "worstFrame": 45,
+        "passed": false
+      },
+      "matchesArchive": true,
+      "blender": {
+        "displayed": [
+          16.98635954816737,
+          3.0
+        ],
+        "interior": [
+          17.30573477103122,
+          9.375
+        ],
+        "tail": [
+          10.539223034538681,
+          47.0625
+        ]
+      }
+    },
+    {
+      "file": "signal-revised-blender1.glb",
+      "sha256": "95e21b49e2dccad6498af6a9187e7090cd127ea1d57a27db0702e6e6c636a182",
+      "original": {
+        "maxVertexErrorMetres": 1.031e-06,
+        "worstFrame": 35,
+        "passed": true
+      },
+      "matchesArchive": true,
+      "blender": {
+        "displayed": [
+          0.0004886758459036279,
+          47.0
+        ],
+        "interior": [
+          0.010159003172063934,
+          39.8125
+        ],
+        "tail": [
+          0.009855050854975345,
+          47.8125
+        ]
+      }
+    },
+    {
+      "file": "signal-revised-riffglass1.glb",
+      "sha256": "926ae6e223cf270a3602210652d54f3214791024be0cb8238c6b839a7965a7ac",
+      "original": {
+        "maxVertexErrorMetres": 6.44e-07,
+        "worstFrame": 35,
+        "passed": true
+      },
+      "matchesArchive": true,
+      "blender": {
+        "displayed": [
+          0.00045218534200877424,
+          20.0
+        ],
+        "interior": [
+          0.009819304824472137,
+          36.8125
+        ],
+        "tail": [
+          2.7405359922065065e-05,
+          47.0625
+        ]
+      }
+    },
+    {
+      "file": "signal-revised-three1.glb",
+      "sha256": "dea90841a9fe8ac253a0be9ed83d0a62cbe0a524d546c88a835be78721fb1509",
+      "original": {
+        "maxVertexErrorMetres": 6.41e-07,
+        "worstFrame": 35,
+        "passed": true
+      },
+      "matchesArchive": true,
+      "blender": {
+        "displayed": [
+          0.00044761568019086403,
+          20.0
+        ],
+        "interior": [
+          0.009820379597653764,
+          36.8125
+        ],
+        "tail": [
+          0.009612501812944981,
+          47.8125
+        ]
+      }
+    },
+    {
+      "file": "signal-revised-riffglass2.glb",
+      "sha256": "44c67f3ee058357179b28725e72e7475ebae6650f7d949247d27bafcb9c288a6",
+      "original": {
+        "maxVertexErrorMetres": 6.44e-07,
+        "worstFrame": 35,
+        "passed": true
+      },
+      "matchesArchive": null,
+      "blender": {
+        "displayed": [
+          0.00045218534200877424,
+          20.0
+        ],
+        "interior": [
+          0.0013722609213853182,
+          9.375
+        ],
+        "tail": [
+          2.7405359922065065e-05,
+          47.0625
+        ]
+      }
+    },
+    {
+      "file": "signal-revised-three2.glb",
+      "sha256": "05bd1334b5d76b31c2de0f4657f8be59553ed59a6798378a135ddb385c15683c",
+      "original": {
+        "maxVertexErrorMetres": 6.41e-07,
+        "worstFrame": 35,
+        "passed": true
+      },
+      "matchesArchive": null,
+      "blender": {
+        "displayed": [
+          0.00044761568019086403,
+          20.0
+        ],
+        "interior": [
+          0.0013674921535386227,
+          9.375
+        ],
+        "tail": [
+          0.001179779019806436,
+          47.625
+        ]
+      }
+    },
+    {
+      "file": "signal-revised-riffglass4.glb",
+      "sha256": "ae4f62f51504e2604661540002817b4c3b9bbf33c4188554ba6cc2502fffef89",
+      "original": {
+        "maxVertexErrorMetres": 6.44e-07,
+        "worstFrame": 35,
+        "passed": true
+      },
+      "matchesArchive": null,
+      "blender": {
+        "displayed": [
+          0.00045218534200877424,
+          20.0
+        ],
+        "interior": [
+          0.00052127366342076,
+          25.375
+        ],
+        "tail": [
+          2.7405359922065065e-05,
+          47.0625
+        ]
+      }
+    },
+    {
+      "file": "signal-revised-three4.glb",
+      "sha256": "1e15cddbea81986491a1b6149539ce3fb2201c3ccf7f58861917a4bf85ea5f33",
+      "original": {
+        "maxVertexErrorMetres": 6.41e-07,
+        "worstFrame": 35,
+        "passed": true
+      },
+      "matchesArchive": null,
+      "blender": {
+        "displayed": [
+          0.00044761568019086403,
+          20.0
+        ],
+        "interior": [
+          0.0005122792925610866,
+          23.75
+        ],
+        "tail": [
+          0.0001592549379951493,
+          47.3125
+        ]
+      }
+    },
+    {
+      "file": "signal-revised-riffglass8.glb",
+      "sha256": "fe49653473ff5a92f9ac5e19a029d0162d75f818737fff28fa11251aa8036451",
+      "original": {
+        "maxVertexErrorMetres": 6.44e-07,
+        "worstFrame": 35,
+        "passed": true
+      },
+      "matchesArchive": null,
+      "blender": {
+        "displayed": [
+          0.00045218534200877424,
+          20.0
+        ],
+        "interior": [
+          0.0005201232650474061,
+          26.1875
+        ],
+        "tail": [
+          2.7405359922065065e-05,
+          47.0625
+        ]
+      }
+    },
+    {
+      "file": "signal-revised-three8.glb",
+      "sha256": "bb9bc41c56621c57c0ffd2dc7a8c5604c2412e4501fb996c56a9dd33a8940926",
+      "original": {
+        "maxVertexErrorMetres": 6.41e-07,
+        "worstFrame": 35,
+        "passed": true
+      },
+      "matchesArchive": null,
+      "blender": {
+        "displayed": [
+          0.00044761568019086403,
+          20.0
+        ],
+        "interior": [
+          0.0005334948510021456,
+          21.8125
+        ],
+        "tail": [
+          4.495273192591852e-05,
+          47.0625
+        ]
+      }
+    }
+  ]
+}
