@@ -1,0 +1,129 @@
+{
+  "renderer": {
+    "backend": "webgl2",
+    "chrome": "159.0.8154.6",
+    "canvas": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "device": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+    "samples": 4
+  },
+  "width": 1280,
+  "height": 720,
+  "fingerprint": "a3bcccae93b945c8de82c8f12b25ebeef402cf5c8538a4dbc39473ce1f73b849",
+  "frames": [
+    {
+      "frame": 21,
+      "label": "seal",
+      "crop": [
+        536,
+        492,
+        288,
+        224
+      ]
+    },
+    {
+      "frame": 26,
+      "label": "lettering",
+      "crop": [
+        310,
+        512,
+        712,
+        190
+      ]
+    }
+  ],
+  "samples": [
+    {
+      "frame": 21,
+      "temporal": 2,
+      "shutterDegrees": 144,
+      "filename": "f21-t2-s144.png",
+      "sha256": "7ab3fc812a8651fac25e779faef9b923d8fb6c4a3dea50732e5546fecbe7ddf4",
+      "rmse": 14.4828
+    },
+    {
+      "frame": 26,
+      "temporal": 2,
+      "shutterDegrees": 144,
+      "filename": "f26-t2-s144.png",
+      "sha256": "de1c5d6a54b33c3ac47ea84ea10fd5b9bb9cb26559c734d5e6c7cfa735dc8033",
+      "rmse": 13.788
+    },
+    {
+      "frame": 21,
+      "temporal": 2,
+      "shutterDegrees": 80,
+      "filename": "f21-t2-s80.png",
+      "sha256": "0844fc8f96596061c9105b50171f64805133a59f8fb6b4cde1c016ea680c669d",
+      "rmse": 9.752
+    },
+    {
+      "frame": 26,
+      "temporal": 2,
+      "shutterDegrees": 80,
+      "filename": "f26-t2-s80.png",
+      "sha256": "1302ab4fac8d71a2ef6a743f1d4cc6dae4c4f5546c8ed18bc9c0e4125aee2e99",
+      "rmse": 9.6237
+    },
+    {
+      "frame": 21,
+      "temporal": 4,
+      "shutterDegrees": 144,
+      "filename": "f21-t4-s144.png",
+      "sha256": "2b8e7a0a74febdb7fb54e5d9e7c46d9a16000417925e50bbf940bc00687c22ea",
+      "rmse": 6.5843
+    },
+    {
+      "frame": 26,
+      "temporal": 4,
+      "shutterDegrees": 144,
+      "filename": "f26-t4-s144.png",
+      "sha256": "27ea399070e7b06508c4b7a0d325bb90ac292677c863e0fb40c73fa730d898d4",
+      "rmse": 5.8335
+    },
+    {
+      "frame": 21,
+      "temporal": 4,
+      "shutterDegrees": 80,
+      "filename": "f21-t4-s80.png",
+      "sha256": "779869aea8555594838374f35a7e3766529f3389a9d58043c65c99846e0d2fdc",
+      "rmse": 3.7507
+    },
+    {
+      "frame": 26,
+      "temporal": 4,
+      "shutterDegrees": 80,
+      "filename": "f26-t4-s80.png",
+      "sha256": "593ccd38d01ccaa1814ca739aa2068779166bc79fc708553e7bbfdea3e1c237c",
+      "rmse": 4.1606
+    },
+    {
+      "frame": 21,
+      "temporal": 8,
+      "shutterDegrees": 144,
+      "filename": "f21-t8-s144.png",
+      "sha256": "f98cdfbc1790d359e581f9dd9765f7a4a56e53a3d54b7485220864780c887130"
+    },
+    {
+      "frame": 26,
+      "temporal": 8,
+      "shutterDegrees": 144,
+      "filename": "f26-t8-s144.png",
+      "sha256": "8d6322fb4ed7195c349f8842116fefc822466b2c751b1aa5b8f19220f534ea29"
+    },
+    {
+      "frame": 21,
+      "temporal": 8,
+      "shutterDegrees": 80,
+      "filename": "f21-t8-s80.png",
+      "sha256": "a4b4948ce2d86c8036bbcce11ce95a15b819d74f3a576b4b786004c765601e30"
+    },
+    {
+      "frame": 26,
+      "temporal": 8,
+      "shutterDegrees": 80,
+      "filename": "f26-t8-s80.png",
+      "sha256": "67d9a7e4311d18fae123b01574f5dab017a8c9eb7810c87769fcdfeee0ca24d8"
+    }
+  ],
+  "chart": "eebd9b6acfdcdece40eff70686b3425955c25dacb74bf5b34fb15e1791061fa9"
+}

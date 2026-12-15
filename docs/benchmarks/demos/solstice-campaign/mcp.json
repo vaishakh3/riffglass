@@ -1,0 +1,343 @@
+{
+  "protocol": "2026-07-28",
+  "tokenizer": "js-tiktoken@1.0.21/o200k_base",
+  "runs": [
+    {
+      "mode": "control",
+      "calls": [
+        {
+          "tool": "check",
+          "request": {
+            "bytes": 60,
+            "tokens": 13
+          },
+          "reply": {
+            "bytes": 1280,
+            "tokens": 450
+          }
+        },
+        {
+          "tool": "control_preview",
+          "request": {
+            "bytes": 278,
+            "tokens": 110
+          },
+          "reply": {
+            "bytes": 291,
+            "tokens": 123
+          }
+        },
+        {
+          "tool": "control_apply",
+          "request": {
+            "bytes": 276,
+            "tokens": 110
+          },
+          "reply": {
+            "bytes": 290,
+            "tokens": 123
+          }
+        },
+        {
+          "tool": "control_preview",
+          "request": {
+            "bytes": 276,
+            "tokens": 110
+          },
+          "reply": {
+            "bytes": 289,
+            "tokens": 123
+          }
+        },
+        {
+          "tool": "control_apply",
+          "request": {
+            "bytes": 274,
+            "tokens": 110
+          },
+          "reply": {
+            "bytes": 288,
+            "tokens": 123
+          }
+        },
+        {
+          "tool": "control_preview",
+          "request": {
+            "bytes": 269,
+            "tokens": 109
+          },
+          "reply": {
+            "bytes": 282,
+            "tokens": 119
+          }
+        },
+        {
+          "tool": "control_apply",
+          "request": {
+            "bytes": 267,
+            "tokens": 109
+          },
+          "reply": {
+            "bytes": 281,
+            "tokens": 119
+          }
+        }
+      ],
+      "request": {
+        "bytes": 1700,
+        "tokens": 671
+      },
+      "reply": {
+        "bytes": 3001,
+        "tokens": 1180
+      },
+      "revisions": [
+        "8d08c677c1c63ceca9433a2c097103fa471f32c7d515994c8491772b05a9e57d",
+        "c8d6239cdacca360f98cc2962ee00274368494300cf7873e7d8c9b196a6a770a",
+        "99e592765b3121dab9e65fbd2f04b79c889254c16cb24b13cb9a9cea7d31dd96"
+      ],
+      "probes": [
+        {
+          "tool": "control_apply",
+          "request": {
+            "bytes": 276,
+            "tokens": 110
+          },
+          "reply": {
+            "bytes": 123,
+            "tokens": 33
+          },
+          "diagnostic": "RG426",
+          "message": "The target changed. Reopen it to play the latest edit."
+        },
+        {
+          "tool": "control_apply",
+          "request": {
+            "bytes": 276,
+            "tokens": 107
+          },
+          "reply": {
+            "bytes": 787,
+            "tokens": 236
+          },
+          "diagnostic": "RG411",
+          "message": "The source revision changed. Read the source again before proposing an edit."
+        },
+        {
+          "tool": "control_apply",
+          "request": {
+            "bytes": 267,
+            "tokens": 107
+          },
+          "reply": {
+            "bytes": 164,
+            "tokens": 48
+          },
+          "diagnostic": "RG429",
+          "message": "Set Perfume with a string value."
+        }
+      ]
+    },
+    {
+      "mode": "replace",
+      "calls": [
+        {
+          "tool": "check",
+          "request": {
+            "bytes": 60,
+            "tokens": 13
+          },
+          "reply": {
+            "bytes": 1280,
+            "tokens": 450
+          }
+        },
+        {
+          "tool": "patch_preview",
+          "request": {
+            "bytes": 254,
+            "tokens": 87
+          },
+          "reply": {
+            "bytes": 388,
+            "tokens": 162
+          }
+        },
+        {
+          "tool": "patch_apply",
+          "request": {
+            "bytes": 340,
+            "tokens": 125
+          },
+          "reply": {
+            "bytes": 387,
+            "tokens": 162
+          }
+        },
+        {
+          "tool": "patch_preview",
+          "request": {
+            "bytes": 252,
+            "tokens": 91
+          },
+          "reply": {
+            "bytes": 388,
+            "tokens": 167
+          }
+        },
+        {
+          "tool": "patch_apply",
+          "request": {
+            "bytes": 338,
+            "tokens": 133
+          },
+          "reply": {
+            "bytes": 387,
+            "tokens": 167
+          }
+        },
+        {
+          "tool": "patch_preview",
+          "request": {
+            "bytes": 237,
+            "tokens": 78
+          },
+          "reply": {
+            "bytes": 388,
+            "tokens": 162
+          }
+        },
+        {
+          "tool": "patch_apply",
+          "request": {
+            "bytes": 323,
+            "tokens": 116
+          },
+          "reply": {
+            "bytes": 387,
+            "tokens": 162
+          }
+        }
+      ],
+      "request": {
+        "bytes": 1804,
+        "tokens": 643
+      },
+      "reply": {
+        "bytes": 3605,
+        "tokens": 1432
+      },
+      "revisions": [
+        "8d08c677c1c63ceca9433a2c097103fa471f32c7d515994c8491772b05a9e57d",
+        "c8d6239cdacca360f98cc2962ee00274368494300cf7873e7d8c9b196a6a770a",
+        "99e592765b3121dab9e65fbd2f04b79c889254c16cb24b13cb9a9cea7d31dd96"
+      ]
+    },
+    {
+      "mode": "file",
+      "calls": [
+        {
+          "tool": "check",
+          "request": {
+            "bytes": 60,
+            "tokens": 13
+          },
+          "reply": {
+            "bytes": 1280,
+            "tokens": 450
+          }
+        },
+        {
+          "tool": "source_read",
+          "request": {
+            "bytes": 64,
+            "tokens": 16
+          },
+          "reply": {
+            "bytes": 1354,
+            "tokens": 418
+          }
+        },
+        {
+          "tool": "patch_preview",
+          "request": {
+            "bytes": 1408,
+            "tokens": 425
+          },
+          "reply": {
+            "bytes": 388,
+            "tokens": 162
+          }
+        },
+        {
+          "tool": "patch_apply",
+          "request": {
+            "bytes": 1494,
+            "tokens": 463
+          },
+          "reply": {
+            "bytes": 387,
+            "tokens": 162
+          }
+        },
+        {
+          "tool": "patch_preview",
+          "request": {
+            "bytes": 1408,
+            "tokens": 427
+          },
+          "reply": {
+            "bytes": 388,
+            "tokens": 167
+          }
+        },
+        {
+          "tool": "patch_apply",
+          "request": {
+            "bytes": 1494,
+            "tokens": 469
+          },
+          "reply": {
+            "bytes": 387,
+            "tokens": 167
+          }
+        },
+        {
+          "tool": "patch_preview",
+          "request": {
+            "bytes": 1407,
+            "tokens": 424
+          },
+          "reply": {
+            "bytes": 388,
+            "tokens": 162
+          }
+        },
+        {
+          "tool": "patch_apply",
+          "request": {
+            "bytes": 1493,
+            "tokens": 462
+          },
+          "reply": {
+            "bytes": 387,
+            "tokens": 162
+          }
+        }
+      ],
+      "request": {
+        "bytes": 8828,
+        "tokens": 2699
+      },
+      "reply": {
+        "bytes": 4959,
+        "tokens": 1850
+      },
+      "revisions": [
+        "8d08c677c1c63ceca9433a2c097103fa471f32c7d515994c8491772b05a9e57d",
+        "c8d6239cdacca360f98cc2962ee00274368494300cf7873e7d8c9b196a6a770a",
+        "99e592765b3121dab9e65fbd2f04b79c889254c16cb24b13cb9a9cea7d31dd96"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,105 @@
+{
+  "seconds": 3050.27,
+  "bytes": 1792914,
+  "renderer": {
+    "backend": "webgl2",
+    "chrome": "159.0.8154.6",
+    "canvas": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "device": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+    "samples": 4
+  },
+  "quality": {
+    "spatial": 1,
+    "temporal": 2,
+    "shutterDegrees": 144,
+    "rasterSize": [
+      1280,
+      720
+    ]
+  },
+  "target": "Campaign",
+  "manifest": "build/les-heures.1280x720.aa1.t2-s144.webgl.video.manifest.json",
+  "output": "build/les-heures.1280x720.aa1.t2-s144.webgl.mp4",
+  "sha256": "026170bbcdfca35d833040becb1fd5f22428d47e0119cc2b11d9ccb0c96ae88d",
+  "files": 2,
+  "video": {
+    "frames": 120,
+    "range": [
+      0,
+      120
+    ],
+    "width": 1280,
+    "height": 720,
+    "rate": "24",
+    "codec": "h264",
+    "pixelFormat": "yuv420p",
+    "color": "bt709",
+    "rangeMode": "limited"
+  },
+  "comparison": {
+    "frameDigest": "9c78b7f8e4f7ca3380d2c23c380be088452e0eac6f7e2dd95d939a49c2113c1c",
+    "digestInManifest": true,
+    "meanSSIM": 0.996299,
+    "minSSIM": 0.995014,
+    "worstSSIM": 41,
+    "psnrDb": 47.955583,
+    "minPsnrDb": 46.034597,
+    "worstPSNR": 51
+  },
+  "audio": {
+    "rate": 48000,
+    "channels": 2,
+    "samples": 240000,
+    "containerSamples": 240000,
+    "decodedSamples": 240640,
+    "comparedSamples": 240000,
+    "master": {
+      "samplePeak": [
+        0.674957275,
+        0.62399292
+      ],
+      "peakDbfs": [
+        -3.414474,
+        -4.096407
+      ],
+      "clippedSamples": [
+        0,
+        0
+      ],
+      "truePeak": [
+        0.674957275,
+        0.624116908
+      ],
+      "truePeakDbtp": [
+        -3.41,
+        -4.09
+      ],
+      "loudnessLufs": -16
+    },
+    "decoded": {
+      "samplePeak": [
+        0.703554451,
+        0.622859418
+      ],
+      "peakDbfs": [
+        -3.054046,
+        -4.112199
+      ],
+      "clippedSamples": [
+        0,
+        0
+      ],
+      "truePeak": [
+        0.703610769,
+        0.622899123
+      ],
+      "truePeakDbtp": [
+        -3.05,
+        -4.11
+      ],
+      "loudnessLufs": -16.01
+    },
+    "snrDb": 31.386552
+  },
+  "warnings": []
+}

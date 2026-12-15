@@ -1,0 +1,186 @@
+{
+  "renderer": {
+    "backend": "webgl2",
+    "chrome": "159.0.8154.6",
+    "canvas": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "device": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+    "samples": 4
+  },
+  "originalSeconds": 2576.267415012,
+  "revisedSeconds": 1191.8092327609997,
+  "total": 360,
+  "reused": 240,
+  "rendered": 120,
+  "editions": [
+    {
+      "id": "golden-hour",
+      "dimensions": [
+        640,
+        360
+      ],
+      "frames": 120,
+      "reused": 0,
+      "samples": 240000,
+      "wav": "82d938068f1590d6ba1fb5525c174a02c4c23fa02f29ae35d996bf827f1ea4c9",
+      "original": {
+        "sha256": "8d8d113366c9bb4a5a5ee3c996bd4700d79431cebd60597dfe5aeefd2f7c051e",
+        "frameDigest": "6cf5bab64c54f659063257756d68d7df475821d5fa917393b8ce47f436c917a1",
+        "meanSSIM": 0.994244,
+        "minSSIM": 0.992412,
+        "psnrDb": 45.818405,
+        "decodedLufs": -17.15
+      },
+      "revised": {
+        "sha256": "9420133b4ed4e60e4805654cb3d2d259f16693e758c311b9828338f3814bf1d4",
+        "frameDigest": "97e3f1dbd547d8b4dc9cce84e6b8f8e0bf31f17fa2cddaa16b5ce465bca64172",
+        "meanSSIM": 0.994417,
+        "minSSIM": 0.992622,
+        "psnrDb": 46.025164,
+        "decodedLufs": -17.15
+      }
+    },
+    {
+      "id": "blue-hour",
+      "dimensions": [
+        360,
+        640
+      ],
+      "frames": 96,
+      "reused": 96,
+      "samples": 192000,
+      "wav": "f3baedb4b18d4ab41382efea114a7a221dc85ba3ea461d5c041652ad3a2ac5de",
+      "original": {
+        "sha256": "2ac358e8e318c6e334a371a9e6c38efe637f922f5e68fc0c26ed1cf2a860c682",
+        "frameDigest": "f9e0782eae4267c59241b84454e6d5dba9e582e89141a4ded6219000f2174a1c",
+        "meanSSIM": 0.993333,
+        "minSSIM": 0.990195,
+        "psnrDb": 44.600254,
+        "decodedLufs": -16.62
+      }
+    },
+    {
+      "id": "afterglow",
+      "dimensions": [
+        480,
+        480
+      ],
+      "frames": 144,
+      "reused": 144,
+      "samples": 288000,
+      "wav": "f3da7ee1062f8438ed2b231f9979d59f0a360b90d0732d139d9b6f642eefe91f",
+      "original": {
+        "sha256": "2a18eac1f1f195e97076f1e3a9a462a2584d70209d9f7eb7456f8954a5cff00b",
+        "frameDigest": "a15e1fe0521da33e7ff5097785d1a569ef53bff15c46ccdeb4990151a4bc8d19",
+        "meanSSIM": 0.994452,
+        "minSSIM": 0.992684,
+        "psnrDb": 45.913247,
+        "decodedLufs": -17.42
+      }
+    }
+  ],
+  "tokenizer": "js-tiktoken@1.0.21/o200k_base",
+  "initial": {
+    "parts": {
+      "vessel": "931a3c66290943377b4d07473fab000ffc1a091df45fb3599f4350badc0b777e",
+      "foot": "5ce28394941d4c7d5a452165997c3ec44e237e374146cc680719750a35b02bbb",
+      "label/rim": "9a398135a1c51b4a4ad781e30563d2a49282b02d1ab324631bbb73b6bee32b7a",
+      "label/paper": "aefcef3dbb60f322a6fef1bd1cec85d1830a25e2998bb2e1e4a770cada667b99",
+      "label/house": "87d08bbcd02788b13bb73363f75f1b3603ef0604fdbfe0dcfc7d12aef4061240",
+      "label/perfume": "5678bc3534894aa90ac6a205bf3bb9541e16ecbd24a4765429c1f77481727432",
+      "label/seal": "036cff9d049c4e17fc0b67a961915fed9205f1a062c35f35bc9f9fb057f77d25",
+      "stopper": "8b1fe2d4327fd0f61f0ef072ccd420331af1924335442d18a8efedb30bfe9281"
+    },
+    "glb": "d834b05bfd6ba445e887f0edd6d8b479c1d4a96b23fda61f0fab7c3e735720dd"
+  },
+  "revisions": [
+    {
+      "text": "Call the wide edition VÉTIVER on the bottle and in the title.",
+      "args": {
+        "target": "Campaign",
+        "id": "brief.rg#perfume",
+        "value": "VÉTIVER",
+        "expectedSha256": "e75ecdf78d8e02e090ed8bc626af58005e81839079094b79cbfd623d2e7112ee",
+        "fingerprint": "db7f0b474c7c2fc74e0120059a5cb9ee8942df9525bbfe3af5eef54a93b8a94d"
+      },
+      "changes": [
+        "label/perfume"
+      ],
+      "hashes": {
+        "label/perfume": "27c021f282c7655771925ce71f5c21097bfe20297f1c9325e58d99418544cc61"
+      },
+      "glb": "3fd46ed22994ba7d54727c56a456d510fe2f544960c224c9e4c1ab86e6867e00",
+      "sizes": {
+        "control": {
+          "bytes": 229,
+          "tokens": 104
+        },
+        "patch": {
+          "bytes": 207,
+          "tokens": 78
+        },
+        "replaceModule": {
+          "bytes": 1361,
+          "tokens": 416
+        }
+      }
+    },
+    {
+      "text": "Change its lacquer to plum #642955. Preserve the gold stopper and lettering.",
+      "args": {
+        "target": "Campaign",
+        "id": "brief.rg#enamel",
+        "value": "#642955",
+        "expectedSha256": "8d08c677c1c63ceca9433a2c097103fa471f32c7d515994c8491772b05a9e57d",
+        "fingerprint": "e63c98e7c136164c6a4a96b20da3f3455b4c5326fb0072874ca1fe163750a0e1"
+      },
+      "changes": [
+        "vessel"
+      ],
+      "hashes": {
+        "vessel": "979f0fbee58317b3e7c2ee39496e236aedb5bb954ed22b0c2318184ab7bdf3cb"
+      },
+      "glb": "f23f83d3ef5c1e6eb0cfaa01955924007ce32b7e86762c18b799f86757eb4c61",
+      "sizes": {
+        "control": {
+          "bytes": 227,
+          "tokens": 107
+        },
+        "patch": {
+          "bytes": 205,
+          "tokens": 82
+        },
+        "replaceModule": {
+          "bytes": 1361,
+          "tokens": 418
+        }
+      }
+    },
+    {
+      "text": "Replace the sun and flowers with an eclipse and gold beads. Keep the bottle, camera and score.",
+      "args": {
+        "target": "Campaign",
+        "id": "brief.rg#dusk",
+        "value": true,
+        "expectedSha256": "c8d6239cdacca360f98cc2962ee00274368494300cf7873e7d8c9b196a6a770a",
+        "fingerprint": "eb5b78fde927da2a5ecee449161203eefdc591ff755e0fb8d17637cacea5252a"
+      },
+      "changes": [],
+      "hashes": {},
+      "glb": "f23f83d3ef5c1e6eb0cfaa01955924007ce32b7e86762c18b799f86757eb4c61",
+      "sizes": {
+        "control": {
+          "bytes": 220,
+          "tokens": 94
+        },
+        "patch": {
+          "bytes": 190,
+          "tokens": 69
+        },
+        "replaceModule": {
+          "bytes": 1360,
+          "tokens": 415
+        }
+      }
+    }
+  ]
+}

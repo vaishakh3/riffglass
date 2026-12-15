@@ -1,0 +1,173 @@
+{
+  "scope": "Working tree. Each nearbyCommit is the latest commit dated before the first PNG. A null matchingEngineCommit means there is no confirmed exact match. A matchingEngineCommit reproduces the target fingerprint using the video engine digest from that commit, compiled source and shaped glyphs with the installed dependencies. Other files may differ.",
+  "toolchain": "0.1.0",
+  "model": "Scripted revisions and deterministic renders. No model call in either benchmark.",
+  "runtime": {
+    "os": "Debian GNU/Linux 13",
+    "kernel": "6.18.64 x86_64",
+    "cpu": "AMD EPYC 7763",
+    "sharedCpuQuota": 4,
+    "sharedRamGiB": 16,
+    "node": "24.22.3",
+    "ffmpeg": "7.1.5-0+deb13u1",
+    "chrome": "159.0.8154.6",
+    "libraries": {
+      "@modelcontextprotocol/client": "2.4.0",
+      "@modelcontextprotocol/server": "2.4.0",
+      "playwright": "1.65.1",
+      "harfbuzzjs": "1.6.4",
+      "canvaskit-wasm": "0.42.0",
+      "bidi-js": "1.1.0",
+      "earcut": "3.2.4",
+      "gltf-validator": "2.0.0-dev.3.10"
+    },
+    "renderer": {
+      "backend": "webgl2",
+      "chrome": "159.0.8154.6",
+      "canvas": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "device": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+      "samples": 4
+    },
+    "RIFFGLASS_GPU": "mesa",
+    "LP_NUM_THREADS": 1,
+    "RIFFGLASS_RENDER_WORKERS": 1,
+    "codecs": {
+      "video": "H.264 8-bit 4:2:0, limited-range BT.709 at 24 fps",
+      "audio": "AAC-LC stereo at 48 kHz"
+    }
+  },
+  "inputSha256": {
+    "main.rg": "2ef0dd067ce271d0cde0e74c91b029990aa8813d3815d38635f48fdcec5dc4ee",
+    "bottle.rg": "bfc2df6c02f3f329ddea4c65729f1f0cf9da7f8dbd06e6d90621a3512dfa7ac4",
+    "brief.rg": "e75ecdf78d8e02e090ed8bc626af58005e81839079094b79cbfd623d2e7112ee",
+    "studio.rg": "eae55f0f53bb3900c0383605ef35d0d0863d7c8c079b79f2cdf0e17b6bf49d54",
+    "solstice.rg": "84aab5ab7cc721844866892677637d3d4e34c8126bedf5b7d1523f234407c0fd",
+    "riffglass.json": "5f2ec7a139fb6ef7d7cd6d7fbd606d70d4bea799b5643d0e372b9e4cb1e54a63",
+    "riffglass.lock.json": "e13239512020e06fc338d0de7b243ff470114b5828c8bc94557568197ede710b",
+    "variants.json": "874a11e53630135339ba59b454b7355defd356aa67df0b976598dd85d024fa14"
+  },
+  "films": [
+    {
+      "name": "neroli.mp4",
+      "brief": "e75ecdf78d8e02e090ed8bc626af58005e81839079094b79cbfd623d2e7112ee",
+      "targetFingerprint": "db7f0b474c7c2fc74e0120059a5cb9ee8942df9525bbfe3af5eef54a93b8a94d",
+      "firstFrameUtc": "2026-12-15T09:53:15.108Z",
+      "nearbyCommit": "2fb2c822fba758f546db2322174055adaed96b73",
+      "matchingEngineCommit": null,
+      "png": {
+        "35": "9c15ade7c2768901ce7146f59a1f2748cb0cfe1dab13644549ee50d212e03610",
+        "92": "82078357ebb91850b152c192effbe75ca947ddbb039b3a7cee1e40c0a53c9d95"
+      },
+      "replayFingerprint": "cb46b997b8418bd8c55816bae62b340e28f9369422d74c5063fdec8e47fa02d5",
+      "size": "640x360",
+      "temporal": 1,
+      "shutterDegrees": 0,
+      "project": "golden-hour"
+    },
+    {
+      "name": "iris-bleu.mp4",
+      "brief": "7afb6cd2a883121b453eb9590d5b462d9312bd9f760aba3064e7d0eae17cbc12",
+      "targetFingerprint": "7a0e9a7c283ad138a1e554ecc6d457ba789534461ec4316bc5c4330796b12c5a",
+      "firstFrameUtc": "2026-12-15T10:06:16.244Z",
+      "nearbyCommit": "cdf42ef628b8af87dc3c42b507f4f24ea9e66a21",
+      "matchingEngineCommit": null,
+      "png": {
+        "76": "a32f09583aea990fb8e470ac148741830db82843b68d9168a13035f55e92a597"
+      },
+      "replayFingerprint": "325c210f4d94a7e2a825d3dd0d873617d74eca3b52717e44e5fd3e5784f88991",
+      "size": "360x640",
+      "temporal": 1,
+      "shutterDegrees": 0,
+      "project": "blue-hour"
+    },
+    {
+      "name": "ambre.mp4",
+      "brief": "d0190564e86ee6d8628934fcb50cfa0d9e045c43f8352b1c00ca42fb00ed6f8b",
+      "targetFingerprint": "b91dd10192c8aa8b713cfa100af26f873e287ebded07486090065fdaf18277ba",
+      "firstFrameUtc": "2026-12-15T10:18:03.401Z",
+      "nearbyCommit": "66ec87f697dbde3c0c5c7a99d81684eb059b0181",
+      "matchingEngineCommit": null,
+      "png": {
+        "116": "bed7d1a269aa8f208cceeac7d20ba80c4c5fac043bc001072fd79ec1da2341a1"
+      },
+      "replayFingerprint": "72ca0110e96df8839bfc3d0b9783b35b4b315f6117297e4a6c3ec1a5b4fb0395",
+      "size": "480x480",
+      "temporal": 1,
+      "shutterDegrees": 0,
+      "project": "afterglow"
+    },
+    {
+      "name": "Vétiver / revisions.mp4 right",
+      "brief": "99e592765b3121dab9e65fbd2f04b79c889254c16cb24b13cb9a9cea7d31dd96",
+      "targetFingerprint": "fbcf93253ed3d422b413bd17c0ae494e87aa3cc5ed228d5c6950a7514033270d",
+      "firstFrameUtc": "2026-12-15T10:38:04.394Z",
+      "nearbyCommit": "3f5c7d5be7d80dfbb5dcaa6868589647272a83dd",
+      "matchingEngineCommit": null,
+      "png": {
+        "92": "7fbded9e380be8f1154a9626c4a07aecaad9e318ba01206b6c581ebfb99f14e8"
+      },
+      "replayFingerprint": "d9c75f682955ade90c389da454647c9c7ba29e69ce839c6b70f026bc5e506449",
+      "size": "640x360",
+      "temporal": 1,
+      "shutterDegrees": 0,
+      "project": "revision"
+    },
+    {
+      "name": "720p first pass",
+      "brief": "e75ecdf78d8e02e090ed8bc626af58005e81839079094b79cbfd623d2e7112ee",
+      "targetFingerprint": "2e25857f754db8e62839a9551de9e0ca49e4786da814a0819f2843925f421b02",
+      "firstFrameUtc": "2026-12-15T10:59:50.814Z",
+      "nearbyCommit": "4e488b2f9b9fd73732c3517d75e9f7ad4e5ac94e",
+      "matchingEngineCommit": null,
+      "png": {
+        "21": "7ab3fc812a8651fac25e779faef9b923d8fb6c4a3dea50732e5546fecbe7ddf4",
+        "26": "de1c5d6a54b33c3ac47ea84ea10fd5b9bb9cb26559c734d5e6c7cfa735dc8033"
+      },
+      "replayFingerprint": "cb46b997b8418bd8c55816bae62b340e28f9369422d74c5063fdec8e47fa02d5",
+      "size": "1280x720",
+      "temporal": 2,
+      "shutterDegrees": 144,
+      "project": "golden-hour"
+    },
+    {
+      "name": "golden-hour-720p.mp4",
+      "brief": "e75ecdf78d8e02e090ed8bc626af58005e81839079094b79cbfd623d2e7112ee",
+      "targetFingerprint": "cb46b997b8418bd8c55816bae62b340e28f9369422d74c5063fdec8e47fa02d5",
+      "firstFrameUtc": "2026-12-15T11:58:04.629Z",
+      "nearbyCommit": "da2693537d80736f398866e567e367c95c1a38f1",
+      "matchingEngineCommit": "e99cdd7338a0663f4acfd62db8025b417f31e0f5",
+      "png": {
+        "21": "779869aea8555594838374f35a7e3766529f3389a9d58043c65c99846e0d2fdc",
+        "26": "593ccd38d01ccaa1814ca739aa2068779166bc79fc708553e7bbfdea3e1c237c"
+      },
+      "replayFingerprint": "cb46b997b8418bd8c55816bae62b340e28f9369422d74c5063fdec8e47fa02d5",
+      "size": "1280x720",
+      "temporal": 4,
+      "shutterDegrees": 80,
+      "project": "golden-hour"
+    }
+  ],
+  "priorCommitIds": {
+    "2fb2c822fba758f546db2322174055adaed96b73": "1d4c37da0c79531013ce59c018b5e61ee2561dc0",
+    "cdf42ef628b8af87dc3c42b507f4f24ea9e66a21": "7c05c0097598e18c79ca8f4e608e78fdacc4d76b",
+    "66ec87f697dbde3c0c5c7a99d81684eb059b0181": "83cbe404727ffb82e40cdc0af831fe10cc91b1de",
+    "3f5c7d5be7d80dfbb5dcaa6868589647272a83dd": "e106fe586cb1b5e5448d3b7d2ed0f3d5c574a776",
+    "4e488b2f9b9fd73732c3517d75e9f7ad4e5ac94e": "538fad27561b288f54a412cad3439d133f0a72b7"
+  },
+  "still": {
+    "frame": 94,
+    "width": 1920,
+    "height": 1080,
+    "capturedUtc": "2026-12-15T10:57:29.709Z",
+    "nearbyCommit": "4e488b2f9b9fd73732c3517d75e9f7ad4e5ac94e",
+    "png": "e8a8e086b861175fe76f925cc9da2375124216914856b1a03c05d4b5ad11ee23",
+    "jpg": "23c20d834b19021936bcc892a1988585c79ba237c10303432416d4723345137a",
+    "replayFingerprint": "cb46b997b8418bd8c55816bae62b340e28f9369422d74c5063fdec8e47fa02d5"
+  },
+  "editionsJpg": "9573c3e2035ffbc29b0aa9a21587c52751a5eb4ae429e28eac16434b35dffddd",
+  "replay": {
+    "engine": "d5cb31dfb78419cee01c7560199f5a6381dbbd57",
+    "matchedPngs": 10,
+    "method": "Clean committed engine, source projects generated separately. All selected frames rerendered from scratch and compared to the archived PNG SHA-256 digests."
+  }
+}

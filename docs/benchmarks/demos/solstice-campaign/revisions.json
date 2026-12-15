@@ -1,0 +1,18 @@
+{
+  "sha256": "a766864d8a39b76a645988128de347e1d0c4e565fda497185142c5d67c925b52",
+  "aac": "SHA256=d9efc262d5d9606e6c78438bc869c623bf8c5f6237e6f1a2210fb341ab8ddc74",
+  "sides": [
+    {
+      "source": "8d8d113366c9bb4a5a5ee3c996bd4700d79431cebd60597dfe5aeefd2f7c051e",
+      "frames": 120,
+      "minSSIM": 0.994541,
+      "meanSSIM": 0.996048
+    },
+    {
+      "source": "9420133b4ed4e60e4805654cb3d2d259f16693e758c311b9828338f3814bf1d4",
+      "frames": 120,
+      "minSSIM": 0.994409,
+      "meanSSIM": 0.996169
+    }
+  ]
+}

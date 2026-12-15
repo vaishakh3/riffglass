@@ -1,0 +1,37 @@
+{
+  "frame": 92,
+  "width": 640,
+  "height": 360,
+  "renderer": {
+    "backend": "webgl2",
+    "chrome": "159.0.8154.6",
+    "canvas": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "device": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+    "samples": 4
+  },
+  "samples": [
+    {
+      "brief": "e75ecdf78d8e02e090ed8bc626af58005e81839079094b79cbfd623d2e7112ee",
+      "png": "82078357ebb91850b152c192effbe75ca947ddbb039b3a7cee1e40c0a53c9d95"
+    },
+    {
+      "brief": "8d08c677c1c63ceca9433a2c097103fa471f32c7d515994c8491772b05a9e57d",
+      "png": "d0ea90d1947ce74aa3397b191d10f692e3511830122b2034462763caf6f08e90",
+      "unchangedPixels": 198271,
+      "id": "brief.rg#perfume"
+    },
+    {
+      "brief": "c8d6239cdacca360f98cc2962ee00274368494300cf7873e7d8c9b196a6a770a",
+      "png": "bd69ef45b62636635b1f71043f3273e089002e9cc151e9e81f708b97b983bfae",
+      "unchangedPixels": 211327,
+      "id": "brief.rg#enamel"
+    },
+    {
+      "brief": "99e592765b3121dab9e65fbd2f04b79c889254c16cb24b13cb9a9cea7d31dd96",
+      "png": "7fbded9e380be8f1154a9626c4a07aecaad9e318ba01206b6c581ebfb99f14e8",
+      "unchangedPixels": 185220,
+      "id": "brief.rg#dusk"
+    }
+  ],
+  "sha256": "f000a21158ac3f28d3bcba91882af4af7efda0a15b8022f90dcec70d2bbae0d0"
+}

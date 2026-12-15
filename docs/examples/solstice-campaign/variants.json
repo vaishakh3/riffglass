@@ -1,0 +1,87 @@
+{
+  "format": "riffglass.batch/1",
+  "id": "les-heures",
+  "variants": [
+    {
+      "id": "golden-hour",
+      "target": "Campaign",
+      "size": "640x360",
+      "controls": {},
+      "expect": {
+        "dimensions": [
+          640,
+          360
+        ],
+        "duration": "5",
+        "frames": 120,
+        "audioSamples": 240000,
+        "audioBuses": [
+          "breath",
+          "glass",
+          "strings"
+        ]
+      }
+    },
+    {
+      "id": "blue-hour",
+      "target": "Campaign",
+      "size": "360x640",
+      "controls": {
+        "brief.rg#perfume": "IRIS BLEU",
+        "brief.rg#enamel": "#10255f",
+        "brief.rg#pearl": true,
+        "brief.rg#profile": 2,
+        "brief.rg#dusk": true,
+        "brief.rg#wall": "#121947",
+        "brief.rg#rim": "#8ed9fc",
+        "brief.rg#runtime": 4,
+        "brief.rg#aspect": 0.5625
+      },
+      "expect": {
+        "dimensions": [
+          360,
+          640
+        ],
+        "duration": "4",
+        "frames": 96,
+        "audioSamples": 192000,
+        "audioBuses": [
+          "breath",
+          "glass",
+          "strings"
+        ]
+      },
+      "portrait": true
+    },
+    {
+      "id": "afterglow",
+      "target": "Campaign",
+      "size": "480x480",
+      "controls": {
+        "brief.rg#perfume": "AMBRE",
+        "brief.rg#enamel": "#922b21",
+        "brief.rg#profile": 3,
+        "brief.rg#wall": "#701124",
+        "brief.rg#rim": "#ff7a52",
+        "brief.rg#runtime": 6,
+        "brief.rg#aspect": 1,
+        "brief.rg#pearl": false,
+        "brief.rg#dusk": false
+      },
+      "expect": {
+        "dimensions": [
+          480,
+          480
+        ],
+        "duration": "6",
+        "frames": 144,
+        "audioSamples": 288000,
+        "audioBuses": [
+          "breath",
+          "glass",
+          "strings"
+        ]
+      }
+    }
+  ]
+}
