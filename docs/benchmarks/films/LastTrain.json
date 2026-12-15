@@ -1,0 +1,87 @@
+{
+  "target": "LastTrain",
+  "manifest": "build/last-train.1080p.aa1.t8-s92.webgl.video.manifest.json",
+  "output": "build/last-train.1080p.aa1.t8-s92.webgl.mp4",
+  "sha256": "ce834ead2889a5a93d916f46e0d5c55a577d8406de389b11412e7bc8b5a59e04",
+  "files": 5,
+  "video": {
+    "frames": 96,
+    "range": [
+      0,
+      96
+    ],
+    "width": 1920,
+    "height": 1080,
+    "rate": "24",
+    "codec": "h264",
+    "pixelFormat": "yuv420p",
+    "color": "bt709",
+    "rangeMode": "limited"
+  },
+  "comparison": {
+    "frameDigest": "4f9aebd7c7bfee29a28b3244d8486e1d226c2326137941af93877f2617d7ed93",
+    "digestInManifest": true,
+    "meanSSIM": 0.997197,
+    "minSSIM": 0.99584,
+    "worstSSIM": 7,
+    "psnrDb": 50.403955,
+    "minPsnrDb": 47.916326,
+    "worstPSNR": 68
+  },
+  "audio": {
+    "rate": 48000,
+    "channels": 2,
+    "samples": 192000,
+    "containerSamples": 192000,
+    "decodedSamples": 192512,
+    "comparedSamples": 192000,
+    "master": {
+      "samplePeak": [
+        0.635131836,
+        0.698425293
+      ],
+      "peakDbfs": [
+        -3.942722,
+        -3.117601
+      ],
+      "clippedSamples": [
+        0,
+        0
+      ],
+      "truePeak": [
+        0.646670364,
+        0.69868325
+      ],
+      "truePeakDbtp": [
+        -3.79,
+        -3.11
+      ],
+      "loudnessLufs": -16
+    },
+    "decoded": {
+      "samplePeak": [
+        0.665476203,
+        0.734017313
+      ],
+      "peakDbfs": [
+        -3.537349,
+        -2.685874
+      ],
+      "clippedSamples": [
+        0,
+        0
+      ],
+      "truePeak": [
+        0.666732355,
+        0.734017313
+      ],
+      "truePeakDbtp": [
+        -3.52,
+        -2.69
+      ],
+      "loudnessLufs": -16.02
+    },
+    "snrDb": 25.235922
+  },
+  "warnings": []
+}

@@ -1,0 +1,87 @@
+{
+  "target": "Daybreak",
+  "manifest": "build/daybreak.1080p.aa1.t8-s136.webgl.video.manifest.json",
+  "output": "build/daybreak.1080p.aa1.t8-s136.webgl.mp4",
+  "sha256": "b8045c2a2beb168a4c921528fb146321c238e1b0fbaa8ce096e679ab023100ff",
+  "files": 4,
+  "video": {
+    "frames": 96,
+    "range": [
+      0,
+      96
+    ],
+    "width": 1920,
+    "height": 1080,
+    "rate": "24",
+    "codec": "h264",
+    "pixelFormat": "yuv420p",
+    "color": "bt709",
+    "rangeMode": "limited"
+  },
+  "comparison": {
+    "frameDigest": "0e3d67452359b6ed6220eaad04ba907fb4cf4ea8d1974e356cce9a5970c2ba28",
+    "digestInManifest": true,
+    "meanSSIM": 0.995789,
+    "minSSIM": 0.994856,
+    "worstSSIM": 49,
+    "psnrDb": 48.953313,
+    "minPsnrDb": 47.637999,
+    "worstPSNR": 95
+  },
+  "audio": {
+    "rate": 48000,
+    "channels": 2,
+    "samples": 192000,
+    "containerSamples": 192000,
+    "decodedSamples": 192512,
+    "comparedSamples": 192000,
+    "master": {
+      "samplePeak": [
+        0.480926514,
+        0.517425537
+      ],
+      "peakDbfs": [
+        -6.358426,
+        -5.723043
+      ],
+      "clippedSamples": [
+        0,
+        0
+      ],
+      "truePeak": [
+        0.481085048,
+        0.517425537
+      ],
+      "truePeakDbtp": [
+        -6.36,
+        -5.72
+      ],
+      "loudnessLufs": -16.01
+    },
+    "decoded": {
+      "samplePeak": [
+        0.480723649,
+        0.518468082
+      ],
+      "peakDbfs": [
+        -6.36209,
+        -5.705559
+      ],
+      "clippedSamples": [
+        0,
+        0
+      ],
+      "truePeak": [
+        0.480723649,
+        0.518468082
+      ],
+      "truePeakDbtp": [
+        -6.36,
+        -5.71
+      ],
+      "loudnessLufs": -16.01
+    },
+    "snrDb": 43.310502
+  },
+  "warnings": []
+}

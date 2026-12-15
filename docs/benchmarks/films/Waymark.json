@@ -1,0 +1,79 @@
+{
+  "node": "v24.22.3",
+  "three": "187",
+  "validator": "2.0.0-dev.3.10",
+  "edit": {
+    "cards": 8,
+    "ink": 8,
+    "stableGeometrySlots": 45
+  },
+  "cases": {
+    "Ivory": {
+      "standard": {
+        "bytes": 1329768,
+        "sha256": "36c425e7592cd6cfd14a386df26803c5ecc3a46bb2a249240c79597b1b503e18",
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 46636,
+        "partNodes": 0,
+        "draws": 45,
+        "maxDistanceMetres": 0,
+        "maxNormalDelta": 0
+      },
+      "editable": {
+        "bytes": 1356796,
+        "sha256": "04b72bebf1cbb9058754766562a27c70808bb7dd15bb484228cffd9ffe26c05a",
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 46636,
+        "partNodes": 35,
+        "draws": 45,
+        "maxDistanceMetres": 3.754281321679498e-9,
+        "maxNormalDelta": 0
+      }
+    },
+    "Charcoal": {
+      "standard": {
+        "bytes": 1329808,
+        "sha256": "e35696d7b4b60c095db648ee8b4754f2d0f1d29df5d1929b76ca27a3c1df5216",
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 46636,
+        "partNodes": 0,
+        "draws": 45,
+        "maxDistanceMetres": 0,
+        "maxNormalDelta": 0
+      },
+      "editable": {
+        "bytes": 1356836,
+        "sha256": "4506bda9619af890a6b058b07dad9c876e0b89db4cf1a95dc059131b9e6dd1e6",
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 46636,
+        "partNodes": 35,
+        "draws": 45,
+        "maxDistanceMetres": 3.754281321679498e-9,
+        "maxNormalDelta": 0
+      }
+    }
+  },
+  "blender": {
+    "version": "4.3.2",
+    "results": {
+      "Ivory": {
+        "standardMeshObjects": 1,
+        "editableMeshObjects": 35,
+        "indexedCornerSamples": 139908,
+        "maxDistanceMetres": 7.59699176826369e-9,
+        "motionFromFirstMetres": 0
+      },
+      "Charcoal": {
+        "standardMeshObjects": 1,
+        "editableMeshObjects": 35,
+        "indexedCornerSamples": 139908,
+        "maxDistanceMetres": 7.59699176826369e-9,
+        "motionFromFirstMetres": 0
+      }
+    }
+  }
+}
