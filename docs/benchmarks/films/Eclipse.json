@@ -1,0 +1,87 @@
+{
+  "target": "Eclipse",
+  "manifest": "build/film/eclipse.1080p.aa1.t4-s108.webgl.video.manifest.json",
+  "output": "build/film/eclipse.1080p.aa1.t4-s108.webgl.mp4",
+  "sha256": "82436be650981a9a099a3e0475efc0f2a96bdc8f2a27d21156780cce5c8f9ceb",
+  "files": 9,
+  "video": {
+    "frames": 312,
+    "range": [
+      0,
+      312
+    ],
+    "width": 1920,
+    "height": 1080,
+    "rate": "24",
+    "codec": "h264",
+    "pixelFormat": "yuv420p",
+    "color": "bt709",
+    "rangeMode": "limited"
+  },
+  "comparison": {
+    "frameDigest": "5d2283b7416e600816f917c665a5963ececf0698b638aee00ca6f1938d222b97",
+    "digestInManifest": true,
+    "meanSSIM": 0.993401,
+    "minSSIM": 0.98942,
+    "worstSSIM": 251,
+    "psnrDb": 49.233684,
+    "minPsnrDb": 45.670892,
+    "worstPSNR": 95
+  },
+  "audio": {
+    "rate": 48000,
+    "channels": 2,
+    "samples": 624000,
+    "containerSamples": 624000,
+    "decodedSamples": 624640,
+    "comparedSamples": 624000,
+    "master": {
+      "samplePeak": [
+        0.864593506,
+        0.84765625
+      ],
+      "peakDbfs": [
+        -1.263761,
+        -1.435605
+      ],
+      "clippedSamples": [
+        0,
+        0
+      ],
+      "truePeak": [
+        0.86597269,
+        0.847902806
+      ],
+      "truePeakDbtp": [
+        -1.25,
+        -1.43
+      ],
+      "loudnessLufs": -16
+    },
+    "decoded": {
+      "samplePeak": [
+        0.852534056,
+        0.844355047
+      ],
+      "peakDbfs": [
+        -1.385765,
+        -1.469498
+      ],
+      "clippedSamples": [
+        0,
+        0
+      ],
+      "truePeak": [
+        0.852534056,
+        0.844355047
+      ],
+      "truePeakDbtp": [
+        -1.39,
+        -1.47
+      ],
+      "loudnessLufs": -16.02
+    },
+    "snrDb": 31.194393
+  },
+  "warnings": []
+}

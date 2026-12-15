@@ -4,6 +4,10 @@ Play a three-shot game of carom. Your completed game becomes **Eclipse**, a 13-s
 
 ![The final shot in Aphelion. The dotted path runs from the ivory Moon to the lower rail, the upper rail and the amber Sun.](guide.jpg)
 
+[Watch Eclipse in 1080p](../../benchmarks/films/Eclipse.mp4) · [Frame and audio comparison](../../benchmarks/films/Eclipse.json) · [Source used for this edition](https://github.com/vaishakh3/riffglass/tree/be48e7cc443fb281026e1c5f7b4a63e89c76bb44/docs/examples/aphelion)
+
+The cameras in this edition follow the supplied recording. Each frame combines four samples across a 108° shutter. The decode retained all 312 frames, with mean SSIM 0.993401 against the original pictures. The 48 kHz stereo track measures −16.02 LUFS with a −1.39 dBTP peak.
+
 ## Play
 
 With Node.js 22 or newer, start at the repository root.
