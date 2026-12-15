@@ -85,6 +85,7 @@ const stale = (change) => {
 const run = (controlEdit = false) => {
   // A compile started any other way takes the place of one still waiting on typing.
   clearTimeout(waiting);
+  waiting = undefined;
   if (!latest) stale();
   keep('text', mainSource());
   if (editing !== 'main.rg') keep(`file:${editing}`, files.get(editing));
@@ -92,7 +93,7 @@ const run = (controlEdit = false) => {
 };
 
 function tick(now) {
-  if (playing && shown?.kind === 'film' && !busy) {
+  if (playing && shown?.kind === 'film' && !busy && !document.body.dataset.compiling) {
     time.value = ((now - started) / 1000 / shown.duration) % 1;
     frame();
   }
@@ -252,6 +253,8 @@ const mainSource = () => editing === 'main.rg' ? source.value : mainText;
 function openFile(name) {
   if (name === editing) return;
   if (editing === 'main.rg') mainText = source.value;
+  // A switch can beat the pending compilation that persists this file.
+  else if (waiting) keep('file:' + editing, files.get(editing));
   source.value = name === 'main.rg' ? mainText : files.get(name).text;
   editing = name;
   showLines();
@@ -469,14 +472,17 @@ const controls = liveControls({
     unlink();
     if (file !== 'main.rg') keep('file:' + file, files.get(file));
     stale('control');
-    clearTimeout(waiting);
-    waiting = setTimeout(() => run(true), 90);
+    // Sample a continuous drag. Debouncing every input until release
+    // would leave the old picture on screen for the entire gesture.
+    waiting ??= setTimeout(() => run(true), 90);
   },
   reveal,
 });
 
 // Edited code no longer matches a link in the address. Safari refuses more than 100 address changes in 10 seconds.
+let shareRevision = 0;
 const unlink = () => {
+  shareRevision++;
   if (location.hash) history.replaceState(null, '', location.pathname);
   if (!linked) return;
   // The linked work is now this browser's work: it takes the place of what was kept.
@@ -555,25 +561,46 @@ start();
 // A link carries the source, deflated, after the #.
 async function pack(text) {
   const bytes = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
-  return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+  // Even a valid 200 kB source may exceed a browser's argument limit.
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 }
 async function unpack(code) {
   const bytes = Uint8Array.from(atob(code.replaceAll('-', '+').replaceAll('_', '/')), letter => letter.charCodeAt(0));
   return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
 }
+let shared;
 $('share').addEventListener('click', async () => {
-  // Added source files travel in the link with the code; images and models do not.
+  const revision = ++shareRevision;
+  // Added source files travel in the link with the code. Images and models stay local.
   const sources = [...files].filter(([, file]) => file.text !== undefined).map(([name, file]) => [name, file.text]);
   const left = files.size - sources.length;
-  history.replaceState(null, '', sources.length ? `#work=${await pack(JSON.stringify({ text: mainSource(), files: sources }))}` : `#code=${await pack(mainSource())}`);
   const without = left ? `, without ${left} image or model file${left > 1 ? 's' : ''}` : '';
+  const feedback = (text, ms) => {
+    if (revision !== shareRevision) return;
+    clearTimeout(shared);
+    $('share').textContent = text;
+    shared = setTimeout(() => { $('share').textContent = 'Copy link'; }, ms);
+  };
+  try {
+    if (sources.some(([, source]) => source.length > sourceLimit)) {
+      return feedback('Source too long. Save the file.', 4000);
+    }
+    const hash = sources.length ? `#work=${await pack(JSON.stringify({ text: mainSource(), files: sources }))}`
+      : `#code=${await pack(mainSource())}`;
+    if (revision !== shareRevision) return;
+    history.replaceState(null, '', hash);
+    if (location.hash !== hash) throw Error();
+  } catch {
+    return feedback('Link unavailable. Save source.', 4000);
+  }
   try {
     await navigator.clipboard.writeText(location.href);
-    $('share').textContent = `Link copied${without}`;
+    feedback('Link copied' + without, left ? 4000 : 2000);
   } catch {
-    $('share').textContent = `Link is in the address bar${without}`;
+    feedback('Link is in the address bar' + without, left ? 4000 : 2000);
   }
-  setTimeout(() => { $('share').textContent = 'Copy link'; }, left ? 4000 : 2000);
 });
 
 example.replaceChildren(...examples.map(([name], index) => Object.assign(document.createElement('option'), { textContent: name, value: index })));

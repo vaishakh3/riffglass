@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 import validator from 'gltf-validator';
 import { Box3, Vector3 } from 'three';
@@ -285,4 +286,40 @@ export Block to "block.glb"`;
   assert.equal(await reader.inputValue('#setting-1'), '1.2');
   assert.ok(await reader.isChecked('#setting-2'));
   assert.equal(await reader.inputValue('#setting-3'), typed);
+
+  // Switch tabs inside the editor's debounce window, then reload without
+  // a hash. IndexedDB must contain the draft rather than its older copy.
+  await page.tap('button[title="Edit parts.rg"]');
+  await page.evaluate(() => {
+    const source = document.getElementById('source');
+    source.value = source.value.replace('1.2m', '1.4m');
+    source.dispatchEvent(new Event('input'));
+    document.querySelector('button[title="Edit main.rg"]').click();
+  });
+  await settled();
+  assert.ok(!new URL(page.url()).hash);
+  await page.reload();
+  await settled();
+  assert.equal(await page.inputValue('#setting-1'), '1.4');
+
+  // Free text can happen to look like a color. Keep its field and history.
+  await page.fill('#setting-3', '#abcdef');
+  await page.press('#setting-3', 'Enter');
+  await settled();
+  await page.tap('#undo');
+  await settled();
+  assert.equal(await page.inputValue('#setting-3'), typed);
+
+  // A large, poorly compressible comment exceeds the argument limit
+  // when the packed bytes are spread into one fromCharCode call.
+  const padding = Array.from({ length: 4500 }, (_, i) => createHash('sha256').update(String(i)).digest('base64')).join('');
+  const long = main + '\n// ' + padding;
+  await page.fill('#source', long);
+  await settled();
+  await page.tap('#share');
+  await page.waitForFunction(() => location.hash.length > 150000);
+  await reader.goto(page.url());
+  await reader.reload();
+  await reader.waitForFunction(() => window.riffglassPlayground?.ready && !document.body.dataset.compiling);
+  assert.equal((await reader.inputValue('#source')) === long, true);
 });

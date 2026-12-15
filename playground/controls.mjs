@@ -102,6 +102,7 @@ export function liveControls({ read, write, reveal }) {
   }
   function suspend() {
     if (fields.inert || panel.hidden) return;
+    layout = undefined;
     edits.reset();
     fields.inert = true;
     hint = '';
@@ -218,8 +219,10 @@ export function liveControls({ read, write, reveal }) {
   return { reset, suspend,
     show({ controls = [], controlCount = 0 }) {
       if (!controls.length) return reset();
+      // Entering #112233 in a caption keeps that field editable as text.
+      // Re-detect pickers after a direct source or target change.
       const signature = JSON.stringify(controls.map(({ id, type, control: c }) => [id, type, c.location.file,
-        c.location.line, c.label, c.description, c.unit, c.min, c.max, c.step, c.kind === 'string' && color(c.value)]));
+        c.location.line, c.label, c.description, c.unit, c.min, c.max, c.step]));
       if (layout !== signature) {
         reset();
         layout = signature;
