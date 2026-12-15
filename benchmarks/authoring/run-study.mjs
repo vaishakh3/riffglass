@@ -1,6 +1,6 @@
 // Import-only. The trusted study module calls runStudy(protocol, options).
 // No CLI module paths, generated JS, plugins, shell commands or network setup.
-// options = { suite: 'pilot'|'holdout', out, tools, weights, revision?, load?,
+// options = { suite: 'pilot'|'holdout'|'transfer', out, tools, weights, revision?, load?,
 //   reference?: boolean, resume?: boolean, tasks?: string[], seeds?: number[],
 //   maxAttempts?: number }. maxAttempts pauses after this many new turns.
 // tools is a TRUSTED npm installation of the fixed local binding, as in pilot.
@@ -92,11 +92,17 @@ function acquire(out, resume) {
   return () => unlinkSync(lock);
 }
 
+// Keep every path choice on this allowlist, including direct attempt calls.
+function suiteDirectory(suite) {
+  assert.ok(['pilot', 'holdout', 'transfer'].includes(suite), 'Unknown suite.');
+  return suite === 'pilot' ? '' : suite;
+}
+
 // The declared order is canonical. A filter cannot reorder tasks, drop a
 // required parent, invent seeds or bypass counterbalancing across restarts.
 export function studySchedule(protocol, config) {
-  assert.ok(['pilot', 'holdout'].includes(config.suite), 'Unknown suite.');
-  const catalog = config.suite === 'pilot' ? briefs : read(join(here, 'holdout', 'briefs.json'));
+  const dir = suiteDirectory(config.suite);
+  const catalog = dir ? read(join(here, dir, 'briefs.json')) : briefs;
   const all = new Map();
   for (const track of ['simple', 'revisions', 'open']) {
     for (const { id, brief, variant, parent } of catalog[track] ?? []) {
@@ -150,14 +156,22 @@ export async function bindingFor({ weights, tools }) {
   };
 }
 
+// Offline provenance inspection requires neither a model nor a media tool.
+export function studySources(suite) {
+  const dir = suiteDirectory(suite);
+  const sources = ['briefs.json', 'judge.mjs', 'measure-process.mjs', 'pilot.mjs', 'run-study.mjs'];
+  if (dir) sources.push(`${dir}/briefs.json`, `${dir}/judge.mjs`, `${dir}/geometry.mjs`, `${dir}/evidence.mjs`);
+  // Transfer imports the frozen signature and readback code from v1.
+  if (dir === 'transfer') sources.push('holdout/evidence.mjs', 'holdout/geometry.mjs');
+  return sources.map(f => 'benchmarks/authoring/' + f);
+}
+
 function manifest(protocol, config, schedule, model) {
   const revision = config.revision ?? run('git', 'rev-parse', 'HEAD');
   assert.match(revision, /^[a-f0-9]{40}$/);
   assert.ok(typeof protocol.id === 'string' && protocol.id.length && Array.isArray(protocol.files) && protocol.files.length,
     'Declare the protocol identifier and source files.');
-  const sources = ['briefs.json', 'judge.mjs', 'measure-process.mjs', 'pilot.mjs', 'run-study.mjs'];
-  if (config.suite === 'holdout') sources.push('holdout/briefs.json', 'holdout/judge.mjs', 'holdout/geometry.mjs', 'holdout/evidence.mjs');
-  const files = [...sources.map(f => 'benchmarks/authoring/' + f), ...protocol.files];
+  const files = [...studySources(config.suite), ...protocol.files];
   const provenance = Object.fromEntries(files.map(f => {
     const path = realpathSync(resolve(project, f));
     assert.ok(path.startsWith(realpathSync(project) + sep), 'Protocol files must be within the checkout.');
@@ -189,7 +203,7 @@ function check(request, folder, suite) {
   const log = join(folder, 'timing.jsonl');
   const env = Object.fromEntries(['PATH', 'SystemRoot', 'WINDIR', 'TEMP', 'TMPDIR', 'TMP'].filter(k => process.env[k]).map(k => [k, process.env[k]]));
   const args = ['--max-old-space-size=' + limits.checkerHeapMiB, '--import',
-    pathToFileURL(join(here, 'measure-process.mjs')).href, join(here, suite === 'pilot' ? 'judge.mjs' : 'holdout/judge.mjs'), 'project'];
+    pathToFileURL(join(here, 'measure-process.mjs')).href, join(here, suiteDirectory(suite), 'judge.mjs'), 'project'];
   const start = performance.now(), requestedAt = Date.now();
   const result = spawnSync(process.execPath, args, {
     cwd: folder, shell: false, env: { ...env, RIFFGLASS_RENDER_WORKERS: '1', RIFFGLASS_BENCH_LOG: log },

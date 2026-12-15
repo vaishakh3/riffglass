@@ -23,7 +23,7 @@ const products = { source: 'project/main.rg', glb: 'project/build/model.glb', mp
 
 function validate(report) {
   assert.equal(report.schema, 'riffglass.study/1');
-  assert.ok(['pilot', 'holdout'].includes(report.suite) && typeof report.reference === 'boolean');
+  assert.ok(['pilot', 'holdout', 'transfer'].includes(report.suite) && typeof report.reference === 'boolean');
   assert.equal(typeof report.complete, 'boolean');
   assert.deepEqual(report.limits, limits, 'Study budgets differ from the pilot.');
   assert.equal(report.files['benchmarks/authoring/briefs.json'], sha(pilotBytes), 'Contract digest mismatch.');
@@ -54,7 +54,15 @@ function validate(report) {
   }
 
   // Reconstruct the canonical selected block order without trusting cases.
-  const file = report.suite === 'pilot' ? 'briefs.json' : 'holdout/briefs.json';
+  const file = report.suite === 'pilot' ? 'briefs.json' : report.suite + '/briefs.json';
+  if (report.suite === 'transfer') {
+    // Check the immutable host sources too, including shared v1 evidence.
+    for (const name of ['judge.mjs', 'transfer/judge.mjs', 'transfer/geometry.mjs', 'transfer/evidence.mjs',
+      'holdout/geometry.mjs', 'holdout/evidence.mjs']) {
+      assert.equal(report.files['benchmarks/authoring/' + name], sha(readFileSync(new URL(name, import.meta.url))),
+        'Transfer checker digest mismatch.');
+    }
+  }
   const bytes = readFileSync(new URL(file, import.meta.url));
   assert.equal(report.files['benchmarks/authoring/' + file], sha(bytes), 'Brief digest mismatch.');
   const catalog = JSON.parse(bytes), tasks = new Map(), expected = [];
@@ -223,7 +231,7 @@ export function summarizeStudy(report, { root } = {}) {
           assert.ok(!prior.passed && !['budget', 'setup', 'generation', 'interrupted'].includes(prior.failure?.stage));
         }
         validateAttempt(answer, row, reference);
-        if (suite === 'holdout' && answer.check.passed) {
+        if (suite !== 'pilot' && answer.check.passed) {
           assert.equal(answer.check.task, task);
           assert.equal(answer.check.track, track);
           assert.equal(answer.check.holdout.needsReview, track === 'open');
