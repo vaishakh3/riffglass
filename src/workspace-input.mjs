@@ -70,7 +70,13 @@ const renderInput = targetInput.extend({
 export const estimateInput = renderInput.extend({ fingerprint: digest.optional() });
 const capturePath = pathName.regex(/^takes\/(?:[\w.-]+\/)*[\w.-]+\.take$/);
 const replayPath = pathName.regex(/^takes\/(?:[\w.-]+\/)*[\w.-]+\.replay\.json$/);
+const verifyFilmInput = z.strictObject({
+  kind: z.literal('verify-film'),
+  path: pathName.regex(/^build\/.+\.video\.manifest\.json$/).refine(relativePath, 'Use a portable video manifest path in build/.'),
+  compare: z.boolean().optional(),
+});
 export const jobInput = z.discriminatedUnion('kind', [
+  verifyFilmInput,
   z.strictObject({ kind: z.literal('build'), target: targetName.optional() }),
   z.strictObject({ kind: z.literal('package'), target: targetName, profile: z.enum(['release', 'debug']).optional() }),
   z.strictObject({ kind: z.literal('bundle') }),

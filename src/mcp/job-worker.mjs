@@ -7,6 +7,7 @@ import { jobHistory } from './history.mjs';
 import { watchSession } from './job-watch.mjs';
 
 async function planFingerprint(root, operation) {
+  if (operation.kind === 'verify-film') return hash(readProjectFile(root, operation.path, 1024 * 1024));
   if (operation.kind === 'render-batch') {
     const { preflightBatch } = await import('../batch.mjs');
     const report = preflightBatch(root, batchSource(operation), operation);

@@ -244,7 +244,7 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
           type: 'resource_link', uri: file.uri, name: file.path, mimeType: file.mimeType,
         })));
       };
-      tool(server, 'riffglass_job_start', 'Queue a build, package operation, media, font or subtitle import, subtitle export, capture, replay, render, or batch delivery. Returns a handle for polling.',
+      tool(server, 'riffglass_job_start', 'Queue a build, package operation, media, font or subtitle import, subtitle export, capture, replay, render, batch or verify-film job. Returns a handle for polling.',
         z.strictObject({ operation: jobInput }), mutable, ({ operation }) => result(jobs.start(operation)));
       tool(server, 'riffglass_job_status', 'Read the current status or saved outcome of a project job.',
         z.strictObject({ id: jobId }), readOnly, ({ id }) => withArtifacts(jobs.status(id)));

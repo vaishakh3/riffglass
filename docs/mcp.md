@@ -122,6 +122,7 @@ Call `riffglass_job_start` with one of these operation shapes.
 
 ```json
 {"operation":{"kind":"build","target":"Scout"}}
+{"operation":{"kind":"verify-film","path":"build/trailer.video.manifest.json","compare":true}}
 {"operation":{"kind":"package","target":"DockingBay","profile":"release"}}
 {"operation":{"kind":"bundle"}}
 {"operation":{"kind":"deps"}}
@@ -143,6 +144,8 @@ Call `riffglass_job_start` with one of these operation shapes.
 {"operation":{"kind":"ingest-sequence","pattern":"plates/shot-%04d.png","first":1001,"count":12,"rate":"30000/1001"}}
 {"operation":{"kind":"replay","target":"TimeTrial3D","path":"takes/objects/<digest>.replay.json"}}
 ```
+
+Use the exact `manifest` returned by a successful film render as `path` for `verify-film`. It checks hashes and frame timing, decodes the delivered H.264 and AAC streams and compares the audio with the master. Set `compare` to compare every movie frame with the original numbered PNGs too. Keep the frame cache for that check. Inspect `warnings` and the worst frames as well as the job status. Verification works independently of the current source, requires FFmpeg and ffprobe and never starts a render. A resumed check requires the same manifest digest.
 
 Read the returned `id` with `riffglass_job_status` or `riffglass_job_wait`. Waiting can emit MCP progress notifications. Use `riffglass_job_cancel` to cancel work by handle, including work started by another local Studio or MCP session. One local project writer at a time can apply edits or run jobs through these interfaces. Use `riffglass_job_list` to discover current work and up to 64 recent outcomes from `build/_mcp-jobs`. Reopened sessions can retrieve those handles and their artifact links.
 

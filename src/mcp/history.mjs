@@ -13,7 +13,7 @@ const digest = /^[\da-f]{64}$/;
 const date = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const historyBytes = 2 * 1024 * 1024;
 const kinds = new Set(['build', 'package', 'bundle', 'deps', 'capture', 'ingest', 'ingest-font', 'ingest-subtitles', 'ingest-sequence',
-  'export-subtitles', 'render', 'render-batch', 'replay']);
+  'export-subtitles', 'render', 'render-batch', 'replay', 'verify-film']);
 export const artifactPath = /^(?:build|takes|media\/objects|fonts\/objects|subtitles\/objects)\/(?!_mcp-jobs(?:\/|$))[\w./-]+$/;
 
 export function readArtifact(root, path, max) {

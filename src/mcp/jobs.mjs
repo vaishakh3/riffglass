@@ -40,6 +40,7 @@ function snapshotArtifacts(root, result) {
 
 function commandArguments(request, chrome) {
   const { kind, target } = request;
+  if (kind === 'verify-film') return [kind, request.path, ...(request.compare ? ['--compare'] : [])];
   if (kind === 'build') return target ? [kind, target] : [kind];
   if (kind === 'package') return [kind, target, '--offline', ...(request.profile ? ['--profile', request.profile] : [])];
   if (kind === 'bundle' || kind === 'deps') return [kind];

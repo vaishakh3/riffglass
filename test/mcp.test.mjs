@@ -853,3 +853,42 @@ test('MCP source sections and preflight preserve exact revisions across independ
     assert.equal(last.sha256, result.structuredContent.data.sha256);
   } finally { await reader.close(); await editor.close(); }
 });
+
+test('a job checks the actual delivered movie independently of source and pins the manifest on retry', {
+  skip: process.env.RIFFGLASS_MEDIA_TEST !== '1',
+}, async t => {
+  const directory = workspace(t, 'motion');
+  writeFileSync(join(directory, 'main.rg'), recoverySource);
+  const { call, success, close } = await connect(modern, directory, '--allow-jobs');
+  const run = async operation => terminalJob(success, (await success('job_start', { operation })).id);
+  try {
+    const kind = 'verify-film';
+    for (const path of ['build/../secret.video.manifest.json', 'build/reel.mp4', 'foo/build/reel.video.manifest.json', '--help']) {
+      const response = await call('job_start', { operation: { kind, path } });
+      assert.equal(response.isError, true);
+    }
+    const rendered = await run({ kind: 'render', target: 'Reel', size: '160x90' });
+    assert.equal(rendered.status, 'succeeded', JSON.stringify(rendered.diagnostic));
+    const { output, manifest: path } = rendered.result;
+    writeFileSync(join(directory, 'main.rg'), 'editing in progress');
+    const operation = { kind, path, compare: true };
+    const verified = await run(operation);
+    assert.equal(verified.status, 'succeeded', JSON.stringify(verified.diagnostic));
+    const { video, audio, comparison, sha256 } = verified.result;
+    assert.equal(video.frames, 13);
+    assert.equal(video.rate, '30000/1001');
+    assert.equal(audio.samples, 19680);
+    assert.ok(audio.comparedSamples >= audio.samples - 48);
+    assert.equal(comparison.digestInManifest, true);
+    assert.ok(comparison.meanSSIM > 0.9);
+    assert.equal(verified.artifacts.find(x => x.path === output).sha256, sha256);
+    writeFileSync(join(directory, output), 'broken');
+    const broken = await run(operation);
+    assert.equal(broken.status, 'failed');
+    assert.equal(broken.diagnostic.code, 'RG445');
+    assert.match(broken.diagnostic.message, /mismatch/);
+    writeFileSync(join(directory, path), '{}');
+    const retry = await success('job_resume', { id: broken.id });
+    assert.equal((await terminalJob(success, retry.id)).diagnostic.code, 'RG411');
+  } finally { await close(); }
+});
