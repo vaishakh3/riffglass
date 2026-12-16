@@ -263,8 +263,14 @@ rotations. Clearance encloses the rotating lip between keys on both meshes,
 then measures the shortest native 3D gap from the weighted lip triangles
 to the upper arch. An active frame over 1 mm away fails this experiment.
 The 0.01 mm separation test still applies. These are engineering thresholds.
-The pitch values and weights were tuned on Mara. Review new faces and lines
-separately, especially at strong smiles and tightly spaced consonants.
+For each uninterrupted F or V, the builder tests the posed mesh at every
+active frame. It backs off in half-degree steps until the lip clears the
+incisors by at least 0.18 mm and each affected triangle retains over 35%
+of its original area projected onto its pre-roll plane. If no pitch
+qualifies, the builder reports the first frame of the hold. The clearance
+audit still needs to check the intervals between frames and subdivision.
+Review new faces and lines separately, especially at strong smiles and
+tightly spaced consonants.
 
 ## Inspect the fitted camera
 

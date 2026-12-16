@@ -4,6 +4,8 @@ The rigid child rotates after shape deformation. Distances here use metres.
 F/V have a short visible hold. Full bilabial seals always take priority.
 """
 
+from itertools import groupby
+
 import numpy as np
 
 from cues import FPS, sample
@@ -49,6 +51,100 @@ def plan(speech, seal, origin):
     )
 
 
+def _pitches(angle):
+    """An ordered ladder of milder versions of a given target."""
+    return [round(angle + .5 * i, 2) for i in range(int(-2 * angle))]
+
+
+def _separated(shell, arch, margin=.18):
+    """Require a separating axis with room to spare on every nearby pair.
+
+    Triangle coordinates and margin are in mm. The SDK clearance pass
+    still has to certify the motion between samples and the smoothed mesh.
+    """
+    from cycles.clearance import near, unresolved
+
+    def bounds(t):
+        return t.min(axis=1), t.max(axis=1)
+
+    pairs = near(bounds(shell), bounds(arch), margin)
+    for i in range(0, len(pairs), 384):
+        a, b = pairs[i:i + 384].T
+        block = np.concatenate((shell[a], arch[b]), axis=1)
+        if unresolved(block[:, :, None], np.ones((1, 1)), np.zeros((len(a), 6)), margin).any():
+            return False
+    return True
+
+
+def calibrate(track, kits, weights):
+    """Fit one pitch per contiguous phonetic hold, keeping its timing.
+
+    The same alignment can yield different incisor clearance on different
+    identities. Evaluate their cached geometry with the actual authored
+    shape weights. Work only on triangles touching the lip influence.
+    """
+    if track is None:
+        return None
+
+    origin = track["origin"]
+    regions = {p["name"]: p for k in ("face", "oral") for p in kits[k]}
+    upper = regions["OralUpper"]
+    lip = []
+    for name in ("Face", "Mouth"):
+        region = regions[name]
+        tri = region["triangles"]
+        move = shares(region["positions"] / 10, origin) > 0
+        selected = tri[move[tri].any(axis=1)]
+        if len(selected):
+            ids, corners = np.unique(selected, return_inverse=True)
+            lip.append((region, ids, corners.reshape(-1, 3)))
+    if not lip:
+        raise ValueError("Missing lower lip influence")
+
+    def pose(part, frame, ids=slice(None)):
+        rest = part["positions"][ids]
+        points = rest.copy()
+        for key, target in part.get("poses", {}).items():
+            points += weights[key][frame] * (target[ids] - rest)
+        return points / 10
+
+    def geometry(frame):
+        arch = pose(upper, frame)[upper["triangles"]] * 1000
+        skin = [(part["positions"][ids] / 10, pose(part, frame, ids), tri) for part, ids, tri in lip]
+        return arch, skin
+
+    def normals(points):
+        a, b, c = points.transpose(1, 0, 2)
+        return np.cross(b - a, c - a)
+
+    def clears(angle, arch, skin):
+        shell = []
+        for base, points, tri in skin:
+            after = apply(base, points, origin, angle)[tri]
+            # Keep a reserve against nearly folded triangles, even if
+            # the nearest incisor is still comfortably clear.
+            a, b = normals(points[tri]), normals(after)
+            if np.any((a * b).sum(1) <= .35 * (a * a).sum(1)):
+                return False
+            shell.append(after)
+        return _separated(np.vstack(shell) * 1000, arch)
+
+    frames = []
+    for target, group in groupby(track["pitchFrames"], key=lambda item: item[1]):
+        rows = list(group)
+        if not target:
+            frames.extend(rows)
+            continue
+        samples = [geometry(i) for i, _ in rows]
+        for candidate in _pitches(target):
+            if all(clears(candidate, *row) for row in samples):
+                frames.extend([i, candidate] for i, _ in rows)
+                break
+        else:
+            raise ValueError(f"Lower lip cannot clear the upper teeth near frame {rows[0][0]}")
+    return dict(origin=origin, pitchFrames=frames)
+
+
 def pitch(track):
     """Return pitch in degrees at the 120 display starts."""
     keys, values = np.asarray(track["pitchFrames"], dtype=float).T
@@ -67,10 +163,12 @@ def shares(rest, origin):
     width = 1 - _smooth(x, 0, 13.9)
     rise = _smooth(y, -8.5, -2.8)
     inner = rise * (1 - _smooth(y, -.78, .10)) * _smooth(z, -10, -6) * (1 - _smooth(z, -3.8, -2.8))
-    arc = y - 1.25 * _smooth(x, 3.15, 6)
+    # Keep the two lower vermilion rings coupled even when the
+    # reconstructed corners shift sideways in the fitted muzzle.
+    arc = y - 1.15 * _smooth(x, 2.5, 4.9)
     front = _smooth(z, -.04, .29)
     rim = _smooth(z, -2.4, -1.7) * (1 - _smooth(z, -1.31, -.95))
-    outer = np.maximum(front, rim) * rise * .60 * (1 - _smooth(arc, .10, .61))
+    outer = np.maximum(front, rim) * rise * .60 * (1 - _smooth(arc, .15, .52))
     return width * np.maximum(inner, outer)
 
 
@@ -107,12 +205,12 @@ const lipEdge = fieldInput("y").smoothstep({f(y - .00078)}, {f(y + .0001)}).oneM
 const lipDepth = fieldInput("z").smoothstep({f(z - .010)}, {f(z - .006)})
 const lipInner = lipRise.multiply(lipEdge).multiply(lipDepth)
     .multiply(fieldInput("z").smoothstep({f(z - .0038)}, {f(z - .0028)}).oneMinus())
-const lipArc = fieldInput("y").subtract(fieldInput("x").abs().smoothstep(0.00315, 0.006).scale(0.00125))
+const lipArc = fieldInput("y").subtract(fieldInput("x").abs().smoothstep(0.0025, 0.0049).scale(0.00115))
 const lipFront = fieldInput("z").smoothstep({f(z - .00004)}, {f(z + .00029)})
 const lipRim = fieldInput("z").smoothstep({f(z - .0024)}, {f(z - .0017)})
     .multiply(fieldInput("z").smoothstep({f(z - .00131)}, {f(z - .00095)}).oneMinus())
 const lipOuter = lipFront.max(lipRim).multiply(lipRise).scale(0.60)
-    .multiply(lipArc.smoothstep({f(y + .00010)}, {f(y + .00061)}).oneMinus())
+    .multiply(lipArc.smoothstep({f(y + .00015)}, {f(y + .00052)}).oneMinus())
 const lipWeight = lipWidth.multiply(lipInner.max(lipOuter))"""
     keys = ",\n".join(
         f'    jointKey(seconds({i}, 24fps), "lip", pitch = {v:g}deg)'
@@ -145,7 +243,7 @@ def read(text, turns):
     if not (
         2 <= len(frames) <= END + 1 and frames[0][0] == 0 and frames[-1] == [END, 0]
         and all(i < j for (i, _), (j, _) in zip(frames, frames[1:]))
-        and all(v == 0 or v in PITCH.values() for _, v in frames)
+        and all(v == 0 or any(v in _pitches(angle) for angle in PITCH.values()) for _, v in frames)
     ):
         raise ValueError("Invalid lip track")
     track = dict(origin=[0, round(y + .0145, 9), round(z + .0108, 9)], pitchFrames=frames)

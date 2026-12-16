@@ -107,7 +107,7 @@ def read_keys(text, fn, width):
     return t, np.array([np.interp(MS, t, z) for z in v])
 
 
-def verify_lip(text, shot, speech, perf):
+def verify_lip(text, shot, speech, perf, project=None):
     require(shot.lip == perf.get("labiodental"), "Stale labiodental track")
     if shot.lip is not None:
         from labiodental import plan
@@ -115,7 +115,13 @@ def verify_lip(text, shot, speech, perf):
         keys = key_rows(string_keys(text, "miraSealKeys"), "shapeKey", 1)
         seal = [(t / 1000, value) for t, value in keys]
         expected = plan(speech, seal, shot.lip["origin"])
-        require(shot.lip == expected, "Labiodental track disagrees with speech or seal keys")
+        if project is not None and expected is not None:
+            from labiodental import calibrate
+            from portrait.asset import probes
+
+            _, _, kits = probes(project)
+            expected = calibrate(expected, kits, shot.w)
+        require(shot.lip == expected, "Labiodental track disagrees with speech, seal keys or calibration")
 
 
 class Shot:
@@ -521,7 +527,7 @@ def inspect(project, root, capture=None):
     pcm = np.frombuffer(payload, "<i2").reshape(len(TIME), -1).astype(float) / 32768
     rms = np.sqrt(np.mean(pcm**2, axis=1))
     shot = Shot(text)
-    verify_lip(text, shot, speech, perf)
+    verify_lip(text, shot, speech, perf, project)
     sys.path.insert(0, str(root / "cycles"))
     pivots = eye_lifts(perf.get("identity", {}))
     lids, gaze, gaze_xy, lips, nose, boxes = geometry(project, root, shot, pivots=pivots)

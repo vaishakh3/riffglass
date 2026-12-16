@@ -134,3 +134,56 @@ class Contact(unittest.TestCase):
         sdk.tracks = []
         with self.assertRaisesRegex(ValueError, "one SDK lip rotation"):
             check_weights(sdk, shot)
+
+    def test_one_pitch_for_the_hold_backs_off_to_clear_a_posed_tooth(self):
+        # A small lip shelf and one incisor. Only the middle frame presents
+        # the shelf high enough to hit the incisor at full target pitch.
+        def part(name, points):
+            return dict(name=name, positions=(ORIGIN + np.array(points) / 1000) * 10,
+                        triangles=np.array([[0, 1, 2]]))
+
+        lower = part("Mouth", [[-.4, -3, -5.5], [.4, -3, -5.5], [0, -3, -4.5]])
+        lower["poses"] = {"open": lower["positions"] - [0, .005, 0]}
+        skin = part("Face", [[30, 0, 0], [30, 1, 0], [31, 0, 0]])
+        tooth = part("OralUpper", [[-4, -2.14, -10], [4, -2.14, -10], [0, -2.14, -3]])
+        kits = dict(face=[skin, lower], oral=[tooth])
+        proposal = roll.plan(speech(("f", 54001, 60001)), IDLE, ORIGIN)
+        weights = dict(open=np.ones(120))
+        self.assertEqual(roll.calibrate(proposal, kits, weights), proposal)
+        weights["open"][29] = 0
+        adjusted = roll.calibrate(proposal, kits, weights)
+        a = roll.pitch(adjusted)
+        self.assertEqual(np.flatnonzero(a).tolist(), [28, 29, 30])
+        self.assertEqual(len(set(a[28:31])), 1)
+        self.assertGreater(a[29], roll.PITCH["f"])
+        self.assertEqual(roll.pitch(proposal)[29], roll.PITCH["f"])
+        src = "\n".join(roll.declarations(adjusted, "[head]"))
+        self.assertEqual(roll.read(src, "head"), adjusted)
+        positions = lower["positions"] / 10
+        posed = roll.apply(positions, positions, ORIGIN, a[29])
+        self.assertGreater(tooth["positions"][0, 1] / 10 - posed[:, 1].max(), .00018)
+        self.assertIsNone(roll.calibrate(None, kits, weights))
+
+    def test_intersections_are_rejected_even_when_vertices_miss(self):
+        shelf = np.array([[[-2., 0., -1.], [2., 0., -1.], [0., 0., 2.]]])
+        tooth = np.array([[[-.2, -2., 0.], [.2, 2., 0.], [.2, -2., 0.]]])
+        self.assertFalse(roll._separated(shelf, tooth))
+        self.assertTrue(roll._separated(shelf, tooth + [0, 2.30, 0]))
+        self.assertFalse(roll._separated(shelf, tooth + [0, 2.12, 0]))
+
+    def test_lateral_shift_does_not_fold_the_outer_roll(self):
+        # Reducing pitch can keep the arch clear but still invert this
+        # corner if the weights separate on two adjacent lower rings.
+        rest = ORIGIN + np.array([
+            [-4.9067, 1.2842, .8522],
+            [-4.9049, .6494, 1.4063],
+            [.2487, -.2492, 2.1132],
+        ]) / 1000
+
+        def normal(t):
+            return np.cross(t[1] - t[0], t[2] - t[0])
+
+        for side in (-1, 1):
+            p = rest * [side, 1, 1]
+            q = roll.apply(p, p, ORIGIN, roll.PITCH["v"])
+            self.assertGreater(normal(p) @ normal(q), .35 * (normal(p) @ normal(p)))

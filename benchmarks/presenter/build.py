@@ -198,10 +198,13 @@ def construct(
             kits = assemble(head, poses, performer, camera, performance)
         lip = None
         if labiodental:
-            from labiodental import plan
+            from cues import FPS, sample
+            from labiodental import calibrate, plan
 
             lip = plan(timing, tracks["seal"], (head[521] + head[524]) / 20)
             if lip is not None:
+                weights = {k: [sample(keys, i / FPS) for i in range(5 * FPS)] for k, keys in tracks.items()}
+                lip = calibrate(lip, kits, weights)
                 performance["labiodental"] = lip
         if probe:
             from contact import check_contacts

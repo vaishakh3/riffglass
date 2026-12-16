@@ -471,7 +471,7 @@ def audit(project, capture=None, identity=None):
     pivots = eye_lifts(perf.get("identity", {}))
     lids, gaze, xy, lips, *_ = timing.geometry(project, timing.HERE, shot, pivots=pivots)
     result = controls(shot, speech, perf, lids, gaze, xy, lips)
-    timing.verify_lip(src, shot, speech, perf)
+    timing.verify_lip(src, shot, speech, perf, project)
     if shot.lip is not None:
         from labiodental import pitch
 
