@@ -17,8 +17,8 @@
     </svg>
     Riffglass <span>Playground</span>
   </h1>
-  <label class="example">Example <select id="example"></select></label>
-  <button id="share" type="button">Copy link</button>
+  <label class="example">Example <select id="example" disabled></select></label>
+  <button id="share" type="button" disabled>Copy link</button>
   <a href="https://github.com/vaishakh3/riffglass">GitHub <svg width="11" height="11" aria-hidden="true" viewBox="0 0 12 12"><path d="M1 11 11 1M3 1h8v8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></a>
 </header>
 <main>
@@ -55,9 +55,10 @@
       <p id="part-note"></p>
     </details>
   </section>
-  <section class="code" aria-label="Source editor">
+  <section class="code" aria-label="Source editor" inert>
     <div class="bar">
       <h2 id="source-name">main.rg</h2>
+      <span id="storage">Opening…</span>
       <button id="source-download" type="button">Save source</button>
     </div>
     <div class="editor">

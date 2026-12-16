@@ -431,12 +431,20 @@ export Bend to "bend.mp4" at 30fps`;
   await page.click('[aria-label="Remove extra.rg"]');
   await page.fill('#source', 'use "shapes.rg"\nconst Block = slab().paint("#ff0000")\nexport Block to "block.glb"');
   await settled();
-  // A reload brings the code and the files back as they were left.
+  // Wait for the database independently of the preview worker.
+  const waitForSave = async () => {
+    await page.waitForFunction(() => document.querySelector('#storage').dataset.state !== 'saving');
+    assert.equal(await page.textContent('#storage'), 'Saved here');
+  };
+  const expected = await page.inputValue('#source');
+  assert.match(expected, /^use "shapes\.rg"/);
+  await waitForSave();
   await page.reload();
   await page.waitForFunction(() => window.riffglassPlayground?.ready);
-  await settled();
-  assert.match(await page.inputValue('#source'), /^use "shapes\.rg"/);
+  assert.equal(await page.inputValue('#source'), expected);
   assert.deepEqual(await page.locator('#files li').allTextContents(), ['main.rg', 'shapes.rg×']);
+  await page.waitForFunction(() => !document.body.dataset.compiling);
+  assert.match(await page.textContent('#problem'), /^No problems/);
   assert.ok((await picture()).drawn > 0.01);
   await page.click('[aria-label="Remove shapes.rg"]');
 
@@ -471,7 +479,8 @@ export Bend to "bend.mp4" at 30fps`;
   await theirs.waitForFunction(() => /^No problems/.test(document.querySelector('#problem').textContent));
   assert.equal(await theirs.inputValue('#source'), pair);
   assert.deepEqual(await theirs.locator('#files li').allTextContents(), ['main.rg', 'parts.rg×']);
-  // Reloading the page that made the link keeps its image: the link is the work kept here.
+  // The linked project in this browser retains its image.
+  await waitForSave();
   await page.reload();
   await page.waitForFunction(() => window.riffglassPlayground?.ready);
   await settled();
@@ -479,6 +488,7 @@ export Bend to "bend.mp4" at 30fps`;
   // Opening a different link does not replace the work kept in this browser.
   await page.fill('#source', pair + '\n// mine');
   await settled();
+  await waitForSave();
   await other.goto(shared);
   await other.reload();
   await other.waitForFunction(() => window.riffglassPlayground?.ready && /^No problems/.test(document.querySelector('#problem').textContent));
@@ -496,5 +506,85 @@ export Bend to "bend.mp4" at 30fps`;
   await theirs.waitForFunction(() => document.querySelector('#problem').className === 'bad');
   assert.deepEqual([await theirs.isHidden('.transport'), await theirs.isHidden('#download')], [true, true]);
   assert.match(await theirs.textContent('#note'), /^Nothing is drawn yet/);
+  assert.deepEqual(errors, []);
+});
+
+test('an edit saves while compilation is paused and an aborted link replacement can recover', {
+  skip: !process.env.RIFFGLASS_CHROME, timeout: 120_000,
+}, async t => {
+  const { browser, home } = await launchPlayground(t, ['--disable-webgl']);
+  const page = await browser.newPage({ viewport: { width: 320, height: 720 } });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(() => {
+    const schedule = window.setTimeout;
+    window.setTimeout = (fn, ms, ...args) => ms === 250 ? 0 : schedule(fn, ms, ...args);
+    const transaction = IDBDatabase.prototype.transaction;
+    window.writes = 0;
+    IDBDatabase.prototype.transaction = function (...args) {
+      const tx = transaction.apply(this, args);
+      if (this.name === 'riffglass-playground' && args[1] === 'readwrite') {
+        window.writes++;
+        if (window.abortSave) queueMicrotask(() => tx.abort());
+      }
+      return tx;
+    };
+  });
+  const ready = async () => {
+    await page.waitForFunction(() => window.riffglassPlayground?.ready);
+    assert.equal(await page.evaluate(() => window.writes), 0);
+  };
+  // Browser paste can dispatch several input events. Control the exact
+  // number of mutations when testing a failed write and a single retry.
+  const edit = text => page.evaluate(text => {
+    const source = document.querySelector('#source');
+    source.value = text;
+    source.dispatchEvent(new Event('input', { bubbles: true }));
+  }, text);
+  const status = async state => {
+    await page.waitForFunction(() => document.querySelector('#storage').dataset.state !== 'saving');
+    assert.equal(await page.getAttribute('#storage', 'data-state'), state);
+  };
+  const local = 'const Local = sphere(0.3m)\nexport Local to "local.glb"';
+  const shared = 'const Shared = sphere(0.4m)\nexport Shared to "shared.glb"';
+  await page.goto(home);
+  await ready();
+  await status('local');
+  await page.setInputFiles('#picked', { name: 'keep.rg', mimeType: 'text/plain', buffer: Buffer.from('// keep') });
+  await page.waitForSelector('[aria-label="Remove keep.rg"]');
+  await page.fill('#source', local);
+  await status('saved');
+  await page.reload();
+  await ready();
+  assert.equal(await page.inputValue('#source'), local);
+
+  const { deflateRawSync } = await import('node:zlib');
+  const project = { text: shared, files: [['part.rg', '// new']] };
+  const openLink = async () => {
+    await page.goto(home + '?from=link#work=' + deflateRawSync(JSON.stringify(project)).toString('base64url'));
+    await ready();
+    await status('linked');
+    assert.equal(await page.inputValue('#source'), shared);
+    await page.evaluate(() => { window.abortSave = true; });
+    await edit(shared + '\n// failed');
+    await status('failed');
+    assert.equal(await page.evaluate(() => window.writes), 1);
+    assert.equal(await page.evaluate(() => location.hash), '');
+  };
+  await openLink();
+  await page.reload();
+  await ready();
+  assert.equal(await page.inputValue('#source'), local);
+  assert.deepEqual(await page.locator('#files li').allTextContents(), ['main.rg', 'keep.rg×']);
+
+  await openLink();
+  await page.evaluate(() => { window.abortSave = false; });
+  await edit(shared + '\n// retry');
+  await status('saved');
+  assert.equal(await page.evaluate(() => window.writes), 2);
+  await page.reload();
+  await ready();
+  assert.equal(await page.inputValue('#source'), shared + '\n// retry');
+  assert.deepEqual(await page.locator('#files li').allTextContents(), ['main.rg', 'part.rg×']);
   assert.deepEqual(errors, []);
 });

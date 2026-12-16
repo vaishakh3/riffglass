@@ -314,6 +314,7 @@ export Block to "block.glb"`;
   });
   await settled();
   assert.ok(!new URL(page.url()).hash);
+  await page.waitForFunction(() => document.querySelector('#storage').dataset.state === 'saved');
   await page.reload();
   await settled();
   assert.equal(await page.inputValue('#setting-1'), '1.4');

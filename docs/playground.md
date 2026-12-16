@@ -53,7 +53,7 @@ The first 24 controls referenced by the selected export appear automatically. A 
 - Load PNG, JPEG or WebP images with `textureFile("name.png")`. The browser makes textures opaque and fits them within 512 × 512 pixels. A CLI project uses `riffglass ingest` for images.
 - Load a GLB up to 4 MB with `meshFile("name.glb")`. Use `.playing(name)` for rigged animations. Embedded images use the browser decoder, so small differences from CLI builds are possible.
 
-IndexedDB keeps the work on this browser when storage is available. **Copy link** puts all source files in the compressed URL fragment. Anyone with the link can read them. Image and model files stay local. Opening another person's link leaves your saved work alone until you edit the linked project.
+Wait for **Saved here** before reloading or closing the page. The playground starts saving edits to this browser’s IndexedDB as you type. The badge beside the file name confirms that the browser finished writing. Preview and storage run independently. **Storage off** or **Save failed** means changes may be lost. Use **Save source** for each file you want to keep. Opening the page, selecting a different preview and turning a model do not write your project. **Copy link** puts all source files in the compressed URL fragment. Anyone with the link can read them. Image and model files stay local. Opening another person's link leaves your saved work alone until you edit the linked project.
 
 ## Run locally
 

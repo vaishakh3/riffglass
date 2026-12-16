@@ -1,6 +1,7 @@
 import { examples } from './examples.mjs';
 import { liveControls } from './controls.mjs';
 import { lineNumbers } from './gutter.mjs';
+import { restoreWork, workSaver } from './storage.mjs';
 
 const $ = id => document.getElementById(id);
 const [source, problem, target, example, firstCanvas, flatCanvas, play, time, clock, note, gameFrame, transport] =
@@ -23,6 +24,7 @@ const ask = message => {
   // a slow compile or one superseded by a direct code edit.
   if (busy && compiling && message.text !== undefined && !message.draft &&
       (!message.controlEdit || performance.now() - began > 1000)) {
+    engine.onmessage = engine.onerror = null;
     engine.terminate();
     clearTimeout(working);
     queued = message;
@@ -96,8 +98,6 @@ const run = (controlEdit = false) => {
   clearTimeout(waiting);
   waiting = undefined;
   if (!latest) stale();
-  keep('text', mainSource());
-  if (editing !== 'main.rg') keep(`file:${editing}`, files.get(editing));
   const draft = controlEdit && drag?.pending ? drag.id : undefined;
   ask({ id: latest, controlEdit, draft, text: mainSource(), wanted: target.value, files, time: Number(time.value), orbit });
 };
@@ -281,47 +281,20 @@ const mainSource = () => editing === 'main.rg' ? source.value : mainText;
 function openFile(name) {
   if (name === editing) return;
   if (editing === 'main.rg') mainText = source.value;
-  // A switch can beat the pending compilation that persists this file.
-  else if (waiting) keep('file:' + editing, files.get(editing));
   source.value = name === 'main.rg' ? mainText : files.get(name).text;
   editing = name;
   showLines();
   source.setAttribute('aria-label', `Riffglass source, ${name}`);
   listFiles();
 }
-// The code and its files are kept in this browser, so a reload brings them back. A browser that refuses storage keeps nothing.
-const store = new Promise(done => {
-  try {
-    const opening = indexedDB.open('riffglass-playground', 1);
-    opening.onupgradeneeded = () => opening.result.createObjectStore('work');
-    opening.onsuccess = () => done(opening.result);
-    opening.onerror = opening.onblocked = () => done();
-  } catch {
-    done();
-  }
-});
-// Everything kept: the main code under "text" and each file under "file:" and its name.
-const kept = async () => {
-  const base = await store;
-  return base && new Promise(done => {
-    const all = base.transaction('work').objectStore('work');
-    const [keys, values] = [all.getAllKeys(), all.getAll()];
-    all.transaction.oncomplete = () => done(new Map(keys.result.map((key, at) => [key, values.result[at]])));
-    all.transaction.onerror = all.transaction.onabort = () => done();
-  });
-};
-let restored = false;
-// A page opened from someone's link shows that work and leaves what this browser kept alone, until the work is changed.
-let linked = false;
-// Keeps one entry, or forgets it when there is no value.
-async function keep(key, value) {
-  const base = await store;
-  if (!base || !restored || linked) return;
-  try {
-    const work = base.transaction('work', 'readwrite').objectStore('work');
-    if (value === undefined) work.delete(key);
-    else work.put(value, key);
-  } catch {}
+function storageStatus(state) {
+  const badge = $('storage');
+  if (badge.dataset.state === state) return;
+  badge.dataset.state = state;
+  badge.textContent = {
+    local: 'Local draft', linked: 'Shared link', saving: 'Saving…', saved: 'Saved here',
+    unavailable: 'Storage off', failed: 'Save failed',
+  }[state];
 }
 // Why a file was not taken; shown until the next file is added.
 let fileNote;
@@ -374,8 +347,7 @@ function listFiles() {
     remove.addEventListener('click', () => {
       if (name === editing) openFile('main.rg');
       files.delete(name);
-      unlink();
-      keep(`file:${name}`);
+      changed(name);
       listFiles();
       stale();
       run();
@@ -385,7 +357,7 @@ function listFiles() {
   }));
 }
 async function addFiles(list) {
-  const refused = [];
+  const refused = [], added = new Set();
   for (const file of list) {
     const name = file.name;
     if (!files.has(name) && files.size === fileLimit) refused.push(`${name}: the playground holds up to ${fileLimit} files.`);
@@ -394,6 +366,7 @@ async function addFiles(list) {
       else if (file.size > sourceLimit) refused.push(`${name}: a source file is up to ${sourceLimit / 1000} kB here.`);
       else {
         files.set(name, { text: await file.text() });
+        added.add(name);
         if (name === editing) {
           source.value = files.get(name).text;
           showLines();
@@ -404,17 +377,18 @@ async function addFiles(list) {
       else {
         const glb = await file.arrayBuffer();
         files.set(name, { glb, pictures: await picturesIn(glb) });
+        added.add(name);
       }
     } else {
       try {
         files.set(name, await pixelsOf(file));
+        added.add(name);
       } catch {
         refused.push(`${name}: not a .rg file, a .glb model or an image this browser can read.`);
       }
     }
   }
-  unlink();
-  for (const file of list) keep(`file:${file.name}`, files.get(file.name));
+  if (added.size) changed(...added);
   listFiles();
   note.textContent = fileNote = refused.length ? refused.join(' ') : undefined;
   stale();
@@ -431,8 +405,7 @@ $('new').addEventListener('click', () => {
   }
   files.set(name, { text: '' });
   note.textContent = fileNote = undefined;
-  unlink();
-  keep(`file:${name}`, files.get(name));
+  changed(name);
   openFile(name);
   source.focus();
 });
@@ -442,7 +415,7 @@ $('picked').addEventListener('change', () => {
 });
 const codePane = document.querySelector('.code');
 codePane.addEventListener('dragover', event => {
-  if (![...event.dataTransfer.types].includes('Files')) return;
+  if (codePane.inert || ![...event.dataTransfer.types].includes('Files')) return;
   event.preventDefault();
   codePane.classList.add('dropping');
 });
@@ -451,7 +424,7 @@ codePane.addEventListener('drop', event => {
   if (!event.dataTransfer.files.length) return;
   event.preventDefault();
   codePane.classList.remove('dropping');
-  addFiles([...event.dataTransfer.files]);
+  if (!codePane.inert) addFiles([...event.dataTransfer.files]);
 });
 
 let waiting;
@@ -515,8 +488,7 @@ const controls = liveControls({
       showLines();
     } else if (file === 'main.rg') mainText = text;
     if (file !== 'main.rg') files.get(file).text = text;
-    unlink();
-    if (file !== 'main.rg') keep('file:' + file, files.get(file));
+    changed(file);
     if (drag) {
       drag.pending = true;
       clearTimeout(drag.timer);
@@ -532,27 +504,23 @@ const controls = liveControls({
 
 // Edited code no longer matches a link in the address. Safari refuses more than 100 address changes in 10 seconds.
 let shareRevision = 0;
-const unlink = () => {
+function changed(...names) {
   shareRevision++;
   if (location.hash) history.replaceState(null, '', location.pathname);
-  if (!linked) return;
-  // The linked work is now this browser's work: it takes the place of what was kept.
+  const entries = new Map([['text', mainSource()]]);
+  for (const name of linked ? files.keys() : names) {
+    if (name !== 'main.rg') entries.set('file:' + name, files.get(name));
+  }
+  persist(entries, linked);
   linked = false;
-  store.then(base => {
-    try {
-      base?.transaction('work', 'readwrite').objectStore('work').clear();
-    } catch {}
-    keep('text', mainSource());
-    for (const [name, file] of files) keep(`file:${name}`, file);
-  });
-};
+}
 source.addEventListener('input', () => {
   showLines();
   if (editing !== 'main.rg') files.get(editing).text = source.value;
   clearTimeout(waiting);
   stale('source');
   waiting = setTimeout(run, 250);
-  unlink();
+  changed(editing);
 });
 // Tab indents instead of leaving the editor; Escape then Tab leaves it.
 let leaving = false;
@@ -659,7 +627,7 @@ example.addEventListener('change', () => {
   openFile('main.rg');
   source.value = examples[example.value][1];
   showLines();
-  unlink();
+  changed();
   time.value = 0;
   target.replaceChildren();
   stale();
@@ -667,7 +635,8 @@ example.addEventListener('change', () => {
 });
 
 source.value = examples[0][1];
-const work = await kept();
+const { db, work } = await restoreWork();
+const persist = workSaver(db, storageStatus);
 const keptFiles = new Map([...work ?? []].filter(([key]) => key.startsWith('file:')).map(([key, file]) => [key.slice(5), file]));
 const address = new URLSearchParams(location.hash.slice(1));
 let link;
@@ -682,17 +651,19 @@ try {
   note.textContent = 'This link could not be read, so it was left out.';
 }
 // A link to the very work kept here, as after Copy link and a reload, is that work: its images and models stay.
-linked = Boolean(link) && !(work?.get('text') === link.text && link.sources.every(([name, text]) => keptFiles.get(name)?.text === text));
+let linked = Boolean(link) && !(work?.get('text') === link.text && link.sources.every(([name, text]) => keptFiles.get(name)?.text === text));
 if (linked) for (const [name, text] of link.sources) files.set(name, { text });
 else for (const [name, file] of keptFiles) if (files.size < fileLimit) files.set(name, file);
 listFiles();
-restored = true;
+storageStatus(linked ? 'linked' : !db ? 'unavailable' : work.has('text') ? 'saved' : 'local');
 const first = link?.text ?? work?.get('text');
 if (typeof first === 'string') {
   source.value = first;
   example.selectedIndex = examples.findIndex(([, text]) => text === first);
 }
 showLines();
+codePane.inert = false;
+example.disabled = $('share').disabled = false;
 run();
 requestAnimationFrame(tick);
 window.riffglassPlayground = { ready: true };
