@@ -201,3 +201,32 @@ test('a reconstructed placement save cannot bypass the MCP preview byte limit', 
   assert.throws(() => service.editPlacement(save, true), budget);
   assert.equal(read(), text);
 });
+
+test('an English preview lowers to the same guarded move and refuses stale or malformed directions', t => {
+  const { sdk, request, read } = setup(t);
+  const { sheetRevision } = request;
+  const intent = { sheetRevision, move: 'Put the wagon to the right of the engine.' };
+  const opts = { size: '96x96', views: ['front', 'quarter'], compare: true };
+  const selected = sdk.previewPlacement(target, intent, opts);
+  assert.equal(selected.status, 'proposed');
+  assert.deepEqual(selected, sdk.previewPlacement(target, request, opts));
+  const decline = sdk.previewPlacement(target, { ...intent, preserveTargets: ['Film'] });
+  assert.equal(decline.status, 'declined');
+  assert.match(decline.reason, /preservation/);
+  const geometry = sdk.previewPlacement(target, { sheetRevision, move: 'Move wagon above engine' });
+  assert.equal(geometry.status, 'declined');
+  assert.equal(geometry.audit.eligible, false);
+  assert.ok(!('edits' in geometry));
+  const stale = { ...intent, sheetRevision: 'f'.repeat(64) };
+  assert.throws(() => sdk.previewPlacement(target, stale), { code: 'RG411' });
+  let reads = 0;
+  const get = () => { reads++; };
+  for (const input of [{ ...request, ...intent }, { ...intent, support: undefined }, { ...intent, edits: [] },
+    { ...intent, move: ' ' }, { ...intent, move: null }, { ...intent, move: 'a'.repeat(513) },
+    { ...intent, preserveTargets: ['Film', 'Film'] }, Object.defineProperty({ ...intent }, 'move', { get }),
+    new Proxy(intent, { get })]) {
+    assert.throws(() => sdk.previewPlacement(target, input), { code: 'RG429' });
+  }
+  assert.equal(reads, 0);
+  assert.equal(read(), train);
+});

@@ -14,7 +14,7 @@ import { audioRate } from '../media-format.mjs';
 import { migrateSave } from '../save-migration.mjs';
 import { applyControlPatch, controlPatch } from '../control-value.mjs';
 import { controlRevision, controlSheet, partSheet, proposeControl } from '../project-controls.mjs';
-import { applyPlacementPatch, placementRevision, placementSheet, proposePlacement } from '../part-placement.mjs';
+import { applyPlacementPatch, placementRevision, placementSheet, proposePlacement, selectPlacement } from '../part-placement.mjs';
 import { auditPlacement } from '../placement-audit.mjs';
 import { boundedControls } from './authoring.mjs';
 import { cameraCurve } from './camera.mjs';
@@ -593,7 +593,6 @@ export function projectService(directory) {
   // every edit and follower from checked source, including on save.
   function editPlacement(input, apply = false) {
     const { target, fingerprint, frame } = input;
-    const request = apply ? input.placement : input.request;
     const stale = () => { throw new Diagnostic('RG411', 'Placement or project changed. Preview this move again.'); };
     const decline = details => {
       if (apply) throw new Diagnostic('RG429', details.reason);
@@ -606,6 +605,9 @@ export function projectService(directory) {
       files.set(path, { size: bytes.length, sha256 });
     };
     const project = load(sources, undefined, observe);
+    const choice = apply ? { request: input.placement } : selectPlacement(project, sources, target, input.request);
+    if (choice.status === 'declined') return decline(choice);
+    const { request } = choice;
     const proposal = proposePlacement(project, sources, target, request);
     if (proposal.status === 'declined') return decline(proposal);
     const { path, declaration, expectedSha256, revision } = proposal;

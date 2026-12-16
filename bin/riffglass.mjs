@@ -154,7 +154,7 @@ async function readModelBrief(path, project) {
 }
 
 function isPlacement(request) {
-  return typeof request === 'object' && request !== null && Object.hasOwn(request, 'child');
+  return typeof request === 'object' && request !== null && (Object.hasOwn(request, 'child') || Object.hasOwn(request, 'move'));
 }
 
 async function readControlRequest(path, root) {

@@ -8,6 +8,9 @@ export function moveLamp(project: Project) {
   if (!lamp?.support) return;
   const request = { sheetRevision, child: lamp.key, support: 'engine', side: 'front' } as const;
   const preview = project.previewPlacement('Model', request, { compare: true, views: ['front', 'back'] });
+  project.previewPlacement('Model', { sheetRevision, move: 'Move the lamp to the front of the engine.' });
+  // @ts-expect-error Do not mix a typed placement with a direction.
+  project.previewPlacement('Model', { ...request, move: 'Put the lamp behind the engine' });
   // @ts-expect-error A direct face placement cannot target the center.
   project.previewPlacement('Model', { ...request, side: 'center' });
   if (preview.status === 'declined') {

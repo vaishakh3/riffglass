@@ -172,6 +172,14 @@ for (const authoring of [false, true]) {
     const request = { sheetRevision, child: 'lamp', support: 'engine', side: 'front' };
     const candidate = { target, request, fingerprint };
     const { apply: edit } = data(await preview(candidate));
+    const named = { sheetRevision, move: "Move the lamp to the engine's front face." };
+    const spoken = data(await preview({ ...candidate, request: named }));
+    assert.deepEqual(spoken.apply, edit);
+    const guarded = data(await preview({ target, request: { ...named, preserveTargets: ['Film'] } }));
+    assert.equal(guarded.status, 'declined');
+    assert.ok(!guarded.apply && !guarded.edits);
+    assert.ok((await preview({ target, request: { ...named, ...request } })).isError);
+    assert.ok((await apply({ ...edit, placement: named })).isError);
     const { revision, previewFingerprint } = edit;
     assert.deepEqual(edit, { target, placement: request, expectedSha256: hash(train), revision, fingerprint, previewFingerprint });
     assert.match(revision, /^[0-9a-f]{64}$/);

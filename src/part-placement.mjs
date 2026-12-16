@@ -5,6 +5,7 @@ import { reachable } from './compiler.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { affectedTargets, controlRevision } from './project-controls.mjs';
 import { core, hash } from './project.mjs';
+import { readPlacement } from './placement-direction.mjs';
 import { declarations, offsets } from './source-spans.mjs';
 
 const faces = ['left', 'right', 'below', 'above', 'back', 'front'];
@@ -116,17 +117,41 @@ function plain(value, array) {
   const keys = Reflect.ownKeys(value);
   if (array && (value.length > 32 || keys.length !== value.length + 1)) return false;
   return keys.every((key, index) => (array ? key === (index === value.length ? 'length' : String(index)) :
-    ['sheetRevision', 'child', 'support', 'side', 'preserveTargets'].includes(key)) &&
+    ['sheetRevision', 'child', 'support', 'side', 'preserveTargets', 'move'].includes(key)) &&
     Object.hasOwn(Object.getOwnPropertyDescriptor(value, key), 'value'));
 }
 
-function validateRequest(request) {
+function validateRequest(request, direction = false) {
   const invalid = () => { throw new Diagnostic('RG429', 'Give sheetRevision, child, support, side and optional preserveTargets.'); };
-  if (!plain(request, false) || ['sheetRevision', 'child', 'support', 'side'].some(key =>
-    !Object.hasOwn(request, key) || typeof request[key] !== 'string') || !/^[0-9a-f]{64}$/.test(request.sheetRevision)) invalid();
+  if (!plain(request, false) || !Object.hasOwn(request, 'sheetRevision') ||
+      typeof request.sheetRevision !== 'string' || !/^[0-9a-f]{64}$/.test(request.sheetRevision)) invalid();
+  const fields = ['child', 'support', 'side'];
+  if (direction) {
+    if (fields.some(key => Object.hasOwn(request, key)) || typeof request.move !== 'string' ||
+        !request.move.trim() || request.move.length > 512) {
+      throw new Diagnostic('RG429', 'Give one placement direction in move, up to 512 characters, without typed fields.');
+    }
+  } else if (Object.hasOwn(request, 'move') ||
+      fields.some(key => !Object.hasOwn(request, key) || typeof request[key] !== 'string')) invalid();
   const preserve = Object.hasOwn(request, 'preserveTargets') ? request.preserveTargets : [];
   if (!plain(preserve, true) || preserve.some(name => typeof name !== 'string') || new Set(preserve).size !== preserve.length) invalid();
   return preserve;
+}
+
+// Resolve text at preview time. Save operations accept the exact typed
+// request returned by the review and never reinterpret instructions.
+export function selectPlacement(project, sources, target, input) {
+  if (!plain(input, false) || !Object.hasOwn(input, 'move')) return { request: input };
+  const preserveTargets = validateRequest(input, true);
+  const { sheetRevision, move } = input;
+  const sheet = placementSheet(project, sources, target);
+  if (sheet.sheetRevision !== sheetRevision) stale();
+  const relation = readPlacement(sheet, move);
+  if (!relation) return { status: 'declined', target, reason: sheet.reason ??
+    'Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.' };
+  const request = { sheetRevision, ...relation };
+  if (Object.hasOwn(input, 'preserveTargets')) request.preserveTargets = preserveTargets;
+  return { request };
 }
 
 export function placementRevision(project, sources, target, request) {

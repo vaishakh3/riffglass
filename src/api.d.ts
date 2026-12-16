@@ -557,6 +557,15 @@ export interface PlacementRequest extends PlacementRelation {
   readonly child: string;
   readonly preserveTargets?: readonly string[];
 }
+export interface PlacementDirection {
+  readonly sheetRevision: string;
+  /** One explicit change of face or support in English. */
+  readonly move: string;
+  readonly preserveTargets?: readonly string[];
+  readonly child?: never;
+  readonly support?: never;
+  readonly side?: never;
+}
 export interface PlacementAudit {
   readonly eligible: boolean;
   readonly units: 'm';
@@ -609,7 +618,7 @@ export interface Project {
   /** List existing face attachments in a direct primitive assembly. */
   placementSheet(name: string): PlacementSheet;
   /** Verify contact and motion in both meshes before inspecting a draft. No source writes. */
-  previewPlacement(name: string, request: PlacementRequest,
+  previewPlacement(name: string, request: (PlacementRequest & { move?: never }) | PlacementDirection,
     options?: Pick<ControlPreviewOptions, 'compare' | 'size' | 'views' | 'part' | 'contacts'>): PlacementPreview;
   /** Propose one changed literal on this source snapshot. No evaluation or disk writes. */
   proposeControl(name: string, request: string | ControlSelection | PartSelection): ControlProposal;

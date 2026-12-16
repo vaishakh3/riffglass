@@ -92,3 +92,20 @@ test('declined moves and invalid placement requests leave the project without ou
   assert.ok(!existsSync(join(root, 'build')));
   assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), train);
 });
+
+test('the CLI audits a move in words and refuses incomplete relationships without saving a picture', t => {
+  const { root, sheet: { sheetRevision }, data, fail } = setup(t);
+  const move = text => writeFileSync(join(root, 'request.json'), JSON.stringify({ sheetRevision, move: text }));
+  move('put the lamp on the engine');
+  assert.equal(data(inspect).status, 'declined');
+  assert.equal(existsSync(join(root, 'build')), false);
+  move('Put the lamp on the front of the engine.');
+  fail(['propose', 'Model', '--input', 'request.json'], 'RG429');
+  const result = data(inspect);
+  assert.equal(result.status, 'proposed');
+  assert.equal(result.child, 'lamp');
+  assert.equal(result.support, 'engine');
+  assert.equal(result.side, 'front');
+  assert.ok(result.audit.eligible);
+  assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), train);
+});

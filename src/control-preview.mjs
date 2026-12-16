@@ -7,7 +7,7 @@ import { applyControlPatch } from './control-value.mjs';
 import { inspectTarget } from './inspection.mjs';
 import { checkEditPath, hash, inputsMatch, loadProject } from './project.mjs';
 import { proposeControl } from './project-controls.mjs';
-import { applyPlacementPatch, proposePlacement } from './part-placement.mjs';
+import { applyPlacementPatch, proposePlacement, selectPlacement } from './part-placement.mjs';
 import { auditPlacement } from './placement-audit.mjs';
 
 const stale = () => new Diagnostic('RG411', 'Project inputs changed. Reopen the project and preview the control again.');
@@ -69,6 +69,11 @@ export function openForPreview(directory, sources) {
     const plain = !placement && reusable(options);
     const { compare = false, ...inspectionOptions } = options;
     if (typeof compare !== 'boolean') throw new Diagnostic('RG405', 'Set compare to true or false.');
+    if (placement) {
+      const choice = selectPlacement(project, sources, name, request);
+      if (choice.status === 'declined') return choice;
+      request = choice.request;
+    }
     const propose = placement ? proposePlacement : proposeControl;
     const patch = placement ? applyPlacementPatch : applyControlPatch;
     const proposal = propose(project, sources, name, request);

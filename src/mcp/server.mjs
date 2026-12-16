@@ -150,7 +150,7 @@ function sheetSchemas() {
   const direction = directionInput.extend({ request: z.union([
     directionInput.shape.request,
     request.extend({ selection: z.tuple([controlInput.shape.id, controlInput.shape.value]).nullable() }),
-    request.extend({ part }), placement,
+    request.extend({ part }), placement, request.extend({ move: z.string().min(1).max(512) }),
   ]) });
 
   // MCP needs one top-level object. Recheck each strict alternative to
@@ -175,7 +175,7 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
     if (authoring && !authoringTools.has(name)) return;
     if (authoring) description = authoringTools.get(name);
     if (controlSheet && name === 'riffglass_check') description += ' Use target with sheet true for controls, "parts" for dimensions and colors or "placements" for attachments.';
-    if (controlSheet && name === 'riffglass_control_preview') description += ' Send sheetRevision with selection [id,value] or part [key,field,"5cm"], [key,field,"by","+1mm"], [key,"color","#rrggbb"]. Use null to decline. For a placement, send sheetRevision, child, support and side. Check audit.moved before applying.';
+    if (controlSheet && name === 'riffglass_control_preview') description += ' Send sheetRevision with selection [id,value] or part [key,field,"5cm"], [key,field,"by","+1mm"], [key,"color","#rrggbb"]. Use null to decline. For a placement send sheetRevision with child, support and side or one English move. Check audit.moved.';
     register(server, name, description, ...rest);
   }
   // Printing the expanded UUID grammar on every model request is expensive.
@@ -268,7 +268,7 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
       readOnly, ({ target, input, first, last }) => result(project.traceGame(target, input, first, last)));
     tool(server, 'riffglass_control_preview', 'Review one control. Supply request (one explicit change in English) or id, value and expectedSha256. Optional frame PNG. Check status and affectedTargets before passing apply to control_apply.',
       controlPreview, readOnly, args => {
-        const moving = args.request?.child !== undefined;
+        const moving = args.request?.child !== undefined || args.request?.move !== undefined;
         const { details, bytes } = moving ? project.editPlacement(args) :
           args.request === undefined ? project.editControl(args) : project.previewDirection(args);
         if (args.request?.part && details.apply && !controlInput.shape.id.safeParse(details.apply.id).success) {
