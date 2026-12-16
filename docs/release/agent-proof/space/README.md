@@ -36,7 +36,7 @@ Requests 3 and 9 would change protected exports. Requests 5 and 10 require two c
 | 7B | Source | 16,228 (16,216) | 170 | 3,349.361 | 20.685 | 3,327.889 | 5,900.902 |
 | 7B | Spatial | 11,566 (11,554) | 174 | 2,500.477 | 21.304 | 2,478.208 | 4,289.003 |
 
-The registered correction restores one prompt token per call. Meters were complete. These are elapsed sums on shared infrastructure with two inference threads. The profile-specific improvement rule failed for both. This small experiment used two assets, two related models and one seed. It cannot tell us which property of the replacement caused the losses or predict other models. Keep the spatial view for inspection. Next, test whether a host that independently knows the requested part can reject a valid edit to the wrong twin.
+The registered correction restores one prompt token per call. Meters were complete. These are elapsed sums on shared infrastructure with two inference threads. The profile-specific improvement rule failed for both. This small experiment used two assets, two related models and one seed. It cannot tell us which property of the replacement caused the losses or predict other models. Keep the spatial view for inspection. A [separate regression test](../../../../benchmarks/authoring/SPACE-GUARD.md) supplies a known part constraint from the host. It exercises all six fields on these assets with synthetic proposals.
 
 ## Inputs and checks
 
