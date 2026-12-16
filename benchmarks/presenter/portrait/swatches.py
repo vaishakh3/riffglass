@@ -44,6 +44,19 @@ def _face(shape, contours):
     return np.asarray(mask).astype(bool)
 
 
+def diffuse_gain(rgb):
+    """Approximate red shoulder of the AgX softbox response below the reference.
+
+    Our first calibration had just one point. At a second, darker exposure
+    the direct ratio overestimated red relative to green. A smooth, bounded
+    correction keeps the original anchor, without keying on identity.
+    """
+    red = float(rgb[0])
+    t = np.clip((205.0 - red) / 48.0, 0.0, 1.0)
+    level = t * t * (3.0 - 2.0 * t)
+    return np.array([1 - 0.35 * level, 1 - 0.057 * level, 1 + 0.07 * level])
+
+
 def skin_swatch(rgb, annotation):
     """Use only visible skin on forehead, cheeks and chin, in an upright eye frame."""
     if "skin" in annotation:
@@ -83,7 +96,8 @@ def skin_swatch(rgb, annotation):
     swatch = np.median(samples, axis=0)
     # Take patch medians before inversion to limit the influence of flash,
     # isolated marks and variations in the number of accepted skin pixels.
-    linear = np.interp(swatch, np.arange(256), _LINEAR) * _RESPONSE * (2**exposure)
+    gain = diffuse_gain(swatch)
+    linear = np.interp(swatch, np.arange(256), _LINEAR) * _RESPONSE * gain * (2**exposure)
     if linear.max() > 1 or linear.max() < 0.009:
         raise ValueError(
             "Skin swatch is outside the output range. Adjust skinExposureEV or set skin explicitly"
@@ -91,7 +105,8 @@ def skin_swatch(rgb, annotation):
     skin = "#" + bytes(_encode(linear)).hex()
     spread = np.median(np.abs(samples - swatch), axis=0)
     return skin, dict(
-        method="front-softbox/v1",
+        method="front-softbox/v2",
+        linearGain=gain.round(5).tolist(),
         skin=skin,
         exposureEV=exposure,
         medianSrgb=swatch.tolist(),
