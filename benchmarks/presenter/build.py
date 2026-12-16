@@ -89,6 +89,7 @@ def construct(
     jaw_inertia=False,
     handheld=False,
     refocus=False,
+    fixation=False,
 ):
     if attitude not in ATTITUDES:
         raise ValueError("Unknown attitude")
@@ -99,6 +100,8 @@ def construct(
     actor, lens = CAST[performer], CAMERAS[camera]
     if handheld and camera != "phone":
         raise ValueError("Handheld framing requires --camera phone")
+    if fixation:
+        refocus = True
     if refocus and camera != "phone":
         raise ValueError("Refocus requires --camera phone")
     destination = destination.absolute()
@@ -137,11 +140,16 @@ def construct(
             from refocus import plan
 
             direction = plan(timing, tracks, actor.seed)
+        plan_motion = None
+        if fixation:
+            from fixation import prepare
+
+            tracks, plan_motion = prepare(timing, tracks)
         if handheld or refocus:
             import handheld as phone
 
             movement = phone.path(tracks, actor.seed) if handheld else None
-            tracks = phone.follow(tracks, movement, refocus=direction)
+            tracks = phone.follow(tracks, movement, refocus=direction, fixation=plan_motion)
             if handheld:
                 viewpoint = phone.lenses(movement)
         performance = metrics(timing, tracks)
@@ -153,6 +161,8 @@ def construct(
             performance["handheld"] = dict(seed=actor.seed, views=len(movement))
         if refocus:
             performance["refocus"] = direction
+        if fixation:
+            performance["fixation"] = plan_motion
         if delivery == "candid":
             performance["glance"] = glance
         performance.update(performer=performer, camera=camera, delivery=delivery)
@@ -382,6 +392,11 @@ if __name__ == "__main__":
         "--handheld", action="store_true", help="move the phone with the recording arm and follow its lens"
     )
     parser.add_argument(
+        "--fixation",
+        action="store_true",
+        help="add coupled corrections during phone holds and tailor blink recovery (implies --refocus)",
+    )
+    parser.add_argument(
         "--refocus",
         action="store_true",
         help="look up from the phone display before speaking and shift fixation during long holds",
@@ -419,4 +434,5 @@ if __name__ == "__main__":
         jaw_inertia=args.jaw_inertia,
         handheld=args.handheld,
         refocus=args.refocus,
+        fixation=args.fixation,
     )

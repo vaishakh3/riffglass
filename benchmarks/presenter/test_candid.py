@@ -188,6 +188,73 @@ class CandidTests(unittest.TestCase):
                     old = handheld.follow(base, path) if path is not None else base
                     probe(old, glance, camera, screen)
 
+    def test_fixation_keeps_targets_controls_and_contact(self):
+        import fixation
+
+        line = alignment(
+            [
+                ("b", 400, 465, 0),
+                ("ay", 465, 883, 0),
+                ("ah", 1130, 2100, 1),
+                ("m", 2460, 2630, 2),
+                ("ow", 2630, 3530, 2),
+            ]
+        )
+        glance = thought_glance(line)
+        base = cues(line, conversational=True, glance=glance, independent_cheeks=True)
+        clean = metrics(line, base)
+        probe = self._probe()
+        for actor in CAST.values():
+            direction = refocus.plan(line, base, actor.seed)
+            for path in (None, handheld.path(base, actor.seed)):
+                prepared, plan = fixation.prepare(line, base)
+                take = handheld.follow(prepared, path, refocus=direction, fixation=plan)
+                self.assertTrue(plan["corrections"])
+                self.assertNotEqual(take["blink"], base["blink"])
+                self.assertEqual([v for _, v in take["blink"]], [v for _, v in base["blink"]])
+                for k in base.keys() - {"blink", "look", "up"}:
+                    self.assertEqual(take[k], base[k])
+                result = metrics(line, take)
+                for key in ("fullBlinkFrames", "closedLipFrames"):
+                    self.assertEqual(result[key], clean[key])
+                for name, axis, unit in (("look", "yaw", -8), ("up", "pitch", 6)):
+                    times = {t for k in (name, axis) for t, _ in take[k]}
+                    self.assertLessEqual(len(times), 128)
+                    for t in times:
+                        correction = sample(take[axis], t) / unit
+                        for gain in (0, 1.25):
+                            weight = sample(take[name], t) + (gain - 1) * correction
+                            self.assertLessEqual(abs(weight), 1)
+                lens = PHONE.eye if path is None else handheld.lenses(path)
+                report = probe(take, glance, lens, direction["screen"])
+                for eye in ("EyeL", "EyeR"):
+                    self.assertLess(report[eye]["maxGazeErrorDegrees"], 2)
+                    self.assertLess(report[eye]["screen"]["maxAimErrorDegrees"], 0.5)
+                    self.assertGreaterEqual(len(report[eye]["glance"]), 3)
+
+    def test_fixation_drift_follows_a_turn_and_recovers(self):
+        import fixation
+
+        ms = np.arange(0, 5001, 5)
+        base = dict(yaw=[[0, 0], [5, 5]], pitch=[[0, 0], [5, 0]])
+        # Only the middle interval looks toward the lens. One candidate
+        # lands in a blink. The last span is too brief to interrupt.
+        aim = np.zeros((len(ms), 2))
+        aim[(ms < 500) | (ms > 3000), 0] = 4.6
+        aim[ms > 4800] = 0
+        base["blink"] = [[0, 0], [0.99, 0], [1.05, 1], [1.15, 0], [5, 0]]
+        plan = dict(vowelsMs=[2170])
+        drift = fixation.motion(ms, base, aim, plan)
+        self.assertEqual(len(plan["corrections"]), 2)
+        self.assertEqual(plan["corrections"][-1]["timesMs"][1], 2105)
+        self.assertGreater(drift[:, 0].max(), 0.1)
+        self.assertLessEqual(np.linalg.norm(drift, axis=1).max(), 0.28)
+        self.assertFalse(drift[:, 1].any())
+        self.assertFalse(drift[(ms <= 500) | (ms >= 3000) | ((ms >= 990) & (ms <= 1150))].any())
+        np.testing.assert_array_equal(drift, fixation.motion(ms, base, aim, plan))
+        base["yaw"] = [[0, 0], [5, 0]]
+        self.assertFalse(fixation.motion(ms, base, aim, plan).any())
+
     def test_no_screen_glance_under_a_blink_or_immediate_speech(self):
         # The existing candid direction moves a blink into the lead-in.
         immediate = alignment([("uw", 0, 3000, 0)])

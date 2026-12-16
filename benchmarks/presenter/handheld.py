@@ -67,7 +67,7 @@ def lenses(keys):
     return views_at(keys, np.arange(5 * FPS) / FPS)[:, :3]
 
 
-def follow(tracks, keys, *, refocus=None):
+def follow(tracks, keys, *, refocus=None, fixation=None):
     """Re-aim only the two eye channels, preserving the intended glance."""
     from scipy.spatial.transform import Rotation
 
@@ -93,6 +93,11 @@ def follow(tracks, keys, *, refocus=None):
         if keys is None:
             original = target.copy()
         aim(ms, lens, target, refocus)
+    if fixation is not None:
+        from fixation import motion
+
+        aim = np.degrees(np.arctan2(target[:, :2] - lens[:, :2], lens[:, 2:] - 0.12))
+        offset = motion(ms, tracks, aim, fixation)
     target[:, 1] -= 0.0014 * _breath(tracks, seconds)
     pivot = np.array([0, 0.69, 0.032])
     turn = Rotation.from_euler("xyz", np.column_stack((pitch, yaw, roll)), degrees=True)
@@ -118,6 +123,8 @@ def follow(tracks, keys, *, refocus=None):
         change[:, :2] = adjusted
     else:
         change -= rest / np.linalg.norm(rest)
+    if fixation is not None:
+        change[:, :2] += np.sin(np.radians(offset))
     result = dict(tracks)
     for i, (name, axis, extent) in enumerate((("look", "yaw", -8), ("up", "pitch", 6))):
         # Include every change of head slope. Both ends of the editable
