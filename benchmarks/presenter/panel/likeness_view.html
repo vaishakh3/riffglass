@@ -1,0 +1,192 @@
+<style>
+#work { grid-template-columns: minmax(0, 55%) minmax(0, 1fr); }
+#pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+figure { text-align: center; margin: 0; }
+figcaption { padding: .4rem 0; font-weight: 600; }
+figure img { height: auto; max-height: 72vh; }
+#expand { display: block; margin: 1rem auto; }
+#work.large { display: block; }
+.large .player { position: static; }
+.large figure img { max-height: none; }
+@media (max-width: 730px) { .large #pair { grid-template-columns: 1fr; } }
+select { max-width: 100%; }
+@media (max-width: 900px) { .rating { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+<header><strong>Synthetic portrait review</strong><span id="progress"></span>
+<button id="quit" hidden>Discard and leave</button></header>
+<article id="intro">
+  <h1>Review a digital presenter</h1>
+  <p>All faces are fictional. Each still pair shows a source portrait and the corresponding render.
+     Speech clips appear separately. The render versions and names are hidden.</p>
+  <p>Judge each render on its own. For speech, use headphones at a comfortable volume.
+     Skip anything you cannot judge. This local exercise cannot establish human equivalence.</p>
+  <p class="note">Participation is optional. Nothing is sent online. You can discard the review at any point.
+     Only you can save a local response at the end. Keep the page and your response private.</p>
+  <button class="primary" id="start">Start review</button>
+</article>
+<section id="work" hidden>
+  <h2 id="stage" tabindex="-1"></h2>
+  <div class="player">
+    <div id="pair"></div>
+    <button id="expand" aria-controls="pair" aria-pressed="false">Enlarge pair</button>
+    <div id="motion">
+      <div id="picture"></div>
+      <div class="row actions"><button id="mark">Mark current frame</button><button id="clear">Clear</button></div>
+      <p id="stamp" role="status"></p>
+    </div>
+  </div>
+  <div>
+    <p id="notice" role="status"></p>
+    <fieldset id="fields" disabled>
+      <legend>Rate the render</legend>
+      <div id="defect"></div>
+      <p class="note">Use 1 for very low and 5 for very high.</p>
+      <div id="scores"></div>
+    </fieldset>
+    <div class="row actions"><button class="primary" id="save" disabled>Next</button>
+      <button id="skip">Skip this item</button></div>
+  </div>
+</section>
+<article id="done" hidden>
+  <h1 id="end" tabindex="-1">Review complete</h1>
+  <p id="summary"></p>
+  <button class="primary" id="download">Save response locally</button>
+</article>
+</main>
+<script type="application/json" id="packet">__PACKET__</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const packet = JSON.parse($('packet').textContent);
+const answers = [];
+let video, trial, frame, fields;
+function choose(target, prompt, options) {
+  const label = document.createElement('label'), pick = document.createElement('select');
+  label.className = 'rating';
+  pick.required = true;
+  pick.add(new Option('Select', ''));
+  for (const option of options) pick.add(new Option(String(option)));
+  label.append(prompt, pick);
+  $(target).append(label);
+  pick.onchange = update;
+  return pick;
+}
+function update() {
+  const first = fields.first.value;
+  const markable = !!video && !!first && !['None noticed', 'Unsure'].includes(first);
+  if (!markable) frame = null;
+  $('mark').disabled = !markable;
+  $('clear').disabled = frame === null;
+  $('stamp').textContent = frame === null ? 'Optional · Select a defect to mark its first moment.' :
+    'First defect near frame ' + frame + ' (0–119).';
+  $('save').disabled = $('fields').disabled || Object.values(fields).some(el => !el.value);
+}
+function stop() {
+  if (video) video.pause();
+  video = null;
+  for (const id of ['pair', 'picture', 'defect', 'scores']) $(id).replaceChildren();
+}
+function show() {
+  stop();
+  const i = answers.length;
+  if (i === packet.trials.length) {
+    $('work').hidden = true;
+    $('done').hidden = false;
+    $('summary').textContent = 'Skipped ' + answers.filter(a => a.ratings === null).length +
+      ' of ' + i + '. Choose whether to save your ratings or discard this review.';
+    $('end').focus();
+    return;
+  }
+  trial = packet.trials[i];
+  const block = trial.block, still = block === 'stills';
+  $('quit').hidden = $('work').hidden = false;
+  $('intro').hidden = true;
+  $('progress').textContent = (i + 1) + ' of ' + packet.trials.length;
+  $('stage').textContent = still ? 'Portrait likeness' : 'Speech and expression';
+  $('pair').hidden = $('expand').hidden = !still;
+  $('work').classList.remove('large');
+  $('expand').setAttribute('aria-pressed', 'false');
+  $('motion').hidden = still;
+  $('fields').disabled = true;
+  $('notice').textContent = still ? 'Loading the pair…' : 'Play the full clip at normal speed with sound to rate it.';
+  fields = {first: choose('defect', 'What, if anything, seemed artificial first?', packet.defects[block])};
+  frame = null;
+  fields.first.onchange = () => { frame = null; update(); };
+  for (const [key, prompt] of packet.questions[block]) fields[key] = choose('scores', prompt, [1,2,3,4,5]);
+  update();
+  let remaining = trial.media.length;
+  function ready() {
+    if (!this.isConnected || --remaining !== 0) return;
+    $('fields').disabled = false;
+    $('notice').textContent = still ? 'Compare the two faces. Rate only the render.' : 'Replay or pause to review a moment.';
+    update();
+  }
+  for (const [role, bytes] of trial.media) {
+    const el = document.createElement(still ? 'img' : 'video');
+    el.onerror = () => {
+      if (!el.isConnected) return;
+      remaining = Infinity;
+      $('notice').textContent = 'Media unavailable. Please skip this item.';
+      $('fields').disabled = true;
+      update();
+    };
+    if (still) {
+      const box = document.createElement('figure'), caption = document.createElement('figcaption');
+      caption.textContent = role === 'source' ? 'Source' : 'Render';
+      el.alt = caption.textContent + ' portrait';
+      el.onload = ready;
+      box.append(caption, el);
+      $('pair').append(box);
+    } else {
+      video = el;
+      el.controls = el.playsInline = true;
+      el.setAttribute('aria-label', 'Five-second synthetic speech sample');
+      el.onended = () => {
+        if (el.played.length === 1 && el.played.start(0) < .05 && el.played.end(0) > 4.95 &&
+            !el.muted && el.volume > 0 && el.playbackRate === 1) ready.call(el);
+      };
+      $('picture').append(el);
+    }
+    el.src = 'data:' + (still ? 'image/png' : 'video/mp4') + ';base64,' + bytes;
+  }
+  $('stage').focus();
+}
+function advance(skip) {
+  const ratings = skip ? null : {first: fields.first.value, frame};
+  if (!skip) for (const [key] of packet.questions[trial.block]) ratings[key] = Number(fields[key].value);
+  answers.push({trial: trial.trial, ratings});
+  show();
+}
+$('mark').onclick = () => {
+  video.pause();
+  frame = Math.min(119, Math.floor(video.currentTime * 24));
+  update();
+};
+$('clear').onclick = () => { frame = null; update(); };
+$('expand').onclick = () => {
+  $('expand').setAttribute('aria-pressed', $('work').classList.toggle('large'));
+  $('stage').scrollIntoView();
+};
+$('start').onclick = show;
+$('save').onclick = () => advance(false);
+$('skip').onclick = () => advance(true);
+$('quit').onclick = () => {
+  stop();
+  answers.length = 0;
+  document.querySelector('main').textContent = 'Responses discarded. You can close this page.';
+};
+$('download').onclick = () => {
+  const data = {format: packet.format, session: packet.session, answers};
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data)], {type: 'application/json'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'likeness-' + packet.session.slice(0, 12) + '.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+</script>
+</body>
+</html>
