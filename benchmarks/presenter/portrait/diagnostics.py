@@ -3,7 +3,7 @@
 import numpy as np
 from PIL import Image, ImageDraw
 
-from .fit import ANCHORS, project, _samples
+from .fit import ANCHORS, project, _basis, _samples, _support
 
 
 def geometry(pair, source):
@@ -28,6 +28,76 @@ def geometry(pair, source):
         maxProjectedAreaRatio=float(v.max()),
         triangles=len(v),
         neckShiftMm=float(neck),
+    )
+
+
+def _boundary(a, b, *, grid=None):
+    """Symmetric contour distance in oriented pixels, with raster overlap."""
+    from scipy.spatial import cKDTree
+
+    def sample(p):
+        ring = np.vstack((p, p[0]))
+        arc = np.r_[0, np.cumsum(np.linalg.norm(np.diff(ring, axis=0), axis=1))]
+        t = np.linspace(0, arc[-1], 2048, endpoint=False)
+        return np.column_stack([np.interp(t, arc, x) for x in ring.T])
+
+    u, v = sample(a), sample(b)
+    distance = np.r_[cKDTree(u).query(v)[0], cKDTree(v).query(u)[0]]
+    # Bound allocations even for a poor trace on an 8 MP source. Use the
+    # same grid for the reference, broad and fitted polygons.
+    points = np.vstack((a, b)) if grid is None else grid
+    origin = np.floor(points.min(axis=0))
+    size = np.ceil(points.max(axis=0)) - origin + 1
+    scale = min(8.0, 2048.0 / size.max())
+
+    def mask(p):
+        image = Image.new("1", tuple(np.ceil(scale * size).astype(int)))
+        ImageDraw.Draw(image).polygon(list(map(tuple, (p - origin) * scale)), fill=1)
+        return np.asarray(image)
+
+    left, right = mask(a), mask(b)
+    return dict(
+        meanPx=float(distance.mean()),
+        p95Px=float(np.quantile(distance, 0.95)),
+        iou=float(np.sum(left & right) / np.sum(left | right)),
+        rasterScale=float(scale),
+    )
+
+
+def _vermilion(ann, source, template, cam, names, p2):
+    """Post-fit ablation of the local lip controls against the hand trace."""
+    points = ann["points"]
+    observed = {k for k, p in points.items() if p["set"] == "fit" and p["visible"] and p["confidence"] > 0}
+    keys = list(template)
+    index = {i: k for k, i in enumerate(keys)}
+    q = 100 * np.array(list(template.values()))
+    _, fields = _basis(q, *_support(q, keys, source))
+    inner, outer = [[index[i] for i in row] for row in source["rings"]["mouth"][-2:]]
+    trace = np.asarray(ann["contours"]["lips"], dtype=float)
+
+    def contour(values):
+        mesh = q + fields @ values
+        # complexion.py's pigment weight is 0.643 on the penultimate
+        # and 0.214 on the outer ring. Project the 0.5 crossings in 3D.
+        rim = (2 * mesh[inner] + mesh[outer]) / 3
+        return project(rim, cam)[0]
+
+    broad = p2[7:].copy()
+    local = ["mouthCentre", "bowWidth", "upperRoll", "lowerRoll"]
+    broad[[names.index(k) for k in local]] = 0
+    before, after = contour(broad), contour(p2[7:])
+    grid = np.vstack((trace, before, after))
+    lower = "donor"
+    if "lowerLip" in observed:
+        lower = "landmark"
+    elif observed & {"leftPeak", "rightPeak", "upperLip"}:
+        lower = "adult prior"
+    return dict(
+        proxy="neutral skin at half authored lip pigment support",
+        lowerSource=lower,
+        atLimit=[k for k in local if abs(p2[7 + names.index(k)]) >= 1.65 - 1e-6],
+        broad=_boundary(before, trace, grid=grid),
+        fitted=_boundary(after, trace, grid=grid),
     )
 
 
@@ -91,6 +161,7 @@ def measure(ann, source, template, cam, names, p1, p2, initial, final):
         irisEstimate="mean of eye-opening anchors, not a pupil fit",
         cameraOnly=stats(initial),
         fitted=fit,
+        vermilion=_vermilion(ann, source, template, cam, names, p2),
         cameraInitial=p1.tolist(),
         cameraFit=p2[:7].tolist(),
         controls=dict(zip(names, p2[7:].tolist())),

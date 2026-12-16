@@ -108,6 +108,35 @@ original pose and requires a stationary neck seam. It cannot detect every
 self-intersection. The skin maintains its original index correspondence and
 the eight face channels retain the existing shape budget.
 
+### Check the lip contour
+
+A final, local solve holds the camera and broad fit fixed. It aligns the mouth
+horizontally and adjusts Cupid’s bow width and the exposed lip heights.
+All four shape changes use the same offsets in every pose.
+The inner three contact rings move together with the lining. Bake a new
+identity to use these adjustments. Existing caches retain their geometry.
+
+The stock fixtures reserve both central lip marks. Their upper roll uses
+the observed bow peaks relative to the central seam. The lower roll targets
+1.25 times the upper midline height, subject to a displacement limit.
+This is a rough adult prior based on [two measured age groups](https://doi.org/10.1590/1807-3107bor-2024.vol38.0105)
+and [another adult cohort](https://doi.org/10.1097/GOX.0000000000004942).
+Individual proportions vary. Marking a visible lower lip as a fit point on a
+new portrait replaces that estimate and changes the evaluation split.
+
+Inspect `fit.json` under `vermilion`. The evaluator compares the hand trace
+with the projected neutral skin where the authored lip pigment weight
+crosses 0.5. That contour approximates the material region before painting
+or lighting. The fit never reads this trace. The texture stage uses it as
+a mask. The `broad` and `fitted` entries compare the same camera with the
+four local controls off and on. Each entry includes mean and 95th percentile
+symmetric nearest distances in source pixels using 2,048 equal arc-length
+samples per closed curve, and raster intersection over union (`iou`) on a
+shared grid. See `atLimit` for saturated controls and `lowerSource` for
+the lower lip measurement or fallback.
+
+### Transfer appearance
+
 The [paint step](portrait/texture.py) rasterizes the fitted skin both in the
 source camera and UV space. Depth and facing reject hidden samples. Separate
 masks protect the eyes, nostrils, brows, mouth seam and background. Local
