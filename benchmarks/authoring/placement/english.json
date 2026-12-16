@@ -1,0 +1,212 @@
+[
+  {
+    "id": "train-01",
+    "model": "train",
+    "request": "Could you move the lamp to the front of the engine?",
+    "expect": {
+      "child": "lamp",
+      "support": "engine",
+      "side": "front"
+    }
+  },
+  {
+    "id": "train-02",
+    "model": "train",
+    "request": "Put the stack on top of the wagon.",
+    "expect": {
+      "child": "stack",
+      "support": "wagon",
+      "side": "above"
+    }
+  },
+  {
+    "id": "train-03",
+    "model": "train",
+    "request": "I'd like the lamp next to the wagon.",
+    "expect": null,
+    "reason": "Either side of the wagon would fit the request."
+  },
+  {
+    "id": "train-04",
+    "model": "train",
+    "request": "The wagon should sit on the engine's left side.",
+    "expect": {
+      "child": "wagon",
+      "support": "engine",
+      "side": "left"
+    }
+  },
+  {
+    "id": "train-05",
+    "model": "train",
+    "request": "Set the stack a foot above the wagon.",
+    "expect": null,
+    "reason": "The request specifies a gap between the parts."
+  },
+  {
+    "id": "train-06",
+    "model": "train",
+    "request": "Mount the lamp underneath the wagon.",
+    "expect": {
+      "child": "lamp",
+      "support": "wagon",
+      "side": "below"
+    }
+  },
+  {
+    "id": "train-07",
+    "model": "train",
+    "request": "Move the wagon in front of the engine and put the lamp on top of the wagon.",
+    "expect": null,
+    "reason": "This requires two placement changes."
+  },
+  {
+    "id": "train-08",
+    "model": "train",
+    "request": "Shift the stack over to the right of the engine.",
+    "expect": {
+      "child": "stack",
+      "support": "engine",
+      "side": "right"
+    }
+  },
+  {
+    "id": "train-09",
+    "model": "train",
+    "request": "Please put it on the left side of the wagon.",
+    "expect": null,
+    "reason": "There is no antecedent for the part to move."
+  },
+  {
+    "id": "train-10",
+    "model": "train",
+    "request": "Position the lamp behind the stack.",
+    "expect": {
+      "child": "lamp",
+      "support": "stack",
+      "side": "back"
+    }
+  },
+  {
+    "id": "train-11",
+    "model": "train",
+    "request": "If there's room above the wagon, put the stack there.",
+    "expect": null,
+    "reason": "The move depends on a clearance check."
+  },
+  {
+    "id": "train-12",
+    "model": "train",
+    "request": "I'd like the lamp on the right side of the wagon.",
+    "expect": {
+      "child": "lamp",
+      "support": "wagon",
+      "side": "right"
+    }
+  },
+  {
+    "id": "dispenser-01",
+    "model": "dispenser",
+    "request": "Can the nozzle go in front of the tank?",
+    "expect": {
+      "child": "nozzle",
+      "support": "tank",
+      "side": "front"
+    }
+  },
+  {
+    "id": "dispenser-02",
+    "model": "dispenser",
+    "request": "Put the nozzle up front, please.",
+    "expect": null,
+    "reason": "The request does not identify which part should support the nozzle."
+  },
+  {
+    "id": "dispenser-03",
+    "model": "dispenser",
+    "request": "Fit the spout to the left side of the tank.",
+    "expect": {
+      "child": "spout",
+      "support": "tank",
+      "side": "left"
+    }
+  },
+  {
+    "id": "dispenser-04",
+    "model": "dispenser",
+    "request": "Mount the spout above the tank and make it narrower.",
+    "expect": null,
+    "reason": "The request also calls for resizing the spout."
+  },
+  {
+    "id": "dispenser-05",
+    "model": "dispenser",
+    "request": "The nozzle belongs on top of the spout.",
+    "expect": {
+      "child": "nozzle",
+      "support": "spout",
+      "side": "above"
+    }
+  },
+  {
+    "id": "dispenser-06",
+    "model": "dispenser",
+    "request": "Could you put the nozzle under the tank?",
+    "expect": {
+      "child": "nozzle",
+      "support": "tank",
+      "side": "below"
+    }
+  },
+  {
+    "id": "dispenser-07",
+    "model": "dispenser",
+    "request": "Shift the nozzle a couple of inches to the left.",
+    "expect": null,
+    "reason": "This is a relative displacement by a specified distance."
+  },
+  {
+    "id": "dispenser-08",
+    "model": "dispenser",
+    "request": "Move the spout around to the back of the tank.",
+    "expect": {
+      "child": "spout",
+      "support": "tank",
+      "side": "back"
+    }
+  },
+  {
+    "id": "dispenser-09",
+    "model": "dispenser",
+    "request": "Place the nozzle either behind the spout or underneath the tank.",
+    "expect": null,
+    "reason": "The request offers two alternative placements."
+  },
+  {
+    "id": "dispenser-10",
+    "model": "dispenser",
+    "request": "Set the nozzle on the spout's right side.",
+    "expect": {
+      "child": "nozzle",
+      "support": "spout",
+      "side": "right"
+    }
+  },
+  {
+    "id": "dispenser-11",
+    "model": "dispenser",
+    "request": "Move the nozzle above the tank only if the spout stays clear of it.",
+    "expect": null,
+    "reason": "The move is conditional on clearance."
+  },
+  {
+    "id": "dispenser-12",
+    "model": "dispenser",
+    "request": "Please position the nozzle directly behind the spout.",
+    "expect": {
+      "child": "nozzle",
+      "support": "spout",
+      "side": "back"
+    }
+  }
+]
