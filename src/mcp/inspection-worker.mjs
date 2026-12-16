@@ -11,10 +11,14 @@ const budget = reason => new Diagnostic('RG410', reason, undefined, [
 
 if (workerData?.kind === kind) {
   const { root, request } = workerData;
-  const { projectService } = await import('./project-service.mjs');
   try {
-    const { png, report } = projectService(root).inspection(request);
-    parentPort.postMessage({ png, report });
+    if (workerData.orbit) {
+      const { inspectOrbit } = await import('../orbit-report.mjs');
+      parentPort.postMessage(inspectOrbit(root, request));
+    } else {
+      const { projectService } = await import('./project-service.mjs');
+      parentPort.postMessage(projectService(root).inspection(request));
+    }
   } catch (error) {
     if (!(error instanceof Diagnostic)) throw error;
     parentPort.postMessage({ diagnostic: error.toJSON() });
@@ -23,11 +27,11 @@ if (workerData?.kind === kind) {
 
 export function inspectionWorker(root, { timeoutMs = 45_000 } = {}) {
   let active, closed = false;
-  async function inspect(request, signal) {
+  async function run(request, signal, orbit) {
     if (closed || signal?.aborted) throw budget('Inspection cancelled.');
     if (active) throw new Diagnostic('RG410', 'Another inspection is running. Retry when it completes.');
     const worker = new Worker(new URL(import.meta.url), {
-      workerData: { kind, root, request }, execArgv: [],
+      workerData: { kind, root, request, orbit }, execArgv: [],
       resourceLimits: { maxOldGenerationSizeMb: 512 },
     });
     let timer, abort, done;
@@ -41,11 +45,12 @@ export function inspectionWorker(root, { timeoutMs = 45_000 } = {}) {
         worker.once('error', error => reject(error.code === 'ERR_WORKER_OUT_OF_MEMORY'
           ? budget('Inspection exceeded its worker heap limit.') : error));
         worker.once('exit', () => reject(budget('Inspection ended before producing a picture.')));
-        worker.once('message', ({ png, report, diagnostic }) => {
+        worker.once('message', ({ png, images, report, diagnostic }) => {
           if (diagnostic) {
             const { code, message, location, notes, context } = diagnostic;
             reject(new Diagnostic(code, message, location, notes, context));
-          } else resolve({ report, png: Buffer.from(png) });
+          } else if (orbit) resolve({ report, images: images.map(image => Buffer.from(image)) });
+          else resolve({ report, png: Buffer.from(png) });
         });
       });
     } finally {
@@ -64,5 +69,9 @@ export function inspectionWorker(root, { timeoutMs = 45_000 } = {}) {
     active?.abort();
     return active?.finished;
   }
-  return { inspect, close };
+  return {
+    inspect: (request, signal) => run(request, signal, false),
+    orbit: (request, signal) => run(request, signal, true),
+    close,
+  };
 }

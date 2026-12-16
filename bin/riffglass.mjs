@@ -21,6 +21,9 @@ Usage: riffglass <command> [target] [options]
   layout <file>          Print a model plan from named parts in local JSON or -
   repaint <plan>         Print a recolored plan from local JSON and --input edit.txt (one may be -)
   propose <target>       Print a read-only control proposal from --input direction.txt, request.json or -
+  preview-orbit <video>  Try start angles to reveal an exact part in a detail shot
+                         Use --shot, --part, --control, --sheet-revision, --limit and --size
+                         A proposal saves two PNG sheets in build/_inspection
   compose <plan>         Print editable model and turntable source from local JSON or -
   reference [query]      Show a complete scene or look up function signatures
   init [directory]       Create a project from a template
@@ -110,6 +113,11 @@ Options:
   --layout               Return named proportions from draft when the plan fits the layout format
   --sheet <kind>         Print parts, controls or placements as JSON with check <target>
                          Preview placements with inspect <mesh> --input request.json
+  --control <id>         Exact orbit start control ID from check <video> --sheet controls
+  --sheet-revision <hex> Use that sheet's SHA-256 revision with preview-orbit
+  --limit <degrees>      Orbit offset bound (integer 0–180). Try bearings at 30° steps
+                         Match the shot aspect with --size and even 64–320 pixel dimensions
+  --orbit-preview        Enable the MCP orbit preview tool and control sheets
   --control-sheet        Enable compact control sheets and typed requests for MCP previews
   --allow-jobs           Enable local build, capture and render jobs through MCP or Studio
   --allow-gpu            Enable WebGL and WebGPU jobs with --allow-jobs
@@ -202,6 +210,7 @@ try {
       contacts: { type: 'boolean' }, pair: { type: 'string' },
       frames: { type: 'string' }, views: { type: 'string' }, 'event-fraction': { type: 'string' }, first: { type: 'string' }, count: { type: 'string' }, rate: { type: 'string' },
       authoring: { type: 'boolean' }, 'control-sheet': { type: 'boolean' }, 'allow-write': { type: 'boolean' }, 'allow-jobs': { type: 'boolean' }, 'allow-gpu': { type: 'boolean' },
+      control: { type: 'string' }, 'sheet-revision': { type: 'string' }, limit: { type: 'string' }, 'orbit-preview': { type: 'boolean' },
       template: { type: 'string' }, sheet: { type: 'string' }, layout: { type: 'boolean' }, offset: { type: 'string' }, 'dry-run': { type: 'boolean' },
       subject: { type: 'string' }, part: { type: 'string' }, margin: { type: 'string' }, clearance: { type: 'string' }, stride: { type: 'string' },
       check: { type: 'boolean' }, compare: { type: 'boolean' }, budget: { type: 'string', multiple: true },
@@ -212,7 +221,7 @@ try {
   });
   structured = values.json;
   const [command, name, path] = positionals;
-  const arity = { draft: [1, 1], layout: [1, 1], repaint: [1, 1], propose: [1, 1], compose: [1, 1], reference: [0, 1], init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], 'pack-take': [1, 1], 'unpack-take': [1, 1], replay: [2, 2], trace: [1, 1], migrate: [0, 0], 'migrate-save': [2, 2], render: [1, 1], inspect: [1, 1], framing: [1, 1], 'render-batch': [1, 1], 'verify-film': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], credits: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0], doctor: [0, 0] };
+  const arity = { draft: [1, 1], layout: [1, 1], repaint: [1, 1], propose: [1, 1], 'preview-orbit': [1, 1], compose: [1, 1], reference: [0, 1], init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], 'pack-take': [1, 1], 'unpack-take': [1, 1], replay: [2, 2], trace: [1, 1], migrate: [0, 0], 'migrate-save': [2, 2], render: [1, 1], inspect: [1, 1], framing: [1, 1], 'render-batch': [1, 1], 'verify-film': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], credits: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0], doctor: [0, 0] };
   const settings = {
     glb: values.glb, exr: values.exr, passes: values.passes, frame: values.frame, range: values.range, shot: values.shot, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
     chrome: values.chrome, audioOnly: values['audio-only'], stems: values.stems, renderer: values.renderer, preset: values.preset,
@@ -233,7 +242,7 @@ try {
     for (const option of ['out', 'ticks', 'input', 'budget', 'frame', 'range', 'shot', 'portrait', 'size', 'preset', 'spatial', 'temporal', 'shutter', 'glb', 'glb-loop', 'glb-subdivisions', 'exr', 'passes', 'png-only', 'audio-only', 'stems', 'loudness', 'renderer', 'chrome']) {
       if (values[option] === undefined) continue;
       const supported = ['out', 'ticks', 'input'].includes(option) ? command === 'capture' || (['migrate-save', 'doctor', 'inspect', 'pack-take', 'unpack-take'].includes(command) && option === 'out') || (['trace', 'repaint', 'propose', 'inspect'].includes(command) && option === 'input') :
-        command === 'render' || (command === 'inspect' && ['shot', 'size'].includes(option)) || (command === 'framing' && ['frame', 'range', 'shot', 'portrait', 'size', 'preset'].includes(option)) ||
+        command === 'render' || (['inspect', 'preview-orbit'].includes(command) && ['shot', 'size'].includes(option)) || (command === 'framing' && ['frame', 'range', 'shot', 'portrait', 'size', 'preset'].includes(option)) ||
         (command === 'trace' && option === 'range') || (command === 'render-batch' && ['renderer', 'chrome'].includes(option)) ||
         (command === 'demo' && ['size', 'png-only'].includes(option)) || ((localHost || command === 'doctor') && option === 'chrome');
       if (!supported) throw new Diagnostic('RG000', `--${option} is unavailable for ${command}.`);
@@ -248,6 +257,14 @@ try {
     }
     if (values['control-sheet'] && (command !== 'mcp' || tokens.filter(t => t.kind === 'option' && t.name === 'control-sheet').length !== 1)) {
       throw new Diagnostic('RG000', 'Use --control-sheet once with mcp.');
+    }
+    if (values['orbit-preview'] && (command !== 'mcp' || tokens.filter(t => t.kind === 'option' && t.name === 'orbit-preview').length !== 1)) {
+      throw new Diagnostic('RG000', 'Use --orbit-preview once with mcp.');
+    }
+    for (const option of ['control', 'sheet-revision', 'limit']) {
+      if (command !== 'preview-orbit' && values[option] !== undefined) {
+        throw new Diagnostic('RG000', '--' + option + ' is only available for preview-orbit.');
+      }
     }
     for (const option of ['allow-write', 'allow-jobs', 'allow-gpu']) {
       if (!localHost && values[option] !== undefined) throw new Diagnostic('RG000', `--${option} is only available for mcp and studio.`);
@@ -268,6 +285,7 @@ try {
     }
     for (const option of ['subject', 'part', 'clearance', 'stride', 'margin']) {
       if (command === 'framing' || values[option] === undefined) continue;
+      if (command === 'preview-orbit' && option === 'part') continue;
       const shared = ['subject', 'part', 'margin'].includes(option);
       if (command !== 'inspect' || !shared) throw new Diagnostic('RG000', `--${option} is only available for framing${shared ? ' and inspect' : ''}.`);
     }
@@ -366,6 +384,20 @@ try {
       const plan = await readModelJson(name, values.project);
       const edit = repaintModel(plan, request ?? await readModelBrief(values.input, values.project));
       report(edit, JSON.stringify(edit.plan, null, 2));
+    } else if (command === 'preview-orbit') {
+      const fields = ['shot', 'part', 'control', 'sheet-revision', 'size', 'limit'];
+      if (values['dry-run'] || fields.some(key => tokens.filter(t => t.kind === 'option' && t.name === key).length !== 1)) {
+        throw new Diagnostic('RG000', 'Give one --shot, --part, --control, --sheet-revision, --size and --limit. Omit --dry-run.');
+      }
+      const { shot, part, control, size, limit } = values;
+      const { orbitInput } = await import('../src/workspace-input.mjs');
+      const input = orbitInput.safeParse({ target: name, shot, part, control, size,
+        sheetRevision: values['sheet-revision'], limit: /^\d{1,3}$/.test(limit) ? Number(limit) : NaN });
+      if (!input.success) throw new Diagnostic('RG000',
+        'Choose an exact shot, part and control, a SHA-256 sheet revision, an integer limit of 0–180 degrees and even WIDTHxHEIGHT from 64 to 320.');
+      const { orbitCommand } = await import('../src/orbit-report.mjs');
+      const { data, text } = orbitCommand(values.project ?? '.', input.data, sources);
+      report(data, text);
     } else if (command === 'propose') {
       if (!values.input || tokens.filter(t => t.kind === 'option' && t.name === 'input').length !== 1) {
         throw new Diagnostic('RG000', 'Give one --input direction.txt, request.json or - for propose.');
@@ -413,7 +445,7 @@ try {
       if (values['allow-gpu'] && !values['allow-jobs']) throw new Diagnostic('RG000', 'GPU jobs require --allow-jobs.');
       if (values.chrome && !values['allow-gpu']) throw new Diagnostic('RG000', '--chrome requires --allow-gpu for mcp and studio.');
       const permissions = {
-        authoring: values.authoring, controlSheet: values['control-sheet'],
+        authoring: values.authoring, controlSheet: values['control-sheet'], orbitPreview: values['orbit-preview'],
         allowJobs: values['allow-jobs'], allowWrite: values['allow-write'], allowGPU: values['allow-gpu'], chrome: values.chrome,
       };
       if (mcpHttp) {

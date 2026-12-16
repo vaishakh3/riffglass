@@ -90,10 +90,11 @@ function reviewInputs(project, sources, initial, name) {
   return { withinBudget, savedPlan, draftFor, verify };
 }
 
-export function openForPreview(directory, sources) {
+export function openForPreview(directory, sources, { sourceBudget, fileBudget } = {}) {
   const initial = new Map();
   let opening = true;
   const project = loadProject(directory, sources, {
+    sourceBudget, fileBudget,
     observeRead(path, bytes) { if (opening) track(initial, path, bytes); },
   });
   opening = false;

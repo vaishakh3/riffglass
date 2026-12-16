@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Diagnostic } from './diagnostic.mjs';
-import { maxVideoFrames, relativePath } from './project.mjs';
+import { core, maxVideoFrames, relativePath } from './project.mjs';
 import { audioRate, maxSequenceFrames, sequencePattern, sequenceRate } from './media-format.mjs';
 import { maxTemporalSamples, picturePresets } from './render-quality.mjs';
 
@@ -67,6 +67,12 @@ export const inspectionInput = targetInput.extend({
   shot: z.string().min(1).max(32).optional(), subject: z.string().min(1).max(128).optional(),
   part: z.string().min(1).max(128).optional(),
   margin: z.number().min(0).lt(0.5).optional(), eventFraction: z.string().min(1).max(64).optional(),
+});
+export const orbitInput = targetInput.extend({
+  shot: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/), part: z.string().min(1).max(128).refine(core.validPartKey),
+  control: controlInput.shape.id, sheetRevision: digest, limit: z.number().int().min(0).max(180),
+  size: z.string().regex(/^\d{2,3}x\d{2,3}$/).refine(size =>
+    size.length <= 7 && size.split('x').map(Number).every(n => n >= 64 && n <= 320 && n % 2 === 0)),
 });
 export const cameraInput = filmPreviewInput.pick({ target: true, frame: true, fingerprint: true }).extend({
   currentOnly: z.boolean().optional(),

@@ -17,7 +17,7 @@ import { saveExtension } from '../save-migration.mjs';
 import { preflightBatch } from '../batch.mjs';
 import {
   authoringJobInput, audioMeterInput, batchInput, batchSource, controlApplyInput, controlInput, controlPreviewInput, directionInput, editInput, estimateInput, jobId, jobInput, listInput, cameraInput, filmPreviewInput, patchInput, sectionInput, targetInput, targetName,
-  inspectionInput, waveformInput,
+  inspectionInput, orbitInput, waveformInput,
 } from '../workspace-input.mjs';
 
 const position = z.object({ file: z.string(), line: z.number().int(), column: z.number().int(), length: z.number().int() });
@@ -166,7 +166,9 @@ function sheetSchemas() {
   return { direction, save };
 }
 
-export function createAgent(directory, { allowWrite = false, allowJobs = false, allowGPU = false, chrome, authoring = false, controlSheet = false } = {}) {
+export function createAgent(directory, { allowWrite = false, allowJobs = false, allowGPU = false, chrome, authoring = false,
+  controlSheet = false, orbitPreview = false } = {}) {
+  controlSheet ||= orbitPreview;
   const project = projectService(directory);
   const sheets = inspectionWorker(project.root);
   const jobs = projectJobs(project.root, { chrome, allowGPU });
@@ -277,6 +279,15 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
         }
         const data = moving ? details : controlData(details);
         return result(typeof args.request === 'object' ? boundedControls(data) : data, bytes ? [{ type: 'image', mimeType: 'image/png', data: bytes.toString('base64') }] : []);
+      });
+    // A separate opt-in in both catalogs. The ordinary inspection worker
+    // owns the same concurrency, cancellation, time and memory limits.
+    if (orbitPreview) register(server, 'riffglass_orbit_preview',
+      'Try bounded start angles for a blocked orbit detail. Use check with sheet true and exact start control. Give an integer limit in degrees and even size 64–320 per axis. Review frame-start counts, saved then draft PNGs and apply with control_apply if approved.',
+      orbitInput, readOnly, async (args, request) => {
+        const { report, images } = await sheets.orbit(args, request.signal);
+        return result(boundedControls(report), images.map(bytes =>
+          ({ type: 'image', mimeType: 'image/png', data: bytes.toString('base64') })));
       });
     tool(server, 'riffglass_inspect', 'PNG contact sheet. For mesh views, contacts true or [partA, partB] measures surface gaps and crossings in metres. For video (auto-select by default) give a subject ID for poses, occlusion and margin. Add part to check visibility and blockers of an exact key on a mesh or film subject. Optional draft previews an unsaved patch. Tile size 64–320 even pixels.',
       inspectionInput, readOnly, async (args, request) => {
