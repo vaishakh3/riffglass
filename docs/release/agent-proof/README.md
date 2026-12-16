@@ -237,6 +237,8 @@ Run `node benchmarks/authoring/repairs.mjs` for current results or pass the path
 
 ### Explaining the first error
 
+A [follow-up with local names](local-guidance.md) checks all nine archived replies and six frozen call inputs against shorter or more specific notes. It preserves the scores below.
+
 A [paired pilot with two local models](call-trials/) ran six one-line repairs with and without a compiler note. Correct repairs rose from 0 to 2 with 1.5B and from 1 to 5 with 7B. Adding the notes cost 164 input tokens per model across the six requests. Both models still put parameter types in a call. These short exercises are separate from the earlier scripts below.
 
 The [argument and scene check](../../../benchmarks/authoring/argument-guidance.mjs) replays nine first replies from the original [direct pilot](pilot-1.json). Every retry repeated the same bytes. The truncated reply still counts. We removed only complete Markdown fences. These failures were known during development.
@@ -417,6 +419,8 @@ One 7B Riffglass call (q2) stopped when the worker was interrupted. We counted t
 All 18 reference edits and five other distinct legal edits passed the delivery checks. An AI reviewer inspected frames 0, 10, 24 and 37 of those films and the three parents. The reference views agreed on the pad shapes and dial colors. A physically valid turntable could still show the wrong dial in violet or an oversized knob. On q7 both models supplied 0.21 in Riffglass but picked the wrong field. On q8, 7B supplied 0.12 for the radius of a requested 120 mm diameter. Test explicit part and unit selection on **fresh** requests before crediting any change to the interface.
 
 ### Naming the part and field
+
+To change the anchor or face of an existing part, use [named moves](spatial/placements.md). In eight successful cases the discovery and request together took 481 tokens. Full review replies used another 5,301. These were scripted edits on known assets.
 
 With the [part sheet](../../javascript-api.md#edit-one-named-part-with-a-measurement), the host can bind all 13 independently controlled fields on this synth. The [regression test](../../../test/part-sheet.test.mjs) supplies each of the six intended edits by hand. Each matches the exact typed literal, changes at least one of two views and declines if the caller protects the dependent film. This tests the interface. It cannot tell us which field a model will choose.
 
