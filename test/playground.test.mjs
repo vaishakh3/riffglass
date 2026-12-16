@@ -531,7 +531,11 @@ test('an edit saves while compilation is paused and an aborted link replacement 
     };
   });
   const ready = async () => {
-    await page.waitForFunction(() => window.riffglassPlayground?.ready);
+    // Storage can be ready before the worker's module graph. Navigating
+    // during that load aborts imports in WebKit. Wait for the first
+    // response, then keep the 250 ms edit compilation paused as before.
+    await page.waitForFunction(() => window.riffglassPlayground?.ready && !document.body.dataset.compiling);
+    assert.match(await page.textContent('#problem'), /^No problems/);
     assert.equal(await page.evaluate(() => window.writes), 0);
   };
   // Browser paste can dispatch several input events. Control the exact
