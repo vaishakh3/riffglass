@@ -94,7 +94,25 @@ class OrbitTest(unittest.TestCase):
             [tear_trough.pressure(poses[i]) for i in order], [1.36, 1, 1.09, 1.27, 1, 1]
         )
 
+    def test_only_recovered_shallow_folds_share_the_shoulder(self):
+        from types import SimpleNamespace
+
+        signal = SimpleNamespace(type="OUTPUT_AOV", aov_name="SkinSignal")
+        other = SimpleNamespace(type="OUTPUT_AOV", aov_name="HairSignal")
+        shallow = [0.08, 0.19]
+        self.assertEqual(tear_trough._softness([other], shallow), 0)
+        self.assertEqual(tear_trough._softness([other, signal], shallow), 1)
+        self.assertAlmostEqual(tear_trough._softness([signal], [0.15, 0.275]), 0.5)
+        for pair in ([0.15, 0.35], [0.35, 0.15]):
+            self.assertEqual(tear_trough._softness([signal], pair), 0)
+
     def test_bump_preserves_input_normals(self):
+        self._check_bump(False)
+
+    def test_skin_signal_preserves_bump_and_softens_crease(self):
+        self._check_bump(True)
+
+    def _check_bump(self, signal):
         try:
             import bpy
         except ImportError:
@@ -121,11 +139,17 @@ class OrbitTest(unittest.TestCase):
                 self.assertEqual(bump.type, "BUMP")
                 self.assertEqual(bump.inputs["Normal"].links[0].from_socket, socket)
             points = self.detail.evaluate(self.actor.vertices) * 1000
-            trace = dict(belowMm=[[6.25] * 5, [5.25] * 5], contrast=[0.18, 0.25])
+            if signal:
+                tree.nodes.new("ShaderNodeOutputAOV").aov_name = "SkinSignal"
+            trace = dict(belowMm=[[6.25] * 5, [5.25] * 5], contrast=[0.18, 0.19])
             trough = tear_trough.TearTrough(
                 mesh, 0, self.detail, points, orbit._margins(self.detail, points)[1], trace
             )
             self.assertTrue(trough.control.is_linked)
+            tint = bs.inputs["Base Color"].links[0].from_node
+            pigment = tint.inputs["Scale"].links[0].from_node
+            self.assertAlmostEqual(pigment.inputs[1].default_value, -0.26 if signal else -0.64)
+            groove = pigment.inputs[0].links[0].from_socket
             trough.apply(dict(blink=1))
             self.assertAlmostEqual(trough.control.default_value, 1.09, places=5)
             trough.apply({})
@@ -134,6 +158,8 @@ class OrbitTest(unittest.TestCase):
                 bump = bs.inputs[name].links[0].from_node
                 self.assertEqual(bump.type, "BUMP")
                 self.assertEqual(bump.inputs["Normal"].links[0].from_node.type, "BUMP")
+                self.assertEqual(bump.inputs["Height"].links[0].from_socket, groove)
+                self.assertAlmostEqual(bump.inputs["Distance"].default_value, 0.000060)
         finally:
             bpy.data.meshes.remove(mesh)
             bpy.data.materials.remove(mat)

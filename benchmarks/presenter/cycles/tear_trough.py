@@ -43,7 +43,15 @@ def fields(detail, points, lower, slot, calibration):
     return np.column_stack((distance.clip(-12, 12), weight, v.clip(-12, 12))).astype("f")
 
 
-def bind(mesh, slot, data):
+def _softness(nodes, contrast):
+    # Keep the measured asymmetry of a pronounced pair. Gradually restore
+    # the narrow profile from 0.20 to the 0.35 log-contrast fit limit.
+    if not any(n.type == "OUTPUT_AOV" and n.aov_name == "SkinSignal" for n in nodes):
+        return 0.0
+    return float(_ramp((0.35 - max(contrast)) / 0.15))
+
+
+def bind(mesh, slot, data, *, soft=0.0):
     """Evaluate the narrow physical profile after interpolation on the welded display skin."""
     attr = mesh.attributes.new("TearTrough", "FLOAT_VECTOR", "POINT")
     attr.data.foreach_set("vector", data.ravel())
@@ -69,13 +77,15 @@ def bind(mesh, slot, data):
 
     # Approximate self-occlusion with a bounded neutral attenuation. Surface
     # slope remains light-dependent through both the skin and the film.
-    # The narrow occlusion sits just below the trace. A much weaker
-    # roll on its lid side counters darkening during image filtering.
+    # SkinSignal already restores narrow pigment changes over the trace.
+    # Move part of the occlusion into a broader shoulder for shallow folds.
+    # The bump and animated pressure stay independent of this tint.
     centre = math("SUBTRACT", distance, 0.37)
     phase = math("MULTIPLY", centre, centre)
     bell = math("EXPONENT", math("MULTIPLY", phase, -1.70))
-    offset = math("ADD", distance, 1.20)
-    shoulder = math("EXPONENT", math("MULTIPLY", math("MULTIPLY", offset, offset), -1.1))
+    offset = math("ADD", distance, 1.20 * (1.0 - soft))
+    width = -1.1 + 0.98 * soft
+    shoulder = math("EXPONENT", math("MULTIPLY", math("MULTIPLY", offset, offset), width))
     amplitude = math("MULTIPLY", strength, weight)
     crease = math("MULTIPLY", bell, amplitude)
     catch = math("MULTIPLY", shoulder, amplitude)
@@ -84,8 +94,8 @@ def bind(mesh, slot, data):
     tint = node("ShaderNodeVectorMath")
     tint.operation = "SCALE"
     link(color.links[0].from_socket, tint.inputs[0])
-    slope = math("MULTIPLY_ADD", catch, 0.105, 1.0)
-    link(math("MULTIPLY_ADD", crease, -0.64, slope), tint.inputs["Scale"])
+    slope = math("MULTIPLY_ADD", catch, 0.105 - 0.405 * soft, 1.0)
+    link(math("MULTIPLY_ADD", crease, -0.64 + 0.38 * soft, slope), tint.inputs["Scale"])
     link(tint.outputs["Vector"], color)
     for name in ("Normal", "Coat Normal"):
         normal = skin.inputs[name]
@@ -101,7 +111,8 @@ def bind(mesh, slot, data):
 class TearTrough:
     def __init__(self, mesh, slot, detail, points, lower, calibration):
         data = fields(detail, points, lower, slot, calibration)
-        self.control = bind(mesh, slot, data)
+        soft = _softness(mesh.materials[slot].node_tree.nodes, calibration["contrast"])
+        self.control = bind(mesh, slot, data, soft=soft)
 
     def apply(self, weights):
         self.control.default_value = pressure(weights)
