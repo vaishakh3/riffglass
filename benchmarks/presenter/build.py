@@ -74,6 +74,7 @@ def construct(
     structure=False,
     proportions=False,
     mandible=False,
+    incisor_contours=False,
     native_mouth=False,
     native_eyes=False,
     independent_cheeks=False,
@@ -150,6 +151,8 @@ def construct(
 
             head = soften_jaw(head, SOURCE, performer)
             performance["mandible"] = True
+        if incisor_contours:
+            performance["incisorContours"] = True
         poses = expressions(head)
         lift = "smile"
         if independent_cheeks:
@@ -163,7 +166,7 @@ def construct(
         kits = dict(
             face=face(head, poses, actor=actor, tissue=refine),
             eyes=eyes(head, poses["blink"], poses[lift], actor=actor, camera=lens.eye, lift=lift),
-            oral=oral(head, poses),
+            oral=oral(head, poses, incisor_contours=incisor_contours),
             hair=waves(head) if actor == INES else hair(head),
             brows=brows(head, poses["brow"], actor=actor),
             outfit=add_inhale(clothes),
@@ -262,6 +265,11 @@ if __name__ == "__main__":
         help="round the lower cheeks and jaw and blend the upper neck (implies --proportions)",
     )
     parser.add_argument(
+        "--incisor-contours",
+        action="store_true",
+        help="soften the grooves between the four upper incisors",
+    )
+    parser.add_argument(
         "--native-mouth", action="store_true", help="bake a soft cavity shadow into oral materials"
     )
     parser.add_argument(
@@ -290,6 +298,7 @@ if __name__ == "__main__":
         structure=args.structure,
         proportions=args.proportions,
         mandible=args.mandible,
+        incisor_contours=args.incisor_contours,
         native_mouth=args.native_mouth,
         native_eyes=args.native_eyes,
         independent_cheeks=args.independent_cheeks,

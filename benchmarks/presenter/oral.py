@@ -71,7 +71,7 @@ def _curve(arc, y, inset, upper, size):
     return np.stack((x + offset, y - (0.011 + 0.008 * size) * x, z), axis=2)
 
 
-def _crown(i, upper, size, mid, width, tip, length):
+def _crown(i, upper, size, mid, width, tip, length, *, shoulders=False):
     # Each row gives height from incisal edge, width fraction, distance
     # behind the labial prominence, and labiolingual thickness in mm.
     levels = np.array(
@@ -122,6 +122,22 @@ def _crown(i, upper, size, mid, width, tip, length):
     flank = np.where(v >= 0, contact * (1 - v) ** 1.27, contact - (1 - contact) * v)
     inset += flank * thickness * (1 + k * 0.074) * (1 if upper else 0.89)
     inset += 0.096 * edge**2 + 0.137 * distal**3 - 0.122 * np.maximum(0, v) ** 3
+    if shoulders and upper and k < 2:
+        # Ease the facial return where two upper incisors meet. Measure
+        # each side after the individual rotation and asymmetry above.
+        side_column = np.where(u < 0, u.argmin(), u.argmax())
+        recess = inset[:, side_column] - setback
+        # The central pair has a broader contact. Leave a deeper embrasure
+        # where a smaller lateral incisor meets the central pair.
+        target = np.where((k == 0) & (distal < 0), 0.15, 0.19) * thickness
+        advance = np.clip(0.8 * (recess - target), 0, 0.5)
+        # The contact is fullest in the incisal third. Follow the loft
+        # round to the lingual surface without altering the biting edge.
+        t = np.clip((h - 0.07) / 0.58, 0, 1)
+        fullness = 6.75 * t * (1 - t) ** 2  # peaks at t = 1/3
+        contour = np.where(v >= 0, (1 - v) ** 1.27, 1 + v)
+        between_incisors = (k == 0) | (distal < 0)
+        inset -= advance * fullness * contour * between_incisors
     if k >= 2:
         inset += 0.21 * edge**2 - 0.16 * v**3
     p = _curve(arc, y, inset, upper, size)
@@ -165,7 +181,7 @@ def _gingiva(upper, size, centers, widths, roots):
     return p, tint[:, :, None] * color
 
 
-def _arch(origin, upper, size):
+def _arch(origin, upper, size, *, shoulders=False):
     # Mesiodistal widths along the arch, bite heights relative to the seal,
     # and crown lengths. Include one premolar behind each canine.
     if upper:
@@ -183,7 +199,8 @@ def _arch(origin, upper, size):
         lengths = np.array([6.06, 8.02, 8.43, 8.58, 8.44, 8.41, 7.93, 5.92])
     centers = widths.cumsum() - widths[:4].sum() - 0.5 * widths
     shells = [
-        _crown(i, upper, size, *values) for i, values in enumerate(zip(centers, widths, tips, lengths))
+        _crown(i, upper, size, *values, shoulders=shoulders)
+        for i, values in enumerate(zip(centers, widths, tips, lengths))
     ]
     shells.append(_gingiva(upper, size, centers, widths, tips + lengths * (1 if upper else -1)))
     return _surface("OralUpper" if upper else "OralLower", origin, shells, 0.33)
@@ -228,12 +245,13 @@ def _tongue(origin):
     return _surface("OralTongue", origin, [(p, color)], 0.39)
 
 
-def oral(head, poses):
+def oral(head, poses, *, incisor_contours=False):
     """Return three indexed primitives. The head and poses use decimetres."""
     origin = 0.5 * (np.asarray(head[521]) + np.asarray(head[524]))
     # Couple arch form to the distance between the two inner commissures.
     size = np.clip((np.linalg.norm(head[436] - head[7196]) * 100 - 42.25) / 5.24, 0, 1)
-    upper, lower = _arch(origin, True, size), _arch(origin, False, size)
+    upper = _arch(origin, True, size, shoulders=incisor_contours)
+    lower = _arch(origin, False, size)
     tongue = _tongue(origin)
     pivot = origin + [0, 0.25, -0.661]
     for key in ("open", "wide", "round", "seal", "smile"):
