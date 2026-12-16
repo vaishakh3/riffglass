@@ -47,6 +47,7 @@ def recipe(cfg, stream, header, blender):
         settings["portrait_light"] = cfg.portrait_light
     for option in (
         "detail",
+        "portrait_surface",
         "skin_finish",
         "skin_balance",
         "dentine",

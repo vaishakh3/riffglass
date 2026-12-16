@@ -106,7 +106,7 @@ class Film:
         return self._display(np.stack((depth, film, roll), axis=2))
 
 
-def _shader(tree):
+def _shader(tree, *, portrait=False):
     node, link = tree.nodes.new, tree.links.new
     bs = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED")
 
@@ -154,14 +154,15 @@ def _shader(tree):
     # Let a broken clear film catch the actual lights across the crests.
     # Both standard skin and the detail pass feed these sockets.
     light = op("MULTIPLY", film, op("MULTIPLY_ADD", furrow, -0.85, 1.0))
-    for name, scale in (("Coat Weight", 0.46), ("Coat Roughness", -0.056), ("Roughness", -0.045)):
+    coat, gloss, grain = (0.24, -0.021, -0.01) if portrait else (0.46, -0.056, -0.045)
+    for name, scale in (("Coat Weight", coat), ("Coat Roughness", gloss), ("Roughness", grain)):
         target = bs.inputs[name]
         base = target.links[0].from_socket if target.is_linked else float(target.default_value)
         link(op("MULTIPLY_ADD", light, scale, base), target)
 
 
 class LipFilm:
-    def __init__(self, rig, *, seed):
+    def __init__(self, rig, *, seed, portrait=False):
         self.mesh = mesh = rig.objects["face"].data
         self.film = Film(rig.face_subdivision, rig.source.actors["face"], seed)
         if len(mesh.vertices) != len(self.film.coordinates) or any(
@@ -171,7 +172,7 @@ class LipFilm:
         attr = mesh.attributes.new(_COORDS, "FLOAT_VECTOR", "POINT")
         attr.data.foreach_set("vector", self.film.coordinates.ravel())
         mesh.attributes.new(_STATE, "FLOAT_VECTOR", "POINT")
-        _shader(mesh.materials[self.film.slot].node_tree)
+        _shader(mesh.materials[self.film.slot].node_tree, portrait=portrait)
 
     def apply(self, snapshot):
         values = self.film.sample(snapshot.poses["face"].vertices)

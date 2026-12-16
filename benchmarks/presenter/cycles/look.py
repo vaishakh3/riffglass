@@ -47,7 +47,7 @@ def shader(name):
 
 def material(
     actor, part, info, maps, *, bob, density, finish=pores.finish, soft_limbus=False,
-    mulberry=True, sweater=None
+    mulberry=True, sweater=None, portrait=False,
 ):
     """One independent shader per original named part."""
     mat, tree, bs = shader(actor + "." + part)
@@ -114,11 +114,11 @@ def material(
         # while microgeometry and oil highlights stay at the air interface.
         bs.subsurface_method = "RANDOM_WALK"
         if part == "Face":
-            bump.inputs["Strength"].default_value = 0.359
+            bump.inputs["Strength"].default_value = 0.53 if portrait else 0.359
         setval("Subsurface Weight", 0.52)
         setval("Subsurface Radius", (1.0, 0.462, 0.269))
         setval("Subsurface Scale", 0.00222)
-        setval("Specular IOR Level", 0.361)
+        setval("Specular IOR Level", 0.26 if portrait else 0.361)
         setval("Coat Weight", 0.036)
         setval("Coat Roughness", 0.23)
         setval("Sheen Weight", 0.024)
@@ -132,7 +132,7 @@ def material(
             else drape.shade(tree, bs, part, tone, mulberry=mulberry, sweater=sweater)
         )
     elif part in ("EyeR", "EyeL"):
-        tone = cornea.shade(tree, bs, tone)
+        tone = cornea.shade(tree, bs, tone, portrait=portrait)
     elif actor == "oral":
         tone = enamel.shade(tree, bs, part, tone, tongue_fill=0.041)
     elif actor == "brows" or actor == "eyes":
@@ -204,6 +204,8 @@ def shoot(cfg):
     take = json.loads((cfg.project / "performance.json").read_bytes())
     if take["performer"] not in CAST or take["camera"] not in CAMERAS:
         raise ValueError("Expected a presenter project from build.py")
+    if cfg.portrait_surface and "identity" not in take:
+        raise ValueError("--portrait-surface needs a baked portrait identity")
     verify_models(cfg.project, take)
     bob = take["performer"] == "ines"
     if bob:
@@ -263,7 +265,7 @@ def shoot(cfg):
 
     mat = partial(
         material, bob=bob, density=cfg.density, finish=skin.finish, soft_limbus=cfg.soft_limbus,
-        sweater=take.get("sweater", "mulberry"),
+        sweater=take.get("sweater", "mulberry"), portrait=cfg.portrait_surface,
     )
     if cfg.fabric:
         import fabric
@@ -289,7 +291,7 @@ def shoot(cfg):
     if cfg.lip_film:
         from lip_film import LipFilm
 
-        lips = LipFilm(rig, seed=CAST[take["performer"]].seed)
+        lips = LipFilm(rig, seed=CAST[take["performer"]].seed, portrait=cfg.portrait_surface)
     finish = None
     if cfg.skin_finish:
         from skin_finish import SkinFinish
@@ -321,7 +323,7 @@ def shoot(cfg):
         opening = FROSTED
     eyes = Eyes(
         rig, eye_lamp, power=1.24, focus=cfg.detail, iris_light=cfg.iris_light, opening=opening,
-        pivots=eye_lifts(take.get("identity", {})),
+        pivots=eye_lifts(take.get("identity", {})), portrait=cfg.portrait_surface,
     )
     down = Vellus(rig, density=1.0)
     brow_fit = CAST[take["performer"]] if cfg.brow_fibres else None
@@ -535,6 +537,11 @@ if __name__ == "__main__":
     )
     parser.add_argument("--yaw", type=float, default=0.0, help="inspection camera offset in degrees")
     parser.add_argument("--pitch", type=float, default=0.0)
+    parser.add_argument(
+        "--portrait-surface",
+        action="store_true",
+        help="calibrate the eyes, lashes, skin and lip film of fitted heads under the studio key",
+    )
     portrait_light.arguments(parser)
     source_view.arguments(parser)
     cfg = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
@@ -549,6 +556,8 @@ if __name__ == "__main__":
         and math.isfinite(cfg.pitch)
     ):
         parser.error("Invalid exposure settings or inspection angle")
+    if cfg.portrait_surface:
+        cfg.detail = cfg.lip_film = cfg.eye_glint = True
     if cfg.skin_balance:
         cfg.skin_finish = True
     if cfg.skin_finish or cfg.iris_light or cfg.pane_glint:

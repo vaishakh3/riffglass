@@ -32,6 +32,12 @@ class FocusTests(unittest.TestCase):
         self.assertTrue(np.all(result[2] < spot[2]))
         self.assertTrue(np.all(cards[1][2] >= 0.84 * front[2]))
         np.testing.assert_allclose(budget(cards, result), budget(original, spot), rtol=1e-10)
+        fine, glint, source = diffuser(original, spot, camera, portrait=True)
+        self.assertIs(source, front)
+        self.assertTrue(np.all(spot[1] < glint[1]) and np.all(glint[1] < result[1]))
+        self.assertTrue(np.all(glint[2] > result[2]))
+        self.assertTrue(np.all(fine[1][2] >= 0.84 * front[2]))
+        np.testing.assert_allclose(budget(fine, glint), budget(original, spot), rtol=1e-10)
         for fields, copied in zip(original + [spot], saved):
             for value, before in zip(fields, copied):
                 np.testing.assert_array_equal(value, before)
@@ -61,6 +67,10 @@ class FocusTests(unittest.TestCase):
 
         np.testing.assert_allclose(flux(key, spot), flux(cards[0], lamp), rtol=1e-12)
         self.assertTrue(np.all(cards[0][2] <= key[2]))
+        cards, lamp, _ = diffuser([key], spot, eye, opening=atelier.FROSTED, portrait=True)
+        self.assertLessEqual(lamp[1][0], min(y - near, far - y))
+        self.assertLessEqual(lamp[1][1], min(z - low, high - z))
+        np.testing.assert_allclose(flux(key, spot), flux(cards[0], lamp), rtol=1e-12)
 
     def test_off_switches_and_weak_donor(self):
         empty = _fixture(-0.30, 0.9, (0.118, 0.068), (0, 0, 0))

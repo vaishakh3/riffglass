@@ -86,7 +86,7 @@ def _link_glass(tree, base, mask, analytic):
     link(combined.outputs[0], tree.nodes.get("Material Output").inputs["Surface"])
 
 
-def shade(tree, bs, tone, *, analytic=True):
+def shade(tree, bs, tone, *, analytic=True, portrait=False):
     """Leave the vessel texture on the sclera. Clear the iris aperture."""
     link = tree.links.new
     node = tree.nodes.new
@@ -127,8 +127,11 @@ def shade(tree, bs, tone, *, analytic=True):
     # transmitted colour picks up a little warmth from surrounding tissue.
     tissue = node("ShaderNodeMixRGB")
     link(shade.outputs["Fac"], tissue.inputs[0])
-    tissue.inputs[1].default_value = (0.641, 0.612, 0.599, 1.0)
-    tissue.inputs[2].default_value = (0.682, 0.506, 0.465, 1.0)
+    # A warmer, less chalky sclera in the reference setup. Keep the local
+    # variation, hydrated cornea and reflection independent of the tint.
+    gain = np.array([0.575, 0.54, 0.535]) if portrait else np.ones(3)
+    tissue.inputs[1].default_value = (*(gain * [0.641, 0.612, 0.599]), 1.0)
+    tissue.inputs[2].default_value = (*(gain * [0.682, 0.506, 0.465]), 1.0)
     tint = node("ShaderNodeVectorMath")
     tint.operation = "MULTIPLY"
     link(tone, tint.inputs[0])
@@ -610,8 +613,9 @@ class Eyes:
 
     def __init__(
         self, rig, lamp, power=1.72, *, bounce_fraction=0.38, focus=False, iris_light=False, opening=None,
-        pivots=(0, 0),
+        pivots=(0, 0), portrait=False,
     ):
+        self.portrait = portrait
         self.iris_light = iris_light
         self.opening = opening
         self.focus = None
@@ -678,7 +682,9 @@ class Eyes:
         if self.focus:
             midpoint = rotation @ np.mean(self.pivot, axis=0) + shift
             origin = midpoint[[0, 2, 1]] * [1.0, -1.0, 1.0]
-            windows, spot, key = self.focus.diffuser(windows, spot, origin, opening=self.opening)
+            windows, spot, key = self.focus.diffuser(
+                windows, spot, origin, opening=self.opening, portrait=self.portrait
+            )
             if key is not None:
                 center = key[0][:3, 3][[0, 2, 1]] * [1.0, 1.0, -1.0]
                 self.window = (center - shift) @ rotation
@@ -728,7 +734,10 @@ class Eyes:
             iris = _iris(grid, self.pivot[i])
             # Direct rays already see lid occlusion. Retain a weaker margin
             # falloff on the underlying pigment than on the sclera.
-            pigment = self.stroma[i] * (1.046 - 0.43 * _shadow(rows, iris, chamber=True))
+            shadow = _shadow(rows, iris, chamber=True)
+            pigment = self.stroma[i] * (1.046 - 0.43 * shadow)
+            if self.portrait:
+                pigment *= 0.54 - 0.14 * shadow
             if self.iris_light:
                 import iris_light
 

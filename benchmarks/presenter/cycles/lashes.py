@@ -269,6 +269,12 @@ class _Groom:
             for side, pair in zip((-1, 1), eyes.seams)
             for i, seam in enumerate(pair)
         ]
+        if getattr(eyes, "portrait", False):
+            # Keep the rim attachments, curve tip taper, random variation
+            # and gaps between tufts. No additional eyeliner geometry.
+            for row in self.rows:
+                row.radius = np.minimum(row.radius * (1.36 if row.upper else 1.21), 85e-6)
+                row.pigment = np.minimum(row.pigment + 0.075, 1.0)
         self.bind = eyes.bind
         if brow_fit is None:
             self.brows = _Brows(rig.source.actors["brows"], np.random.default_rng(seed + 7))

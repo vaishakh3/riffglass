@@ -99,7 +99,9 @@ def _cards(eyes, rotation, shift):
         if eyes.focus:
             center = rotation @ np.mean(eyes.pivot, axis=0) + shift
             origin = center[[0, 2, 1]] * [1, -1, 1]
-            cards, spot, _ = eyes.focus.diffuser(cards, spot, origin, opening=eyes.opening)
+            cards, spot, _ = eyes.focus.diffuser(
+                cards, spot, origin, opening=eyes.opening, portrait=getattr(eyes, "portrait", False)
+            )
         cards.append(spot)
     return cards
 
