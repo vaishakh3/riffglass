@@ -1,7 +1,8 @@
-// Checks for these five generated fixtures only. Derive the moving branch
+// Check each static prop. Derive the moving branch
 // from source and its translation from the original full-precision vertices.
 import assert from 'node:assert/strict';
 import { graphics } from '../../../src/artifacts.mjs';
+import { parse } from '../../../src/parser.mjs';
 import { pngPixels } from '../../../src/png-input.mjs';
 import { hash, loadProject } from '../../../src/project.mjs';
 
@@ -29,20 +30,53 @@ export function bounds(root) {
   return boxes;
 }
 
+// Read ordinary syntax independently of the placement resolver. A named
+// part and its source declaration need not share a spelling.
+function relation(source, { child, support, side }, boxes) {
+  const declarations = parse('main.rg', source).filter(d => d.kind === 'const');
+  const starts = [0];
+  for (const line of source.split('\n')) starts.push(starts.at(-1) + line.length + 1);
+  const token = ({ loc }) => {
+    const offset = starts[loc.line - 1] + loc.column - 1;
+    return { offset, before: source.slice(offset, offset + loc.length) };
+  };
+  const arg = (call, name, i) => call.args.find(a => a.name === name)?.value ?? call.args[i]?.value;
+  const byName = new Map(), parts = new Map();
+  for (const { name, value } of declarations) {
+    let key, place;
+    for (let node = value; node.kind === 'method'; node = node.target) {
+      if (node.name === 'namedPart') key = arg(node, 'key', 0).value;
+      if (node.name === 'place') place = node;
+    }
+    if (!boxes.has(key)) continue;
+    assert.ok(!parts.has(key));
+    parts.set(key, { name, place });
+    byName.set(name, key);
+  }
+  const links = new Map();
+  for (const [key, { place }] of parts) if (place) links.set(key, byName.get(arg(place, 'anchor', 0).name));
+  const moving = new Set([child]);
+  for (const key of moving) for (const [other, base] of links) if (base === key) moving.add(other);
+  assert.ok(!moving.has(support) && sides.includes(side));
+  const { name, place } = parts.get(child);
+  const anchor = arg(place, 'anchor', 0), face = arg(place, 'side', 1);
+  const previous = { support: links.get(child), side: face.value };
+  const edits = [];
+  if (support !== previous.support) edits.push({ ...token(anchor), after: parts.get(support).name });
+  if (side !== previous.side) edits.push({ ...token(face), after: JSON.stringify(side) });
+  assert.ok(edits.length, 'expected a changed relation');
+  const fit = declarations.find(d => d.name === 'Model').value;
+  assert.equal(fit.name, 'fitSize');
+  const size = token(arg(fit, 'size', 0));
+  assert.match(size.before, /^\d+(?:\.\d+)?m$/);
+  const dimension = arg(fit, 'axis', 1)?.value ?? 'height';
+  assert.ok(['width', 'height', 'depth'].includes(dimension));
+  return { moving, declaration: name, previous, edits, size, dimension };
+}
+
 function plan(source, request, boxes) {
   const { child, support, side } = request;
-  const links = new Map();
-  for (const match of source.matchAll(/^const part_(\w+) = .*?\.place\((part_(\w+)), ("[a-z]+")\)/gm)) {
-    const [line, key, anchor, base, face] = match;
-    links.set(key, { base, face, anchor, line, offset: match.index });
-  }
-  const moving = new Set([child]);
-  for (const key of moving) for (const [other, link] of links) if (link.base === key) moving.add(other);
-  assert.ok(!moving.has(support) && sides.includes(side));
-  const { base, face, anchor, line, offset } = links.get(child);
-  const edits = [[anchor, 'part_' + support], [face, JSON.stringify(side)]].filter(([a, b]) => a !== b)
-    .map(([before, after]) => ({ offset: offset + line.lastIndexOf(before), before, after }));
-  assert.ok(edits.length, 'expected a changed relation');
+  const { moving, ...tokens } = relation(source, request, boxes);
   const k = sides.indexOf(side), axis = k >> 1, positive = k % 2;
   const deltaM = boxes.get(child).map((pair, i) => {
     const target = boxes.get(support)[i];
@@ -54,7 +88,7 @@ function plan(source, request, boxes) {
     const shifted = box.map((pair, i) => pair.map(x => x + (moving.has(key) ? deltaM[i] : 0)));
     next.set(key, shifted);
   }
-  return { moved: [...moving], deltaM, axis, next, edits, previous: { support: base, side: JSON.parse(face) } };
+  return { moved: [...moving], deltaM, axis, next, ...tokens };
 }
 
 function touches(report) {
@@ -70,9 +104,9 @@ function touches(report) {
 export function verifyDraft(source, request, boxes, preview) {
   const { child, support } = request;
   const { audit, inspection, comparison } = preview;
-  const { moved, deltaM, axis, next, edits, previous } = plan(source, request, boxes);
+  const { moved, deltaM, axis, next, edits, previous, declaration, size, dimension } = plan(source, request, boxes);
   assert.equal(preview.path, 'main.rg');
-  assert.equal(preview.declaration, 'part_' + child);
+  assert.equal(preview.declaration, declaration);
   assert.equal(preview.expectedSha256, hash(source));
   assert.deepEqual(preview.previous, previous);
   sameKeys(preview.affectedTargets, ['Model', 'Film']);
@@ -103,24 +137,22 @@ export function verifyDraft(source, request, boxes, preview) {
   assert.ok(Object.keys(contacts.counts).every(k => k === 'touch' || k === 'gap'), 'unsafe contact');
   const old = touches(saved), current = touches(draft), required = [child, support].sort().join(' ');
   assert.ok(current.includes(required) && current.every(pair => pair === required || old.includes(pair)), 'new touch');
-  const fit = /^const Model\s*=\s*merge\([^)]*\)\s*\.fitSize\(([^)]*)\)/m.exec(source);
-  const size = /\b(\d+(?:\.\d+)?)m\b/.exec(fit[1]);
-  const dimension = /"(width|height|depth)"/.exec(fit[1])?.[1] ?? 'height';
   const index = ['width', 'height', 'depth'].indexOf(dimension);
   function extent(map) {
     const ends = [...map.values()].flatMap(box => box[index]);
     return Math.max(...ends) - Math.min(...ends);
   }
-  const before = Number(size[1]), requiredSize = extent(next);
+  const before = Number(size.before.slice(0, -1)), requiredSize = extent(next);
   near(before, extent(boxes));
   if (Math.abs(requiredSize - before) > 1e-9) {
-    const after = preview.edits.at(-1).after;
+    const after = preview.edits.find(edit => edit.offset === size.offset)?.after;
     assert.match(after, /^\d+(?:\.\d+)?m$/);
     const value = Number(after.slice(0, -1));
     near(value, requiredSize);
     assert.deepEqual(preview.fit, { axis: dimension, declaration: 'Model', before, after: value });
-    edits.push({ offset: fit.index + fit[0].lastIndexOf(size[0]), before: size[0], after });
+    edits.push({ ...size, after });
   } else assert.equal(preview.fit, undefined, 'unnecessary refit');
+  edits.sort((a, b) => a.offset - b.offset);
   assert.deepEqual(preview.edits, edits, 'only changed support, side and required size literals');
   let text = source;
   for (const { offset, before, after } of edits.toReversed()) {

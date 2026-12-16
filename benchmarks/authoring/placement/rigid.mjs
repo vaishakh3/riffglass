@@ -1,5 +1,5 @@
-// node benchmarks/authoring/placement/rigid.mjs NEW_DIRECTORY
-// Exposed development set only. Keep the first row and artifacts even on failure.
+// node benchmarks/authoring/placement/rigid.mjs NEW_DIRECTORY [--fresh]
+// Keep the first row and artifacts even on failure.
 import assert from 'node:assert/strict';
 import { lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -22,6 +22,15 @@ const sources = {
   lamp: ['t1a', '1196ae532972988685a45e4e85bb3fbae10b752611fc6fc4ae58298d04f3dd52'],
   camera: ['h2a', '69c2fc27be9024a941eb565bea92fbe46fb03d8c016eb7062329cabc1dcbe676'],
   panel: ['h4b', 'b535dedcdab09da1d2d8c2f7c3c63707d52ed0a75ba8763cfec1d21e78b46023'],
+};
+const freshKeys = {
+  SHA256SUMS: 'eaebe28094eea505bc0887bb97434c249c0806c0cde2aab0ebae011a600e44a8',
+  'requests.json': 'cc1fcce5e979e376aed22efbd50fd978c6d1b19ed292113bd40777a3dbac2e49',
+};
+const freshSources = {
+  finch: ['finch', 'f2d38bd64ae9923f93aea64e3051501d18abd37aafacdee3305e705edfa9f13b'],
+  gateau: ['gateau', '1baf0253d695623a19a87d262c6a553851caf8b2b7001b6d60145d13c0946c74'],
+  skate: ['skate', 'cfce7e313278898504129ce3318c7fe61971b70dd4ecad2322746790b8885715'],
 };
 const target = 'Model';
 const json = (file, data) => writeFileSync(file, JSON.stringify(data, null, 2) + '\n', { flag: 'wx' });
@@ -178,40 +187,95 @@ export function summarize(rows) {
   };
 }
 
-async function run(dir) {
+function freshTasks(tasks) {
+  assert.equal(tasks.length, 36);
+  for (const model of Object.keys(freshSources)) {
+    const list = tasks.filter(t => t.model === model);
+    assert.equal(list.length, 12);
+    assert.equal(list.filter(t => t.expect && t.predicted === 'new').length, 5);
+    assert.equal(list.filter(t => t.expect && t.predicted === 'old').length, 2);
+    assert.equal(list.filter(t => t.expect === null && t.reason).length, 5);
+  }
+  return tasks.map(t => ({ ...t, set: t.model }));
+}
+
+function inputs(fresh) {
+  if (fresh) {
+    const pinned = file => {
+      const bytes = readFileSync(new URL('fresh/' + file, import.meta.url));
+      assert.equal(hash(bytes), freshKeys[file], file);
+      return bytes;
+    };
+    pinned('SHA256SUMS');
+    return { tasks: freshTasks(JSON.parse(pinned('requests.json'))), keys: freshKeys,
+      sources: freshSources, base: 'fresh/' };
+  }
   const tasks = Object.entries(keys).flatMap(([set, digest]) => {
     const bytes = readFileSync(new URL(set + '.json', import.meta.url));
     assert.equal(hash(bytes), digest);
     return JSON.parse(bytes).map(task => ({ ...task, set }));
   });
-  assert.equal(new Set(tasks.map(t => t.id)).size, 60);
+  assert.equal(tasks.length, 60);
+  return { tasks, keys, sources, base: '../../../docs/release/agent-proof/spatial/assets/' };
+}
+
+function score(rows, fresh) {
+  const summary = summarize(rows);
+  const groups = [...new Set(rows.map(r => r.set))];
+  const sets = Object.fromEntries(groups.map(set => [set, summarize(rows.filter(r => r.set === set))]));
+  const safe = !summary.wrong && !summary.failures && summary.matched === summary.exact &&
+    summary.previewsUnchanged === rows.length && summary.retained === summary.baseline;
+  if (!fresh) {
+    const pass = safe && summary.positive === 35 && summary.negative === 25 && summary.baseline === 14 &&
+      summary.gains >= 16 && summary.verified >= 30 && summary.refused === 25;
+    return { pass, summary, sets };
+  }
+  const pass = safe && summary.positive === 21 && summary.negative === 15 && summary.verified >= 18 &&
+    summary.gains >= 12 && summary.exact >= 18 && summary.refused === 15;
+  const predictionMismatches = rows.filter(r => r.positive && r.predicted !== r.observed)
+    .map(({ id, predicted, observed }) => ({ id, predicted, observed }));
+  return { pass, summary, sets, predictionMismatches };
+}
+
+async function run(dir, fresh) {
+  const { tasks, keys, sources, base } = inputs(fresh);
+  assert.equal(new Set(tasks.map(t => t.id)).size, tasks.length);
   mkdirSync(dir, { mode: 0o700 });
   const rows = [];
-  for (const task of tasks) {
+  for (const [i, task] of tasks.entries()) {
     const { id, model, set } = task;
-    assert.match(id, /^[a-z0-9][a-z0-9_-]*$/i);
-    const folder = join(dir, id);
+    assert.ok(Object.hasOwn(sources, model));
+    const entry = fresh ? String(i + 1).padStart(2, '0') + '-' + model : id;
+    assert.match(entry, /^[a-z0-9][a-z0-9_-]*$/i);
+    const folder = join(dir, entry);
     const row = { id, model, set, positive: Boolean(task.expect), errors: [] };
     try {
       const [name, digest] = sources[model];
-      const text = readFileSync(new URL('../../../docs/release/agent-proof/spatial/assets/' + name + '.rg', import.meta.url), 'utf8');
+      const text = readFileSync(new URL(base + name + '.rg', import.meta.url), 'utf8');
       assert.equal(hash(text), digest);
       await measure(folder, task, text, row);
     } catch (error) { row.errors.push(['case', ...message(error, dir)]); }
+    if (fresh) {
+      row.entry = entry;
+      if (row.positive) {
+        row.predicted = task.predicted;
+        row.observed = row.errors.length ? 'error' : !row.verified ? 'declined' :
+          row.baseline === 'proposed' ? 'old' : 'new';
+      }
+    }
     rows.push(row);
-    json(join(dir, id + '.json'), row);
+    json(join(dir, entry + '.json'), row);
   }
-  const summary = summarize(rows);
-  const sets = Object.fromEntries(Object.keys(keys).map(set => [set, summarize(rows.filter(r => r.set === set))]));
-  const pass = summary.positive === 35 && summary.negative === 25 && summary.baseline === 14 && summary.retained === 14 && summary.gains >= 16 && summary.verified >= 30 &&
-    summary.refused === 25 && !summary.wrong && summary.matched === summary.exact && !summary.failures &&
-    summary.previewsUnchanged === 60;
-  json(join(dir, 'report.json'), { node: process.version, keys, sources, options, filmSize, pass, summary, sets, rows });
-  console.log(JSON.stringify({ pass, summary, sets }, null, 2));
-  if (!pass) process.exitCode = 1;
+  const result = score(rows, fresh);
+  json(join(dir, 'report.json'), { node: process.version, keys, sources, options, filmSize, ...result, rows });
+  console.log(JSON.stringify(result, null, 2));
+  if (!result.pass) process.exitCode = 1;
 }
 
 if (import.meta.main) {
-  if (process.argv.length !== 3) throw new Error('Use NEW_DIRECTORY.');
-  await run(resolve(process.argv[2]));
+  const [dir, flag] = process.argv.slice(2);
+  if (!dir || dir.startsWith('--') || process.argv.length > 4 || (flag !== undefined && flag !== '--fresh')) {
+    throw new Error('Use NEW_DIRECTORY [--fresh].');
+  }
+  await run(resolve(dir), flag === '--fresh');
 }
