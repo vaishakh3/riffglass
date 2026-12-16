@@ -36,6 +36,9 @@ function literal(node) {
     case 'list':
       return node.items.length <= 24 && node.items.every(pitchLiteral);
     case 'method':
+      if (node.target.kind === 'name' && node.target.name === 'Presenter' && node.name === 'Portrait') {
+        return !node.generics && !node.generic && node.args.length === 1 && node.args[0].value.kind === 'string';
+      }
       return node.target.kind === 'name' && ['Presenter', 'Framing', 'Delivery', 'Attitude'].includes(node.target.name)
         && !node.args.length;
     case 'string':
@@ -73,7 +76,12 @@ export function reading(text) {
   if (scaled % den || scaled < 0n || scaled > 400n * den || !!take.pauseAfter !== !!scaled) {
     throw Error('Pair pauseAfter with extraPause of 1–400 whole milliseconds or omit both.');
   }
+  const portrait = take.actor.variant === 'Portrait';
+  if (portrait && !/^[a-z][a-z0-9-]{0,31}$/.test(take.actor.values[0])) {
+    throw Error('Use a lowercase portrait ID with 1–32 letters, digits or hyphens.');
+  }
   return {
+    ...(portrait ? { identity: take.actor.values[0] } : {}),
     ...(take.pitch.length ? { pitch: take.pitch.map(pitchTarget) } : {}),
     performer: take.actor.variant.toLowerCase(), line: take.line,
     camera: take.camera.variant === 'Studio' ? 'studio' : 'phone',

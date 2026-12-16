@@ -6,6 +6,23 @@ import { reading } from './reading.mjs';
 const sample = name => readFileSync(new URL('./lines/' + name + '.rg', import.meta.url), 'utf8');
 const recipe = (fields = '') => 'use "presenter.rg"\nconst Shot = Reading(Presenter.Ines(), "One. More?"' + fields + ')';
 
+test('a portrait is an ID in the pinned schema and never a path', () => {
+  for (const take of ['a', 'b', 'hook', 'close']) {
+    const value = reading(sample('mara-' + take));
+    assert.equal(value.identity, 'mara');
+    assert.equal(value.performer, 'portrait');
+    assert.equal(value.camera, 'phone');
+    assert.equal(value.handheld, true);
+  }
+  const script = id => recipe().replace('Ines()', 'Portrait(' + JSON.stringify(id) + ')');
+  assert.equal(reading(script('adult-01')).identity, 'adult-01');
+  for (const id of ['', '.','1a', 'MarA','<img>','./actor', 'mara/foo', 'a'.repeat(33)]) {
+    assert.throws(() => reading(script(id)), /portrait ID/);
+  }
+  assert.throws(() => reading(script(32)));
+  assert.throws(() => reading(recipe().replace('Ines()', 'Portrait("mar" + "a")')));
+});
+
 test('the pinned module supplies the two typed directions and all defaults', () => {
   assert.deepEqual(reading(recipe()), {
     performer: 'ines', line: 'One. More?', camera: 'phone', handheld: true, delivery: 'casual',

@@ -92,6 +92,16 @@ test('pack keeps live bytes and the renderer fingerprint while labelling both pe
       assert.deepEqual(Buffer.from(data.voice.buffer, data.voice.byteOffset, data.voice.byteLength), audio.subarray(44));
     }
   }
+  const identity = { format: 'riffglass.portrait/v1', id: 'mara' };
+  save(metadata, { performer: 'mira', identity });
+  assert.equal(pack(project, site + '-baked').displayName, 'Mara');
+  const html = readFileSync(join(site + '-baked', 'index.html'), 'utf8');
+  assert.ok(html.includes('<title>Mara • Riffglass</title>'));
+  for (const invalid of [null, [], { ...identity, id: '<a>' }, { ...identity, format: 'v2' }]) {
+    save(metadata, { performer: 'mira', identity: invalid });
+    assert.throws(() => pack(project, site), /Invalid portrait label/);
+    assert.ok(!existsSync(site));
+  }
   save(metadata, { performer: '<img>' });
   assert.throws(() => pack(project, site), /Unknown presenter/);
   assert.ok(!existsSync(site));

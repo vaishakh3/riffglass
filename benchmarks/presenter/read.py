@@ -102,8 +102,24 @@ def portrait_options(take):
     return options
 
 
-def render(script, destination, *, supplied=None, player=True, portrait=False):
+def binding(take, identity, portrait):
+    if take["performer"] == "portrait":
+        if portrait or identity is None:
+            raise ValueError(
+                "Use --identity DIR with Presenter.Portrait and omit the stock --portrait preset"
+            )
+        from portrait.asset import resources
+
+        info, _, _ = resources(identity, take["identity"])
+        return info["sha256"]
+    if identity is not None:
+        raise ValueError('Use Presenter.Portrait("id") with --identity')
+    return None
+
+
+def render(script, destination, *, supplied=None, player=True, portrait=False, identity=None):
     source, take = resolve(script, supplied)
+    fingerprint = binding(take, identity, portrait)
     destination = destination.absolute()
     fresh(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -122,7 +138,7 @@ def render(script, destination, *, supplied=None, player=True, portrait=False):
             str(HERE / "build.py"),
             str(project),
             "--performer",
-            take["performer"],
+            "mira" if identity else take["performer"],
             "--camera",
             take["camera"],
             "--delivery",
@@ -139,11 +155,21 @@ def render(script, destination, *, supplied=None, player=True, portrait=False):
             "--native-eyes",
             "--probe",
         ]
-        if portrait:
+        if identity is not None:
+            build.extend(
+                ["--identity", str(identity), "--identity-id", take["identity"], "--native-window"]
+            )
+            if take["camera"] == "phone":
+                build.append("--fixation")
+        elif portrait:
             build.extend(portrait_options(take))
         if take["handheld"]:
             build.append("--handheld")
         subprocess.run(build, check=True)
+        if identity is not None:
+            resolved = json.loads((project / "performance.json").read_bytes())["identity"]
+            if resolved["sha256"] != fingerprint:
+                raise ValueError("Portrait changed during build")
         if json.loads((project / "speech.json").read_bytes()).get("line") != take["line"]:
             raise ValueError("Transcript changed during build")
         caption = "on" if take["captions"] else "off"
@@ -185,6 +211,7 @@ def main():
     cli.add_argument("script", type=Path)
     cli.add_argument("destination", type=Path, nargs="?")
     cli.add_argument("--speech", type=Path, help="prepared narration with identical transcript")
+    cli.add_argument("--identity", type=Path, help='baked folder for Presenter.Portrait("id")')
     cli.add_argument("--check", action="store_true", help="resolve only, without synthesis or rendering")
     cli.add_argument("--no-player", action="store_true", help="skip the browser player")
     cli.add_argument(
@@ -200,6 +227,9 @@ def main():
     try:
         if args.check:
             _, take = resolve(args.script, args.speech)
+            fingerprint = binding(take, args.identity, args.portrait)
+            if fingerprint:
+                take["identitySha256"] = fingerprint
             if args.portrait:
                 take["portrait"] = portrait_options(take)
             print(json.dumps(take, indent=2, ensure_ascii=False))
@@ -210,6 +240,7 @@ def main():
                 supplied=args.speech,
                 player=not args.no_player,
                 portrait=args.portrait,
+                identity=args.identity,
             )
             print(json.dumps(report, indent=2))
             print("Ready", args.destination)

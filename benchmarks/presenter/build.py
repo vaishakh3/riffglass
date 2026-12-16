@@ -11,23 +11,10 @@ import sys
 import tempfile
 import wave
 
-from affect import split_smile
-from brows import brows
-from cast import CAMERAS, CAST, INES
-from complexion import face
-from costume import costume
+from cast import CAMERAS, CAST
 from cues import ATTITUDES, cues, metrics, thought_glance
 from direct import direct
-from eyes import eyes
-from hair import hair
-from wave_hair import hair as waves
-from jacket import jacket
-from head import SOURCE, neutral, expressions
-from meshfile import glb
-from oral import oral
-from native_shade import native_shade
-from inhale import add_inhale
-from write_guides import write_guides
+from rig import template, assemble, publish
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -91,7 +78,13 @@ def construct(
     handheld=False,
     refocus=False,
     fixation=False,
+    identity=None,
+    identity_id=None,
 ):
+    if (identity is None) != (identity_id is None) or (
+        identity is not None and (performer != "mira" or not independent_cheeks)
+    ):
+        raise ValueError("A portrait needs a cache and matching ID on the independent-cheek Mira rig")
     if attitude not in ATTITUDES:
         raise ValueError("Unknown attitude")
     if delivery not in ("measured", "casual", "candid"):
@@ -167,84 +160,33 @@ def construct(
         if delivery == "candid":
             performance["glance"] = glance
         performance.update(performer=performer, camera=camera, delivery=delivery)
-        if refine:
-            performance["refine"] = True
-        if portrait_map:
-            performance["portraitMap"] = True
-        head = neutral(actor=actor, refine=refine)
-        proportions = proportions or mandible
-        if structure or proportions:
-            from structure import sculpt
+        if identity is not None:
+            from portrait.asset import instantiate, probes
 
-            head = sculpt(head, SOURCE, performer)
-            performance["structure"] = True
-        if proportions:
-            from proportions import fit_neck, sculpt as balance
-
-            head = balance(head, SOURCE, performer)
-            performance["proportions"] = True
-        if mandible:
-            from mandible import neck, sculpt as soften_jaw
-
-            head = soften_jaw(head, SOURCE, performer)
-            performance["mandible"] = True
-        if nasal_shape or alar_roll:
-            from nasal_shape import sculpt as shape_nose
-
-            head = shape_nose(head, SOURCE, performer)
-            performance["nasalShape"] = True
-        if incisor_contours:
-            performance["incisorContours"] = True
-        poses = expressions(head)
-        if smile_shape:
-            from smile_shape import sculpt as shape_smile
-
-            poses = shape_smile(head, poses, SOURCE, performer)
-            performance["smileShape"] = True
-        if sockets:
-            from sockets import fit as fit_sockets
-
-            head, poses = fit_sockets(head, poses, SOURCE, performer)
-            performance["sockets"] = True
-        if chin_shape:
-            from chin_shape import fit as fit_chin
-
-            head, poses = fit_chin(head, poses, SOURCE, performer)
-            performance["chinShape"] = True
-        lift = "smile"
-        if independent_cheeks:
-            performance["independentCheeks"] = True
-            poses = split_smile(head, poses, SOURCE)
-            lift = "cheek"
-        if alar_roll:
-            from alar_roll import fit as round_rims
-
-            head, poses = round_rims(head, poses, SOURCE, performer)
-            performance["alarRoll"] = True
-        if actor == INES:
-            clothes = jacket(head, SOURCE["neck"], actor.skin)
+            files = instantiate(identity, identity_id, camera, out, performance)
+            portrait_map = performance.get("portraitMap", False)
+            if probe:
+                head, poses, kits = probes(out)
         else:
-            clothes = costume(head, SOURCE["neck"], actor.skin, mulberry=True)
-        kits = dict(
-            face=face(
-                head, poses, actor=actor, tissue=refine, portrait_map=portrait_map, alar_roll=alar_roll
-            ),
-            eyes=eyes(
-                head, poses["blink"], poses[lift], actor=actor, camera=lens.eye, lift=lift, sockets=sockets
-            ),
-            oral=oral(head, poses, incisor_contours=incisor_contours),
-            hair=waves(head) if actor == INES else hair(head),
-            brows=brows(head, poses["brow"], actor=actor),
-            outfit=add_inhale(clothes),
-        )
-        if proportions:
-            for key in ("face", "outfit"):
-                if mandible:
-                    kits[key] = [neck(part) for part in kits[key]]
-                kits[key] = fit_neck(kits[key], performer)
-        if native_mouth or native_eyes:
-            kits = native_shade(head, kits, mouth=native_mouth, eyes=native_eyes)
-            performance["nativeShade"] = {"mouth": native_mouth, "eyes": native_eyes}
+            head, poses = template(
+                performer,
+                performance,
+                refine=refine,
+                structure=structure,
+                proportions=proportions,
+                mandible=mandible,
+                nasal_shape=nasal_shape,
+                alar_roll=alar_roll,
+                smile_shape=smile_shape,
+                sockets=sockets,
+                chin_shape=chin_shape,
+                incisor_contours=incisor_contours,
+                portrait_map=portrait_map,
+                independent_cheeks=independent_cheeks,
+            )
+            if native_mouth or native_eyes:
+                performance["nativeShade"] = {"mouth": native_mouth, "eyes": native_eyes}
+            kits = assemble(head, poses, performer, camera, performance)
         if probe:
             from contact import check_contacts
             from eye_check import check_eyes
@@ -254,25 +196,10 @@ def construct(
             performance.update(
                 check_eyes(head, poses, tracks, kits, camera=viewpoint, glance=glance, screen=screen)
             )
-        files = {}
         if native_window:
             performance["nativeWindow"] = True
-        for key, parts in kits.items():
-            if native_hair and key == "hair":
-                from native_hair import native_hair as style
-
-                # Publish the lightweight surface only. The strand groom uses
-                # the original topology in kits, including its guide indices.
-                parts = style(parts, kits["face"][0], bob=actor == INES)
-                performance["nativeHair"] = True
-            model = glb(parts)
-            (out / (key + ".glb")).write_bytes(model)
-            files[key] = dict(
-                triangles=sum(len(p["triangles"]) for p in parts),
-                bytes=len(model),
-                sha256=sha256(model).hexdigest(),
-            )
-        write_guides(out / "guides.npz", kits["hair"])
+        if identity is None:
+            files = publish(out, kits, performer, performance, native_hair=native_hair)
         toolchain = json.loads((REPO / "package.json").read_text())["version"]
 
         def record(name, obj):
@@ -418,6 +345,8 @@ if __name__ == "__main__":
     parser.add_argument(
         "--native-window", action="store_true", help="use three native panels to approximate window light"
     )
+    parser.add_argument("--identity", type=Path, help="reusable portrait cache from reconstruct.py")
+    parser.add_argument("--identity-id", help="expected identity ID")
     args = parser.parse_args()
     construct(
         args.destination,
@@ -447,4 +376,6 @@ if __name__ == "__main__":
         handheld=args.handheld,
         refocus=args.refocus,
         fixation=args.fixation,
+        identity=args.identity,
+        identity_id=args.identity_id,
     )

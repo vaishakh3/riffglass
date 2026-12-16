@@ -1,0 +1,213 @@
+"""Fit one annotated, rights-cleared adult portrait and bake a reusable native rig."""
+
+import argparse
+from dataclasses import asdict, replace
+from hashlib import sha256
+import json
+from pathlib import Path
+import tempfile
+import time
+
+import numpy as np
+from PIL import Image
+
+import rig
+from cast import CAMERAS, MIRA
+from eyes import eyes
+from head import SOURCE
+from meshfile import glb
+from native_shade import native_shade
+from portrait import asset, source
+from portrait.diagnostics import geometry, measure, overlays
+from portrait.fit import fit, project
+from portrait.texture import distortion, transfer
+from portrait_brows import brows
+
+
+class Appearance:
+    def __init__(self, pixels, annotation, camera):
+        self.rgb = pixels
+        self.ann = annotation
+        self.cam = camera
+        self.actor = replace(MIRA, iris_edge=(54.0, 41.0, 29.0), iris_inner=(92.0, 59.0, 35.0))
+        self.coverage = None
+        self.report = None
+
+    def hair(self, head):
+        if self.ann["groom"] == "knot":
+            from mara_hair import hair
+        else:
+            from hair import hair
+        return hair(head)
+
+    def brows(self, head, raised):
+        return brows(head, raised, self.cam, self.ann, self.rgb)
+
+    def paint(self, face):
+        xy, depth = project(face["positions"] * 100, self.cam)
+        uv, tri = face["uv"], face["triangles"]
+        face["texture"], self.coverage, self.report = transfer(
+            self.rgb, xy, depth, uv, tri, face["texture"], self.ann["contours"]
+        )
+        self.report["distortion"] = distortion(xy, depth, uv, tri, self.coverage)
+
+
+def geometry_views(folder, template, head, face, camera):
+    """Keep the clay comparison upstream of neck shaping and all texture edits."""
+    from portrait.clay import compare
+
+    quads = [SOURCE["f"][i] for i in SOURCE["regions"]["skin"]]
+    ids = np.asarray([i for i, _ in dict.fromkeys(v for quad in quads for v in map(tuple, quad))])
+    tris = face["triangles"]
+    pair = []
+    for key, mesh in (("start", template), ("candidate", head)):
+        mm = np.array([mesh[i] for i in ids]) * 100
+        np.savez_compressed(folder / (key + ".npz"), mm=mm, tris=tris, ids=ids, **camera)
+        pair.append(mm)
+    compare(*pair, tris, camera, folder / "clay", ids=ids)
+
+
+def bake(photo, landmarks, destination, *, size=1024, review=False):
+    start = time.monotonic()
+    if size not in (512, 1024):
+        raise ValueError("Use a 512 or 1024 pixel atlas")
+    destination = destination.absolute()
+    if destination.exists() or destination.is_symlink():
+        raise FileExistsError(f"Choose an unused identity folder at {destination}")
+    pixels, im, ann = source.load(photo, landmarks)
+    times = {}
+
+    def mark(name):
+        times[name] = time.monotonic() - start - sum(times.values())
+
+    mark("decode")
+    options = {}
+    template, basis = rig.template(
+        "mira",
+        options,
+        refine=True,
+        mandible=True,
+        nasal_shape=True,
+        alar_roll=True,
+        smile_shape=True,
+        sockets=True,
+        chin_shape=True,
+        incisor_contours=True,
+        portrait_map=size == 1024,
+        independent_cheeks=True,
+    )
+    options["nativeShade"] = dict(mouth=True, eyes=True)
+    mark("template")
+    head, poses, cam, names, p1, p2, initial, final = fit(template, basis, SOURCE, ann)
+    report = measure(ann, SOURCE, template, cam, names, p1, p2, initial, final)
+    report["geometry"] = {"neutral": geometry((template, head), SOURCE)}
+    for k in poses:
+        report["geometry"][k] = geometry((basis[k], poses[k]), SOURCE)
+    mark("fitAndCheck")
+    portrait = Appearance(pixels, ann, cam)
+    kits = rig.assemble(head, poses, "mira", "phone", options, portrait=portrait)
+    face = kits["face"][0]
+    mark("transferAndRig")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".bake-", dir=destination.parent) as work:
+        folder = Path(work) / "asset"
+        folder.mkdir()
+        models = rig.publish(folder, kits, "mira", options, native_hair=True)
+        # The lens controls the convergence of the two eyeballs. Save both
+        # calibrations without baking a shot, speech track or gaze animation.
+        studio = eyes(
+            head,
+            poses["blink"],
+            poses["cheek"],
+            actor=portrait.actor,
+            camera=CAMERAS["studio"].eye,
+            lift="cheek",
+            sockets=True,
+        )
+        studio = native_shade(head, {"eyes": studio}, eyes=True)["eyes"]
+        data = glb(studio)
+        (folder / "eyes-studio.glb").write_bytes(data)
+        models["eyes-studio"] = dict(
+            sha256=sha256(data).hexdigest(),
+            bytes=len(data),
+            triangles=sum(len(p["triangles"]) for p in studio),
+        )
+        mark("publish")
+        atlas = {}
+        for key, texture in (
+            ("albedo", face["texture"]),
+            ("normal", face["normalMap"]),
+            ("surface", face["surface"]),
+            ("coverage", portrait.coverage),
+        ):
+            p = folder / (key + ".png")
+            Image.fromarray(texture).save(p)
+            atlas[key] = sha256(p.read_bytes()).hexdigest()
+        if review:
+            review_dir = folder / "review"
+            review_dir.mkdir()
+            overlays(review_dir, pixels, ann, im, face, cam, report)
+            geometry_views(review_dir, template, head, face, cam)
+        # Record fitted controls and a neutral digest in stable donor order.
+        neutral = sha256(
+            np.asarray([head[k] * 0.1 for k in sorted(head)], dtype="<f4").tobytes()
+        ).hexdigest()
+        asset.record(folder / "fit.json", report)
+        asset.record(folder / "transfer.json", portrait.report)
+        asset.record(folder / "landmarks.json", ann)
+        root = Path(__file__).resolve().parent
+        info = asset.complete(
+            folder,
+            dict(
+                id=ann["identity"],
+                textureSize=size,
+                source=im,
+                models=models,
+                template=sha256((root / "source" / "portrait.json.gz").read_bytes()).hexdigest(),
+                neutralSha256=neutral,
+                guidesSha256=sha256((folder / "guides.npz").read_bytes()).hexdigest(),
+                sourceCamera=report["sourceCamera"],
+                controls=report["controls"],
+                assets=atlas,
+                hair=ann["groom"],
+                brows="projected-guides/v1",
+                appearance=asdict(portrait.actor),
+                geometry="shared neutral in metres, eight additive face targets",
+                calibration={name: list(camera.eye) for name, camera in CAMERAS.items()},
+            ),
+        )
+        mark("mapsAndDiagnostics")
+        asset.record(folder / "timing.json", times)
+        if destination.exists() or destination.is_symlink():
+            raise FileExistsError(f"Choose an unused identity folder at {destination}")
+        folder.rename(destination)
+    return dict(
+        identity=info["id"],
+        sha256=info["sha256"],
+        neutralSha256=neutral,
+        seconds=times,
+        fit=report["fitted"]["fit"],
+        held=report["fitted"]["held"],
+        observedFractionOfMapped=portrait.report["observedFractionOfMapped"],
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("photo", type=Path)
+    parser.add_argument("landmarks", type=Path)
+    parser.add_argument("destination", type=Path)
+    parser.add_argument("--size", type=int, choices=(512, 1024), default=1024)
+    parser.add_argument(
+        "--review",
+        action="store_true",
+        help="save source crop, overlay, wireframe and matched clay turns for private review",
+    )
+    try:
+        print(json.dumps(bake(**vars(parser.parse_args())), indent=2, allow_nan=False))
+    except (ValueError, OSError, KeyError, TypeError) as exc:
+        parser.exit(1, f"Portrait fit failed. {exc}\n")
+
+
+if __name__ == "__main__":
+    main()

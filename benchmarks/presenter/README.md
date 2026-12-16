@@ -1,6 +1,8 @@
 # Direct a speaking presenter
 
-Choose a performer, write one sentence and change the performance in Riffglass. Each build makes a five-second vertical video project with 120 frames, synchronized speech and six editable models. Both characters are fictional adults. The geometry starts from [CC0 MakeHuman head topology and expression data](source/). Code shapes the two identities and builds the eyes, mouth, complexion, hair and clothes. No portrait, face capture, cloned voice or video generator is involved.
+Choose a performer, write one sentence and change the performance in Riffglass. Each build makes a five-second vertical video project with 120 frames, synchronized speech and six editable models. Both stock characters are fictional adults. The geometry starts from [CC0 MakeHuman head topology and expression data](source/). Code shapes the two identities and builds the eyes, mouth, complexion, hair and clothes. The stock reads need no source picture or video generator.
+
+**[Fit a portrait once and direct two readings](PORTRAIT.md)** with the fictional Mara fixture. This experimental path uses manual landmarks, an estimated camera and depth-tested texture transfer. It reuses the same speaking rig, browser player and offline film tools.
 
 **Current limit** — The results still look synthetic. [How to judge realism](REALISM.md) separates geometry checks from a blinded comparison with consenting filmed controls. The [local comparison kit](panel/) has passed a rehearsal with synthetic inputs. We have no independent human-equivalence result.
 

@@ -1,5 +1,5 @@
 // One five-second take. Only the program supplies the line.
-pub enum Presenter { Mira, Ines }
+pub enum Presenter { Mira, Ines, Portrait(id: String) }
 pub enum Framing { Studio, Phone, Handheld }
 pub enum Delivery { Measured, Casual, Candid }
 pub enum Attitude { Presenting, Curious, Reflective, Warm }

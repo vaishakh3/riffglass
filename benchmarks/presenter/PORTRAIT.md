@@ -1,0 +1,191 @@
+# Bake once, direct another line
+
+[Reference and tracing](portrait/fixtures/mara/) · [First script](lines/mara-a.rg) · [Second script](lines/mara-b.rg) · [Validation](validate_portrait.py)
+
+This experimental workflow fits one **annotated** near-frontal portrait to
+the [adult head template](source/). A single fit creates a reusable
+three-dimensional head, articulated mouth and eyes, moving brows, hair guides,
+neck and sweater. Change the line, camera or acting without supplying a portrait
+again. The output is still recognizably synthetic.
+
+## Two speaking takes
+
+Run the [presenter setup](README.md#make-your-first-shot) first. Use a fresh
+output directory. On Linux, setting `OPENBLAS_NUM_THREADS=1` avoids thread
+contention during fitting.
+
+```sh
+export OPENBLAS_NUM_THREADS=1
+p=benchmarks/presenter
+ref=$p/portrait/fixtures/mara
+m=../mara-study
+python3 -B "$p/reconstruct.py" "$ref/mara.png" "$ref/landmarks.json" "$m/identity" --review
+for take in a b; do
+  python3 -B "$p/read.py" "$p/lines/mara-$take.rg" "$m/$take" --identity "$m/identity" --no-player
+done
+python3 -B "$p/validate_portrait.py" "$m/a/project" "$m/b/project" --identity "$m/identity"
+```
+
+Omit `--no-player` to build each local WebGL player as well. Check a new
+script and all cached playback files with `read.py SCRIPT --identity DIR --check`.
+Use `--speech` for a [prepared aligned recording](NARRATION.md) with matching
+words. Without it the example synthesizes a stock Flite voice locally.
+
+```rg
+use "presenter.rg"
+
+const Shot = Reading(
+    Presenter.Portrait("mara"), "Maybe Bob prefers blue.",
+    camera = Framing.Handheld(), delivery = Delivery.Candid()
+)
+```
+
+`Presenter.Portrait` takes a stable ID, never a file path. The constrained
+[Reading schema](lines/presenter.rg) and compiler bind it to `--identity`.
+The generated project uses the existing Mira target and adult rig. Its identity
+field in `performance.json` distinguishes this fitted performer from stock
+Mira. The second example changes the text to “We were really early.”
+
+To render each native 432 × 768 movie at 24 fps and check the decoded delivery
+against its own speech and pose timing, continue at the checkout root.
+
+```sh
+for take in a b; do
+  node --expose-gc --max-old-space-size=1680 "$p/web/render-proxy.mjs" \
+    "$m/$take/project" "$m/$take-native" --cache "$m/frames" --posters 0,5,10,21,24,54,119
+  node --expose-gc --max-old-space-size=1680 "$p/web/render-proxy.mjs" \
+    --verify "$m/$take-native" "$m/$take/project"
+  python3 -B "$p/filmcheck.py" "$m/$take-native" "$m/$take-review" --tracks "$m/$take/timing.json"
+done
+```
+
+Each delivery includes `build/native.mp4` and a lossless `build/native.wav`.
+The frame cache key includes the rendered project fingerprint and quality.
+For a high-quality offline render use the [Cycles instructions](cycles/).
+
+## Prepare another portrait
+
+Use a rights-cleared image of a fictional adult in neutral pose with both
+eyes and the mouth visible. Begin with closed lips, no glasses and diffuse
+lighting. The single-view prototype assumes a similar hair arrangement,
+exposed ears and a near-level camera. It does not automatically find landmarks
+or recover a person's hidden head or teeth.
+
+1. Supply one opaque PNG, JPEG or WebP, up to 8 MP, 6,000 pixels on either axis
+   and 32 MiB. Images with an embedded RGB profile are converted to sRGB.
+   Otherwise the loader assumes sRGB. Draw on the EXIF-oriented image.
+2. Copy the [manual template](portrait/fixtures/mara/landmarks.json), replace
+   the image width, height and SHA-256 of the original bytes. Choose a lowercase
+   ASCII ID of 1–32 characters beginning with a letter. Digits and hyphens can
+   follow. Enter a lens prior in pixels. For example, multiply the focal length
+   by the raster width and divide by the width of the sensor crop in the same units.
+3. Trace the 29 [anchor groups](portrait/fit.py) in oriented pixel centres, origin
+   at the upper left. Right and left mean the subject's own sides. Reserve
+   evaluation landmarks before fitting. Mark uncertain points with lower
+   confidence and occluded points with `visible: false`. The two inner and outer
+   eye corners, both lip corners, nasal tip and central seam must be visible.
+4. Draw the hairline from image left to right, followed clockwise by the cheeks,
+   chin and jaw. The outline starts with that exact hairline. Trace closed
+   brow, eye and nostril boundaries in image order. Add the lip boundary,
+   seam and two iris centres. The centres must be at least 80 pixels apart.
+   Keep the original and annotated data together for any future rebake.
+
+## What the fitter measures
+
+The first solve uses the four canthi for weak-perspective initialization and
+then fits perspective scale, translation, Euler rotation and a regularized
+focal length. A robust second solve adds bounded regional changes and a
+scanline contour objective. Confidence scales landmark residuals. Alternating
+horizontal probes and reserved landmarks stay outside that objective.
+The depth prior comes from the existing hand-shaped adult template. No
+recognition model or external face-model weights are loaded.
+
+`fit.json` reports the camera-only and fitted results separately. NME is mean
+Euclidean landmark distance divided by observed pupil spacing. The two iris
+proxies here use eyelid anchors. They are distinct from optical gaze.
+The geometry check compares signed projected triangle areas with each
+original pose and requires a stationary neck seam. It cannot detect every
+self-intersection. The skin maintains its original index correspondence and
+the eight face channels retain the existing shape budget.
+
+The [paint step](portrait/texture.py) rasterizes the fitted skin both in the
+source camera and UV space. Depth and facing reject hidden samples. Separate
+masks protect the eyes, nostrils, brows, mouth seam and background. Local
+illumination estimates reduce broad shadows and highlights. This is a pigment
+estimate under an assumed skin swatch. It cannot recover true albedo from
+one photo. A source-specific brow fit generates individual moving fibres.
+The hair, iris pattern, cloth, oral anatomy and unobserved skin come from
+procedural priors.
+
+## Files and invalidation
+
+- `identity.json` binds the v1 ID and rig, source and annotation hashes, template,
+  resolved controls, estimated lens, appearance, eye calibrations and resource
+  digests. The neutral digest covers sorted donor positions in metres before
+  assembly. Changing a file in the baked rig breaks its digest. Rebuild the
+  asset from the source after changing landmarks, fit code or surface generation.
+- `face.glb`, `eyes.glb`, `oral.glb`, `brows.glb`, `hair.glb` and `outfit.glb` hold
+  the playable geometry and materials. `eyes-studio.glb` is an alternative
+  convergence calibration selected for studio framing. `guides.npz` supplies
+  the offline strands. Reusing the cache verifies the assets before copying
+  the six selected models. The original portrait is unnecessary for playback.
+- `albedo.png`, `surface.png`, `normal.png` and `coverage.png` are inspection
+  copies. Editing the PNG alone does not change the embedded GLB. The default
+  atlas is 1024². Use `--size 512` for a smaller bake. The [coverage codes](portrait/texture.py)
+  are 255 for observed, 128 for uncertain and 0 for procedural or unused texels.
+  Codes 64 and 192 are reserved. Single-view fitting does not mirror a mole
+  onto the other cheek. `transfer.json` reports counts and projected distortion.
+- `--review` writes the input crop, manual overlay, projected wireframe and
+  `review/clay/overview.png`. The last compares untextured skin before and
+  after fitting from nine angles at the same camera. Empty sockets and neck
+  openings are expected in this isolated skin view. The optional review
+  contains source pixels. Keep it private for non-public input.
+- Each reading separately owns its transcript, stereo WAV, timing, acting,
+  captions, camera and generated `main.rg`. A new line needs a new performance.
+  The cached identity has no speech data. The eye meshes are the only model
+  change when switching between the two supported lenses.
+
+## Inspect the fitted camera
+
+Capture each performance once. These commands keep the header and motion
+bytes together. Diagnostics and normal film deliveries have separate manifests.
+
+```sh
+c=$p/cycles
+for take in a b; do
+  node --expose-gc --max-old-space-size=1680 "$c/sample.mjs" . \
+    "$m/$take/project" Mira 540 960 1 > "$m/${take}540.bin"
+done
+python3 -B "$p/validate_portrait.py" "$m/a/project" "$m/b/project" --identity "$m/identity" \
+  --capture "$m/a540.bin" --other-capture "$m/b540.bin"
+blender --factory-startup -b --python-exit-code 1 --python "$c/look.py" -- \
+  "$m/a540.bin" "$m/a/project" "$m/views" --source-view "$m/identity" \
+  --source-height 701 --source-pose neutral --source-pose blink --source-pose brow \
+  --source-pose seal --source-pose smile --source-pose open --detail --samples 16
+```
+
+Inspection uses the fitted pinhole lens and neutral bind matrices. A neutral
+pose differs from an authored first frame. Add `--yaw 15` or `--yaw -15` for
+turns in new output folders. Rotate the studio emitters with `--source-light-yaw`.
+`--source-smooth` includes production smoothing. Keep the original phone
+sensor option for film renders. The still sequence is deliberately ineligible
+for movie encoding.
+
+The paired audit requires all six GLBs, hair guides and neutral head to match, while speech,
+PCM and mouth controls change. The manifest's neutral hash covers fitted donor positions
+before assembly. The second hash collapses UV splits in the actual head GLB after fitting
+the neck. Each is checked at its own stage. The program measures displacement, direction
+and locality and detects duplicate channels. It reports stationary collar parts and the
+socket's shading-only blink separately.
+
+Contacts use measured central lip crossings and require screen-frame seals near aligned
+M, B and P sounds. A line with none skips the seal probe. Both eyelids and ordinary lens
+gaze are checked at all 120 frame starts. Optional SDK streams add all-frame weight checks
+and per-triangle comparisons of neutral and target positions. On selected frames the
+independent source evaluator reconstructs root lift, head rotation and blended neck weights
+and compares every world-space triangle corner to the decoded SDK pose within 0.001 mm
+per axis. The checker repeats the probes in sorted, event, reverse and seeded shuffle order.
+Pose hashes verify equality within a run. They can vary across platforms.
+
+These checks cover the authored geometry and the decoded motion stream. They do not certify
+likeness, natural acting, rendered pixels, all possible intersections or visual realism.

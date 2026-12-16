@@ -1,0 +1,256 @@
+"""Tests for the portrait input, camera, identity cache and actual adult template."""
+
+from copy import deepcopy
+from hashlib import sha256
+from io import BytesIO
+from pathlib import Path
+import tempfile
+import unittest
+
+import numpy as np
+from PIL import Image, features
+
+import read
+import rig
+from head import SOURCE
+from portrait import asset, source
+from portrait.diagnostics import geometry, measure
+from portrait.fit import fit, project
+
+MARA = Path(__file__).resolve().parent / "portrait" / "fixtures" / "mara"
+
+
+class Annotation(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.rgb, cls.camera, cls.ann = source.load(MARA / "mara.png", MARA / "landmarks.json")
+
+    def test_original(self):
+        self.assertEqual(self.rgb.shape, (1402, 1122, 3))
+        self.assertEqual(self.camera["cropXYXY"], [278, 286, 861, 1105])
+        self.assertEqual(self.ann["identity"], "mara")
+        self.assertEqual(
+            self.camera["sha256"], "875ad516e00a20f54b47aba1bf6089cec343ccafb13e1484d8278b1f7179ab53"
+        )
+        self.assertEqual(
+            self.camera["landmarksSha256"], sha256((MARA / "landmarks.json").read_bytes()).hexdigest()
+        )
+
+    def test_oriented_centres(self):
+        for fmt in ["JPEG", "PNG"] + (["WEBP"] if features.check("webp") else []):
+            with self.subTest(fmt=fmt):
+                raw = Image.new("RGB", (20, 10), "#cccccc")
+                raw.paste((30, 45, 60), (0, 0, 10, 10))
+                exif = raw.getexif()
+                exif[274] = 6
+                buf = BytesIO()
+                raw.save(buf, format=fmt, exif=exif.tobytes())
+                rgb, info = source.image(buf.getvalue())
+                self.assertEqual(info["sourceSize"], [20, 10])
+                self.assertEqual(info["orientation"], 6)
+                self.assertEqual(rgb.shape, (20, 10, 3))
+                self.assertLess(rgb[2].mean(), rgb[-3].mean())
+
+    def test_reject_unflattened_alpha(self):
+        buf = BytesIO()
+        Image.new("RGBA", (25, 24)).save(buf, format="PNG")
+        with self.assertRaisesRegex(ValueError, "opaque"):
+            source.image(buf.getvalue())
+
+    def test_json(self):
+        for payload in (b'{"x":3,"x":0}', b'{"x":NaN}', b"[1e9999]", b"[[Infinity]]"):
+            with self.assertRaises(ValueError):
+                source.decode(payload)
+
+    def test_bad_correspondence(self):
+        for path, value, message in [
+            (("identity",), "../mara", "identity"),
+            (("image", "width"), 10, "dimensions"),
+            (("image", "sha256"), "0" * 64, "source"),
+            (("focalPixels",), 1, "lens"),
+            (("points", "leftCorner", "confidence"), False, "leftCorner"),
+            (("points", "tip", "set"), "hold", "visible"),
+            (("points", "leftInnerEye", "visible"), False, "visible"),
+            (("points", "seam", "xy"), [10, 100], "eye, nose"),
+            (("points", "leftRim", "xy"), [1121.5, 409], "leftRim"),
+            (("contours", "iris"), [[400, 608], [450, 609]], "upright"),
+            (("contours", "nose"), None, "nose"),
+            (("contours", "nostrils", 1), [[1, 1]] * 3, "nostrils"),
+            (("contours", "seam"), [[3, 8], [3, 9]], "seam"),
+            (("contours", "lips", 3), [8, 1401.3], "lips"),
+            (("contours", "eyes", 1), [], "eyes"),
+            (("groom",), "missing", "groom"),
+        ]:
+            with self.subTest(path=path):
+                ann = deepcopy(self.ann)
+                item = ann
+                for k in path[:-1]:
+                    item = item[k]
+                item[path[-1]] = value
+                with self.assertRaisesRegex(ValueError, message):
+                    source.validate(ann, self.camera)
+
+    def test_require_independent_evaluation(self):
+        ann = deepcopy(self.ann)
+        for point in ann["points"].values():
+            point["set"] = "fit"
+        with self.assertRaisesRegex(ValueError, "Reserve"):
+            source.validate(ann, self.camera)
+
+
+class Registration(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        _, _, cls.ann = source.load(MARA / "mara.png", MARA / "landmarks.json")
+        cls.head, cls.basis = rig.template(
+            "mira",
+            {},
+            refine=True,
+            mandible=True,
+            nasal_shape=True,
+            alar_roll=True,
+            smile_shape=True,
+            sockets=True,
+            chin_shape=True,
+            incisor_contours=True,
+            portrait_map=True,
+            independent_cheeks=True,
+        )
+        cls.candidate = fit(cls.head, cls.basis, SOURCE, cls.ann)
+
+    def test_perspective_projection(self):
+        cam = dict(principal=[511, 400], R=np.eye(3), t=np.array([0, 0, -800]), f=4000)
+        uv, depth = project(np.array([[1, 730, 130], [1, 730, 230]]), cam)
+        np.testing.assert_allclose(depth, [0.8, 0.7])
+        np.testing.assert_allclose(uv, [[516, 385], [511 + 40 / 7, 400 - 120 / 7]])
+
+    def test_mara_fit(self):
+        head, poses, cam, names, p1, p2, before, after = self.candidate
+        report = measure(self.ann, SOURCE, self.head, cam, names, p1, p2, before, after)
+        for key, count in [("fit", 22), ("held", 7)]:
+            self.assertEqual(report["fitted"][key]["n"], count)
+            self.assertLess(report["fitted"][key]["meanPx"], report["cameraOnly"][key]["meanPx"])
+        self.assertLess(report["fitted"]["fit"]["nme"], 0.022)
+        self.assertLess(report["fitted"]["held"]["nme"], 0.042)
+        self.assertLess(report["fitted"]["outlineHeldMAE"], report["cameraOnly"]["outlineHeldMAE"])
+        self.assertEqual(len(head), 4244)
+        self.assertEqual(poses.keys(), self.basis.keys())
+        for before, after in [(self.head, head)] + [(self.basis[k], poses[k]) for k in poses]:
+            stats = geometry((before, after), SOURCE)
+            self.assertEqual(stats["triangles"], 8440)
+            self.assertLess(stats["neckShiftMm"], 1e-8)
+            self.assertGreater(stats["minProjectedAreaRatio"], 0.25)
+
+    def test_withheld_and_unseen_points_do_not_steer_the_camera_or_identity(self):
+        ann = deepcopy(self.ann)
+        for point in ann["points"].values():
+            if point["set"] == "hold":
+                point["xy"] = [88, 120]
+        for tag in ["rightEar", "rightLobe"]:
+            ann["points"][tag]["visible"] = False
+        unobserved = fit(self.head, self.basis, SOURCE, ann)
+        for tag in ["rightEar", "rightLobe"]:
+            ann["points"][tag]["xy"] = [500, 500]
+        for tag, p in self.ann["points"].items():
+            if p["set"] == "hold":
+                ann["points"][tag] = deepcopy(p)
+        moved = fit(self.head, self.basis, SOURCE, ann)
+        for ix in (4, 5):
+            np.testing.assert_array_equal(moved[ix], unobserved[ix])
+        np.testing.assert_array_equal(list(moved[0].values()), list(unobserved[0].values()))
+
+    def test_neck_and_fold_guards(self):
+        original = self.head
+        moved = deepcopy(original)
+        moved[SOURCE["neck"][0]] += 0.001
+        with self.assertRaises(ValueError):
+            geometry((original, moved), SOURCE)
+        moved = deepcopy(original)
+        a, b, *_ = SOURCE["f"][0]
+        moved[a[0]] = moved[b[0]]
+        with self.assertRaises(ValueError):
+            geometry((original, moved), SOURCE)
+
+
+class IdentityCache(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.root = Path(work.name)
+        self.output = self.root / "stage"
+        self.output.mkdir()
+        parts = {}
+        for key in (*asset.NAMES, "eyes-studio"):
+            data = key.encode()
+            (self.root / (key + ".glb")).write_bytes(data)
+            parts[key] = dict(bytes=len(data), sha256=sha256(data).hexdigest(), triangles=42)
+        (self.root / "guides.npz").write_bytes(b"groom")
+        self.info = asset.complete(
+            self.root,
+            dict(
+                id="mara",
+                models=parts,
+                textureSize=1024,
+                guidesSha256=sha256(b"groom").hexdigest(),
+                neutralSha256="2" * 64,
+                template="3" * 64,
+            ),
+        )
+
+    def test_calibrations_and_bindings(self):
+        shot = dict(performer="portrait", identity="mara")
+        key = read.binding(shot, self.root, False)
+        self.assertEqual(key, self.info["sha256"])
+        for lens, file in (("phone", "eyes"), ("studio", "eyes-studio")):
+            performance = {}
+            actual = asset.instantiate(self.root, "mara", lens, self.output, performance)
+            self.assertEqual(set(actual), set(asset.NAMES))
+            self.assertEqual(actual["eyes"], self.info["models"][file])
+            self.assertEqual((self.output / "eyes.glb").read_bytes(), file.encode())
+            self.assertEqual(performance["identity"]["sha256"], key)
+            self.assertTrue(performance["portraitMap"])
+        for actor, path, stock in [
+            (shot, None, False),
+            (dict(performer="ines"), self.root, False),
+            (shot, self.root, True),
+            (dict(shot, identity="other"), self.root, False),
+        ]:
+            with self.assertRaises(ValueError):
+                read.binding(actor, path, stock)
+
+    def test_check_every_playback_file_before_use(self):
+        for name in ("hair.glb", "eyes-studio.glb", "guides.npz"):
+            path = self.root / name
+            raw = path.read_bytes()
+            path.write_bytes(b"x" * len(raw))
+            with self.assertRaisesRegex(ValueError, "Changed"):
+                read.binding(dict(performer="portrait", identity="mara"), self.root, False)
+            with self.assertRaisesRegex(ValueError, "Changed"):
+                asset.instantiate(self.root, "mara", "phone", self.output, {})
+            self.assertFalse(list(self.output.iterdir()))
+            path.write_bytes(raw)
+
+    def test_symlinks(self):
+        link = self.root / "pointer"
+        link.symlink_to(self.root / "identity.json")
+        with self.assertRaisesRegex(ValueError, "regular file"):
+            source.read_bytes(link, 262144)
+
+    def test_cache_and_incompatible_rig(self):
+        for changes, match in [
+            ({"id": "other"}, "ID"),
+            ({"rig": "other"}, "format"),
+            ({"textureSize": 512}, "changed"),
+        ]:
+            asset.record(self.root / "identity.json", dict(self.info, **changes))
+            with self.assertRaisesRegex(ValueError, match):
+                asset.manifest(self.root, "mara")
+        del self.info["sha256"]
+        self.info["models"]["eyes"]["triangles"] = True
+        asset.complete(self.root, {k: v for k, v in self.info.items() if k not in ("format", "rig")})
+        with self.assertRaisesRegex(ValueError, "asset record"):
+            asset.manifest(self.root, "mara")
+
+
+if __name__ == "__main__":
+    unittest.main()

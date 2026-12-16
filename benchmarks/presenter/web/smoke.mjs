@@ -58,7 +58,7 @@ export async function preflight(site, project, directOnly) {
   const perf = existsSync(metadata) ? read(metadata) : {};
   const performer = perf.performer ?? 'mira';
   assert.ok(['mira', 'ines'].includes(performer));
-  const name = performer === 'ines' ? 'Inés' : 'Mira';
+  const name = perf.identity ? perf.identity.id[0].toUpperCase() + perf.identity.id.slice(1) : performer === 'ines' ? 'Inés' : 'Mira';
   const voiceLabel = speech.voice === 'supplied' ? 'Supplied narration' : 'Synthetic voice';
   const required = new Set(assets);
   if (!directOnly || cfg.proxy) {

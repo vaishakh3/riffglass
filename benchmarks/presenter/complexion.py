@@ -76,7 +76,18 @@ def _lining(ids):
 
 
 def paint(
-    uv, tris, ids, head, cavity, seed, actor=MIRA, *, tissue=False, portrait_map=False, alar_roll=False
+    uv,
+    tris,
+    ids,
+    head,
+    cavity,
+    seed,
+    actor=MIRA,
+    *,
+    tissue=False,
+    portrait_map=False,
+    alar_roll=False,
+    painted_brow=True
 ):
     rng = np.random.default_rng(seed)
     lips, lids = {}, {}
@@ -233,7 +244,8 @@ def paint(
     feather = np.clip(np.minimum(t * 7 + 0.12, (1 - t) * 9), 0, 1) * front
     strand = np.sin(486 * side - 22 * r + 2 * np.sin(41 * side) + noise(0.81, 1))
     hairs = (0.176 + 0.062 * strand + noise(0.061, 0.34)) * np.exp(-((r * 0.96) ** 4))
-    color = mix(color, "2f1c18", feather * (0.091 * bell(r, 1.52) + 0.61 * hairs))
+    if painted_brow:
+        color = mix(color, "2f1c18", feather * (0.091 * bell(r, 1.52) + 0.61 * hairs))
     # Pigment and very small marks remain in the UV frame, never in screen space.
     scatter = np.zeros_like(x)
     for _ in range(193):
@@ -319,7 +331,17 @@ def paint(
     return base
 
 
-def face(head, poses, seed=None, *, actor=MIRA, tissue=False, portrait_map=False, alar_roll=False):
+def face(
+    head,
+    poses,
+    seed=None,
+    *,
+    actor=MIRA,
+    tissue=False,
+    portrait_map=False,
+    alar_roll=False,
+    painted_brow=True
+):
     if seed is None:
         seed = actor.seed
     order = list(head)
@@ -369,6 +391,7 @@ def face(head, poses, seed=None, *, actor=MIRA, tissue=False, portrait_map=False
                 tissue=tissue,
                 portrait_map=portrait_map,
                 alar_roll=alar_roll,
+                painted_brow=painted_brow,
             )
             part.update(
                 uv=uv,

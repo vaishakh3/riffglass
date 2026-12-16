@@ -19,9 +19,16 @@ function labels(root) {
   // arbitrary metadata or the spoken line into the generated markup.
   const { performer = 'mira' } = performance;
   if (performer !== 'mira' && performer !== 'ines') throw Error('Unknown presenter in performance.json.');
+  let displayName = performer === 'ines' ? 'Inés' : 'Mira';
+  if (performance.identity !== undefined) {
+    const id = performance.identity?.id;
+    if (performance.identity?.format !== 'riffglass.portrait/v1' ||
+        typeof id !== 'string' || !/^[a-z][a-z0-9-]{0,31}$/.test(id)) throw Error('Invalid portrait label.');
+    displayName = id[0].toUpperCase() + id.slice(1);
+  }
   const { line, voice } = JSON.parse(readFileSync(resolve(root, 'speech.json'), 'utf8'));
   if (typeof line !== 'string' || !line.trim()) throw Error('Missing line in speech.json.');
-  return { ...(performance.handheld && { handheld: true }), performer, displayName: performer === 'ines' ? 'Inés' : 'Mira', line,
+  return { ...(performance.handheld && { handheld: true }), performer, displayName, line,
     voiceLabel: voice === 'supplied' ? 'Supplied narration' : 'Synthetic voice' };
 }
 
