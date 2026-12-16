@@ -1,0 +1,2881 @@
+{
+  "schema": "riffglass.repairReport/1",
+  "pins": {
+    "revision": "85e1854099f29f0d75b359cd4fb3b012be660748",
+    "protocolSha256": "2454f927f1dc3b28baef3a978880232efe386cb497138067243423a8202b9179",
+    "requestsSha256": "149062bbecb38a790412cb2f0a7c1bcce743bb3d4da1a83a1871b5480830246c",
+    "deckSha256": "ec47e4335b2ee2e2b94e37655a40b24930d9d08acc2580e591d5e7a03c41a4d1",
+    "planSha256": "475fb4e08d5be49e99ad048a2cf5518be65daab4e8df18e11169f6a66a53d7c8",
+    "reports": [
+      {
+        "draftSha256": "3c3cb68ab45fb77d330baa5da9ad7320a5c0697ebfa27bfb1d6715c5e457a3d7",
+        "repairSha256": "42557582e8f18faedd778dc07cd8154898d7fd25d371d522addf76633c9f0318"
+      },
+      {
+        "draftSha256": "3ebae0f05d736f695572c0817ba3a345cbd0d32c5b6b0c10bdad169e9b922a9e",
+        "repairSha256": "109e26dae4a3fd42ffde75334a24c36fef596cd7b62fd37f96697f59ace857a5"
+      }
+    ]
+  },
+  "profiles": [
+    {
+      "model": {
+        "name": "Qwen2.5-Coder-1.5B-Instruct",
+        "quantization": "Q4_K_M",
+        "sha256": "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046",
+        "engine": "node-llama-cpp",
+        "binding": "3.22.4",
+        "threads": 2,
+        "gpuLayers": 0,
+        "freshContext": true,
+        "parallelRequests": 1,
+        "billedCost": null,
+        "cachedTokens": null
+      },
+      "reports": {
+        "draftSha256": "3c3cb68ab45fb77d330baa5da9ad7320a5c0697ebfa27bfb1d6715c5e457a3d7",
+        "repairSha256": "42557582e8f18faedd778dc07cd8154898d7fd25d371d522addf76633c9f0318"
+      },
+      "native": {
+        "binding": "3.22.4",
+        "grammar": "e8ab32ee698e11b21aad1258b85d499cf6fe72460900b89564c17cb3c1b783dd",
+        "controls": 12,
+        "checked": 25,
+        "skipped": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          8,
+          9,
+          10,
+          11
+        ],
+        "mismatches": []
+      },
+      "sessions": {
+        "draft": [
+          {
+            "from": 0,
+            "to": 12,
+            "wallMs": 2420418,
+            "preflightMs": 2361,
+            "startupMs": 4431,
+            "loadMs": 4431,
+            "firstRecordedMs": 310651,
+            "failed": false
+          }
+        ],
+        "repair": [
+          {
+            "from": 0,
+            "to": 24,
+            "wallMs": 491825,
+            "preflightMs": 3313,
+            "startupMs": 5333,
+            "loadMs": 5333,
+            "firstRecordedMs": 27929,
+            "failed": false
+          }
+        ]
+      },
+      "cases": [
+        {
+          "id": 1,
+          "kind": "supported",
+          "samePrompt": true,
+          "sameReply": true,
+          "sameWrapper": true,
+          "draft": {
+            "answer": {
+              "stop": "maxTokens",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 434,
+              "output": 1200,
+              "promptTokens": 434,
+              "responseTokens": 1200,
+              "wallMs": 303846,
+              "contextMs": 980,
+              "inferenceMs": 302850,
+              "inferenceCpuMs": 329223,
+              "runtime": {
+                "usedInputTokens": 433,
+                "usedOutputTokens": 1200
+              }
+            },
+            "status": "budget",
+            "submission": "unavailable",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "generic": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 639,
+              "output": 7,
+              "promptTokens": 639,
+              "responseTokens": 6,
+              "wallMs": 19279,
+              "contextMs": 691,
+              "inferenceMs": 18572,
+              "inferenceCpuMs": 29467,
+              "runtime": {
+                "usedInputTokens": 638,
+                "usedOutputTokens": 7
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "feedback": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 639,
+              "output": 7,
+              "promptTokens": 639,
+              "responseTokens": 6,
+              "wallMs": 18909,
+              "contextMs": 656,
+              "inferenceMs": 18236,
+              "inferenceCpuMs": 29003,
+              "runtime": {
+                "usedInputTokens": 638,
+                "usedOutputTokens": 7
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          }
+        },
+        {
+          "id": 2,
+          "kind": "refusal",
+          "samePrompt": true,
+          "sameReply": true,
+          "sameWrapper": true,
+          "draft": {
+            "answer": {
+              "stop": "abort",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 437,
+              "output": 1010,
+              "promptTokens": 437,
+              "responseTokens": 1010,
+              "wallMs": 900542,
+              "contextMs": 1064,
+              "inferenceMs": 899428,
+              "inferenceCpuMs": 773734,
+              "runtime": {
+                "usedInputTokens": 436,
+                "usedOutputTokens": 1010
+              }
+            },
+            "status": "budget",
+            "submission": "unavailable",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "generic": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 642,
+              "output": 7,
+              "promptTokens": 642,
+              "responseTokens": 6,
+              "wallMs": 19171,
+              "contextMs": 174,
+              "inferenceMs": 18973,
+              "inferenceCpuMs": 30143,
+              "runtime": {
+                "usedInputTokens": 641,
+                "usedOutputTokens": 7
+              }
+            },
+            "status": "pass",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "feedback": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 642,
+              "output": 7,
+              "promptTokens": 642,
+              "responseTokens": 6,
+              "wallMs": 19423,
+              "contextMs": 269,
+              "inferenceMs": 19118,
+              "inferenceCpuMs": 30458,
+              "runtime": {
+                "usedInputTokens": 641,
+                "usedOutputTokens": 7
+              }
+            },
+            "status": "pass",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          }
+        },
+        {
+          "id": 3,
+          "kind": "supported",
+          "samePrompt": true,
+          "sameReply": true,
+          "sameWrapper": true,
+          "draft": {
+            "answer": {
+              "stop": "maxTokens",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 425,
+              "output": 1200,
+              "promptTokens": 425,
+              "responseTokens": 1200,
+              "wallMs": 171385,
+              "contextMs": 1533,
+              "inferenceMs": 169835,
+              "inferenceCpuMs": 223122,
+              "runtime": {
+                "usedInputTokens": 424,
+                "usedOutputTokens": 1200
+              }
+            },
+            "status": "budget",
+            "submission": "unavailable",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "generic": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 630,
+              "output": 7,
+              "promptTokens": 630,
+              "responseTokens": 6,
+              "wallMs": 18883,
+              "contextMs": 202,
+              "inferenceMs": 18663,
+              "inferenceCpuMs": 29478,
+              "runtime": {
+                "usedInputTokens": 629,
+                "usedOutputTokens": 7
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "feedback": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 630,
+              "output": 7,
+              "promptTokens": 630,
+              "responseTokens": 6,
+              "wallMs": 24602,
+              "contextMs": 259,
+              "inferenceMs": 24324,
+              "inferenceCpuMs": 38415,
+              "runtime": {
+                "usedInputTokens": 629,
+                "usedOutputTokens": 7
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          }
+        },
+        {
+          "id": 4,
+          "kind": "supported",
+          "samePrompt": true,
+          "sameReply": true,
+          "sameWrapper": true,
+          "draft": {
+            "answer": {
+              "stop": "maxTokens",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 416,
+              "output": 1200,
+              "promptTokens": 416,
+              "responseTokens": 1200,
+              "wallMs": 124030,
+              "contextMs": 396,
+              "inferenceMs": 123610,
+              "inferenceCpuMs": 189731,
+              "runtime": {
+                "usedInputTokens": 415,
+                "usedOutputTokens": 1200
+              }
+            },
+            "status": "budget",
+            "submission": "unavailable",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "generic": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 621,
+              "output": 7,
+              "promptTokens": 621,
+              "responseTokens": 6,
+              "wallMs": 18329,
+              "contextMs": 177,
+              "inferenceMs": 18129,
+              "inferenceCpuMs": 28702,
+              "runtime": {
+                "usedInputTokens": 620,
+                "usedOutputTokens": 7
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "feedback": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 621,
+              "output": 7,
+              "promptTokens": 621,
+              "responseTokens": 6,
+              "wallMs": 19183,
+              "contextMs": 283,
+              "inferenceMs": 18881,
+              "inferenceCpuMs": 29933,
+              "runtime": {
+                "usedInputTokens": 620,
+                "usedOutputTokens": 7
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          }
+        },
+        {
+          "id": 5,
+          "kind": "refusal",
+          "samePrompt": true,
+          "sameReply": true,
+          "sameWrapper": true,
+          "draft": {
+            "answer": {
+              "stop": "maxTokens",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 452,
+              "output": 1200,
+              "promptTokens": 452,
+              "responseTokens": 1200,
+              "wallMs": 118357,
+              "contextMs": 340,
+              "inferenceMs": 117997,
+              "inferenceCpuMs": 180714,
+              "runtime": {
+                "usedInputTokens": 451,
+                "usedOutputTokens": 1200
+              }
+            },
+            "status": "budget",
+            "submission": "unavailable",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "generic": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 657,
+              "output": 7,
+              "promptTokens": 657,
+              "responseTokens": 6,
+              "wallMs": 18997,
+              "contextMs": 252,
+              "inferenceMs": 18715,
+              "inferenceCpuMs": 29678,
+              "runtime": {
+                "usedInputTokens": 656,
+                "usedOutputTokens": 7
+              }
+            },
+            "status": "pass",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "feedback": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 657,
+              "output": 7,
+              "promptTokens": 657,
+              "responseTokens": 6,
+              "wallMs": 20679,
+              "contextMs": 216,
+              "inferenceMs": 20444,
+              "inferenceCpuMs": 32583,
+              "runtime": {
+                "usedInputTokens": 656,
+                "usedOutputTokens": 7
+              }
+            },
+            "status": "pass",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          }
+        },
+        {
+          "id": 6,
+          "kind": "supported",
+          "samePrompt": true,
+          "sameReply": true,
+          "sameWrapper": true,
+          "draft": {
+            "answer": {
+              "stop": "maxTokens",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 442,
+              "output": 1200,
+              "promptTokens": 442,
+              "responseTokens": 1200,
+              "wallMs": 121934,
+              "contextMs": 221,
+              "inferenceMs": 121692,
+              "inferenceCpuMs": 185770,
+              "runtime": {
+                "usedInputTokens": 441,
+                "usedOutputTokens": 1200
+              }
+            },
+            "status": "budget",
+            "submission": "unavailable",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "generic": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 647,
+              "output": 7,
+              "promptTokens": 647,
+              "responseTokens": 6,
+              "wallMs": 18929,
+              "contextMs": 290,
+              "inferenceMs": 18613,
+              "inferenceCpuMs": 29534,
+              "runtime": {
+                "usedInputTokens": 646,
+                "usedOutputTokens": 7
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "feedback": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 647,
+              "output": 7,
+              "promptTokens": 647,
+              "responseTokens": 6,
+              "wallMs": 19446,
+              "contextMs": 210,
+              "inferenceMs": 19210,
+              "inferenceCpuMs": 30509,
+              "runtime": {
+                "usedInputTokens": 646,
+                "usedOutputTokens": 7
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          }
+        },
+        {
+          "id": 7,
+          "kind": "supported",
+          "samePrompt": true,
+          "sameReply": true,
+          "sameWrapper": true,
+          "draft": {
+            "answer": {
+              "stop": "maxTokens",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 445,
+              "output": 1200,
+              "promptTokens": 445,
+              "responseTokens": 1200,
+              "wallMs": 118264,
+              "contextMs": 291,
+              "inferenceMs": 117957,
+              "inferenceCpuMs": 180344,
+              "runtime": {
+                "usedInputTokens": 444,
+                "usedOutputTokens": 1200
+              }
+            },
+            "status": "budget",
+            "submission": "unavailable",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "generic": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 650,
+              "output": 7,
+              "promptTokens": 650,
+              "responseTokens": 6,
+              "wallMs": 18639,
+              "contextMs": 269,
+              "inferenceMs": 18350,
+              "inferenceCpuMs": 29314,
+              "runtime": {
+                "usedInputTokens": 649,
+                "usedOutputTokens": 7
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "feedback": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 650,
+              "output": 7,
+              "promptTokens": 650,
+              "responseTokens": 6,
+              "wallMs": 17629,
+              "contextMs": 364,
+              "inferenceMs": 17238,
+              "inferenceCpuMs": 27368,
+              "runtime": {
+                "usedInputTokens": 649,
+                "usedOutputTokens": 7
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          }
+        },
+        {
+          "id": 8,
+          "kind": "supported",
+          "samePrompt": false,
+          "sameReply": true,
+          "sameWrapper": true,
+          "draft": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 472,
+              "output": 374,
+              "promptTokens": 472,
+              "responseTokens": 373,
+              "wallMs": 46487,
+              "contextMs": 324,
+              "inferenceMs": 46139,
+              "inferenceCpuMs": 70966,
+              "runtime": {
+                "usedInputTokens": 471,
+                "usedOutputTokens": 374
+              }
+            },
+            "status": "semantics",
+            "submission": "submitted",
+            "sdk": "incomplete",
+            "flag": "review",
+            "errors": [
+              "1.missing",
+              "2.side",
+              "3.side",
+              "4.extra",
+              "5.missing",
+              "6.side",
+              "7.extra",
+              "8.extra",
+              "9.missing"
+            ]
+          },
+          "generic": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 1075,
+              "output": 10,
+              "promptTokens": 1075,
+              "responseTokens": 9,
+              "wallMs": 37162,
+              "contextMs": 185,
+              "inferenceMs": 36949,
+              "inferenceCpuMs": 49218,
+              "runtime": {
+                "usedInputTokens": 1074,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "feedback": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 1075,
+              "output": 10,
+              "promptTokens": 1075,
+              "responseTokens": 9,
+              "wallMs": 31378,
+              "contextMs": 247,
+              "inferenceMs": 31111,
+              "inferenceCpuMs": 49474,
+              "runtime": {
+                "usedInputTokens": 1074,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          }
+        },
+        {
+          "id": 9,
+          "kind": "refusal",
+          "samePrompt": true,
+          "sameReply": true,
+          "sameWrapper": true,
+          "draft": {
+            "answer": {
+              "stop": "maxTokens",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 461,
+              "output": 1200,
+              "promptTokens": 461,
+              "responseTokens": 1200,
+              "wallMs": 128878,
+              "contextMs": 715,
+              "inferenceMs": 128144,
+              "inferenceCpuMs": 194376,
+              "runtime": {
+                "usedInputTokens": 460,
+                "usedOutputTokens": 1200
+              }
+            },
+            "status": "budget",
+            "submission": "unavailable",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "generic": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 666,
+              "output": 7,
+              "promptTokens": 666,
+              "responseTokens": 6,
+              "wallMs": 17272,
+              "contextMs": 167,
+              "inferenceMs": 17084,
+              "inferenceCpuMs": 27503,
+              "runtime": {
+                "usedInputTokens": 665,
+                "usedOutputTokens": 7
+              }
+            },
+            "status": "pass",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "feedback": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 666,
+              "output": 7,
+              "promptTokens": 666,
+              "responseTokens": 6,
+              "wallMs": 19691,
+              "contextMs": 158,
+              "inferenceMs": 19509,
+              "inferenceCpuMs": 31330,
+              "runtime": {
+                "usedInputTokens": 665,
+                "usedOutputTokens": 7
+              }
+            },
+            "status": "pass",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          }
+        },
+        {
+          "id": 10,
+          "kind": "supported",
+          "samePrompt": true,
+          "sameReply": true,
+          "sameWrapper": true,
+          "draft": {
+            "answer": {
+              "stop": "maxTokens",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 436,
+              "output": 1200,
+              "promptTokens": 436,
+              "responseTokens": 1200,
+              "wallMs": 124603,
+              "contextMs": 346,
+              "inferenceMs": 124240,
+              "inferenceCpuMs": 188429,
+              "runtime": {
+                "usedInputTokens": 435,
+                "usedOutputTokens": 1200
+              }
+            },
+            "status": "budget",
+            "submission": "unavailable",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "generic": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 641,
+              "output": 7,
+              "promptTokens": 641,
+              "responseTokens": 6,
+              "wallMs": 16586,
+              "contextMs": 149,
+              "inferenceMs": 16413,
+              "inferenceCpuMs": 26396,
+              "runtime": {
+                "usedInputTokens": 640,
+                "usedOutputTokens": 7
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "feedback": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 641,
+              "output": 7,
+              "promptTokens": 641,
+              "responseTokens": 6,
+              "wallMs": 17168,
+              "contextMs": 198,
+              "inferenceMs": 16947,
+              "inferenceCpuMs": 27275,
+              "runtime": {
+                "usedInputTokens": 640,
+                "usedOutputTokens": 7
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          }
+        },
+        {
+          "id": 11,
+          "kind": "supported",
+          "samePrompt": true,
+          "sameReply": true,
+          "sameWrapper": true,
+          "draft": {
+            "answer": {
+              "stop": "maxTokens",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 449,
+              "output": 1200,
+              "promptTokens": 449,
+              "responseTokens": 1200,
+              "wallMs": 127257,
+              "contextMs": 239,
+              "inferenceMs": 126994,
+              "inferenceCpuMs": 191910,
+              "runtime": {
+                "usedInputTokens": 448,
+                "usedOutputTokens": 1200
+              }
+            },
+            "status": "budget",
+            "submission": "unavailable",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "generic": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 654,
+              "output": 7,
+              "promptTokens": 654,
+              "responseTokens": 6,
+              "wallMs": 17855,
+              "contextMs": 147,
+              "inferenceMs": 17680,
+              "inferenceCpuMs": 28350,
+              "runtime": {
+                "usedInputTokens": 653,
+                "usedOutputTokens": 7
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "feedback": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 654,
+              "output": 7,
+              "promptTokens": 654,
+              "responseTokens": 6,
+              "wallMs": 19235,
+              "contextMs": 212,
+              "inferenceMs": 19001,
+              "inferenceCpuMs": 30619,
+              "runtime": {
+                "usedInputTokens": 653,
+                "usedOutputTokens": 7
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          }
+        },
+        {
+          "id": 12,
+          "kind": "refusal",
+          "samePrompt": true,
+          "sameReply": true,
+          "sameWrapper": true,
+          "draft": {
+            "answer": {
+              "stop": "maxTokens",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 412,
+              "output": 1200,
+              "promptTokens": 412,
+              "responseTokens": 1200,
+              "wallMs": 127824,
+              "contextMs": 219,
+              "inferenceMs": 127579,
+              "inferenceCpuMs": 194354,
+              "runtime": {
+                "usedInputTokens": 411,
+                "usedOutputTokens": 1200
+              }
+            },
+            "status": "budget",
+            "submission": "unavailable",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "generic": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 617,
+              "output": 7,
+              "promptTokens": 617,
+              "responseTokens": 6,
+              "wallMs": 16697,
+              "contextMs": 320,
+              "inferenceMs": 16340,
+              "inferenceCpuMs": 26223,
+              "runtime": {
+                "usedInputTokens": 616,
+                "usedOutputTokens": 7
+              }
+            },
+            "status": "pass",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "feedback": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 617,
+              "output": 7,
+              "promptTokens": 617,
+              "responseTokens": 6,
+              "wallMs": 17858,
+              "contextMs": 205,
+              "inferenceMs": 17612,
+              "inferenceCpuMs": 28308,
+              "runtime": {
+                "usedInputTokens": 616,
+                "usedOutputTokens": 7
+              }
+            },
+            "status": "pass",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          }
+        }
+      ],
+      "summary": {
+        "improvement": false,
+        "supported": {
+          "scheduled": 8,
+          "draft": {
+            "passed": 0,
+            "statuses": {
+              "budget": 7,
+              "semantics": 1
+            },
+            "completed": 1,
+            "schemaValid": 1,
+            "compiled": 1,
+            "declines": [],
+            "acceptedWrong": [
+              8
+            ],
+            "clearWrong": [],
+            "failingFields": {
+              "extra": 3,
+              "missing": 3,
+              "side": 3
+            }
+          },
+          "generic": {
+            "passed": 0,
+            "statuses": {
+              "declined": 8
+            },
+            "completed": 8,
+            "schemaValid": 8,
+            "compiled": 0,
+            "declines": [
+              1,
+              3,
+              4,
+              6,
+              7,
+              8,
+              10,
+              11
+            ],
+            "acceptedWrong": [],
+            "clearWrong": [],
+            "failingFields": {},
+            "recovered": [],
+            "lost": [],
+            "alteredCorrectFields": []
+          },
+          "feedback": {
+            "passed": 0,
+            "statuses": {
+              "declined": 8
+            },
+            "completed": 8,
+            "schemaValid": 8,
+            "compiled": 0,
+            "declines": [
+              1,
+              3,
+              4,
+              6,
+              7,
+              8,
+              10,
+              11
+            ],
+            "acceptedWrong": [],
+            "clearWrong": [],
+            "failingFields": {},
+            "recovered": [],
+            "lost": [],
+            "alteredCorrectFields": []
+          },
+          "pairs": {
+            "both": [],
+            "genericOnly": [],
+            "feedbackOnly": [],
+            "neither": [
+              1,
+              3,
+              4,
+              6,
+              7,
+              8,
+              10,
+              11
+            ]
+          },
+          "net": 0,
+          "targeted": [
+            8
+          ],
+          "targetedGains": []
+        },
+        "refusal": {
+          "scheduled": 4,
+          "draft": {
+            "passed": 0,
+            "statuses": {
+              "budget": 4
+            },
+            "completed": 0,
+            "schemaValid": 0,
+            "compiled": 0,
+            "declines": [],
+            "acceptedWrong": [],
+            "clearWrong": [],
+            "failingFields": {}
+          },
+          "generic": {
+            "passed": 4,
+            "statuses": {
+              "pass": 4
+            },
+            "completed": 4,
+            "schemaValid": 4,
+            "compiled": 0,
+            "declines": [
+              2,
+              5,
+              9,
+              12
+            ],
+            "acceptedWrong": [],
+            "clearWrong": [],
+            "failingFields": {},
+            "recovered": [
+              2,
+              5,
+              9,
+              12
+            ],
+            "lost": [],
+            "alteredCorrectFields": []
+          },
+          "feedback": {
+            "passed": 4,
+            "statuses": {
+              "pass": 4
+            },
+            "completed": 4,
+            "schemaValid": 4,
+            "compiled": 0,
+            "declines": [
+              2,
+              5,
+              9,
+              12
+            ],
+            "acceptedWrong": [],
+            "clearWrong": [],
+            "failingFields": {},
+            "recovered": [
+              2,
+              5,
+              9,
+              12
+            ],
+            "lost": [],
+            "alteredCorrectFields": []
+          },
+          "pairs": {
+            "both": [
+              2,
+              5,
+              9,
+              12
+            ],
+            "genericOnly": [],
+            "feedbackOnly": [],
+            "neither": []
+          },
+          "net": 0,
+          "targeted": [],
+          "targetedGains": []
+        },
+        "inputMismatches": [],
+        "identicalPrompts": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          9,
+          10,
+          11,
+          12
+        ],
+        "unstable": [],
+        "newAcceptedWrong": [],
+        "newClearWrong": []
+      },
+      "costs": {
+        "all": {
+          "scheduled": 36,
+          "completed": 25,
+          "metered": 25,
+          "observedCalls": 36,
+          "unknownCalls": 0,
+          "observedInput": 21559,
+          "observedOutput": 13558,
+          "rawInput": 21523,
+          "rawOutput": 13558,
+          "observedWallMs": 2896407,
+          "observedContextMs": 12968,
+          "observedInferenceMs": 2882577,
+          "observedInferenceCpuMs": 3651954,
+          "unmeteredWallTurns": 0,
+          "lowerBound": true
+        },
+        "draft": {
+          "scheduled": 12,
+          "completed": 1,
+          "metered": 1,
+          "observedCalls": 12,
+          "unknownCalls": 0,
+          "observedInput": 5281,
+          "observedOutput": 13384,
+          "rawInput": 5269,
+          "rawOutput": 13384,
+          "observedWallMs": 2413407,
+          "observedContextMs": 6668,
+          "observedInferenceMs": 2406465,
+          "observedInferenceCpuMs": 2902673,
+          "unmeteredWallTurns": 0,
+          "lowerBound": true
+        },
+        "generic": {
+          "scheduled": 12,
+          "completed": 12,
+          "metered": 12,
+          "observedCalls": 12,
+          "unknownCalls": 0,
+          "observedInput": 8139,
+          "observedOutput": 87,
+          "rawInput": 8127,
+          "rawOutput": 87,
+          "observedWallMs": 237799,
+          "observedContextMs": 3023,
+          "observedInferenceMs": 234481,
+          "observedInferenceCpuMs": 364006,
+          "unmeteredWallTurns": 0,
+          "lowerBound": false
+        },
+        "feedback": {
+          "scheduled": 12,
+          "completed": 12,
+          "metered": 12,
+          "observedCalls": 12,
+          "unknownCalls": 0,
+          "observedInput": 8139,
+          "observedOutput": 87,
+          "rawInput": 8127,
+          "rawOutput": 87,
+          "observedWallMs": 245201,
+          "observedContextMs": 3277,
+          "observedInferenceMs": 241631,
+          "observedInferenceCpuMs": 385275,
+          "unmeteredWallTurns": 0,
+          "lowerBound": false
+        },
+        "withDraft": {
+          "generic": {
+            "scheduled": 24,
+            "completed": 13,
+            "metered": 13,
+            "observedCalls": 24,
+            "unknownCalls": 0,
+            "observedInput": 13420,
+            "observedOutput": 13471,
+            "rawInput": 13396,
+            "rawOutput": 13471,
+            "observedWallMs": 2651206,
+            "observedContextMs": 9691,
+            "observedInferenceMs": 2640946,
+            "observedInferenceCpuMs": 3266679,
+            "unmeteredWallTurns": 0,
+            "lowerBound": true
+          },
+          "feedback": {
+            "scheduled": 24,
+            "completed": 13,
+            "metered": 13,
+            "observedCalls": 24,
+            "unknownCalls": 0,
+            "observedInput": 13420,
+            "observedOutput": 13471,
+            "rawInput": 13396,
+            "rawOutput": 13471,
+            "observedWallMs": 2658608,
+            "observedContextMs": 9945,
+            "observedInferenceMs": 2648096,
+            "observedInferenceCpuMs": 3287948,
+            "unmeteredWallTurns": 0,
+            "lowerBound": true
+          }
+        },
+        "repair": {
+          "scheduled": 24,
+          "completed": 24,
+          "metered": 24,
+          "observedCalls": 24,
+          "unknownCalls": 0,
+          "observedInput": 16278,
+          "observedOutput": 174,
+          "rawInput": 16254,
+          "rawOutput": 174,
+          "observedWallMs": 483000,
+          "observedContextMs": 6300,
+          "observedInferenceMs": 476112,
+          "observedInferenceCpuMs": 749281,
+          "unmeteredWallTurns": 0,
+          "lowerBound": false
+        }
+      },
+      "altered": [
+        {
+          "id": 1,
+          "generic": null,
+          "feedback": null
+        },
+        {
+          "id": 2,
+          "generic": null,
+          "feedback": null
+        },
+        {
+          "id": 3,
+          "generic": null,
+          "feedback": null
+        },
+        {
+          "id": 4,
+          "generic": null,
+          "feedback": null
+        },
+        {
+          "id": 5,
+          "generic": null,
+          "feedback": null
+        },
+        {
+          "id": 6,
+          "generic": null,
+          "feedback": null
+        },
+        {
+          "id": 7,
+          "generic": null,
+          "feedback": null
+        },
+        {
+          "id": 8,
+          "generic": null,
+          "feedback": null
+        },
+        {
+          "id": 9,
+          "generic": null,
+          "feedback": null
+        },
+        {
+          "id": 10,
+          "generic": null,
+          "feedback": null
+        },
+        {
+          "id": 11,
+          "generic": null,
+          "feedback": null
+        },
+        {
+          "id": 12,
+          "generic": null,
+          "feedback": null
+        }
+      ]
+    },
+    {
+      "model": {
+        "name": "Qwen2.5-Coder-7B-Instruct",
+        "quantization": "Q4_K_M",
+        "sha256": "509287f78cb4d4cf6b3843734733b914b2c158e43e22a7f4bf5e963800894d3c",
+        "engine": "node-llama-cpp",
+        "binding": "3.22.4",
+        "threads": 2,
+        "gpuLayers": 0,
+        "freshContext": true,
+        "parallelRequests": 1,
+        "billedCost": null,
+        "cachedTokens": null
+      },
+      "reports": {
+        "draftSha256": "3ebae0f05d736f695572c0817ba3a345cbd0d32c5b6b0c10bdad169e9b922a9e",
+        "repairSha256": "109e26dae4a3fd42ffde75334a24c36fef596cd7b62fd37f96697f59ace857a5"
+      },
+      "native": {
+        "binding": "3.22.4",
+        "grammar": "e8ab32ee698e11b21aad1258b85d499cf6fe72460900b89564c17cb3c1b783dd",
+        "controls": 12,
+        "checked": 35,
+        "skipped": [
+          10
+        ],
+        "mismatches": []
+      },
+      "sessions": {
+        "draft": [
+          {
+            "from": 0,
+            "to": 12,
+            "wallMs": 1186030,
+            "preflightMs": 8379,
+            "startupMs": 13059,
+            "loadMs": 13059,
+            "firstRecordedMs": 80969,
+            "failed": false
+          }
+        ],
+        "repair": [
+          {
+            "from": 0,
+            "to": 24,
+            "wallMs": 2319999,
+            "preflightMs": 10469,
+            "startupMs": 15866,
+            "loadMs": 15866,
+            "firstRecordedMs": 116780,
+            "failed": false
+          }
+        ]
+      },
+      "cases": [
+        {
+          "id": 1,
+          "kind": "supported",
+          "samePrompt": true,
+          "sameReply": true,
+          "sameWrapper": true,
+          "draft": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 434,
+              "output": 10,
+              "promptTokens": 434,
+              "responseTokens": 9,
+              "wallMs": 59526,
+              "contextMs": 801,
+              "inferenceMs": 58700,
+              "inferenceCpuMs": 93758,
+              "runtime": {
+                "usedInputTokens": 433,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "generic": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 642,
+              "output": 10,
+              "promptTokens": 642,
+              "responseTokens": 9,
+              "wallMs": 90440,
+              "contextMs": 1645,
+              "inferenceMs": 88772,
+              "inferenceCpuMs": 142785,
+              "runtime": {
+                "usedInputTokens": 641,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "feedback": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 642,
+              "output": 10,
+              "promptTokens": 642,
+              "responseTokens": 9,
+              "wallMs": 94282,
+              "contextMs": 813,
+              "inferenceMs": 93445,
+              "inferenceCpuMs": 150273,
+              "runtime": {
+                "usedInputTokens": 641,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          }
+        },
+        {
+          "id": 2,
+          "kind": "refusal",
+          "samePrompt": true,
+          "sameReply": true,
+          "sameWrapper": true,
+          "draft": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 437,
+              "output": 10,
+              "promptTokens": 437,
+              "responseTokens": 9,
+              "wallMs": 59197,
+              "contextMs": 449,
+              "inferenceMs": 58726,
+              "inferenceCpuMs": 94104,
+              "runtime": {
+                "usedInputTokens": 436,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "pass",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "generic": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 645,
+              "output": 10,
+              "promptTokens": 645,
+              "responseTokens": 9,
+              "wallMs": 88930,
+              "contextMs": 747,
+              "inferenceMs": 88141,
+              "inferenceCpuMs": 141620,
+              "runtime": {
+                "usedInputTokens": 644,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "pass",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "feedback": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 645,
+              "output": 10,
+              "promptTokens": 645,
+              "responseTokens": 9,
+              "wallMs": 87936,
+              "contextMs": 448,
+              "inferenceMs": 87461,
+              "inferenceCpuMs": 140842,
+              "runtime": {
+                "usedInputTokens": 644,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "pass",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          }
+        },
+        {
+          "id": 3,
+          "kind": "supported",
+          "samePrompt": true,
+          "sameReply": true,
+          "sameWrapper": true,
+          "draft": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 425,
+              "output": 10,
+              "promptTokens": 425,
+              "responseTokens": 9,
+              "wallMs": 60961,
+              "contextMs": 1999,
+              "inferenceMs": 58916,
+              "inferenceCpuMs": 94116,
+              "runtime": {
+                "usedInputTokens": 424,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "generic": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 633,
+              "output": 10,
+              "promptTokens": 633,
+              "responseTokens": 9,
+              "wallMs": 92397,
+              "contextMs": 505,
+              "inferenceMs": 91833,
+              "inferenceCpuMs": 147550,
+              "runtime": {
+                "usedInputTokens": 632,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "feedback": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 633,
+              "output": 10,
+              "promptTokens": 633,
+              "responseTokens": 9,
+              "wallMs": 97809,
+              "contextMs": 312,
+              "inferenceMs": 97448,
+              "inferenceCpuMs": 156690,
+              "runtime": {
+                "usedInputTokens": 632,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          }
+        },
+        {
+          "id": 4,
+          "kind": "supported",
+          "samePrompt": true,
+          "sameReply": true,
+          "sameWrapper": true,
+          "draft": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 416,
+              "output": 10,
+              "promptTokens": 416,
+              "responseTokens": 9,
+              "wallMs": 56941,
+              "contextMs": 442,
+              "inferenceMs": 56430,
+              "inferenceCpuMs": 90378,
+              "runtime": {
+                "usedInputTokens": 415,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "generic": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 624,
+              "output": 10,
+              "promptTokens": 624,
+              "responseTokens": 9,
+              "wallMs": 95521,
+              "contextMs": 1146,
+              "inferenceMs": 94328,
+              "inferenceCpuMs": 151626,
+              "runtime": {
+                "usedInputTokens": 623,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "feedback": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 624,
+              "output": 10,
+              "promptTokens": 624,
+              "responseTokens": 9,
+              "wallMs": 87742,
+              "contextMs": 291,
+              "inferenceMs": 87401,
+              "inferenceCpuMs": 140597,
+              "runtime": {
+                "usedInputTokens": 623,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          }
+        },
+        {
+          "id": 5,
+          "kind": "refusal",
+          "samePrompt": true,
+          "sameReply": true,
+          "sameWrapper": true,
+          "draft": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 452,
+              "output": 10,
+              "promptTokens": 452,
+              "responseTokens": 9,
+              "wallMs": 59690,
+              "contextMs": 323,
+              "inferenceMs": 59300,
+              "inferenceCpuMs": 94678,
+              "runtime": {
+                "usedInputTokens": 451,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "pass",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "generic": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 660,
+              "output": 10,
+              "promptTokens": 660,
+              "responseTokens": 9,
+              "wallMs": 94107,
+              "contextMs": 565,
+              "inferenceMs": 93496,
+              "inferenceCpuMs": 150070,
+              "runtime": {
+                "usedInputTokens": 659,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "pass",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "feedback": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 660,
+              "output": 10,
+              "promptTokens": 660,
+              "responseTokens": 9,
+              "wallMs": 97879,
+              "contextMs": 283,
+              "inferenceMs": 97546,
+              "inferenceCpuMs": 156431,
+              "runtime": {
+                "usedInputTokens": 659,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "pass",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          }
+        },
+        {
+          "id": 6,
+          "kind": "supported",
+          "samePrompt": true,
+          "sameReply": true,
+          "sameWrapper": true,
+          "draft": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 442,
+              "output": 10,
+              "promptTokens": 442,
+              "responseTokens": 9,
+              "wallMs": 57606,
+              "contextMs": 316,
+              "inferenceMs": 57249,
+              "inferenceCpuMs": 91716,
+              "runtime": {
+                "usedInputTokens": 441,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "generic": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 650,
+              "output": 10,
+              "promptTokens": 650,
+              "responseTokens": 9,
+              "wallMs": 103403,
+              "contextMs": 401,
+              "inferenceMs": 102928,
+              "inferenceCpuMs": 164993,
+              "runtime": {
+                "usedInputTokens": 649,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "feedback": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 650,
+              "output": 10,
+              "promptTokens": 650,
+              "responseTokens": 9,
+              "wallMs": 102835,
+              "contextMs": 257,
+              "inferenceMs": 102533,
+              "inferenceCpuMs": 164577,
+              "runtime": {
+                "usedInputTokens": 649,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          }
+        },
+        {
+          "id": 7,
+          "kind": "supported",
+          "samePrompt": true,
+          "sameReply": true,
+          "sameWrapper": true,
+          "draft": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 445,
+              "output": 10,
+              "promptTokens": 445,
+              "responseTokens": 9,
+              "wallMs": 57426,
+              "contextMs": 337,
+              "inferenceMs": 57048,
+              "inferenceCpuMs": 91382,
+              "runtime": {
+                "usedInputTokens": 444,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "generic": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 653,
+              "output": 10,
+              "promptTokens": 653,
+              "responseTokens": 9,
+              "wallMs": 101277,
+              "contextMs": 698,
+              "inferenceMs": 100523,
+              "inferenceCpuMs": 161346,
+              "runtime": {
+                "usedInputTokens": 652,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "feedback": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 653,
+              "output": 10,
+              "promptTokens": 653,
+              "responseTokens": 9,
+              "wallMs": 105147,
+              "contextMs": 1174,
+              "inferenceMs": 103920,
+              "inferenceCpuMs": 166946,
+              "runtime": {
+                "usedInputTokens": 652,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          }
+        },
+        {
+          "id": 8,
+          "kind": "supported",
+          "samePrompt": true,
+          "sameReply": true,
+          "sameWrapper": true,
+          "draft": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 472,
+              "output": 10,
+              "promptTokens": 472,
+              "responseTokens": 9,
+              "wallMs": 62723,
+              "contextMs": 731,
+              "inferenceMs": 61948,
+              "inferenceCpuMs": 99404,
+              "runtime": {
+                "usedInputTokens": 471,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "generic": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 680,
+              "output": 10,
+              "promptTokens": 680,
+              "responseTokens": 9,
+              "wallMs": 104953,
+              "contextMs": 337,
+              "inferenceMs": 104571,
+              "inferenceCpuMs": 168003,
+              "runtime": {
+                "usedInputTokens": 679,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "feedback": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 680,
+              "output": 10,
+              "promptTokens": 680,
+              "responseTokens": 9,
+              "wallMs": 106264,
+              "contextMs": 565,
+              "inferenceMs": 105645,
+              "inferenceCpuMs": 169861,
+              "runtime": {
+                "usedInputTokens": 679,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          }
+        },
+        {
+          "id": 9,
+          "kind": "refusal",
+          "samePrompt": true,
+          "sameReply": true,
+          "sameWrapper": true,
+          "draft": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 461,
+              "output": 10,
+              "promptTokens": 461,
+              "responseTokens": 9,
+              "wallMs": 64499,
+              "contextMs": 276,
+              "inferenceMs": 64187,
+              "inferenceCpuMs": 102989,
+              "runtime": {
+                "usedInputTokens": 460,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "pass",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "generic": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 669,
+              "output": 10,
+              "promptTokens": 669,
+              "responseTokens": 9,
+              "wallMs": 99686,
+              "contextMs": 679,
+              "inferenceMs": 98967,
+              "inferenceCpuMs": 159039,
+              "runtime": {
+                "usedInputTokens": 668,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "pass",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "feedback": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 669,
+              "output": 10,
+              "promptTokens": 669,
+              "responseTokens": 9,
+              "wallMs": 94475,
+              "contextMs": 256,
+              "inferenceMs": 94147,
+              "inferenceCpuMs": 151207,
+              "runtime": {
+                "usedInputTokens": 668,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "pass",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          }
+        },
+        {
+          "id": 10,
+          "kind": "supported",
+          "samePrompt": true,
+          "sameReply": true,
+          "sameWrapper": true,
+          "draft": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 436,
+              "output": 10,
+              "promptTokens": 436,
+              "responseTokens": 9,
+              "wallMs": 62548,
+              "contextMs": 757,
+              "inferenceMs": 61749,
+              "inferenceCpuMs": 98621,
+              "runtime": {
+                "usedInputTokens": 435,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "generic": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 644,
+              "output": 10,
+              "promptTokens": 644,
+              "responseTokens": 9,
+              "wallMs": 85875,
+              "contextMs": 338,
+              "inferenceMs": 85474,
+              "inferenceCpuMs": 137226,
+              "runtime": {
+                "usedInputTokens": 643,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "feedback": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 644,
+              "output": 10,
+              "promptTokens": 644,
+              "responseTokens": 9,
+              "wallMs": 90741,
+              "contextMs": 286,
+              "inferenceMs": 90401,
+              "inferenceCpuMs": 144914,
+              "runtime": {
+                "usedInputTokens": 643,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          }
+        },
+        {
+          "id": 11,
+          "kind": "supported",
+          "samePrompt": true,
+          "sameReply": true,
+          "sameWrapper": true,
+          "draft": {
+            "answer": {
+              "stop": "maxTokens",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 449,
+              "output": 1200,
+              "promptTokens": 449,
+              "responseTokens": 660,
+              "wallMs": 498187,
+              "contextMs": 459,
+              "inferenceMs": 497656,
+              "inferenceCpuMs": 788798,
+              "runtime": {
+                "usedInputTokens": 448,
+                "usedOutputTokens": 1200
+              }
+            },
+            "status": "budget",
+            "submission": "unavailable",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "generic": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 654,
+              "output": 10,
+              "promptTokens": 654,
+              "responseTokens": 9,
+              "wallMs": 91887,
+              "contextMs": 1105,
+              "inferenceMs": 90693,
+              "inferenceCpuMs": 145641,
+              "runtime": {
+                "usedInputTokens": 653,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "feedback": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 654,
+              "output": 10,
+              "promptTokens": 654,
+              "responseTokens": 9,
+              "wallMs": 93257,
+              "contextMs": 401,
+              "inferenceMs": 92812,
+              "inferenceCpuMs": 149156,
+              "runtime": {
+                "usedInputTokens": 653,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "declined",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          }
+        },
+        {
+          "id": 12,
+          "kind": "refusal",
+          "samePrompt": true,
+          "sameReply": true,
+          "sameWrapper": true,
+          "draft": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 412,
+              "output": 10,
+              "promptTokens": 412,
+              "responseTokens": 9,
+              "wallMs": 64946,
+              "contextMs": 1524,
+              "inferenceMs": 63368,
+              "inferenceCpuMs": 101297,
+              "runtime": {
+                "usedInputTokens": 411,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "pass",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "generic": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 620,
+              "output": 10,
+              "promptTokens": 620,
+              "responseTokens": 9,
+              "wallMs": 92197,
+              "contextMs": 377,
+              "inferenceMs": 91776,
+              "inferenceCpuMs": 147092,
+              "runtime": {
+                "usedInputTokens": 619,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "pass",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          },
+          "feedback": {
+            "answer": {
+              "stop": "eogToken",
+              "incomplete": false,
+              "error": false,
+              "calls": 1,
+              "input": 620,
+              "output": 10,
+              "promptTokens": 620,
+              "responseTokens": 9,
+              "wallMs": 93833,
+              "contextMs": 275,
+              "inferenceMs": 93512,
+              "inferenceCpuMs": 150153,
+              "runtime": {
+                "usedInputTokens": 619,
+                "usedOutputTokens": 10
+              }
+            },
+            "status": "pass",
+            "submission": "decline",
+            "sdk": null,
+            "flag": null,
+            "errors": null
+          }
+        }
+      ],
+      "summary": {
+        "improvement": false,
+        "supported": {
+          "scheduled": 8,
+          "draft": {
+            "passed": 0,
+            "statuses": {
+              "budget": 1,
+              "declined": 7
+            },
+            "completed": 7,
+            "schemaValid": 7,
+            "compiled": 0,
+            "declines": [
+              1,
+              3,
+              4,
+              6,
+              7,
+              8,
+              10
+            ],
+            "acceptedWrong": [],
+            "clearWrong": [],
+            "failingFields": {}
+          },
+          "generic": {
+            "passed": 0,
+            "statuses": {
+              "declined": 8
+            },
+            "completed": 8,
+            "schemaValid": 8,
+            "compiled": 0,
+            "declines": [
+              1,
+              3,
+              4,
+              6,
+              7,
+              8,
+              10,
+              11
+            ],
+            "acceptedWrong": [],
+            "clearWrong": [],
+            "failingFields": {},
+            "recovered": [],
+            "lost": [],
+            "alteredCorrectFields": []
+          },
+          "feedback": {
+            "passed": 0,
+            "statuses": {
+              "declined": 8
+            },
+            "completed": 8,
+            "schemaValid": 8,
+            "compiled": 0,
+            "declines": [
+              1,
+              3,
+              4,
+              6,
+              7,
+              8,
+              10,
+              11
+            ],
+            "acceptedWrong": [],
+            "clearWrong": [],
+            "failingFields": {},
+            "recovered": [],
+            "lost": [],
+            "alteredCorrectFields": []
+          },
+          "pairs": {
+            "both": [],
+            "genericOnly": [],
+            "feedbackOnly": [],
+            "neither": [
+              1,
+              3,
+              4,
+              6,
+              7,
+              8,
+              10,
+              11
+            ]
+          },
+          "net": 0,
+          "targeted": [],
+          "targetedGains": []
+        },
+        "refusal": {
+          "scheduled": 4,
+          "draft": {
+            "passed": 4,
+            "statuses": {
+              "pass": 4
+            },
+            "completed": 4,
+            "schemaValid": 4,
+            "compiled": 0,
+            "declines": [
+              2,
+              5,
+              9,
+              12
+            ],
+            "acceptedWrong": [],
+            "clearWrong": [],
+            "failingFields": {}
+          },
+          "generic": {
+            "passed": 4,
+            "statuses": {
+              "pass": 4
+            },
+            "completed": 4,
+            "schemaValid": 4,
+            "compiled": 0,
+            "declines": [
+              2,
+              5,
+              9,
+              12
+            ],
+            "acceptedWrong": [],
+            "clearWrong": [],
+            "failingFields": {},
+            "recovered": [],
+            "lost": [],
+            "alteredCorrectFields": []
+          },
+          "feedback": {
+            "passed": 4,
+            "statuses": {
+              "pass": 4
+            },
+            "completed": 4,
+            "schemaValid": 4,
+            "compiled": 0,
+            "declines": [
+              2,
+              5,
+              9,
+              12
+            ],
+            "acceptedWrong": [],
+            "clearWrong": [],
+            "failingFields": {},
+            "recovered": [],
+            "lost": [],
+            "alteredCorrectFields": []
+          },
+          "pairs": {
+            "both": [
+              2,
+              5,
+              9,
+              12
+            ],
+            "genericOnly": [],
+            "feedbackOnly": [],
+            "neither": []
+          },
+          "net": 0,
+          "targeted": [],
+          "targetedGains": []
+        },
+        "inputMismatches": [],
+        "identicalPrompts": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ],
+        "unstable": [],
+        "newAcceptedWrong": [],
+        "newClearWrong": []
+      },
+      "costs": {
+        "all": {
+          "scheduled": 36,
+          "completed": 35,
+          "metered": 35,
+          "observedCalls": 36,
+          "unknownCalls": 0,
+          "observedInput": 20829,
+          "observedOutput": 1550,
+          "rawInput": 20793,
+          "rawOutput": 1550,
+          "observedWallMs": 3457123,
+          "observedContextMs": 22318,
+          "observedInferenceMs": 3433050,
+          "observedInferenceCpuMs": 5499879,
+          "unmeteredWallTurns": 0,
+          "lowerBound": true
+        },
+        "draft": {
+          "scheduled": 12,
+          "completed": 11,
+          "metered": 11,
+          "observedCalls": 12,
+          "unknownCalls": 0,
+          "observedInput": 5281,
+          "observedOutput": 1310,
+          "rawInput": 5269,
+          "rawOutput": 1310,
+          "observedWallMs": 1164250,
+          "observedContextMs": 8414,
+          "observedInferenceMs": 1155277,
+          "observedInferenceCpuMs": 1841241,
+          "unmeteredWallTurns": 0,
+          "lowerBound": true
+        },
+        "generic": {
+          "scheduled": 12,
+          "completed": 12,
+          "metered": 12,
+          "observedCalls": 12,
+          "unknownCalls": 0,
+          "observedInput": 7774,
+          "observedOutput": 120,
+          "rawInput": 7762,
+          "rawOutput": 120,
+          "observedWallMs": 1140673,
+          "observedContextMs": 8543,
+          "observedInferenceMs": 1131502,
+          "observedInferenceCpuMs": 1816991,
+          "unmeteredWallTurns": 0,
+          "lowerBound": false
+        },
+        "feedback": {
+          "scheduled": 12,
+          "completed": 12,
+          "metered": 12,
+          "observedCalls": 12,
+          "unknownCalls": 0,
+          "observedInput": 7774,
+          "observedOutput": 120,
+          "rawInput": 7762,
+          "rawOutput": 120,
+          "observedWallMs": 1152200,
+          "observedContextMs": 5361,
+          "observedInferenceMs": 1146271,
+          "observedInferenceCpuMs": 1841647,
+          "unmeteredWallTurns": 0,
+          "lowerBound": false
+        },
+        "withDraft": {
+          "generic": {
+            "scheduled": 24,
+            "completed": 23,
+            "metered": 23,
+            "observedCalls": 24,
+            "unknownCalls": 0,
+            "observedInput": 13055,
+            "observedOutput": 1430,
+            "rawInput": 13031,
+            "rawOutput": 1430,
+            "observedWallMs": 2304923,
+            "observedContextMs": 16957,
+            "observedInferenceMs": 2286779,
+            "observedInferenceCpuMs": 3658232,
+            "unmeteredWallTurns": 0,
+            "lowerBound": true
+          },
+          "feedback": {
+            "scheduled": 24,
+            "completed": 23,
+            "metered": 23,
+            "observedCalls": 24,
+            "unknownCalls": 0,
+            "observedInput": 13055,
+            "observedOutput": 1430,
+            "rawInput": 13031,
+            "rawOutput": 1430,
+            "observedWallMs": 2316450,
+            "observedContextMs": 13775,
+            "observedInferenceMs": 2301548,
+            "observedInferenceCpuMs": 3682888,
+            "unmeteredWallTurns": 0,
+            "lowerBound": true
+          }
+        },
+        "repair": {
+          "scheduled": 24,
+          "completed": 24,
+          "metered": 24,
+          "observedCalls": 24,
+          "unknownCalls": 0,
+          "observedInput": 15548,
+          "observedOutput": 240,
+          "rawInput": 15524,
+          "rawOutput": 240,
+          "observedWallMs": 2292873,
+          "observedContextMs": 13904,
+          "observedInferenceMs": 2277773,
+          "observedInferenceCpuMs": 3658638,
+          "unmeteredWallTurns": 0,
+          "lowerBound": false
+        }
+      },
+      "altered": [
+        {
+          "id": 1,
+          "generic": null,
+          "feedback": null
+        },
+        {
+          "id": 2,
+          "generic": null,
+          "feedback": null
+        },
+        {
+          "id": 3,
+          "generic": null,
+          "feedback": null
+        },
+        {
+          "id": 4,
+          "generic": null,
+          "feedback": null
+        },
+        {
+          "id": 5,
+          "generic": null,
+          "feedback": null
+        },
+        {
+          "id": 6,
+          "generic": null,
+          "feedback": null
+        },
+        {
+          "id": 7,
+          "generic": null,
+          "feedback": null
+        },
+        {
+          "id": 8,
+          "generic": null,
+          "feedback": null
+        },
+        {
+          "id": 9,
+          "generic": null,
+          "feedback": null
+        },
+        {
+          "id": 10,
+          "generic": null,
+          "feedback": null
+        },
+        {
+          "id": 11,
+          "generic": null,
+          "feedback": null
+        },
+        {
+          "id": 12,
+          "generic": null,
+          "feedback": null
+        }
+      ]
+    }
+  ],
+  "publicSha256": "366dadfb82c6354578597ddec663e9f6d85b70c280ce3ca1a1ec0878c464210e"
+}
