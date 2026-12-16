@@ -294,7 +294,7 @@ def shoot(cfg):
     eyes = Eyes(rig, eye_lamp, power=1.24, focus=cfg.detail)
     down = Vellus(rig, density=1.0)
     brow_fit = CAST[take["performer"]] if cfg.brow_fibres else None
-    lash = lashes.Lashes(rig, eyes, brow_fit=brow_fit)
+    lash = lashes.Lashes(rig, eyes, brow_fit=brow_fit, sockets=take.get("sockets", False))
     orbital = Orbit(rig, lash, down, take["performer"]) if cfg.detail else None
     fibre = build_hair(cfg.project / "guides.npz", density=cfg.density, rig=rig) if cfg.density else None
     if fibre and cfg.detail:

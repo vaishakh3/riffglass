@@ -76,6 +76,7 @@ def construct(
     proportions=False,
     mandible=False,
     nasal_shape=False,
+    sockets=False,
     incisor_contours=False,
     native_mouth=False,
     native_eyes=False,
@@ -166,6 +167,11 @@ def construct(
         if incisor_contours:
             performance["incisorContours"] = True
         poses = expressions(head)
+        if sockets:
+            from sockets import fit as fit_sockets
+
+            head, poses = fit_sockets(head, poses, SOURCE, performer)
+            performance["sockets"] = True
         lift = "smile"
         if independent_cheeks:
             performance["independentCheeks"] = True
@@ -285,6 +291,11 @@ if __name__ == "__main__":
         help="shape the nasal tip, nostril rims and upper lip transition for each performer",
     )
     parser.add_argument(
+        "--sockets",
+        action="store_true",
+        help="fit the eye spacing, tilt and depth and rebuild the globes and lash roots",
+    )
+    parser.add_argument(
         "--incisor-contours",
         action="store_true",
         help="soften the grooves between the four upper incisors",
@@ -320,6 +331,7 @@ if __name__ == "__main__":
         proportions=args.proportions,
         mandible=args.mandible,
         nasal_shape=args.nasal_shape,
+        sockets=args.sockets,
         incisor_contours=args.incisor_contours,
         native_mouth=args.native_mouth,
         native_eyes=args.native_eyes,
