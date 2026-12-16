@@ -51,6 +51,7 @@ def recipe(cfg, stream, header, blender):
         "parting",
         "eye_glint",
         "lip_film",
+        "fabric",
     ):
         if getattr(cfg, option, False):
             settings[option] = True

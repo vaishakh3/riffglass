@@ -248,7 +248,13 @@ def shoot(cfg):
         from orbit import Orbit
 
     mat = partial(material, bob=bob, density=cfg.density, finish=skin.finish)
+    if cfg.fabric:
+        import fabric
+
+        src = fabric.tailor(src)
     rig = Bridge(src, mat, face_archive=HERE.parent / "source" / "portrait.json.gz")
+    if cfg.fabric:
+        fabric.bind(rig)
     if cfg.detail:
         skin.bind(rig, seed=CAST[take["performer"]].seed)
     jawline.apply(rig)
@@ -345,6 +351,11 @@ if __name__ == "__main__":
     parser.add_argument("--density", type=float, default=0.45)
     parser.add_argument("--fstop", type=float, default=7.1)
     parser.add_argument("--filter", type=float, default=0.79)
+    parser.add_argument(
+        "--fabric",
+        action="store_true",
+        help="refit each garment and carry the folds along with the breath",
+    )
     parser.add_argument(
         "--lip-film",
         action="store_true",

@@ -58,6 +58,7 @@ The [encoder](ENCODING.md) checks the render record, frame receipts, decoded vid
 | `--compare` | Also keep the guide-filtered image with suffix `.png.rg.png`. Requires a nonzero filter and the optional denoiser. |
 | `--detail` | Attach regional pore relief and oil to the moving face, shape orbital tissue, reflect the window through the cornea and add fine hair at the roots. A positive hair density enables the fibre pass. |
 | `--lid-follow` | Move the upper and lower eyelids over each eye as fixation changes. Full blinks keep their original vertices. The animated GLB is untouched. |
+| `--fabric` | Ease the neckline and shoulder folds with each breath. Use a paler reverse weave on the denim collar. This changes the display geometry, leaving the captured rig and its timing intact. |
 | `--lip-film` | Let the wet band move as the lips part. Lip creases respond to local stretch. Keep checking the lower lip for flashes in oblique views. |
 | `--eye-glint` | Vary the reflected window with viewing angle, soften the sclera and integrate the reflected light over the wet lower lid. This affects camera rays at the rim. Check a blink and a change of gaze for flashes. |
 | `--parting` | Comb the roots to either side of a fitted line on the scalp before the hair starts moving. Requires positive `--density`. Inspect under side light for a bright gap or a ridge at the first bend. |
@@ -86,10 +87,13 @@ render_opening() {
 render_opening "$out/relaxed" 104 59 --lid-follow
 render_opening "$out/original" 104 59
 python3 -B "$c/check_lid_follow.py" "$out/fitted.bin"
+python3 -B "$c/check_fabric.py" "$out/fitted.bin"
 python3 -B "$c/check_hair_contact.py" "$out/fitted.bin" "$out/fitted" --density .58
 ```
 
 Frame 104 holds a small smile. Frame 59 is the full blink of this specific reading. The images integrate three times around the frame start, so a matching closed pose need not produce identical pixels. [Check the opening](check_lid_follow.py) at display times, including the eye corners, full blinks, facing of the changed triangles and depth over the moving eye. [Check the fringe](check_hair_contact.py) at the captured shape keys. It tests the first segment of each new short strand against nearby scalp triangles. It does not test a strand’s full length, finite radius or contact with other hairs.
+
+[Check the fitted clothes](check_fabric.py) across signed breath weights from −1 to +1. The test checks triangle orientation, coincident seam copies and selected contacts for this wardrobe. It does not exclude collisions between every pair of surfaces. To compare the turned denim and the pale backing at the neck, try `render_opening "$out/denim" 104 59 --lid-follow --fabric`. Compare those frames with `relaxed` above.
 
 Run a separate test of the simulated camera using `--phone-sensor`. The sample seed depends on the frame index, image size and row. Shutter taps share a single exposure. A filter comparison uses the same noise draws on both versions. Inspect playback as well as individual frames.
 
@@ -99,7 +103,7 @@ Choose a fresh directory for **every** new recipe. When changing the renderer co
 
 ```sh
 python3 -B -m unittest discover -s "$c"
-for name in atelier hero_skin groom parting eye_glint lip_film
+for name in atelier hero_skin groom parting eye_glint lip_film fabric
 do
   blender --factory-startup -b -t 1 --python-exit-code 1 --python "$c/test_$name.py"
 done
