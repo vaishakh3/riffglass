@@ -314,7 +314,7 @@ def _adjust(mesh, slot, pigment, plate=None, pigment_mean=None):
 
 
 class Orbit:
-    def __init__(self, rig, lash, down, performer, *, folds=None, portrait=False):
+    def __init__(self, rig, lash, down, performer, *, folds=None, portrait=False, trough=None):
         self.mesh = rig.objects["face"].data
         self.tissue = Tissue(
             rig.face_subdivision, rig.source.actors["face"], lash.groom, down.groom, performer,
@@ -326,6 +326,14 @@ class Orbit:
             plate = _plate(rig.face_subdivision, rig.source.actors["face"], slot, folds)
             mean = _pigment(rig, slot, plate[0][:, 0])
         self._opening = _adjust(self.mesh, slot, self.tissue.pigment, plate, mean)
+        self._trough = None
+        if trough is not None:
+            from tear_trough import TearTrough
+
+            detail = self.tissue.detail
+            points = detail.evaluate(rig.source.actors["face"].vertices) * 1000
+            lower = _margins(detail, points)[1]
+            self._trough = TearTrough(self.mesh, slot, detail, points, lower, trough)
 
     def apply(self, snapshot):
         from bridge import BASIS, _floats
@@ -333,6 +341,8 @@ class Orbit:
         face = snapshot.poses["face"]
         if self._opening is not None:
             self._opening.default_value = 1.0 - _closure(face.weights)
+        if self._trough is not None:
+            self._trough.apply(face.weights)
         p = self.tissue.deform(face)
         n = self.tissue.detail.normals(p)
         mesh = self.mesh

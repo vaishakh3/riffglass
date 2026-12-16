@@ -7,7 +7,7 @@ import re
 
 import numpy as np
 
-from cast import CAMERAS, YARNS, eye_lifts, lid_folds
+from cast import CAMERAS, YARNS, eye_lifts, lid_folds, lower_crease
 from .source import check_name, crew_fit, decode, read_bytes
 
 FORMAT = "riffglass.portrait/v1"
@@ -69,6 +69,7 @@ def manifest(folder, expected):
     info["sha256"] = digest
     eye_lifts(info)
     lid_folds(info)
+    lower_crease(info)
     crew_fit(info)
     if not all(_digest(info.get(k)) for k in ("neutralSha256", "guidesSha256", "template")):
         raise ValueError("Expected portrait geometry, guides and template hashes")
@@ -135,7 +136,7 @@ def instantiate(folder, expected, camera, out, performance):
             guidesSha256=info["guidesSha256"],
         ),
     )
-    for name in ("eyePivotLiftMm", "upperLidFold"):
+    for name in ("eyePivotLiftMm", "upperLidFold", "lowerLidCrease"):
         if name in info:
             performance["identity"][name] = info[name]
     return files

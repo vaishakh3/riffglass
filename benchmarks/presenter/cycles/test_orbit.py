@@ -9,6 +9,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 import orbit
+import tear_trough
 from test_lip_film import _fixture
 
 
@@ -59,6 +60,40 @@ class OrbitTest(unittest.TestCase):
         exposure = [orbit._closure(dict(blink=k)) for k in (0, 0.49, 1, 0.49, 0)]
         np.testing.assert_allclose(exposure, [0, 0.5, 1, 0.5, 0])
 
+    def test_tear_trough_stays_off_lashes_and_upper_lid(self):
+        d, a = self.detail, self.actor
+        p = d.evaluate(a.vertices) * 1000
+        lower = orbit._margins(d, p)[1]
+        trace = dict(belowMm=[[6.25] * 5, [5.25] * 5], contrast=[0.18, 0.25])
+        previous = p.copy()
+        distance, weight, depth = tear_trough.fields(d, p, lower, self.slot, trace).T
+        np.testing.assert_allclose(depth, (lower - p[:, 1]).clip(-12, 12), atol=1e-5)
+        # Guard all interpolated points on triangles touching the free margin.
+        active = d.faces[(weight[d.faces] > 0).any(axis=1)]
+        self.assertGreater(depth[active].min(), 1.5)
+        self.assertLessEqual(weight.max() * tear_trough.pressure(dict(blink=1, cheek=1)), 1.36)
+        weak = tear_trough.fields(d, p, lower, self.slot, dict(trace, contrast=[0.09, 0.09]))
+        strong = tear_trough.fields(d, p, lower, self.slot, dict(trace, contrast=[0.32, 0.32]))
+        self.assertGreater(np.count_nonzero(strong[:, 1]), np.count_nonzero(weak[:, 1]))
+        np.testing.assert_array_equal(strong[:, 0], weak[:, 0])
+        for eye in ("r-eye", "l-eye"):
+            np.testing.assert_array_equal(weight[d.rings[eye][:5]], 0)
+        np.testing.assert_array_equal(weight[d.faces[d.slots != self.slot]], 0)
+        np.testing.assert_array_equal(weight[lower - p[:, 1] <= 2.45], 0)
+        for side, feature in zip((-1, 1), trace["belowMm"]):
+            used = (side * p[:, 0] > 0) & (weight > 0.15)
+            self.assertGreater(used.sum(), 32)
+            self.assertLess(distance[used].min(), -0.5)
+            self.assertGreater(distance[used].max(), 0.5)
+            height = lower[used] - p[used, 1] - distance[used]
+            np.testing.assert_allclose(height, feature[0], atol=1e-4)
+        np.testing.assert_array_equal(previous, p)
+        poses = [dict(), dict(blink=1), dict(smile=1), dict(cheek=1, blink=1), dict()]
+        order = [3, 0, 1, 2, 0, 4]
+        np.testing.assert_allclose(
+            [tear_trough.pressure(poses[i]) for i in order], [1.36, 1, 1.09, 1.27, 1, 1]
+        )
+
     def test_bump_preserves_input_normals(self):
         try:
             import bpy
@@ -85,6 +120,20 @@ class OrbitTest(unittest.TestCase):
                 bump = bs.inputs[key].links[0].from_node
                 self.assertEqual(bump.type, "BUMP")
                 self.assertEqual(bump.inputs["Normal"].links[0].from_socket, socket)
+            points = self.detail.evaluate(self.actor.vertices) * 1000
+            trace = dict(belowMm=[[6.25] * 5, [5.25] * 5], contrast=[0.18, 0.25])
+            trough = tear_trough.TearTrough(
+                mesh, 0, self.detail, points, orbit._margins(self.detail, points)[1], trace
+            )
+            self.assertTrue(trough.control.is_linked)
+            trough.apply(dict(blink=1))
+            self.assertAlmostEqual(trough.control.default_value, 1.09, places=5)
+            trough.apply({})
+            self.assertAlmostEqual(trough.control.default_value, 1.0)
+            for name in names:
+                bump = bs.inputs[name].links[0].from_node
+                self.assertEqual(bump.type, "BUMP")
+                self.assertEqual(bump.inputs["Normal"].links[0].from_node.type, "BUMP")
         finally:
             bpy.data.meshes.remove(mesh)
             bpy.data.materials.remove(mat)

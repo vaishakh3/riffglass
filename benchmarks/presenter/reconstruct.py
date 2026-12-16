@@ -89,7 +89,7 @@ def geometry_views(folder, template, head, face, camera):
 
 def bake(
     photo, landmarks, destination, *, size=1024, review=False, stock_pivots=False, stock_folds=False,
-    stock_pigment=False, stock_lids=False, orbital_support=False,
+    stock_pigment=False, stock_lids=False, orbital_support=False, lower_crease=False,
 ):
     start = time.monotonic()
     if size not in (512, 1024):
@@ -134,7 +134,15 @@ def bake(
         folds = fit_folds(pixels, ann, cam)
         if folds is not None:
             calibration["upperLidFold"] = folds
+    if lower_crease:
+        from portrait.lower_crease import fit_creases
+
+        measured = fit_creases(pixels, ann, cam)
+        if measured is not None:
+            calibration["lowerLidCrease"] = measured
     report = measure(ann, SOURCE, template, cam, names, p1, p2, initial, final)
+    if lower_crease:
+        report["lowerLidCrease"] = measured
     if orbital_support:
         from portrait.upper_plate import support
 
@@ -263,6 +271,11 @@ def main():
         "--orbital-support",
         action="store_true",
         help="experimentally relax the brow ridge for bright upper lids in diffuse front light",
+    )
+    parser.add_argument(
+        "--lower-crease",
+        action="store_true",
+        help="estimate paired lower lid creases for the optional Cycles portrait pass",
     )
     parser.add_argument(
         "--stock-folds",

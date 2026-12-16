@@ -146,6 +146,9 @@ class InspectionTest(unittest.TestCase):
             method="upper-lid-ridge/v1", heightMm=[[2, 2, 2.5], [3, 2.5, 3]],
             confidence=[0.86, 0.75],
         )
+        crease = meta["lowerLidCrease"] = dict(
+            method="lower-lid-trough/v1", belowMm=[[6.0] * 5, [6.5] * 5], contrast=[0.16, 0.13]
+        )
         body = json.dumps(meta, sort_keys=True, separators=(",", ":")).encode()
         self.take["identity"]["sha256"] = meta["sha256"] = sha256(body).hexdigest()
         path.write_text(json.dumps(meta))
@@ -155,6 +158,9 @@ class InspectionTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "identity"):
             Inspection(self.src, self.take, self.cfg)
         self.take["identity"]["upperLidFold"] = folds
+        with self.assertRaisesRegex(ValueError, "identity"):
+            Inspection(self.src, self.take, self.cfg)
+        self.take["identity"]["lowerLidCrease"] = crease
         self.cfg.source_fixate = True
         with patch("source_view._fixation", return_value={"weights": {}}) as fn:
             Inspection(self.src, self.take, self.cfg)

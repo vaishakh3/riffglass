@@ -490,6 +490,26 @@ low-confidence fits keep the original profile. To compare against that
 profile on the same portrait, pass `--stock-folds` to `reconstruct.py`,
 then rebuild the take and SDK capture in fresh folders.
 
+### Experimental lower crease
+
+For a neutral portrait under diffuse front light, add `--lower-crease` to
+`reconstruct.py`, then rebuild the performance and SDK capture. The
+[sampler](portrait/lower_crease.py) follows the lower lid from nose to
+temple. It looks for a narrow trough between lighter strips of skin
+1.25 mm on either side. A reliable pair adds `lowerLidCrease` to the
+identity with five offsets in mm per side and two log brightness
+contrasts, subject right first. A weak, interrupted or one-sided trace,
+a held or hidden landmark or a small source image can leave this field
+absent. Check `fit.json` for the measured pair or `null`.
+
+Use `--detail --lid-fit --portrait-surface` in Cycles and add
+`--source-smooth` for a fitted camera review. A shallow normal perturbation
+and a local colour adjustment follow the cheek as it lifts and the eye
+closes. Only the position and contrast come from the source. The relief
+and its response to expression are estimates. Check a neutral pose, smile
+and blink for exaggerated marks, especially under hard side light. The
+GLB, lid margin and lashes stay unchanged. Older assets render as before.
+
 ### Experimental brow projection
 
 For a near-frontal portrait under soft front light, add `--orbital-support`

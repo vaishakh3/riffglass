@@ -18,7 +18,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent)]
 
 from bridge import Source, Bridge
 from render_log import Frames, recipe, verify_models
-from cast import CAMERAS, CAST, eye_lifts, lid_folds
+from cast import CAMERAS, CAST, eye_lifts, lid_folds, lower_crease
 import drape
 import enamel
 from filterlight import render_filtered
@@ -356,6 +356,7 @@ def shoot(cfg):
         orbital = Orbit(
             rig, lash, down, take["performer"], folds=creases,
             portrait=cfg.portrait_surface and cfg.lid_fit,
+            trough=lower_crease(take["identity"]) if cfg.portrait_surface and cfg.lid_fit else None,
         )
     fibre = build_hair(cfg.project / "guides.npz", density=cfg.density, rig=rig) if cfg.density else None
     if fibre and cfg.detail:

@@ -86,6 +86,42 @@ def lid_folds(identity):
     return folds
 
 
+LOWER_CREASE = "lower-lid-trough/v1"
+
+
+def lower_crease(identity):
+    """Optional bilateral calibration. Distances run from nasal to temporal."""
+    if not isinstance(identity, dict):
+        raise ValueError("Expected a portrait identity")
+    if "lowerLidCrease" not in identity:
+        return None
+    data = identity["lowerLidCrease"]
+
+    def pair(values):
+        return isinstance(values, list) and len(values) == 2
+
+    def trace(row):
+        return (
+            isinstance(row, list)
+            and len(row) == 5
+            and all(type(x) in (int, float) and 3.375 <= x <= 8.75 for x in row)
+            and all(abs(a - b) <= 1.75 for a, b in zip(row, row[1:]))
+        )
+
+    if (
+        not isinstance(data, dict)
+        or set(data) != {"method", "belowMm", "contrast"}
+        or data["method"] != LOWER_CREASE
+        or not pair(data["belowMm"])
+        or not all(map(trace, data["belowMm"]))
+        or abs(data["belowMm"][0][2] - data["belowMm"][1][2]) > 1.5
+        or not pair(data["contrast"])
+        or not all(type(v) in (int, float) and 0.0625 <= v <= 0.35 for v in data["contrast"])
+    ):
+        raise ValueError("Invalid lower lid crease calibration")
+    return data
+
+
 @dataclass(frozen=True)
 class Camera:
     eye: tuple

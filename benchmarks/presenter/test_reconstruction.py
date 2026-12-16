@@ -428,6 +428,29 @@ class IdentityCache(unittest.TestCase):
             asset.instantiate(self.root, "mara", lens, self.output, performance)
             self.assertEqual(performance["identity"]["upperLidFold"], folds)
 
+    def test_cache_binds_both_lower_creases_or_neither(self):
+        from validate_portrait import bind_identity
+
+        seed = {k: v for k, v in self.info.items() if k not in ("format", "rig", "sha256")}
+        values = dict(
+            method="lower-lid-trough/v1", belowMm=[[6.0] * 5, [6.5] * 5], contrast=[0.15, 0.19]
+        )
+        asset.complete(self.root, dict(seed, lowerLidCrease=dict(values, contrast=[0.19])))
+        with self.assertRaisesRegex(ValueError, "lower lid"):
+            asset.instantiate(self.root, "mara", "phone", self.output, {})
+        self.assertFalse(list(self.output.iterdir()))
+        baked = asset.complete(self.root, dict(seed, lowerLidCrease=values))
+        self.assertNotEqual(self.info["sha256"], baked["sha256"])
+        for camera in ("phone", "studio"):
+            performance = {}
+            asset.instantiate(self.root, "mara", camera, self.output, performance)
+            self.assertEqual(performance["identity"]["lowerLidCrease"], values)
+            proof = dict(geometry={})
+            bind_identity(self.root, proof, performance, baked["guidesSha256"])
+            del performance["identity"]["lowerLidCrease"]
+            with self.assertRaisesRegex(ValueError, "Stale lower lid"):
+                bind_identity(self.root, proof, performance, baked["guidesSha256"])
+
     def test_check_every_playback_file_before_use(self):
         for name in ("hair.glb", "eyes-studio.glb", "guides.npz"):
             path = self.root / name
