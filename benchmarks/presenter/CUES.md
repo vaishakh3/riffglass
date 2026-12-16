@@ -35,6 +35,16 @@ The eyes move first, the head follows and the eyes return before the head settle
 
 With `--probe`, each eye must stay within 2° of the intended point whenever at least half its normal opening is visible. During the glance, the point moves in the lens plane according to the plan in `performance.json`. Each eye’s `glance` rows in `eyeGeometry` report both its actual angle from the lens and its error from the planned point at visible frame starts. The full hold must be visible for at least two frames. Run `python3 test_candid.py` with the presenter build dependencies to check the timeline and the moving iris and lid geometry.
 
+## Finding the phone lens
+
+Pass `--refocus` with `--camera phone` to start on the display and look up before speaking. The first fixation sits 53 mm below the lens and 15 mm to one side. A 62–70 ms rise ends at least 112 ms before speech. If the first sound or blink arrives too soon, the presenter starts at the lens instead.
+
+During a long hold, the eyes can pick up a nearby point in the direction of the next turn. The timing favours a vowel when one is close. The planning rule looks for 735 ms or more near the lens with open lids and no rapid change in direction. It skips existing blinks and the larger candid glance. These timings are artistic choices. The display is approximated by an upright plane through the current camera position. Combine the option with `--handheld` to follow a moving phone.
+
+Only the generated `look` and `up` curves change. `performance.json` records the offsets in millimetres and timing in milliseconds under `refocus`. The two `screen.timesMs` entries mark the rise and arrival. A null `screen` means the opening was too short. Each correction names four times for departure, arrival, the start of the return and renewed eye contact. Edit `miraLookKeys` and `miraUpKeys` in `main.rg` to redirect them.
+
+Use `--probe` to check both eyes. Each must hold the screen target for at least three visible frame starts if scheduled. The existing 2° gaze error bound applies to the moving target during the rise, and the lens during the smaller corrections. `timing.py` excludes the opening glance from its ordinary lens range and longest hold measurement. Inspect frames 0 through 9, a midline vowel and the release in motion. These checks measure geometry and timing only.
+
 ## Jaw motion between lip contacts
 
 Fast speech can turn a short vowel into a one-frame flash of teeth. To soften these peaks, pass `--jaw-inertia` to `build.py`. The builder changes only the `open` curve. It keeps separate controls for lip pressure, pursing, width, the smile and head movement. You can still edit the resulting keys in `main.rg`.

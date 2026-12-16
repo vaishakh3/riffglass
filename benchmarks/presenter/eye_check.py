@@ -91,7 +91,7 @@ def _measure(tag, ids, face, eye, weights, camera, aim):
     return (*data.T, error, lens)
 
 
-def _report(tag, data, blink, travel):
+def _report(tag, data, blink, travel, display=None):
     gap, clearance, area, peak, angle, lens = data
     rest = blink < 0.01
     reference = np.median(area[rest]) if rest.any() else 0.0
@@ -112,6 +112,8 @@ def _report(tag, data, blink, travel):
     worst = int(np.argmax(np.where(visible, angle, -1)))
     if angle[worst] > 2.0:
         point = "glance target" if travel is not None and travel[worst] else "lens"
+        if display is not None and display[worst]:
+            point = "phone screen"
         raise ValueError(f"{tag} misses the {point} by {angle[worst]:.2f} degrees at frame {worst}")
 
     def rounded(x):
@@ -143,6 +145,15 @@ def _report(tag, data, blink, travel):
         maxGazeErrorDegrees=rounded(angle[worst]),
         maxGazeErrorFrame=worst,
     )
+    if display is not None:
+        shown = visible & (display == 1)
+        if np.count_nonzero(shown) < 3:
+            raise ValueError(f"{tag} did not hold the phone screen in view")
+        result["screen"] = dict(
+            frames=np.flatnonzero(shown).tolist(),
+            minLensOffsetDegrees=rounded(lens[shown].min()),
+            maxAimErrorDegrees=rounded(angle[shown].max()),
+        )
     if travel is not None:
         if np.count_nonzero(visible & (travel == 1)) < 2:
             raise ValueError(f"{tag} did not hold a visible glance")
@@ -154,7 +165,7 @@ def _report(tag, data, blink, travel):
     return result
 
 
-def check_eyes(head, poses, tracks, kits, *, camera=STUDIO.eye, glance=None):
+def check_eyes(head, poses, tracks, kits, *, camera=STUDIO.eye, glance=None, screen=None):
     """Return JSON-ready measurements. Camera gives one lens position in metres or one per frame."""
     time = np.arange(5 * FPS) / FPS
     weights = {name: np.interp(time, *np.asarray(keys).T) for name, keys in tracks.items()}
@@ -177,6 +188,14 @@ def check_eyes(head, poses, tracks, kits, *, camera=STUDIO.eye, glance=None):
         direction = np.array([glance["xDegrees"], glance["yDegrees"], 0.0])
         shift = 10 * (positions[:, 2:] - 0.12) * np.tan(np.radians(direction))
         aim = local + inverse.apply(amount[:, None] * shift)
+    display = None
+    if screen:
+        # Independently project the point below the lens. All smaller
+        # refixations must still satisfy the original eye contact bound.
+        display = np.interp(1000 * time, screen["timesMs"], [1, 0])
+        weight = display**2 * (3 - 2 * display)
+        offset = np.array([*screen["offsetMm"], 0.0]) / 100
+        aim = (local if aim is None else aim) + inverse.apply(weight[:, None] * offset)
     parts = {p["name"]: p for key in ("face", "eyes") for p in kits[key]}
     face = parts["Face"]
     tree = cKDTree(face["positions"])
@@ -192,5 +211,5 @@ def check_eyes(head, poses, tracks, kits, *, camera=STUDIO.eye, glance=None):
         ):
             raise ValueError(f"{tag} lid seam differs from the authored head")
         data = _measure(tag, ids, face, parts[tag], weights, local, aim)
-        report[tag] = _report(tag, data, weights["blink"], travel)
+        report[tag] = _report(tag, data, weights["blink"], travel, display)
     return {"eyeGeometry": report}

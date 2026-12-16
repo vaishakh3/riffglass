@@ -648,6 +648,9 @@ def gaze_measure(shot, perf, lid, gaze, xy):
     if perf.get("glance") is not None:
         a, _, _, b = perf["glance"]["timesMs"]
         normal &= (MS < a) | (MS > b)
+    screen = perf.get("refocus", {}).get("screen")
+    if screen:
+        normal &= MS >= screen["timesMs"][-1]
     steps = norm(np.diff(mean, axis=0))
     steps[~(open_eyes[:-1] & open_eyes[1:])] = np.nan
     # Fixed-width angular box, not a biological definition of fixation.
@@ -662,6 +665,7 @@ def gaze_measure(shot, perf, lid, gaze, xy):
     return dict(
         blinks=events,
         glance=perf.get("glance"),
+        **({"refocus": perf["refocus"]} if "refocus" in perf else {}),
         openLensRangeDeg=[np.min(gaze[open_eyes]), np.max(gaze[open_eyes])],
         ordinaryLensRangeDeg=[np.min(gaze[normal]), np.max(gaze[normal])],
         openStepsDeg=strongest(steps, 1, 5, 3),

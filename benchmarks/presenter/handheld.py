@@ -67,7 +67,7 @@ def lenses(keys):
     return views_at(keys, np.arange(5 * FPS) / FPS)[:, :3]
 
 
-def follow(tracks, keys):
+def follow(tracks, keys, *, refocus=None):
     """Re-aim only the two eye channels, preserving the intended glance."""
     from scipy.spatial.transform import Rotation
 
@@ -84,15 +84,40 @@ def follow(tracks, keys):
 
     pitch, yaw, roll = map(lane, ("pitch", "yaw", "roll"))
     offsets = np.column_stack((yaw + 8 * lane("look"), 6 * lane("up") - pitch))
-    target = views_at(keys, seconds)[:, :3]
+    lens = np.tile(PHONE.eye, (len(ms), 1)) if keys is None else views_at(keys, seconds)[:, :3]
+    target = lens.copy()
     target[:, :2] += (target[:, 2:] - 0.12) * np.tan(np.radians(offsets))
+    if refocus is not None:
+        from refocus import aim
+
+        if keys is None:
+            original = target.copy()
+        aim(ms, lens, target, refocus)
     target[:, 1] -= 0.0014 * _breath(tracks, seconds)
     pivot = np.array([0, 0.69, 0.032])
     turn = Rotation.from_euler("xyz", np.column_stack((pitch, yaw, roll)), degrees=True)
     eye = np.array([0, 0.727, 0.12])
     local = turn.inv().apply(target - pivot) + pivot - eye
     rest = PHONE.eye - eye
-    change = local / np.linalg.norm(local, axis=1, keepdims=True) - rest / np.linalg.norm(rest)
+    change = local / np.linalg.norm(local, axis=1, keepdims=True)
+    if keys is None and refocus is not None:
+        # The fixed phone uses the original approximate counter-rotation.
+        # Keep its small residual movements. Apply only the difference
+        # between directions to the old and new points on the same plane.
+        original[:, 1] -= 0.0014 * _breath(tracks, seconds)
+        before = turn.inv().apply(original - pivot) + pivot - eye
+        difference = change - before / np.linalg.norm(before, axis=1, keepdims=True)
+        # Keep full lens-plane accuracy on the display itself. Return to
+        # the baseline over the rising saccade, before the first word.
+        baseline = np.column_stack((lane("look"), lane("up"))) * np.sin(np.radians([8, 6]))
+        adjusted = difference[:, :2] + baseline
+        if refocus["screen"]:
+            rise = _ease(np.interp(ms, refocus["screen"]["timesMs"], [0, 1]))[:, None]
+            absolute = change[:, :2] - (rest / np.linalg.norm(rest))[:2]
+            adjusted = absolute + rise * (adjusted - absolute)
+        change[:, :2] = adjusted
+    else:
+        change -= rest / np.linalg.norm(rest)
     result = dict(tracks)
     for i, (name, axis, extent) in enumerate((("look", "yaw", -8), ("up", "pitch", 6))):
         # Include every change of head slope. Both ends of the editable

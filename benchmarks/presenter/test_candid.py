@@ -7,6 +7,7 @@ import unittest
 import numpy as np
 
 import handheld
+import refocus
 from cast import CAST, PHONE
 from cues import MOUTH, cues, metrics, sample, thought_glance
 from direct import direct
@@ -109,7 +110,7 @@ class CandidTests(unittest.TestCase):
             self.assertLess(np.linalg.norm(np.diff(near, axis=0), axis=1).max(), 2.5)
             self.assertGreater(np.ptp((far - near)[:, 0]), 10)
 
-    def test_actual_eye_target_and_negative_controls(self):
+    def _probe(self):
         # Evaluate just the two moving lid seams and iris centres used by the
         # probe. This avoids allocating the texture atlases or a renderer.
         head = neutral()
@@ -130,9 +131,81 @@ class CandidTests(unittest.TestCase):
                 dict(name=name, uv=[[0.5, 0.5]], positions=globe.surface(zero, zero), poses=shapes)
             )
 
-        def probe(tracks, plan, camera=PHONE.eye):
-            return check_eyes(head, poses, tracks, kits, camera=camera, glance=plan)["eyeGeometry"]
+        def probe(tracks, plan, camera=PHONE.eye, screen=None):
+            checked = check_eyes(head, poses, tracks, kits, camera=camera, glance=plan, screen=screen)
+            return checked["eyeGeometry"]
 
+        return probe
+
+    def test_refocus_follows_speech_and_respects_the_eye_controls(self):
+        line = alignment(
+            [
+                ("b", 400, 465, 0),
+                ("ay", 465, 883, 0),
+                ("ah", 1130, 2100, 1),
+                ("m", 2460, 2630, 2),
+                ("ow", 2630, 3530, 2),
+            ]
+        )
+        glance = thought_glance(line)
+        base = cues(line, conversational=True, glance=glance, independent_cheeks=True)
+        original = metrics(line, base)
+        probe = self._probe()
+        for actor in CAST.values():
+            direction = refocus.plan(line, base, actor.seed)
+            self.assertEqual(direction, refocus.plan(line, base, actor.seed))
+            screen = direction["screen"]
+            self.assertLess(screen["timesMs"][1], 400)
+            for move in direction["corrections"]:
+                a, b, c, d = move["timesMs"]
+                self.assertTrue(screen["timesMs"][1] < a < b < c < d < 5000)
+                self.assertTrue(d < glance["timesMs"][0] or a > glance["timesMs"][-1])
+                self.assertTrue(all(sample(base["blink"], t / 1000) == 0 for t in range(a, d, 5)))
+            for path in (None, handheld.path(base, actor.seed)):
+                camera = PHONE.eye if path is None else handheld.lenses(path)
+                take = handheld.follow(base, path, refocus=direction)
+                for name in base.keys() - {"look", "up"}:
+                    self.assertEqual(take[name], base[name])
+                report = metrics(line, take)
+                self.assertEqual(report["fullBlinkFrames"], original["fullBlinkFrames"])
+                self.assertEqual(report["closedLipFrames"], original["closedLipFrames"])
+                for name, axis, unit in (("look", "yaw", -8), ("up", "pitch", 6)):
+                    self.assertLessEqual(len(take[name]), 128)
+                    for t, value in take[name]:
+                        correction = sample(take[axis], t) / unit
+                        for factor in (0, 1.25):
+                            self.assertLessEqual(abs(value + (factor - 1) * correction), 1)
+                eyes = probe(take, glance, camera, screen)
+                for key in ("EyeL", "EyeR"):
+                    self.assertGreaterEqual(len(eyes[key]["screen"]["frames"]), 3)
+                    self.assertGreater(eyes[key]["screen"]["minLensOffsetDegrees"], 4)
+                    self.assertLess(eyes[key]["screen"]["maxAimErrorDegrees"], 0.5)
+                    self.assertLess(eyes[key]["maxGazeErrorDegrees"], 2)
+                    self.assertGreaterEqual(len(eyes[key]["glance"]), 3)
+                with self.assertRaisesRegex(ValueError, "misses the lens"):
+                    probe(take, glance, camera)
+                with self.assertRaisesRegex(ValueError, "misses the phone screen"):
+                    old = handheld.follow(base, path) if path is not None else base
+                    probe(old, glance, camera, screen)
+
+    def test_no_screen_glance_under_a_blink_or_immediate_speech(self):
+        # The existing candid direction moves a blink into the lead-in.
+        immediate = alignment([("uw", 0, 3000, 0)])
+        for line, tracks in ((OTHER, self.tracks), (immediate, cues(immediate))):
+            direction = refocus.plan(line, tracks, 324)
+            self.assertIsNone(direction["screen"])
+            self.assertTrue(direction["corrections"])
+            take = handheld.follow(tracks, None, refocus=direction)
+            control = tracks
+            for move in direction["corrections"]:
+                a, b, c, d = move["timesMs"]
+                t = (b + c) / 2000
+                self.assertGreater(abs(sample(take["up"], t) - sample(control["up"], t)), 0.05)
+                self.assertLess(abs(sample(take["up"], a / 1000) - sample(control["up"], a / 1000)), 0.02)
+                self.assertLess(abs(sample(take["up"], d / 1000) - sample(control["up"], d / 1000)), 0.02)
+
+    def test_actual_eye_target_and_negative_controls(self):
+        probe = self._probe()
         result = probe(self.tracks, self.plan)
         for key in ("EyeL", "EyeR"):
             self.assertLessEqual(result[key]["maxGazeErrorDegrees"], 2)

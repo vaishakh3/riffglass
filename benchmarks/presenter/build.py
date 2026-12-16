@@ -85,6 +85,7 @@ def construct(
     independent_cheeks=False,
     jaw_inertia=False,
     handheld=False,
+    refocus=False,
 ):
     if attitude not in ATTITUDES:
         raise ValueError("Unknown attitude")
@@ -95,6 +96,8 @@ def construct(
     actor, lens = CAST[performer], CAMERAS[camera]
     if handheld and camera != "phone":
         raise ValueError("Handheld framing requires --camera phone")
+    if refocus and camera != "phone":
+        raise ValueError("Refocus requires --camera phone")
     destination = destination.absolute()
     if destination.exists() or destination.is_symlink():
         raise FileExistsError(f"Use a new destination: {destination}")
@@ -126,12 +129,18 @@ def construct(
             attitude=attitude,
         )
         viewpoint = lens.eye
-        if handheld:
+        direction = None
+        if refocus:
+            from refocus import plan
+
+            direction = plan(timing, tracks, actor.seed)
+        if handheld or refocus:
             import handheld as phone
 
-            movement = phone.path(tracks, actor.seed)
-            tracks = phone.follow(tracks, movement)
-            viewpoint = phone.lenses(movement)
+            movement = phone.path(tracks, actor.seed) if handheld else None
+            tracks = phone.follow(tracks, movement, refocus=direction)
+            if handheld:
+                viewpoint = phone.lenses(movement)
         performance = metrics(timing, tracks)
         if attitude != "presenting":
             performance["attitude"] = attitude
@@ -139,6 +148,8 @@ def construct(
             performance["jawInertia"] = True
         if handheld:
             performance["handheld"] = dict(seed=actor.seed, views=len(movement))
+        if refocus:
+            performance["refocus"] = direction
         if delivery == "candid":
             performance["glance"] = glance
         performance.update(performer=performer, camera=camera, delivery=delivery)
@@ -214,7 +225,10 @@ def construct(
             from eye_check import check_eyes
 
             performance.update(check_contacts(head, poses, tracks, kits, camera=viewpoint))
-            performance.update(check_eyes(head, poses, tracks, kits, camera=viewpoint, glance=glance))
+            screen = direction["screen"] if direction else None
+            performance.update(
+                check_eyes(head, poses, tracks, kits, camera=viewpoint, glance=glance, screen=screen)
+            )
         files = {}
         for key, parts in kits.items():
             model = glb(parts)
@@ -339,6 +353,11 @@ if __name__ == "__main__":
     parser.add_argument(
         "--handheld", action="store_true", help="move the phone with the recording arm and follow its lens"
     )
+    parser.add_argument(
+        "--refocus",
+        action="store_true",
+        help="look up from the phone display before speaking and shift fixation during long holds",
+    )
     args = parser.parse_args()
     construct(
         args.destination,
@@ -362,4 +381,5 @@ if __name__ == "__main__":
         independent_cheeks=args.independent_cheeks,
         jaw_inertia=args.jaw_inertia,
         handheld=args.handheld,
+        refocus=args.refocus,
     )
