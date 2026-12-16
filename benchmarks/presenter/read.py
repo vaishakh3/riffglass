@@ -1,0 +1,160 @@
+"""Compile a small Riffglass reading into a complete, editable five-second take."""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import stat
+import subprocess
+import sys
+import tempfile
+
+import delivery
+
+HERE = Path(__file__).resolve().parent
+
+
+def bounded(path, limit):
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_size > limit:
+        raise ValueError(f"Expected a regular file of up to {limit} bytes at {path}")
+    with path.open("rb") as stream:
+        data = stream.read(limit + 1)
+    if len(data) != info.st_size:
+        raise ValueError(f"File size changed while reading {path}")
+    return data
+
+
+def resolve(script, supplied=None):
+    if script.suffix != ".rg":
+        raise ValueError("Expected a .rg reading")
+    source = bounded(script, 8192)
+    result = subprocess.run(
+        ["node", str(HERE / "reading.mjs")], input=source, capture_output=True, timeout=30
+    )
+    if result.returncode:
+        raise ValueError(result.stderr.decode("utf-8", errors="replace").strip())
+    take = json.loads(result.stdout)
+    if supplied is None:
+        delivery._plan(take["line"], take["emphasis"], take["pause_after"])
+    else:
+        if take["emphasis"] is not None or take["pause_after"] is not None:
+            raise ValueError("Omit emphasis and pause controls when supplying speech")
+        metadata = json.loads(bounded(supplied / "speech.json", 524288))
+        if not isinstance(metadata, dict) or metadata.get("line") != take["line"]:
+            raise ValueError("Reading text differs from speech.json")
+        audio = bounded(supplied / "speech.wav", 1048576)
+        if hashlib.sha256(audio).hexdigest() != metadata.get("sha256"):
+            raise ValueError("Speech files do not match")
+    return source, take
+
+
+def fresh(path):
+    if path.exists() or path.is_symlink():
+        raise FileExistsError(f"Choose an unused destination at {path}")
+
+
+def render(script, destination, *, supplied=None, player=True):
+    source, take = resolve(script, supplied)
+    destination = destination.absolute()
+    fresh(destination)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".reading-", dir=destination.parent) as work:
+        folder = Path(work) / "take"
+        folder.mkdir()
+        (folder / "line.rg").write_bytes(source)
+        (folder / "presenter.rg").write_bytes((HERE / "lines" / "presenter.rg").read_bytes())
+        project = folder / "project"
+        speech = supplied
+        if speech is None:
+            speech = Path(work) / "voice"
+            delivery.generate(
+                speech, take["line"], emphasis=take["emphasis"], pause_after=take["pause_after"]
+            )
+
+        # Run memory-heavy stages separately and release each before the next.
+        build = [
+            sys.executable,
+            "-B",
+            str(HERE / "build.py"),
+            str(project),
+            "--performer",
+            take["performer"],
+            "--camera",
+            take["camera"],
+            "--delivery",
+            take["delivery"],
+            "--speech",
+            str(speech),
+            "--refine",
+            "--mandible",
+            "--independent-cheeks",
+            "--jaw-inertia",
+            "--native-mouth",
+            "--native-eyes",
+            "--probe",
+        ]
+        if take["handheld"]:
+            build.append("--handheld")
+        subprocess.run(build, check=True)
+        if json.loads((project / "speech.json").read_bytes()).get("line") != take["line"]:
+            raise ValueError("Transcript changed during build")
+        caption = "on" if take["captions"] else "off"
+        edit = subprocess.check_output(["node", str(HERE / "reading-editor.mjs"), str(folder), caption])
+        report = json.loads(edit)
+        if hashlib.sha256((project / "main.rg").read_bytes()).hexdigest() != report["sha256"]:
+            raise ValueError("Editor and project sources differ")
+        if take["camera"] == "phone":
+            subprocess.run(
+                [sys.executable, "-B", str(HERE / "timing.py"), str(project), str(folder / "timing.json")],
+                check=True,
+            )
+        else:
+            # The camera-space timing audit is calibrated for phone framing.
+            subprocess.run(
+                ["node", str(HERE.parents[1] / "bin/riffglass.mjs"), "check", report["target"]],
+                cwd=project,
+                check=True,
+            )
+        if player:
+            subprocess.run(
+                [
+                    "node",
+                    "--expose-gc",
+                    "--max-old-space-size=1768",
+                    str(HERE / "web/pack.mjs"),
+                    str(project),
+                    str(folder / "web"),
+                ],
+                check=True,
+            )
+        fresh(destination)
+        folder.rename(destination)
+    return report
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("script", type=Path)
+    cli.add_argument("destination", type=Path, nargs="?")
+    cli.add_argument("--speech", type=Path, help="prepared narration with identical transcript")
+    cli.add_argument("--check", action="store_true", help="resolve only, without synthesis or rendering")
+    cli.add_argument("--no-player", action="store_true", help="skip the browser player")
+    args = cli.parse_args()
+    if args.check and (args.destination is not None or args.no_player):
+        cli.error("Use --check without a destination or --no-player")
+    if not args.check and args.destination is None:
+        cli.error("Use --check or supply a new destination")
+    try:
+        if args.check:
+            print(json.dumps(resolve(args.script, args.speech)[1], indent=2, ensure_ascii=False))
+        else:
+            report = render(args.script, args.destination, supplied=args.speech, player=not args.no_player)
+            print(json.dumps(report, indent=2))
+            print("Ready", args.destination)
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        cli.exit(1, f"{error}\n")
+
+
+if __name__ == "__main__":
+    main()

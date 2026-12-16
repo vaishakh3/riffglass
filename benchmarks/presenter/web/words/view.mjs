@@ -1,6 +1,6 @@
 // Serialized into the local editor by words.mjs. Avoid external dependencies
 // and insert source, imported plans and transcript text only as data.
-export function showEditor({ seed, audio }, wordModel) {
+export function showEditor({ seed, audio, start }, wordModel) {
   const { words, duration, keys } = seed;
   const model = wordModel(seed);
   const $ = id => document.getElementById(id);
@@ -9,7 +9,7 @@ export function showEditor({ seed, audio }, wordModel) {
   const x = t => 1000 * t / duration;
   const path = track => 'M' + track.map(([t, v]) => x(t) + ',' + (128 - 116 * v)).join('L');
   const clone = value => JSON.parse(JSON.stringify(value));
-  const initial = model.initial();
+  const initial = start ?? model.initial();
   const undo = [], redo = [];
   let plan = initial, selected = 0, preview, dragging;
   let cursor = 0, sound, context, buffer, player, serial = 0;
@@ -167,7 +167,7 @@ export function showEditor({ seed, audio }, wordModel) {
     const cues = plan.captions ? preview.cues.length : 0;
     $('changes').textContent = accents + ' brow accent' + (accents === 1 ? '' : 's') + ' · ' +
       cues + ' caption' + (cues === 1 ? '' : 's');
-    $('reset').disabled = preview.source === seed.source;
+    $('reset').disabled = JSON.stringify(plan) === JSON.stringify(initial);
     $('undo').disabled = !undo.length;
     $('redo').disabled = !redo.length;
     // Disabling the focused button would otherwise drop focus to the document.

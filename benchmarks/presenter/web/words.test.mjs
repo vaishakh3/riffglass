@@ -175,3 +175,14 @@ for (const handheld of [false, true]) test('a caption edit packs with ' + (handh
     assert.ok(!existsSync(destination));
   }
 });
+
+test('an editor can start from a verified captioned reading and retain the original seed', t => {
+  const { seed, model, pcm } = fixture(t);
+  const plan = { ...model.initial(), captions: true };
+  const html = editor({ seed, pcm }, plan);
+  const { start, seed: restored } = JSON.parse(html.split('id="data">')[1].split('</script>')[0]);
+  assert.deepEqual(start, plan);
+  assert.equal(restored.source, seed.source);
+  assert.ok(verify(restored, wordModel(restored).edit(start).source).captions > 0);
+  assert.throws(() => editor({ seed, pcm }, { ...plan, id: 'stale' }));
+});

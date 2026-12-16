@@ -172,14 +172,15 @@ export function verify(seed, source) {
     captions: plan.captions ? cues.length : 0, sha256: hash(source) };
 }
 
-export function editor({ seed, pcm }) {
+export function editor({ seed, pcm }, start) {
+  if (start !== undefined) wordModel(seed).edit(start);
   const read = name => readFileSync(new URL('./words/' + name, import.meta.url), 'utf8');
   const css = read('screen.css').replace(/\r\n?/g, '\n');
   // Both functions close over nothing. Keep project text outside executable
   // script and escape '<' even in comments, so it cannot close a script tag.
   const script = ('(' + showEditor.toString() + ')(JSON.parse(document.getElementById("data").textContent),' +
     wordModel.toString() + ');').replace(/\r\n?/g, '\n');
-  const data = JSON.stringify({ seed, audio: pcm.toString('base64') }).replaceAll('<', '\\u003c');
+  const data = JSON.stringify({ seed, audio: pcm.toString('base64'), start }).replaceAll('<', '\\u003c');
   const parts = { css, script, data, cssHash: hash(css, 'base64'), scriptHash: hash(script, 'base64') };
   return read('page.html').replace(/\{\{(css|script|data|cssHash|scriptHash)\}\}/g, (_, key) => parts[key]);
 }

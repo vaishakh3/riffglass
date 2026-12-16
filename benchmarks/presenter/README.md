@@ -17,6 +17,47 @@ node --expose-gc --max-old-space-size=1768 benchmarks/presenter/check.mjs ../mir
 
 Mira says “Hi, I'm Mira. Even this smile was made with code.” Open `../mira/main.rg`. The four controls change head sway, eye contact, smile and breathing. The shot, lights, joint rotations, expression curves, timing and voice are editable source. The second performer uses the same video target, `Mira`, so commands and tools work on both takes. [The first measurements](../../docs/benchmarks/mira/) cover an earlier version. Regenerating with this version changes the meshes and the performance.
 
+## Direct a take in a short script
+
+[Inés](lines/ines.rg) and [Mira](lines/mira.rg) use the same [typed record](lines/presenter.rg). Edit a line of dialogue, set an emphasis and give the speaker room to breathe.
+
+```rg
+use "presenter.rg"
+
+const Shot = Reading(
+    Presenter.Ines(), "Be honest. Would you keep this take, or try one more?",
+    emphasis = "keep", pauseAfter = "take", extraPause = 120ms
+)
+```
+
+Use the dependencies above. The first command checks the direction without generating speech. The second builds the complete take in a new folder.
+
+```sh
+p=benchmarks/presenter
+python3 -B "$p/read.py" "$p/lines/ines.rg" --check
+python3 -B "$p/read.py" "$p/lines/ines.rg" ../reading
+python3 -m http.server 8044 --bind 127.0.0.1 --directory ../reading/web
+```
+
+Go to [localhost:8044](http://localhost:8044) to play and adjust the live 3D scene. Open `../reading/words.html` from disk to hear the line, move a brow accent or regroup captions. Reset restores the direction, including its initial caption setting. Save an edit and reopen it in that same HTML file. Replace `main.rg` in a **copy** of `../reading/project` with the downloaded source. [Repack](web/) the copy for an updated player. Rebuild into another new folder to change the words or the timing of the speech. The HTML and project contain the sound and transcript.
+
+The original direction and library are saved with the take. The runner uses one import of its own bundled `presenter.rg` and one `const Shot` with literal fields, up to 8 KiB of UTF-8. It never opens a library from the script directory. The compiler checks the types and binds the fields. This is a restricted entry point for this example. Use the expanded project for general Riffglass code.
+
+| Field | Choices |
+| --- | --- |
+| `actor`, `line` | `Presenter.Mira()` or `Presenter.Ines()` and one short [English line](VOICE.md). Some lines will exceed the available speech time. |
+| `camera` | `Framing.Handheld()` by default, `Framing.Phone()` for a fixed phone or `Framing.Studio()` for the long lens. |
+| `delivery` | `Delivery.Casual()` by default. [Measured or candid](CUES.md) changes the gestures and gaze. |
+| `emphasis` | Choose a unique word or its one-based position as a string. |
+| `pauseAfter`, `extraPause` | Choose an internal punctuation break and add [1–400 whole milliseconds](DELIVERY.md). Omit both for stock timing. |
+| `captions` | Defaults to `true`. The player has a CC button. Film export uses separate subtitle files. |
+
+Use `--speech DIR` for [prepared narration](NARRATION.md) with identical text. Omit emphasis and pause controls on recorded speech. The initial check compares the transcript and file digest. Construction also validates the wave format, timing and actual mouth and lid contacts. Phone takes include `timing.json` with 120 projected samples. The camera-space audit excludes studio framing. Pass `--no-player` to skip the web build. This command invokes the Python generator and a local compiler. It does not run Cycles or encode a movie.
+
+**Source size.** The two supplied directions produced the same six model files, speech data, media and performance records as the equivalent manual builds with refinement, jaw shaping, separate cheeks, jaw damping, native mouth and eye shading, handheld motion and probes. Each added three timed caption groups. Counting each complete UTF-8 file including its final newline with `js-tiktoken` 1.0.21 and `o200k_base` gave 60 tokens for Mira and 52 for Inés, plus 111 for the shared library. Their generated `project/main.rg` files were 19,983 and 19,184 tokens. Generation still depends on the bundled rig, data and code. This measures source length only. No model prompts, repair calls or asset bytes are included.
+
+To check the local editor against the expanded project, run `node benchmarks/presenter/reading-smoke.mjs ../reading` with Playwright and Chromium installed. Set `RIFFGLASS_CHROME` to use a particular browser executable. The script tests offline download, reset and reopening on desktop and mobile layouts.
+
 ## Ask the same question two ways
 
 ```sh
