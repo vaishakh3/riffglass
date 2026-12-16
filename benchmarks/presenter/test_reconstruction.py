@@ -184,6 +184,57 @@ class Registration(unittest.TestCase):
                 np.testing.assert_allclose(axis / 0.1253, lens / np.linalg.norm(lens), atol=1e-11)
                 self.assertGreater(globe["positions"][i, 1], original["Eye" + tag]["positions"][i, 1])
 
+    def test_visible_fold_deforms_only_mobile_upper_lid(self):
+        from types import SimpleNamespace
+
+        from cycles.face_subdivision import FaceSubdivision, _REGIONS
+        from cycles.orbit import Tissue
+        from portrait.eyelid import fit_folds
+
+        head, poses, camera = self.candidate[:3]
+        rgb, _, _ = source.load(MARA / "mara.png", MARA / "landmarks.json")
+        folds = fit_folds(rgb, self.ann, camera)
+        ids = np.asarray(sorted(head))
+        quads = np.searchsorted(ids, np.asarray(SOURCE["f"])[:, :, 0])
+        parts = []
+        for name, regions in _REGIONS.items():
+            rows = [i for region in regions for i in SOURCE["regions"][region]]
+            faces = quads[rows][:, [0, 1, 2, 0, 2, 3]].reshape(-1, 3)
+            parts.append(SimpleNamespace(name=name, faces=faces))
+
+        def vertices(model):
+            return np.asarray([model[i] for i in ids]) * 0.1
+
+        p = vertices(head)
+        face = SimpleNamespace(
+            name="face", parts=parts, vertices=p, normals=np.zeros_like(p), colors=None,
+            uvs=np.zeros_like(p[:, :2]), shares=[], deltas=[], joints={"head": np.eye(4)},
+            inverse=np.eye(4)[None],
+        )
+        detail = FaceSubdivision(face, MARA.parents[2] / "source" / "portrait.json.gz")
+        empty = SimpleNamespace(rows=[], faces=[])
+        stock = Tissue(detail, face, empty, empty, "mira")
+        fitted = Tissue(detail, face, empty, empty, "mira", folds=folds)
+        pinned = np.r_[detail.rings["r-eye"][:5], detail.rings["l-eye"][:5]].ravel()
+        for name, weights in (("neutral", {}), ("brow", {"brow": 1}), ("blink", {"blink": 1})):
+            face.vertices = vertices(poses.get(name, head))
+            face.weights = weights
+            a, b = stock.deform(face), fitted.deform(face)
+            np.testing.assert_array_equal(a[pinned], b[pinned])
+            np.testing.assert_array_equal(a[stock.lower != 0], b[stock.lower != 0])
+            if name == "blink":
+                np.testing.assert_array_equal(a, b)
+                continue
+            changed = np.any(a != b, axis=1)
+            triangles = detail.faces[changed[detail.faces].any(1)]
+            self.assertGreater(changed.sum(), 100)
+            self.assertLess(abs(a - b).max(), 0.0007)
+            normals = []
+            for surface in (a, b):
+                u, v, w = surface[triangles].transpose(1, 0, 2)
+                normals.append(np.cross(v - u, w - u))
+            self.assertTrue((np.sum(normals[0] * normals[1], axis=1) > 0).all())
+
     def test_withheld_and_unseen_points_do_not_steer_the_camera_or_identity(self):
         ann = deepcopy(self.ann)
         for point in ann["points"].values():
@@ -275,6 +326,30 @@ class IdentityCache(unittest.TestCase):
             performance = {}
             asset.instantiate(self.root, "mara", lens, self.output, performance)
             self.assertEqual(performance["identity"]["eyePivotLiftMm"], shifts)
+
+    def test_cache_binds_only_bounded_upper_lid_folds(self):
+        from cast import FOLD_METHOD
+
+        seed = {k: v for k, v in self.info.items() if k not in ("format", "rig", "sha256")}
+        folds = dict(
+            method=FOLD_METHOD, heightMm=[[2, 2, 2.5], [3, 2.5, 3]], confidence=[0.86, 0.75]
+        )
+        for invalid in (
+            None, {}, dict(folds, method="unknown"), dict(folds, confidence=[0.8, True]),
+            dict(folds, confidence=[0.8, 1.1]), dict(folds, heightMm=[[3] * 3]),
+            dict(folds, heightMm=[[2, 3.5, 3], [3] * 3]), dict(folds, heightMm=[[1] * 3] * 2),
+            dict(folds, heightMm=[[6] * 3] * 2), dict(folds, heightMm=[[2] * 3, [5] * 3]),
+        ):
+            asset.complete(self.root, dict(seed, upperLidFold=invalid))
+            with self.assertRaisesRegex(ValueError, "upper lid"):
+                asset.instantiate(self.root, "mara", "phone", self.output, {})
+            self.assertFalse(list(self.output.iterdir()))
+        baked = asset.complete(self.root, dict(seed, upperLidFold=folds))
+        self.assertNotEqual(baked["sha256"], self.info["sha256"])
+        for lens in ("phone", "studio"):
+            performance = {}
+            asset.instantiate(self.root, "mara", lens, self.output, performance)
+            self.assertEqual(performance["identity"]["upperLidFold"], folds)
 
     def test_check_every_playback_file_before_use(self):
         for name in ("hair.glb", "eyes-studio.glb", "guides.npz"):

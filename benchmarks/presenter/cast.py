@@ -47,6 +47,44 @@ def eye_lifts(identity):
     return tuple(values)
 
 
+# Each row spans one aperture, from the nasal to the temporal side.
+FOLD_METHOD = "upper-lid-ridge/v1"
+MIN_FOLD_MM, MAX_FOLD_MM = 1.75, 5.5
+
+
+def lid_folds(identity):
+    """Read calibrated upper folds from a cache or a performance. Preserve older rigs."""
+    if not isinstance(identity, dict):
+        raise ValueError("Expected a portrait identity")
+    if "upperLidFold" not in identity:
+        return None
+    folds = identity["upperLidFold"]
+
+    def pair(values):
+        return isinstance(values, list) and len(values) == 2
+
+    def valid(row):
+        return (
+            isinstance(row, list)
+            and len(row) == 3
+            and all(type(x) in (int, float) and MIN_FOLD_MM <= x <= MAX_FOLD_MM for x in row)
+            and max(abs(row[i] - row[1]) for i in (0, 2)) <= 1
+        )
+
+    if (
+        not isinstance(folds, dict)
+        or set(folds) != {"method", "heightMm", "confidence"}
+        or folds["method"] != FOLD_METHOD
+        or not pair(folds["heightMm"])
+        or not all(map(valid, folds["heightMm"]))
+        or abs(folds["heightMm"][0][1] - folds["heightMm"][1][1]) > 1.75
+        or not pair(folds["confidence"])
+        or not all(type(x) in (int, float) and 0.45 <= x <= 1 for x in folds["confidence"])
+    ):
+        raise ValueError("Invalid portrait upper lid fold calibration")
+    return folds
+
+
 @dataclass(frozen=True)
 class Camera:
     eye: tuple

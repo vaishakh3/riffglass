@@ -292,6 +292,23 @@ aperture. Stock Mira and Inés keep their own corrections. Use
 `python3 -B "$c/check_lid_follow.py" "$m/a540.bin" --fit portrait`
 to measure the lid change on the decoded performance.
 
+For a new bake the [fold sampler](portrait/eyelid.py) looks for a narrow
+dark trough above each traced upper lid. It samples at the fitted eye-plane
+scale. A trough must have a lighter strip on each side and run across all
+three central bands of both eyes. `upperLidFold` in `identity.json` records
+heights in mm at 30%, 50% and 70% of lid width from the inner corner,
+subject right first. Confidence is a heuristic based on the visible trace
+and its contrast. The depth of the fold is procedural. Makeup and shadows
+can still mislead this test.
+
+The Cycles `--detail --lid-fit` combination moves the upper skin around
+these bands and relaxes the change on a blink. The free margin, lashes,
+neutral GLB and gaze controls stay fixed relative to the usual lid pass.
+Mara and Simone have distinct usable creases. Nari, older bakes and
+low-confidence fits keep the original profile. To compare against that
+profile on the same portrait, pass `--stock-folds` to `reconstruct.py`,
+then rebuild the take and SDK capture in fresh folders.
+
 ## What the paired audit covers
 
 The paired audit requires all six GLBs, hair guides and neutral head to match, while speech,

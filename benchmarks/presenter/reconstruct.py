@@ -18,6 +18,7 @@ from head import SOURCE
 from meshfile import glb
 from native_shade import native_shade
 from portrait import asset, source
+from portrait.eyelid import fit_folds
 from portrait.iris import iris_swatches
 from portrait.swatches import skin_swatch
 from portrait.diagnostics import geometry, measure, overlays
@@ -80,7 +81,9 @@ def geometry_views(folder, template, head, face, camera):
     compare(*pair, tris, camera, folder / "clay", ids=ids)
 
 
-def bake(photo, landmarks, destination, *, size=1024, review=False, stock_pivots=False):
+def bake(
+    photo, landmarks, destination, *, size=1024, review=False, stock_pivots=False, stock_folds=False
+):
     start = time.monotonic()
     if size not in (512, 1024):
         raise ValueError("Use a 512 or 1024 pixel atlas")
@@ -115,6 +118,12 @@ def bake(photo, landmarks, destination, *, size=1024, review=False, stock_pivots
     # Bind one calibration before constructing either lens-specific globe.
     calibration = {} if stock_pivots else {"eyePivotLiftMm": fit_eye_lifts(head)}
     options.update(calibration)
+    # The fold changes only the optional Cycles display surface. Never
+    # change the source GLBs, iris alignment or neutral positions for it.
+    if not stock_folds:
+        folds = fit_folds(pixels, ann, cam)
+        if folds is not None:
+            calibration["upperLidFold"] = folds
     report = measure(ann, SOURCE, template, cam, names, p1, p2, initial, final)
     report["geometry"] = {"neutral": geometry((template, head), SOURCE)}
     for k in poses:
@@ -228,6 +237,11 @@ def main():
         "--stock-pivots",
         action="store_true",
         help="use the legacy eye centres for a controlled comparison",
+    )
+    parser.add_argument(
+        "--stock-folds",
+        action="store_true",
+        help="skip upper lid crease calibration for a controlled comparison",
     )
     parser.add_argument(
         "--review",

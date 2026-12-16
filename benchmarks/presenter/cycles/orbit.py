@@ -53,8 +53,36 @@ def _paint(detail, actor, skin):
     return np.column_stack((lid, np.clip(top / 0.97, -12, 12), orbital * 0.16)).astype("f")
 
 
+def _fitted_fold(detail, p, u, keep, upper, folds):
+    """Reshape a narrow band of the movable upper lid in rest-space mm."""
+    from lid_rings import SEAMS
+
+    delta = np.zeros_like(upper)
+    for side, pair, heights, confidence in zip(
+        (-1, 1), SEAMS, folds["heightMm"], folds["confidence"]
+    ):
+        endpoints = np.asarray(pair[0])[[0, -1]]
+        inner, outer = side * p[np.searchsorted(detail.ids, endpoints), 0]
+        ids = np.flatnonzero((keep > 0) & (p[:, 0] * side > 0) & (u > 0.9) & (u < 8.4))
+        if outer <= inner:
+            raise ValueError("Expected an ordered upper lid margin")
+        t = (side * p[ids, 0] - inner) / (outer - inner)
+        height = np.interp(t, [0.3, 0.5, 0.7], heights)
+        h = u[ids]
+        d = h - height
+        # Keep a full pretarsal roll, recessed sulcus and a rounded overhang.
+        # A single image only supplies an approximate location.
+        roll = 0.25 * _bell(d + 1.12, 0.95)
+        sulcus = -0.57 * _bell(d - 0.04, 0.72)
+        hood = 0.42 * _bell(d - 1.33, 1.15)
+        falloff = keep[ids] * _ramp((h - 0.9) / 0.85) * _ramp((8.4 - h) / 2.50)
+        blend = confidence * _ramp((t - 0.12) / 0.19) * _ramp((0.94 - t) / 0.19)
+        delta[ids] = blend * (falloff * (roll + sulcus + hood) - upper[ids])
+    return delta
+
+
 class Tissue:
-    def __init__(self, detail, actor, groom, down, performer):
+    def __init__(self, detail, actor, groom, down, performer, *, folds=None):
         if performer not in ("mira", "ines"):
             raise ValueError("Expected a presenter identity")
         ines = performer == "ines"
@@ -95,6 +123,7 @@ class Tissue:
         sulcus = -0.245 * _bell(d, 0.89)
         hood = (0.297 if ines else 0.234) * _bell(d - 1.48, 1.51)
         self.upper = upper * (roll + sulcus + hood)
+        self.fold = None if folds is None else _fitted_fold(detail, p, u, keep, self.upper, folds)
 
         # A cushion of orbicularis over the cheek follows a shallower
         # curve than the rim, with the longest return on the temporal side.
@@ -104,7 +133,10 @@ class Tissue:
             d -= 0.36 * (0.8 + t)
         lower = keep * _ramp((v - 1.81) / 1.28) * _ramp((7.4 - v) / 2.1)
         self.lower = lower * ((0.254 if ines else 0.302) * _bell(d, 1.65) - 0.073 * _bell(d - 2.35, 1.14))
-        self.active = np.flatnonzero((self.upper != 0) | (self.lower != 0))
+        active = (self.upper != 0) | (self.lower != 0)
+        if self.fold is not None:
+            active |= self.fold != 0
+        self.active = np.flatnonzero(active)
 
     def offsets(self, weights):
         # Unroll the upper fold across closure. A raised cheek gathers
@@ -114,7 +146,8 @@ class Tissue:
         brow = np.clip(weights.get("brow", 0.0), 0, 1)
         upper = (1 - 0.95 * blink) * (1 - 0.18 * brow)
         lower = 1.0 + 0.41 * smile + 0.13 * blink
-        return (self.upper * upper + self.lower * lower) * 0.001
+        lift = self.upper if self.fold is None else self.upper + self.fold * (1 - blink)
+        return (lift * upper + self.lower * lower) * 0.001
 
     def deform(self, face):
         points = self.detail.evaluate(face.vertices)
@@ -159,10 +192,11 @@ def _adjust(mesh, slot, pigment):
 
 
 class Orbit:
-    def __init__(self, rig, lash, down, performer):
+    def __init__(self, rig, lash, down, performer, *, folds=None):
         self.mesh = rig.objects["face"].data
         self.tissue = Tissue(
-            rig.face_subdivision, rig.source.actors["face"], lash.groom, down.groom, performer
+            rig.face_subdivision, rig.source.actors["face"], lash.groom, down.groom, performer,
+            folds=folds,
         )
         _adjust(self.mesh, self.tissue.slot, self.tissue.pigment)
 

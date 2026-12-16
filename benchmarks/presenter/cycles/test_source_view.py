@@ -142,12 +142,19 @@ class InspectionTest(unittest.TestCase):
         meta = json.loads(path.read_bytes())
         del meta["sha256"]
         lifts = meta["eyePivotLiftMm"] = [1.25, 0.62]
+        folds = meta["upperLidFold"] = dict(
+            method="upper-lid-ridge/v1", heightMm=[[2, 2, 2.5], [3, 2.5, 3]],
+            confidence=[0.86, 0.75],
+        )
         body = json.dumps(meta, sort_keys=True, separators=(",", ":")).encode()
         self.take["identity"]["sha256"] = meta["sha256"] = sha256(body).hexdigest()
         path.write_text(json.dumps(meta))
         with self.assertRaisesRegex(ValueError, "identity"):
             Inspection(self.src, self.take, self.cfg)
         self.take["identity"]["eyePivotLiftMm"] = lifts
+        with self.assertRaisesRegex(ValueError, "identity"):
+            Inspection(self.src, self.take, self.cfg)
+        self.take["identity"]["upperLidFold"] = folds
         self.cfg.source_fixate = True
         with patch("source_view._fixation", return_value={"weights": {}}) as fn:
             Inspection(self.src, self.take, self.cfg)
