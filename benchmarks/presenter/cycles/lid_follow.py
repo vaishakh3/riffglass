@@ -65,10 +65,40 @@ def _form(t, side, actor, cheek, look):
     return np.column_stack((upper, lower))
 
 
+def _socket_relief(eye, bind, sides, rotation, shift, strength):
+    """Limit the outward bulge from extrapolating the upward gaze key."""
+    points, normals = eye.vertices.copy(), eye.normals.copy()
+    for _, _, _, indices, side, _ in sides:
+        grid = (eye.vertices[indices] - shift) @ rotation
+        rest = bind[indices].astype(float)
+        # Only the upper, temporal sclera behind the orbit. Keep the
+        # optical axis fixed and feather the correction across the limbus.
+        uv = rest[..., :2] - rest[10, 24, :2]
+        rim = _fade((np.linalg.norm(uv, axis=-1) - 0.0057) / 0.0015)
+        rim *= _fade((side * uv[..., 0] - 0.0048) / 0.0015) * _fade(uv[..., 1] / 0.0015)
+        x, y, z = grid.transpose(2, 0, 1)
+        # Compare at the same physical coordinates, not the same UVs.
+        delta = strength * rim * np.maximum(z - _front(rest, x, y), 0.0)
+        points[indices] -= delta[..., None] * rotation[:, 2]
+
+        # Transport the normal through z' = z - delta(x, y).
+        dy, dx = np.gradient(delta)
+        x_step, y_step = np.gradient(x, axis=1), np.gradient(y, axis=0)
+        if np.any(x_step <= 0) or np.any(y_step <= 0):
+            raise ValueError("Folded gaze grid in the fitted portrait view")
+        slope = np.stack((dx / x_step, dy / y_step), axis=-1)
+        n = eye.normals[indices] @ rotation
+        n[..., :2] += n[..., 2:] * slope
+        changed = (slope != 0).any(axis=2)
+        unit = n[changed] / np.maximum(np.linalg.norm(n[changed], axis=-1, keepdims=True), 1.0e-12)
+        normals[indices[changed]] = unit @ rotation.T
+    return eye._replace(vertices=points, normals=normals)
+
+
 class LidFollow:
     """Build a rest-space falloff for each bank. Re-evaluate on any SDK sample."""
 
-    def __init__(self, source, eyes, detail, *, fit=None):
+    def __init__(self, source, eyes, detail, *, fit=None, source_fixate=False):
         actor = source.actors["face"]
         pupil = source.actors["eyes"].vertices
         self.inverse = actor.inverse[list(actor.joints).index("head")]
@@ -77,6 +107,7 @@ class LidFollow:
         if fit not in (None, "mira", "ines", "portrait"):
             raise ValueError("Expected a presenter identity")
         self.fit = fit
+        self.bind_globe = pupil if source_fixate and fit == "portrait" else None
         self.banks = {}
         bind = actor.vertices.astype(float)
         x, y, z = (bind * 1000).T
@@ -149,4 +180,10 @@ class LidFollow:
                 dz += _front(grid, x, y + dy) - _front(grid, x, y)
             result[ids] += change.sum(1)[:, None] * rotation[:, 1] + dz[:, None] * rotation[:, 2]
         changed = face._replace(vertices=result)
-        return snapshot._replace(poses=dict(snapshot.poses, face=changed))
+        # The original upward target is extrapolated at negative weights.
+        # Correct the sclera after following the unmodified globe, so the
+        # lid trajectory and every attached follicle stay unchanged.
+        if self.bind_globe is not None and eye.weights.get("up", 0.0) < -0.2:
+            strength = _fade((-eye.weights["up"] - 0.2) / 0.45) * (1 - blink)
+            eye = _socket_relief(eye, self.bind_globe, self.sides, rotation, shift, strength)
+        return snapshot._replace(poses=dict(snapshot.poses, face=changed, eyes=eye))

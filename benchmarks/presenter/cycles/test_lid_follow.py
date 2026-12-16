@@ -113,6 +113,52 @@ class LidTest(unittest.TestCase):
 
                 np.testing.assert_allclose(depth(before), depth(after), atol=1e-12)
 
+    def test_fitted_lens_limits_the_extrapolated_sclera_after_lid_follow(self):
+        source, rims, detail, frame = _fixture()
+        inspect = LidFollow(source, rims, detail, fit="portrait", source_fixate=True)
+        f = frame(look=-0.6)
+        eye = f.poses["eyes"]
+        # Bulge both temporal corners at a deep downward gaze, and add a
+        # separate displacement on the optical axis that must survive.
+        edges = np.array([rims.grids[0, 13, 11], rims.grids[1, 13, 37]])
+        apex = rims.grids[:, 10, 24]
+        vertices = eye.vertices.copy()
+        vertices[np.r_[edges, apex], 2] += 0.0008
+        normals = np.zeros_like(vertices)
+        normals[:, 2] = 1
+        g = eye._replace(vertices=vertices, normals=normals, weights=dict(look=-0.6, up=-1.0))
+        down = f._replace(poses=dict(f.poses, eyes=g))
+        base = self.portrait(down)
+        self.assertIs(base.poses["eyes"], g)
+        moved = inspect(down)
+        np.testing.assert_array_equal(moved.poses["face"].vertices, base.poses["face"].vertices)
+        posed = moved.poses["eyes"]
+        np.testing.assert_array_equal(posed.vertices[apex], vertices[apex])
+        np.testing.assert_array_equal(posed.vertices[:, :2], vertices[:, :2])
+        np.testing.assert_allclose(posed.vertices[edges], eye.vertices[edges], atol=1e-12)
+        np.testing.assert_allclose(np.linalg.norm(posed.normals, axis=1), 1, atol=1e-12)
+        self.assertGreater(abs(posed.normals - normals).max(), 0.1)
+        self.assertTrue(np.all(vertices[edges, 2] > posed.vertices[edges, 2]))
+
+        # Corrections follow the actor's axes through turns and remain
+        # independent of request order, including ordinary near-level gaze.
+        self.assertIs(inspect(f).poses["eyes"], eye)
+        np.testing.assert_array_equal(inspect(down).poses["eyes"].vertices, posed.vertices)
+        turn = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]], dtype=float)
+        head = np.eye(4)
+        head[:3, :3] = turn
+        rotated = {
+            k: p._replace(
+                vertices=p.vertices @ turn.T,
+                normals=None if p.normals is None else p.normals @ turn.T,
+                joints=dict(head=head),
+            )
+            for k, p in down.poses.items()
+        }
+        result = inspect(down._replace(poses=rotated)).poses["eyes"]
+        np.testing.assert_allclose(result.vertices, posed.vertices @ turn.T, atol=1e-12)
+        np.testing.assert_allclose(result.normals, posed.normals @ turn.T, atol=1e-12)
+
     def test_head_space_not_camera_space(self):
         original = self.frame(cheek=0.7, look=0.36)
         reference = self.fit(original).poses["face"].vertices

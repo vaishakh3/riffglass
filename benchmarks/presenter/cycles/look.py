@@ -391,7 +391,9 @@ def shoot(cfg):
 
         profile = "portrait" if "identity" in take else take["performer"]
         fit = profile if cfg.lid_fit else None
-        adjust = LidFollow(src, eyes, rig.face_subdivision, fit=fit)
+        adjust = LidFollow(
+            src, eyes, rig.face_subdivision, fit=fit, source_fixate=cfg.source_fixate
+        )
 
     def pose(index):
         snapshot = rig.apply(index, adjust=adjust)
