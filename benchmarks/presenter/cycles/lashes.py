@@ -260,6 +260,9 @@ class _Row:
             self.fan += self.side * np.deg2rad(2.4 + 12.2 * tail)
             self.gather *= 0.58 + 0.64 * stiff
             self.lift = np.minimum(3.0 + 9.2 * stiff, np.maximum(0, 17 - self.angle - 0.20 * self.curl))
+            # The brow roll projects furthest over the inner third. Keep the
+            # tips farther forward under that overhang even when looking up.
+            self.lift -= 3 * (1 - _ease((t - 0.30) / 0.20))
             self.angle -= 9.0 * tail
         else:
             # A steep lower fold can swallow a downward-facing root. Launch
