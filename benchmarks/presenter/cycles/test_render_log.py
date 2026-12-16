@@ -61,6 +61,7 @@ class RestartTest(unittest.TestCase):
             "portrait_surface",
             "portrait_fill",
             "skin_finish",
+            "skin_signal",
             "skin_balance",
             "dentine",
             "atelier",

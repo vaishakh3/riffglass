@@ -64,6 +64,30 @@ class SkinTest(unittest.TestCase):
         points[:, 0] += 0.004
         self.assertTrue(np.array_equal(position, before))
 
+    def test_skin_pass_reads_the_moving_material(self):
+        try:
+            import bpy
+        except ImportError:
+            self.skipTest("requires Blender")
+        mat = bpy.data.materials.new("Check material pass")
+        try:
+            mat.use_nodes = True
+            tree = mat.node_tree
+            bs = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED")
+            normal = tree.nodes.new("ShaderNodeNormalMap").outputs["Normal"]
+            rough = tree.nodes.new("ShaderNodeValue").outputs[0]
+            pigment = tree.nodes.new("ShaderNodeRGB").outputs[0]
+            tree.links.new(rough, bs.inputs["Roughness"])
+            hero_skin.finish(tree, bs, normal, pigment=pigment)
+            aov, = [n for n in tree.nodes if n.type == "OUTPUT_AOV"]
+            self.assertEqual(aov.aov_name, "SkinSignal")
+            packed = aov.inputs["Color"].links[0].from_node
+            self.assertTrue(packed.inputs[0].is_linked)
+            self.assertEqual(packed.inputs[1].links[0].from_node.inputs[0].links[0].from_socket, pigment)
+            self.assertEqual(packed.inputs[2].default_value, 1)
+        finally:
+            bpy.data.materials.remove(mat)
+
     def test_material_chain_in_blender(self):
         try:
             import bpy

@@ -47,7 +47,7 @@ def shader(name):
 
 def material(
     actor, part, info, maps, *, bob, density, finish=pores.finish, soft_limbus=False,
-    mulberry=True, sweater=None, portrait=False,
+    mulberry=True, sweater=None, portrait=False, skin_signal=False,
 ):
     """One independent shader per original named part."""
     mat, tree, bs = shader(actor + "." + part)
@@ -124,7 +124,10 @@ def material(
         setval("Sheen Weight", 0.024)
         setval("Sheen Roughness", 0.52)
         if part == "Face":
-            finish(tree, bs, bump.outputs[0])
+            if skin_signal:
+                finish(tree, bs, bump.outputs[0], pigment=tone)
+            else:
+                finish(tree, bs, bump.outputs[0])
     elif actor == "outfit":
         tone = (
             jacket_shade.shade(tree, bs, part, tone)
@@ -263,8 +266,11 @@ def shoot(cfg):
         import hero_skin as skin
         from orbit import Orbit
 
+    if cfg.skin_signal:
+        layer = scene.view_layers[0].aovs.add()
+        layer.name, layer.type = "SkinSignal", "COLOR"
     mat = partial(
-        material, bob=bob, density=cfg.density, finish=skin.finish, soft_limbus=cfg.soft_limbus,
+        material, skin_signal=cfg.skin_signal, bob=bob, density=cfg.density, finish=skin.finish, soft_limbus=cfg.soft_limbus,
         sweater=take.get("sweater", "mulberry"), portrait=cfg.portrait_surface,
     )
     if cfg.fabric:
@@ -565,6 +571,11 @@ if __name__ == "__main__":
         action="store_true",
         help="calibrate the eyes, lashes, skin and lip film of fitted heads under the studio key",
     )
+    parser.add_argument(
+        "--skin-signal",
+        action="store_true",
+        help="carry the visible pigment and pore relief through filtering on a reconstructed portrait",
+    )
     portrait_light.arguments(parser)
     source_view.arguments(parser)
     cfg = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
@@ -588,6 +599,8 @@ if __name__ == "__main__":
         validate_subject(cfg.subject_box, cfg.outer_samples, cfg.samples, cfg.taps)
     except ValueError as error:
         parser.error(str(error))
+    if cfg.skin_signal:
+        cfg.portrait_surface = cfg.guide_detail = True
     if cfg.portrait_surface:
         cfg.detail = cfg.lip_film = cfg.eye_glint = True
     if cfg.skin_balance:

@@ -77,7 +77,7 @@ def bind(rig, *, seed):
     mesh.update()
 
 
-def finish(tree, bs, normal):
+def finish(tree, bs, normal, *, pigment=None):
     """Replace the original pore layer. Keep the imported tangent map and roughness."""
     node, link = tree.nodes.new, tree.links.new
 
@@ -151,3 +151,22 @@ def finish(tree, bs, normal):
     link(op("MULTIPLY_ADD", variation, 0.19, coat, clamp=True), bs.inputs["Coat Weight"])
     link(coat_rough, bs.inputs["Coat Roughness"])
     link(scale, bs.inputs["Subsurface Scale"])
+
+    if pigment is not None:
+        # Visibility, texture, motion and lens samples all come from Cycles.
+        # Emit the same local relief driving the bump, and a pigment estimate
+        # before subsurface scattering. Blue is surface occupancy.
+        luma = node("ShaderNodeRGBToBW")
+        link(pigment, luma.inputs[0])
+        signal = node("ShaderNodeCombineXYZ")
+        # Complement the pits with a less anisotropic band of slightly
+        # larger features. Work in rest-space millimetres, never screen UVs.
+        tuft = op("SUBTRACT", noise(0.98, 1.54), 0.5)
+        tooth = op("MULTIPLY", pore, op("SUBTRACT", crease, 0.12))
+        roughness = op("MULTIPLY_ADD", cover, tuft, tooth)
+        link(op("ADD", roughness, 1.0), signal.inputs[0])
+        link(luma.outputs[0], signal.inputs[1])
+        signal.inputs[2].default_value = 1.0
+        out = node("ShaderNodeOutputAOV")
+        out.aov_name = "SkinSignal"
+        link(signal.outputs[0], out.inputs["Color"])

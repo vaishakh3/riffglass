@@ -133,4 +133,40 @@ export function recover({ width: w, height: h, guides: g, coverage }, rgba) {
     const scale = .5*max(-.15, min(.15, correction[i]))
     for (let k = t; k < t+3; ++k) rgba[k] = max(0, rgba[k]+scale*(light+rgba[k]))
   }
+  retainSkin({width: w, height: h, guides: g}, rgba)
+}
+
+// The optional skin pass follows each camera path and shutter tap.
+// Filter a local ratio, never the colour of the reference photograph.
+// Require a solid footprint on the visible face, a continuous surface,
+// and a narrow pigment range. Exclude hair, silhouettes, teeth and eyes.
+export function retainSkin({width: w, height: h, guides: g}, rgba) {
+  const {skin, inverseDepth: depth} = g
+  if (!skin) return
+  const n = w*h
+  if (skin.length !== 3*n || depth.length !== n || rgba.length !== 4*n)
+    throw Error('Invalid skin signal dimensions')
+  const offsets = [1, -1, w, -w, w+1, w-1, 1-w, -w-1]
+  for (let y = 2; y < h-2; y++) for (let x = 2; x < w-2; x++) {
+    const i = y*w+x, k = 3*i
+    if (skin[k+2] < .995 || depth[i] <= 0) continue
+    const a = skin[k], p = skin[k+1], z = depth[i]
+    let near = 0, far = 0, bend = 0, jump = 0
+    for (let m = 0; m < 8; m++) {
+      const d = offsets[m], u = k+3*d, v = k+6*d
+      if (min(skin[u+2],skin[v+2]) < .995) {jump = 1; break}
+      const weight = m < 4 ? 2 : 1
+      const da = p-skin[u+1], db = p-skin[v+1]
+      jump = max(jump, abs(da), abs(db)/2, abs(depth[i+d]-z)/z*7)
+      near += weight*da
+      far += weight*db
+      bend += weight*(a-skin[u])
+    }
+    const mask = ramp((.134-jump)/.078)
+    if (!mask) continue
+    const ratio = (.68*near + .32*far)/(12*(p+.035))
+    const loss = mask*max(-.162, min(.145, 1.27*ratio + .53*bend/12))
+    const j = 4*((h-y-1)*w+x)
+    for (let c = j; c < j+3; c++) rgba[c] *= 1+loss
+  }
 }

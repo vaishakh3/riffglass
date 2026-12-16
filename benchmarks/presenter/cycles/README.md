@@ -73,6 +73,8 @@ Both checks use display luma on an 8-bit scale. The motion allowance scales with
 | `--filter 0.79` | Without another executable, use the Riffglass guide filter. Zero disables filtering. With `--oidn /path/to/oidnDenoise` this is the share of the denoised result blended into the filtered image in linear light. |
 | `--subject-box .186 .103 .895 .677 --outer-samples 1` | Spend all paths inside a fixed shot rectangle. Outside it, trace one path per shutter tap by default. Requires at least two paths per tap. Set left, top, right and bottom as fractions from the upper left. |
 | `--guide-detail` | Recover local fine detail where the traced luminance and the albedo or normal pass agree across neighbouring pixels. Requires a nonzero filter. Runs once on each filtered exposure before the phone sensor and AgX. Check the hair and cheeks in motion for shimmer. |
+| `--portrait-surface` | Use the fitted eye, lash, skin and lip materials of a baked portrait. Includes `--detail`, `--lip-film` and `--eye-glint`. |
+| `--skin-signal` | Include `--portrait-surface` and `--guide-detail`. Preserve small changes in skin pigment and relief after denoising. Needs a nonzero filter. Review pores, freckles and fine creases in motion. |
 | `--compare` | Also keep the guide-filtered image with suffix `.png.rg.png`. Requires a nonzero filter and the optional denoiser. |
 | `--detail` | Attach regional pore relief and oil to the moving face, shape orbital tissue, reflect the window through the cornea and add fine hair at the roots. A positive hair density enables the fibre pass. |
 | `--skin-finish` | Include `--detail` and vary the surface film and subsurface response across the cheeks, nose and outer eyelids. The film follows the face and softens with compression. Check reflections in a smile and a turn. |
@@ -102,6 +104,23 @@ Both checks use display luma on an 8-bit scale. The motion allowance scales with
 For our two phone studies we use [Open Image Denoise 2.5.1](https://github.com/RenderKit/oidn/releases/tag/v2.5.1) on the CPU, `--filter 0.82 --taps 3`, Inés at `--samples 15 --density 0.58` and Mira at `--samples 18 --density 0.64`. Set these options from the first render. The SHA-256 of the upstream Linux x86-64 archive used here is `743c3e2aff8c220d5d70fe6cb970fb3d36f2702d2693c61d1d148e404cf37cd6`. The tool uses a trained image denoiser to reduce sampling noise from Cycles RGB, albedo and normal passes. There is no video generation model or external service. Use only trusted binaries and local projects.
 
 The lighting is an artistic approximation. The mouth lining and tongue receive a small fill through the emission inputs. Eye and catchlight layers replace the native highlight geometry. Local hair lag is confined to Inés’s bob. The render uses the pinned facial topology for subdivision and ornaments, requires these exact part names, and does not model every rigid contact or facial muscle. Check edge sparkle, waxy skin, flickering highlights and mouth corners during speech.
+
+### Inspect the fine skin pass
+
+Compare a fitted head at the same resolution, angle and exposure with
+`--portrait-surface --guide-detail` and with `--skin-signal`. The second
+render records an extra Cycles pass. Red carries a relief signal, green
+carries pigment luminance before scattering and blue measures coverage.
+These fields follow the animated surface through the shutter. The filter
+requires at least 99.5% coverage at the centre and in sixteen surrounding
+samples. It tapers near large pigment and depth changes. A local contrast
+correction scales linear RGB by at most +14.5% or −16.2% before display
+conversion. It leaves alpha alone.
+
+This is an artistic estimate of texture lost in filtering. Both measured
+and procedural detail contribute. Check for exaggerated spots and short
+streaks on the cheeks, particularly with a close crop or very little noise.
+Compare the hairline, lips and moving eyelids against the control.
 
 ### Spend more paths on the subject
 

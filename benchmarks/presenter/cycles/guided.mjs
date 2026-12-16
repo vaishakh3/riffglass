@@ -51,9 +51,12 @@ export function decode(exr, layer) {
     'Denoising Albedo.R','Denoising Albedo.G','Denoising Albedo.B',
     'Denoising Normal.X','Denoising Normal.Y','Denoising Normal.Z','Denoising Depth.Z',
   ].map(channel)
+  const signal = channels.has(layer+'.SkinSignal.R')
+    ? ['R','G','B'].map(c => channel('SkinSignal.'+c)) : null
   const rgb = new Float32Array(n*3), coverage = new Float32Array(n)
   const guides = { normal: new Float32Array(n*3), albedo: new Float32Array(n*3),
     inverseDepth: new Float32Array(n), mean: new Float32Array(n), variance: new Float32Array(n) }
+  if (signal) guides.skin = new Float32Array(3*n)
   for (let y = 0; y < height; y++) {
     const row = Number(exr.readBigUInt64LE(pos + y*8))
     if (exr.readInt32LE(row) !== y || exr.readUInt32LE(row+4) !== width*4*channels.size)
@@ -74,6 +77,11 @@ export function decode(exr, layer) {
       guides.normal[j] = exr.readFloatLE(p+nx)
       guides.normal[j+1] = exr.readFloatLE(p+ny)
       guides.normal[j+2] = exr.readFloatLE(p+nz)
+      if (signal) for (let c = 0; c < 3; c++) {
+        const value = exr.readFloatLE(p+signal[c])
+        if (!Number.isFinite(value)) throw Error('Invalid skin pass')
+        guides.skin[j+c] = value
+      }
       const depth = exr.readFloatLE(p+z)
       guides.inverseDepth[i] = depth > 0 ? 1/depth : 0
     }

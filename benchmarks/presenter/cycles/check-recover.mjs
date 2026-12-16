@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import { filter } from './guided.mjs'
-import { recover } from './recover.mjs'
+import { recover, retainSkin } from './recover.mjs'
 
 const repo = fileURLToPath(new URL('../../../', import.meta.url))
 const width = 64, height = 48, n = width*height
@@ -92,3 +92,43 @@ const transparent = sample(0, 'flat')
 transparent.coverage[1] = .5
 assert.throws(() => recover(transparent, plane(4)), /opaque/)
 console.log('Guide detail passed moving surface, flat-field and depth-boundary checks')
+
+// A visible, mesh-attached material pass can contain a high-frequency
+// signal even when no useful correlation survives the path filter.
+const dry = sample(0, 'flat')
+const tint = plane(4)
+for (let i = 0; i < n; ++i) tint.set([.75,.36,.21,1],4*i)
+const green = plane(3)
+for (let i = 0; i < n; ++i) green.set([1,.23,1],3*i)
+dry.guides.skin = green
+function film() {
+  const image = tint.slice()
+  retainSkin(dry,image)
+  return image
+}
+assert.deepEqual(film(), tint)
+const middle = 16*width+35, j = pixel(middle)
+green[3*middle+1] = .189
+green[3*middle] = .93
+const once = film()
+assert.deepEqual(film(), once)
+assert.equal(once[j], Math.fround(.838*tint[j]))
+assert(Math.abs(once[j]*tint[j+1]-once[j+1]*tint[j]) < 1e-6)
+assert.equal(once[j+3], 1)
+assert.equal(once[4*middle], tint[4*middle]) // EXR origin
+green[3*middle+1] = .23
+green[3*middle] = 1.39
+assert.equal(film()[j], Math.fround(1.145*tint[j]))
+for (const adjacent of [middle,middle+width-1,middle+2*width,middle-2]) {
+  green[3*adjacent+2] = .75
+  assert.equal(film()[j], tint[j])
+  green[3*adjacent+2] = 1
+}
+dry.guides.inverseDepth[middle+1] = .4
+assert.equal(film()[j], tint[j])
+dry.guides.inverseDepth[middle+1] = 1
+green[3*(middle+1)+1] = .5
+assert.equal(film()[j], tint[j])
+dry.guides.skin = plane()
+assert.throws(film,/dimensions/)
+console.log('Skin pass passed flat, partial visibility, depth, contrast and footprint checks')
