@@ -1,0 +1,435 @@
+{
+  "format": "riffglass.second-bell-comparison/1",
+  "ranges": "half-open",
+  "original": {
+    "replaySha256": "f0ded67cdff29c01fb9f44754157552476c5f4eaa3fc2b79ae1fabb364a2bd71",
+    "deliverySha256": "5f803609b6e1ef9e407b7ba6a8b7bb135712c7c2d1b32a87149c6fea88f13497",
+    "status": "complete",
+    "revisions": [
+      {
+        "index": 0,
+        "shot": null,
+        "drawnRanges": [
+          [
+            0,
+            96
+          ]
+        ],
+        "redrawn": 96,
+        "crossRevision": 0,
+        "sameRevision": 0,
+        "reusedDelivery": false
+      },
+      {
+        "index": 1,
+        "shot": "bridge",
+        "drawnRanges": [
+          [
+            0,
+            96
+          ]
+        ],
+        "redrawn": 96,
+        "crossRevision": 0,
+        "sameRevision": 0,
+        "reusedDelivery": false,
+        "range": [
+          48,
+          72
+        ],
+        "changed": 24,
+        "missed": [],
+        "spill": [],
+        "failedHits": [],
+        "unchangedRedraws": 72,
+        "rgbaSpill": [],
+        "skippedChanges": []
+      },
+      {
+        "index": 2,
+        "shot": "paddle",
+        "drawnRanges": [
+          [
+            0,
+            96
+          ]
+        ],
+        "redrawn": 96,
+        "crossRevision": 0,
+        "sameRevision": 0,
+        "reusedDelivery": false,
+        "range": [
+          0,
+          24
+        ],
+        "changed": 24,
+        "missed": [],
+        "spill": [],
+        "failedHits": [],
+        "unchangedRedraws": 72,
+        "rgbaSpill": [],
+        "skippedChanges": []
+      },
+      {
+        "index": 3,
+        "shot": "quay",
+        "drawnRanges": [
+          [
+            0,
+            96
+          ]
+        ],
+        "redrawn": 96,
+        "crossRevision": 0,
+        "sameRevision": 0,
+        "reusedDelivery": false,
+        "range": [
+          72,
+          96
+        ],
+        "changed": 24,
+        "missed": [],
+        "spill": [],
+        "failedHits": [],
+        "unchangedRedraws": 72,
+        "rgbaSpill": [],
+        "skippedChanges": []
+      }
+    ],
+    "edits": {
+      "frames": 288,
+      "redrawn": 288,
+      "reusedFrames": 0,
+      "reusedFromRevision": 0,
+      "sameRevision": 0,
+      "reusedDeliveries": 0,
+      "changed": 72,
+      "unchangedRedraws": 216
+    },
+    "repeats": {
+      "frames": 384,
+      "redrawn": 0,
+      "reusedFrames": 384,
+      "reusedFromRevision": 0,
+      "sameRevision": 384,
+      "reusedDeliveries": 4
+    },
+    "prediction": {
+      "expected": 0,
+      "actual": 0,
+      "matched": true
+    },
+    "repair": {
+      "drawnRanges": [
+        [
+          84,
+          85
+        ]
+      ],
+      "redrawn": 1,
+      "crossRevision": 0,
+      "sameRevision": 95,
+      "reusedDelivery": true,
+      "staleHit": false,
+      "otherRedraws": 0
+    },
+    "bridge": {
+      "range": [
+        86,
+        119
+      ],
+      "first": {
+        "drawnRanges": [
+          [
+            86,
+            119
+          ]
+        ],
+        "redrawn": 33,
+        "crossRevision": 0,
+        "sameRevision": 0,
+        "reusedDelivery": false
+      },
+      "repeat": {
+        "drawnRanges": [],
+        "redrawn": 0,
+        "crossRevision": 0,
+        "sameRevision": 33,
+        "reusedDelivery": true
+      }
+    },
+    "clean": {
+      "drawnRanges": [
+        [
+          0,
+          96
+        ]
+      ],
+      "redrawn": 96,
+      "crossRevision": 0,
+      "sameRevision": 0,
+      "reusedDelivery": false
+    },
+    "movie": {
+      "drawnRanges": [],
+      "redrawn": 0,
+      "crossRevision": 0,
+      "sameRevision": 96,
+      "reusedDelivery": false
+    },
+    "failures": {
+      "missed": 0,
+      "spill": 0,
+      "failedHits": 0,
+      "staleProbe": 0
+    },
+    "proxy": {
+      "sha256": "b05027dbdd11a5e871bdad05f7a156952032630393d9b2cb442d7a799d18537c",
+      "meanSSIM": 0.982863,
+      "minSSIM": 0.973799,
+      "psnrDb": 40.251187,
+      "minPsnrDb": 38.463277,
+      "decodedSamples": 192512,
+      "comparedSamples": 192000,
+      "snrDb": 25.909215,
+      "warnings": []
+    }
+  },
+  "candidate": {
+    "replaySha256": "6d2090dc57567f05d1cf909fe3f5f566cbf4f1c938846e42783b33186e0b2b4d",
+    "deliverySha256": "2aa931826341c2e42cae50943a10004d90f33426e78b018cd7c22521cea85690",
+    "status": "complete",
+    "revisions": [
+      {
+        "index": 0,
+        "shot": null,
+        "drawnRanges": [
+          [
+            0,
+            96
+          ]
+        ],
+        "redrawn": 96,
+        "crossRevision": 0,
+        "sameRevision": 0,
+        "reusedDelivery": false
+      },
+      {
+        "index": 1,
+        "shot": "bridge",
+        "drawnRanges": [
+          [
+            48,
+            72
+          ]
+        ],
+        "redrawn": 24,
+        "crossRevision": 72,
+        "sameRevision": 0,
+        "reusedDelivery": false,
+        "range": [
+          48,
+          72
+        ],
+        "changed": 24,
+        "missed": [],
+        "spill": [],
+        "failedHits": [],
+        "unchangedRedraws": 0,
+        "rgbaSpill": [],
+        "skippedChanges": []
+      },
+      {
+        "index": 2,
+        "shot": "paddle",
+        "drawnRanges": [
+          [
+            0,
+            24
+          ]
+        ],
+        "redrawn": 24,
+        "crossRevision": 72,
+        "sameRevision": 0,
+        "reusedDelivery": false,
+        "range": [
+          0,
+          24
+        ],
+        "changed": 24,
+        "missed": [],
+        "spill": [],
+        "failedHits": [],
+        "unchangedRedraws": 0,
+        "rgbaSpill": [],
+        "skippedChanges": []
+      },
+      {
+        "index": 3,
+        "shot": "quay",
+        "drawnRanges": [
+          [
+            72,
+            96
+          ]
+        ],
+        "redrawn": 24,
+        "crossRevision": 72,
+        "sameRevision": 0,
+        "reusedDelivery": false,
+        "range": [
+          72,
+          96
+        ],
+        "changed": 24,
+        "missed": [],
+        "spill": [],
+        "failedHits": [],
+        "unchangedRedraws": 0,
+        "rgbaSpill": [],
+        "skippedChanges": []
+      }
+    ],
+    "edits": {
+      "frames": 288,
+      "redrawn": 72,
+      "reusedFrames": 216,
+      "reusedFromRevision": 216,
+      "sameRevision": 0,
+      "reusedDeliveries": 0,
+      "changed": 72,
+      "unchangedRedraws": 0
+    },
+    "repeats": {
+      "frames": 384,
+      "redrawn": 0,
+      "reusedFrames": 384,
+      "reusedFromRevision": 0,
+      "sameRevision": 384,
+      "reusedDeliveries": 4
+    },
+    "prediction": {
+      "expected": 216,
+      "actual": 216,
+      "matched": true
+    },
+    "repair": {
+      "drawnRanges": [
+        [
+          84,
+          85
+        ]
+      ],
+      "redrawn": 1,
+      "crossRevision": 0,
+      "sameRevision": 95,
+      "reusedDelivery": true,
+      "staleHit": false,
+      "otherRedraws": 0
+    },
+    "bridge": {
+      "range": [
+        86,
+        119
+      ],
+      "first": {
+        "drawnRanges": [
+          [
+            86,
+            119
+          ]
+        ],
+        "redrawn": 33,
+        "crossRevision": 0,
+        "sameRevision": 0,
+        "reusedDelivery": false
+      },
+      "repeat": {
+        "drawnRanges": [],
+        "redrawn": 0,
+        "crossRevision": 0,
+        "sameRevision": 33,
+        "reusedDelivery": true
+      }
+    },
+    "clean": {
+      "drawnRanges": [
+        [
+          0,
+          96
+        ]
+      ],
+      "redrawn": 96,
+      "crossRevision": 0,
+      "sameRevision": 0,
+      "reusedDelivery": false
+    },
+    "movie": {
+      "drawnRanges": [],
+      "redrawn": 0,
+      "crossRevision": 0,
+      "sameRevision": 96,
+      "reusedDelivery": false
+    },
+    "failures": {
+      "missed": 0,
+      "spill": 0,
+      "failedHits": 0,
+      "staleProbe": 0
+    },
+    "proxy": {
+      "sha256": "b05027dbdd11a5e871bdad05f7a156952032630393d9b2cb442d7a799d18537c",
+      "meanSSIM": 0.982863,
+      "minSSIM": 0.973799,
+      "psnrDb": 40.251187,
+      "minPsnrDb": 38.463277,
+      "decodedSamples": 192512,
+      "comparedSamples": 192000,
+      "snrDb": 25.909215,
+      "warnings": []
+    }
+  },
+  "comparison": {
+    "sameInputs": true,
+    "sameSchedule": true,
+    "pictures": 384,
+    "equalPng": 384,
+    "equalRgba": 384,
+    "wrongHits": 0,
+    "revisions": [
+      {
+        "png": [],
+        "rgba": [],
+        "wrongHits": [],
+        "equalSound": true
+      },
+      {
+        "png": [],
+        "rgba": [],
+        "wrongHits": [],
+        "equalSound": true
+      },
+      {
+        "png": [],
+        "rgba": [],
+        "wrongHits": [],
+        "equalSound": true
+      },
+      {
+        "png": [],
+        "rgba": [],
+        "wrongHits": [],
+        "equalSound": true
+      }
+    ],
+    "bridge": {
+      "png": [],
+      "rgba": [],
+      "wrongHits": [],
+      "equalSound": true
+    }
+  },
+  "sameEncodedBytes": true,
+  "issues": [],
+  "passed": true
+}

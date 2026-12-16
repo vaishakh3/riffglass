@@ -12,6 +12,33 @@ Each pair shows the current and next revision at 160 × 90. All nine other midpo
 
 [Run the cut](../../examples/tidelands/#make-a-four-second-cut) · [Original script](../../examples/tidelands/second-bell.rg) · [Frozen comparison](../../../benchmarks/second-bell/README.md) · [Raw report](report.json)
 
+## What changed in the finished film
+
+[Watch the four-second cut](reuse/SecondBell.mp4) · [Comparison](reuse/comparison.json) · [Reproduction protocol](../../../benchmarks/second-bell/REUSE.md)
+
+After the first render, **216 of 288 frames came from a previous revision**. The original engine drew all 288 again. The candidate drew exactly the 72 frames whose pixels changed. This saved 75% of the redraws for these three edits. We did not measure a speedup.
+
+| Revision | Original drew | Candidate drew | Reused from earlier cuts | Actual changed frames |
+| --- | ---: | ---: | ---: | --- |
+| First cut | 96 | 96 | 0 | — |
+| Bridge light | 96 | 24 | 72 | 48–71 |
+| Opening roll | 96 | 24 | 72 | 0–23 |
+| Quay light | 96 | 24 | 72 | 72–95 |
+
+Frame numbers start at zero and include both ends. Every one of the **384 PNG and decoded RGBA hashes matched** between engines. All four audio tracks matched. We saw zero stale hits, zero skipped changes and no changes outside the intended shots. Each engine reused all 384 frames on unchanged repeats, repaired only frame 84 after deliberate damage, reproduced the last 96 frames from scratch and agreed on a separate 33-frame bridge sequence.
+
+The test used one recorded take and the [original engine](https://github.com/vaishakh3/riffglass/commit/2c3c99d34ff3fd4b0de98b48a0f3048af5b5d18a) with the [same delivery runner](https://github.com/vaishakh3/riffglass/commit/7d713414aca786f0e35fbef53438c2b677c0f121) in both copies. The only engine change was [the shot cache](https://github.com/vaishakh3/riffglass/blob/f780b6e90c6e035781bfbbb7cd7e57192682dbd2/src/shot-cache.mjs). We ran the software renderer on Linux x64 at 320 × 180, 24 fps, one spatial and one temporal sample per frame. The workload was known before designing the change.
+
+Both encodes produced the same MP4 bytes. The H.264 picture compared with the source frames had mean SSIM 0.982863, minimum 0.973799 and overall PSNR 40.25 dB. The AAC comparison covered 192,000 stereo sample pairs with SNR 25.91 dB. The decoder returned 512 extra pairs of padding. This small proxy is lossy.
+
+Recompute the result from the [original script run](report.json), [original delivery](reuse/before.json), [new script run](reuse/authoring.json) and [new delivery](reuse/after.json). The reports contain frame digests. To regenerate the underlying pictures, follow the reproduction protocol.
+
+```sh
+d=docs/benchmarks/second-bell
+node benchmarks/second-bell/compare.mjs "$d/report.json" "$d/reuse/before.json" \
+  "$d/reuse/authoring.json" "$d/reuse/after.json" | cmp - "$d/reuse/comparison.json"
+```
+
 ## What the count includes
 
 Both scripts knew the brief and target. Each read project metadata, checked the film, used a preview and checked write per edit, checked again and reviewed four frames at each revision. The file client kept its own local text after the first read. The English client used the built-in grammar with controls designed for this short. No language model generated these requests.
