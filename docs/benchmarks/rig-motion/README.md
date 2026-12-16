@@ -33,4 +33,4 @@ python3 -B "$d/one_joint.py"
 
 The study used Linux x64, Node 24.22.3, Three.js 0.187.0, gltf-validator 2.0.0-dev.3.10 and stock Blender 4.3.2 on one CPU. Use [engine 69ada11](https://github.com/vaishakh3/riffglass/tree/69ada11) and the [original runner at 0f21ed6](https://github.com/vaishakh3/riffglass/tree/0f21ed6/benchmarks/rig-motion), including its tests. The Blender wrapper starts with factory settings in background mode, one thread and `--python-exit-code 1`. The original run took about 18 minutes. Repeat into a new directory.
 
-The [next comparison](../../../benchmarks/rig-motion/SAMPLING.md) tests unsampled Actions and 50 and 100 Hz baking against the same six files. It adds a 5 ms clock and compares key retention. It has a different reference and cannot substitute for this result.
+In the [5 ms follow-up](sampling/) all three alternative Blender settings passed the four motions. Actions with forced sampling and optimization off preserved all 1,140 stored channel times. The follow-up compares two GLBs in a common reader. The original two failed source comparisons remain.
