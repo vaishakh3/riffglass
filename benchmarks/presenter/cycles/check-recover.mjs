@@ -71,6 +71,23 @@ for (let i = 0; i < n; ++i) {
 const original = soft.slice()
 recover(step, soft)
 assert.deepEqual(soft, original)
+// Locally correlated samples can resemble streaks. The guides and
+// lighting share part of the error but the underlying field is flat.
+const streak = sample(0, 'flat'), uniform = plane(4)
+const noise = streak.guides.mean.map(x => x-.23)
+for (let i = 0; i < n; ++i) {
+  const shared = noise[i] + .24*((noise[i-1] ?? 0) + (noise[i+1] ?? 0))
+  streak.guides.mean[i] = .23 + .55*shared + .83*noise[(i*131+117)%n]
+  streak.guides.albedo.fill(.23+shared, 3*i, 3*i+3)
+  streak.guides.normal[3*i] = .8*shared
+  streak.guides.normal[3*i+2] = Math.sqrt(1-(.8*shared)**2)
+  uniform.fill(.23, 4*i, 4*i+3)
+  uniform[4*i+3] = 1
+}
+recover(streak, uniform)
+let added = 0
+for (let i = 0; i < n; ++i) added += (uniform[4*i]-.23)**2
+assert.ok(Math.sqrt(added/n) < .00025)
 const transparent = sample(0, 'flat')
 transparent.coverage[1] = .5
 assert.throws(() => recover(transparent, plane(4)), /opaque/)

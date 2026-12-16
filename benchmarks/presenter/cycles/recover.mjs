@@ -51,7 +51,7 @@ export function recover({ width: w, height: h, guides: g, coverage }, rgba) {
   // Fit overlapping 27x27 patches, then tent-interpolate their estimates.
   // One regression direction per patch limits overfitting small samples.
   const correction = paint.fill(0), radius = 13, step = 8
-  const lag = new Float64Array(4), cross = new Float64Array(4)
+  const lag = new Float64Array(4), cross = new Float64Array(4), far = new Float64Array(4)
   for (let y = 0; y < h+step; y += step) for (let x = 0; x < w+step; x += step) {
     const y0 = max(1, y-radius), y1 = min(h-2, y+radius)
     const x0 = max(1, x-radius), x1 = min(w-2, x+radius)
@@ -66,6 +66,7 @@ export function recover({ width: w, height: h, guides: g, coverage }, rgba) {
     const signal = a*a + b*b + c*c + d*d
     if (support <= 100 || signal <= 1e-14) continue
     const project = t => a*fields[t] + b*fields[t+1] + c*fields[t+2] + d*fields[t+3]
+    far.fill(0)
     lag.fill(0)
     cross.fill(0)
     let energy = 0, fourth = 0
@@ -76,6 +77,7 @@ export function recover({ width: w, height: h, guides: g, coverage }, rgba) {
       for (let k = 0; k < 4; ++k) {
         const u = t + 6*axes[k], q = project(u)
         lag[k] += p*q
+        if (i >= 3 && i < w-3 && j < h-3) far[k] += p*project(t+18*axes[k])
         cross[k] += .5*(p*fields[u+4] + q*fields[t+4])
       }
     }
@@ -84,13 +86,14 @@ export function recover({ width: w, height: h, guides: g, coverage }, rgba) {
     // with the path residual to suppress shared sampling noise.
     const slope = signal/(energy + (.025*total + 4e-6*support)*signal)
     const explained = signal*slope/(error + 1e-6)
-    let coherence = 0, agreement = 0, norm = 1
+    let coherence = 0, agreement = 0, norm = 1, extended = 0
     const direction = ((lag[0]-lag[1])**2 + (lag[2]-lag[3])**2)/(energy*energy)
     const smooth = max(0, 2 - 25*explained)
     for (let k = 0; k < 4; ++k) {
       const white = k < 2 ? 10/41 : 4/41
       const raw = lag[k]/energy, evidence = raw + white
       coherence += evidence**2
+      extended += (far[k]/energy)**2
       agreement += evidence*(cross[k]/signal + white)
       lag[k] = smooth*max(0, evidence)
       norm += lag[k]*max(.5, raw)
@@ -100,8 +103,12 @@ export function recover({ width: w, height: h, guides: g, coverage }, rgba) {
     // agreement before returning a larger share of the residual.
     const samples = energy*energy/fourth
     const structure = sqrt(min(coherence, direction)*support)
+    // At three pixels the high-pass footprints no longer touch. Ask for
+    // repeated structure there too, to reject locally correlated noise.
+    const repeat = sqrt(extended*support)
     const weight = ramp((explained*support-3)/10) * ramp((structure-5-5*explained)/3)
       * ramp((agreement/(coherence+.007)-.2)/.5) * ramp((samples-64)/80)
+      * ramp((repeat-3-min(4, 48*explained))/3)
     if (!weight) continue
     // Along positively correlated directions borrow support for weak
     // predictions. The central guide must still support the sign and size.
