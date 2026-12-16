@@ -188,7 +188,61 @@ def _flow(data, scene):
     data.update_tag()
 
 
-def fit(fibre, rig, path, density, scene):
+def _envelope(skin):
+    # Supporting lines contain the whole projected display skin, including
+    # the ears. For a fixed direction the maximum over triangle corners
+    # also bounds every interior point.
+    angle = np.linspace(-np.pi / 2, np.pi / 2, 91)
+    axis = np.stack([np.sin(angle), np.cos(angle)], axis=-1)
+    points = np.unique(skin.reshape(-1, 3)[:, [0, 2]], axis=0)
+    return axis, (points @ axis.T).max(axis=0)
+
+
+def _settle(paths, envelope, fringe):
+    """Ease excess lift toward the scalp on the free lengths in bind space."""
+    from groom import _limit
+
+    axis, support = envelope
+    x, y, z = paths.transpose(2, 0, 1)
+    a = np.clip(np.arctan2(x, z - 0.746) / np.pi + 0.5, 0, 1) * (len(axis) - 1)
+    i = np.minimum(a.astype(int), len(axis) - 2)
+    u = a - i
+    # Interpolate both planes, each a lower bound on positive clearance.
+    direction = (1 - u[..., None]) * axis[i] + u[..., None] * axis[i + 1]
+    clearance = x * direction[..., 0] + z * direction[..., 1]
+    clearance -= (1 - u) * support[i] + u * support[i + 1]
+    # Protect the fringe and ear contact and let the back fall separately.
+    fade = _ramp((z - 0.746) / 0.025) * _ramp((y + 0.115) / 0.028)
+    fade *= _ramp((0.018 - y) / 0.035)
+    fade *= 0.58 + 0.42 * _ramp((abs(x) - 0.022) / 0.030)
+    step = 0.0036 * fade * _ramp((clearance - 0.004) / 0.009)
+    # Fade across the first and last free millimetres of each spline.
+    arc = np.cumsum(np.linalg.norm(np.diff(paths, axis=1, prepend=paths[:, :1]), axis=2), axis=1)
+    # Clamp both sides of any thinned fringe controls over a short
+    # length of free growth. Distant parts of their shafts stay mobile.
+    lo, hi = arc[:, 1:2], arc[:, -1:]
+    if fringe is not None:
+        lo = np.maximum.accumulate(np.where(fringe, arc, lo), axis=1)
+        hi = np.minimum.accumulate(np.where(fringe, arc, hi)[:, ::-1], axis=1)[:, ::-1]
+    step *= _ramp(np.minimum(arc - lo, hi - arc) / 0.013)
+    move = np.zeros_like(paths)
+    move[..., [0, 2]] = -step[..., None] * direction
+    return _limit(paths, move)
+
+
+def _crown(xyz, counts, skin, *, fringe=None):
+    """Operate only on complete splines. Original guide data stay read-only."""
+    envelope = _envelope(skin)
+    starts = np.r_[0, counts.cumsum()[:-1]]
+    for size in np.unique(counts):
+        rows = starts[counts == size]
+        for start in range(0, len(rows), 512):
+            ids = rows[start : start + 512, None] + np.arange(size)
+            band = None if fringe is None else fringe[ids]
+            xyz[ids] = _settle(xyz[ids].astype(float), envelope, band)
+
+
+def fit(fibre, rig, path, density, scene, *, crown=False):
     """Extend the existing object after the groom finish, before head motion."""
     skin = _skin_triangles(rig)
     extra = _families(path, skin, density)
@@ -203,12 +257,13 @@ def fit(fibre, rig, path, density, scene):
     data.attributes["radius"].data.foreach_get("value", radius)
     data.attributes["MiraPigmentVariation"].data.foreach_get("value", pigment)
 
-    # Ease optical overlap near the fringe, leaving the old paths and
-    # pigments exactly where they were. Retain the original attachment.
+    # Measure the fringe on the original paths before applying either finish.
     chart = _hairline(rig.source.actors["hair"], skin)
     phi, d, h = _coords(xyz, chart)
     frontal = _ramp((1.15 - abs(phi)) / 0.23) * _ramp((20 - d) / 11)
     frontal *= _ramp((h + 5) / 4) * _ramp((21 - h) / 9)
     radius *= 1.0 - 0.41 * frontal
+    if crown:
+        _crown(xyz, counts, skin, fringe=frontal > 0)
     _write(data, [extra], xyz, counts, radius, pigment, "MiraPigmentVariation")
     _flow(data, scene)

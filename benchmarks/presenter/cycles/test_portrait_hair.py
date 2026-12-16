@@ -10,7 +10,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cycles_hair import _in_skin, _unit
 from parting import _ORIGIN, _RADIUS, _radial
-from portrait_hair import _families, _tangents
+from portrait_hair import _crown, _families, _tangents
 
 
 def _surface(theta, angle):
@@ -75,6 +75,57 @@ class HairlineTests(unittest.TestCase):
             _families(_guides("ponytail"), _scalp(), 0)
         with self.assertRaisesRegex(ValueError, "follicles"):
             _families(_guides("loose-knot"), _scalp() + 1, 0.2)
+
+    def test_settle_crown(self):
+        # A horizontal fence at the top of the scalp and one angled rim.
+        skin = np.array([
+            [[-0.07, -0.05, 0.835], [0, -0.06, 0.835], [0.07, -0.05, 0.835]],
+            [[0.07, -0.05, 0.835], [0.07, -0.04, 0.81], [0, -0.06, 0.835]],
+        ])
+        lane = np.linspace(-0.024, 0.024, 15)
+        paths = np.zeros((4, len(lane), 3))
+        paths[:, :, 0] = lane
+        paths[:, :, 1] = np.array([-0.05, -0.12, -0.05, 0.03])[:, None]
+        paths[:, :, 2] = np.array([0.851, 0.85, 0.837, 0.851])[:, None]
+        p = paths.reshape(-1, 3).astype("f")
+        q = p.copy()
+        sizes = np.full(4, 15)
+        _crown(q, sizes, skin)
+        a = q.reshape(paths.shape)
+        b = p.reshape(paths.shape)
+        np.testing.assert_array_equal(a[1:], b[1:])
+        np.testing.assert_array_equal(a[:, (0, 1, -1)], b[:, (0, 1, -1)])
+        np.testing.assert_array_equal(a[:, :, 1], b[:, :, 1])
+        self.assertLess(a[0, 7, 2], b[0, 7, 2] - 0.001)
+        self.assertGreater(a[0, 7, 2], 0.839)
+        # Pin only the softened patch and allow its distant lengths to bend.
+        fringe = np.zeros(len(p), dtype=bool)
+        fringe[2] = True
+        fixed = p.copy()
+        _crown(fixed, sizes, skin, fringe=fringe)
+        np.testing.assert_array_equal(fixed[:3], p[:3])
+        self.assertLess(fixed[8, 2], p[8, 2] - 0.001)
+        # Reordering splines does not change the chosen finish or join ends.
+        r = b[::-1].copy().reshape(-1, 3)
+        _crown(r, sizes, skin)
+        np.testing.assert_array_equal(a[::-1], r.reshape(a.shape))
+
+    def test_pinna_exclusion(self):
+        # Either ear can protrude farther than the temples. Include even a
+        # single outlying corner when establishing the support planes.
+        skin = np.array([[[0.081, -0.04, 0.77], [0.06, -0.04, 0.77], [0.06, -0.03, 0.77]]])
+        paths = np.zeros((3, 14, 3))
+        paths[:, :, 1] = np.linspace(-0.08, -0.02, 14)
+        paths[:, :, 0] = np.array([0.083, 0.095, 0.095])[:, None]
+        paths[:, :, 2] = np.array([0.77, 0.77, 0.742])[:, None]
+        q = paths.copy().reshape(-1, 3)
+        _crown(q, np.full(3, 14), skin)
+        a = q.reshape(paths.shape)
+        np.testing.assert_array_equal(a[[0, 2]], paths[[0, 2]])
+        self.assertLess(a[1, 6, 0], 0.093)
+        self.assertTrue((a[1, :, 0] > 0.091).all())
+        direction = _unit(np.diff(a, axis=1))
+        self.assertTrue(((direction[:, :-1] * direction[:, 1:]).sum(2) > 0.06).all())
 
     def test_tangent_separation(self):
         points = np.array([[0, 0, 0], [1, 0, 0], [1, 0, 0], [1, 0, 1], [1, 0, 2]], dtype="f")

@@ -382,7 +382,7 @@ def shoot(cfg):
     if fibre and cfg.portrait_hair:
         import portrait_hair
 
-        portrait_hair.fit(fibre, rig, cfg.project / "guides.npz", cfg.density, scene)
+        portrait_hair.fit(fibre, rig, cfg.project / "guides.npz", cfg.density, scene, crown=cfg.settle_crown)
     flex = WaveMotion(rig, fibre) if fibre and bob else None
 
     adjust = None
@@ -518,6 +518,11 @@ if __name__ == "__main__":
         help="vary cuticle highlights by tuft and thin the fitted hairline",
     )
     parser.add_argument(
+        "--settle-crown",
+        action="store_true",
+        help="include portrait hair and relax excess lift above the scalp and temples",
+    )
+    parser.add_argument(
         "--portrait-hair",
         action="store_true",
         help="fit fine flowing roots to a traced hairline and recover detail along the visible strands",
@@ -639,6 +644,8 @@ if __name__ == "__main__":
         cfg.skin_finish = True
     if cfg.skin_finish or cfg.iris_light or cfg.pane_glint:
         cfg.detail = True
+    if cfg.settle_crown:
+        cfg.portrait_hair = True
     if cfg.portrait_hair:
         cfg.hair_breakup = cfg.guide_detail = True
     if cfg.weathering:

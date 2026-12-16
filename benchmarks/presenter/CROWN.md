@@ -49,10 +49,27 @@ repeat with each mismatched source and still as separate controls.
   Left and right refer to the image. Mean and p95 absolute error weight
   all directions equally. Adjacent rays are correlated measurements.
 
-The outer edge is held out of the geometric fit, separate from the seven
-reserved landmarks. The original portraits were visible during development.
-If you use these results to adjust the model, report subsequent results
-as development measurements and reserve new subjects for evaluation.
+## Optional Cycles finish
+
+The outer edge is separate from the seven reserved landmarks and excluded
+from the geometric fit. We used these three portraits to develop
+`--settle-crown`, so their results are exploratory. Reserve new subjects
+for an independent test.
+
+For a matched pair, render once with `--portrait-hair`, then add
+`--settle-crown` and use a different output folder. Keep all else fixed.
+The finish works on the Cycles curves before calculating their flow
+directions. It leaves the guide archive, meshes, new fringe strands, radii
+and pigments alone.
+
+The fitted display head and ears bound 91 supporting planes, spaced every
+two degrees about the head's vertical cross-section. Move only free
+controls more than 4 mm beyond that envelope, easing the movement up to
+3.6 mm. Fade near the ears, rear and front. Keep each root, second control
+and tip fixed. Pin the softened fringe and ease over 13 mm on either side. Apply
+the existing bend and length limits. This check concerns control points.
+It cannot exclude collisions between cubic strands or certify the groom
+against every pose.
 
 Framing, head size, lighting and hair volume all affect these distances.
 They do not measure individual fibres, hidden geometry, identity recognition

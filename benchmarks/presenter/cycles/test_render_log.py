@@ -76,6 +76,7 @@ class RestartTest(unittest.TestCase):
             "fine_locks",
             "hair_breakup",
             "portrait_hair",
+            "settle_crown",
             "weathering",
             "eye_glint",
             "iris_light",
