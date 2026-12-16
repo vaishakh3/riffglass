@@ -5,7 +5,7 @@
   "identity": "simone",
   "groom": "textured",
   "sweater": "forest",
-  "crew": {"rise": 1},
+  "crew": {"neckSpreadMm": 6, "rise": 1},
   "image": {
     "width": 1122,
     "height": 1402,

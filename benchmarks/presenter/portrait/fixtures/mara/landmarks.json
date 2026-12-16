@@ -2,7 +2,7 @@
  "format": "riffglass.portrait-points/v1",
  "identity": "mara",
  "groom": "loose-knot",
- "crew": {},
+ "crew": {"neckSpreadMm": 6},
  "image": {
   "width": 1122,
   "height": 1402,
