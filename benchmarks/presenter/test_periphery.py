@@ -24,6 +24,29 @@ class PeripheryTests(unittest.TestCase):
         f = cls.face
         cls.xyz = samples(f["uv"], f["triangles"], f["positions"]) * 100
 
+    def test_cartilage_folds_survive_both_atlas_sizes(self):
+        from scipy.ndimage import map_coordinates
+
+        from portrait.pinna import absorption
+        from portrait.surface import skin_ids
+
+        ids = skin_ids()
+        for n in (512, 1024):
+            field = absorption(self.face, (n, n))
+            np.testing.assert_array_equal(field, absorption(self.face, (n, n)))
+            self.assertTrue(np.isfinite(field).all())
+            self.assertGreaterEqual(field.min(), 0)
+            self.assertLessEqual(field.max(), 0.7)
+            self.assertFalse(field[:, n // 4 : 3 * n // 4].any())
+
+            def sample(i):
+                uv = self.face["uv"][ids == i][0]
+                return map_coordinates(field, (uv[::-1, None] * n - 0.5), order=1)[0]
+
+            for rim, groove, bowl, lobe in ((5414, 5706, 5645, 5429), (12013, 12303, 12242, 12028)):
+                self.assertGreater(sample(groove) - sample(rim), 0.12)
+                self.assertGreater(sample(bowl) - sample(lobe), 0.10)
+
     def test_procedural_pinna_only(self):
         x, y, z = self.xyz
         ear = (abs(x) > 69) & (z > 28) & (z < 58) & (y > 685) & (y < 740)

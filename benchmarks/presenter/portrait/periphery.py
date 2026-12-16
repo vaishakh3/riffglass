@@ -4,9 +4,10 @@ import numpy as np
 from scipy.ndimage import distance_transform_edt, zoom
 
 from complexion import samples
+from .pinna import absorption
 from .texture import CODES, _LINEAR, _encode, _smooth
 
-METHOD = "procedural-periphery/v2"
+METHOD = "procedural-periphery/v3"
 
 
 def _shadow(skin):
@@ -34,7 +35,9 @@ def _pinna(face, coverage, skin):
     shadow = _shadow(skin)
     target = skin * [1.39 + 0.34 * shadow, 1.18, 1.14]
     target += (skin[0] - skin) * [0, 0.47, 0.32 - 0.049 * shadow]
-    after = _encode(before + weight[keep, None] * (target.clip(0, 1) - before))
+    mixed = before + weight[keep, None] * (target.clip(0, 1) - before)
+    folds = absorption(face, coverage.shape)[keep, None]
+    after = _encode(mixed * np.exp(-folds * [1.29, 1.84, 1.78]))
     changed = np.any(after != color[keep, :3], axis=1)
     color[keep, :3] = after
     return int(changed.sum())

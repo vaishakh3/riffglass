@@ -419,6 +419,9 @@ def fit(head, poses, source, annotation, *, stock_lids=False, orbital_pixels=Non
 
         shape_brow(meshes, index, support(orbital_pixels, annotation, cam))
 
+    from .pinna import sculpt
+
+    sculpt(meshes, q, keys, source)
     neutral, *targets = [dict(zip(keys, xyz / 100)) for xyz in meshes]
     return (
         neutral,

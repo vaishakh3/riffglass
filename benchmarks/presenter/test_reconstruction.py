@@ -122,6 +122,40 @@ class Registration(unittest.TestCase):
         )
         cls.candidate = fit(cls.head, cls.basis, SOURCE, cls.ann)
 
+    def test_ear_relief_is_static_across_expressions(self):
+        from portrait.pinna import sculpt
+        from test_structure import _fit as scalp_samples
+
+        head, poses, _, _, _, params = self.candidate[:6]
+        keys = list(self.head)
+        index = {i: j for j, i in enumerate(keys)}
+        q = np.array(list(self.head.values())) * 100
+        support = _support(q, keys, SOURCE)
+        _, matrix = _basis(q, *support)
+        raw = q + matrix @ params[7:]
+        before = dict(zip(keys, raw / 100, strict=True))
+        np.testing.assert_array_equal(scalp_samples(before), scalp_samples(head))
+        fixed = set(SOURCE["neck"]) | {i for row in ANCHORS.values() for i in row}
+        trial = raw[None].copy()
+        sculpt(trial, q, keys, SOURCE)
+        offset = trial[0] - raw
+        np.testing.assert_array_equal(offset[[index[i] for i in fixed]], 0)
+        self.assertLess(np.linalg.norm(offset, axis=1).max(), 2.8)
+        self.assertFalse(offset[q[:, 2] > 60].any())
+        for rim, ridge, bowl in ((5414, 5507, 5542), (12013, 12106, 12141)):
+            # More height on the helix and more depth between the inner
+            # ridge and the bowl. Verify on the actual fitted head.
+            self.assertGreater(offset[index[rim], 1], 1.5)
+            self.assertGreater(offset[index[ridge], 2] - offset[index[bowl], 2], 0.8)
+        moved = np.flatnonzero(offset.any(1))
+        fitted = np.array(list(head.values()))[moved] * 100
+        np.testing.assert_allclose(fitted, trial[0, moved], atol=1e-10, rtol=0)
+        for name, pose in poses.items():
+            start = np.asarray([self.basis[name][i] for i in keys]) * 100
+            _, basis = _basis(q, *support, posed=start)
+            shift = np.asarray([pose[i] for i in keys]) * 100 - (start + basis @ params[7:])
+            np.testing.assert_allclose(shift[moved], offset[moved], atol=1e-10, rtol=0)
+
     def test_perspective_projection(self):
         cam = dict(principal=[511, 400], R=np.eye(3), t=np.array([0, 0, -800]), f=4000)
         uv, depth = project(np.array([[1, 730, 130], [1, 730, 230]]), cam)
