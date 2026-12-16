@@ -2,7 +2,7 @@
 // source with no dependency on this module. All geometry stays in the engine.
 import { compile, reachable } from './compiler.mjs';
 import { Diagnostic } from './diagnostic.mjs';
-import { arrange, proportions } from './brief.mjs';
+import { arrange, proportions, readBrief, refuse } from './brief.mjs';
 import { core } from './project.mjs';
 import { recipe, recipeNames, recipeSource } from './recipes.mjs';
 
@@ -239,6 +239,28 @@ function groupId(part, path, names) {
 }
 
 const layoutFields = ['id', 'shape', 'color', 'proportion', 'count', 'on', 'side', 'axis'];
+
+// Keep the compact layout only if the SDK reconstructs the same editable
+// program, including row spacing, alignment and the named controls.
+export function draftLayout(brief) {
+  const { draft: { inventory, plan }, hints } = readBrief(brief);
+  const parts = plan.parts.map(({ id, shape, color, row, place }, i) => {
+    const { start, end, defaultSide } = inventory[i];
+    if (defaultSide) refuse('Give ' + id + ' an explicit support face.', { start, end });
+    if (place?.align || place?.offset) {
+      refuse('Use a centered attachment for ' + id + ' or keep the numeric draft.', { start, end });
+    }
+    return { id, shape, color, proportion: hints[i].proportion,
+      ...(place && { on: place.part, side: place.side }),
+      ...(row && { count: row.count, axis: row.axis ?? 'x' }) };
+  });
+  const layout = { height: plan.height, parts };
+  const rebuilt = layoutModel(layout);
+  if (composeModel(rebuilt) !== composeModel(plan)) {
+    refuse('This layout changes the spacing. Keep the numeric draft to preserve it.');
+  }
+  return layout;
+}
 
 // Arrange bounding boxes by face without assigning dimensions or numbering
 // supports. Keep source generation and all downstream edits on the normal plan.

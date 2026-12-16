@@ -80,6 +80,7 @@ export function compactReference(query = '', offset = 0) {
     'export Film to "film.mp4" at 24fps',
   ].join('\n') };
   if (key === 'layoutmodel') return { guide: [
+    'Start with riffglass draft brief.txt --layout. Keep the numeric draft for offsets or repeated supports.',
     'Run riffglass layout parts.json | riffglass compose - or use MCP patch mode "layout" with JSON text for the entire entry.',
     '{"parts":[{"id":"foot","shape":"box","color":"#ecbe79","proportion":"narrow","count":2,"axis":"x","on":"deck","side":"below"},{"id":"deck","shape":"box","color":"#1366bb","proportion":"flat"}]}',
     'Give each part a unique lowercase id, shape (box, cylinder, cone, sphere, torus), #RRGGBB color and proportion.',

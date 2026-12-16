@@ -107,6 +107,7 @@ Options:
   --chrome <path>        Use this Chrome executable for browser delivery
   --allow-write          Enable checked source writes through MCP or Studio
   --authoring            Focus MCP tools on editing, previews, builds and film verification
+  --layout               Return named proportions from draft when the plan fits the layout format
   --sheet <kind>         Print parts or controls as JSON with check <target>
   --control-sheet        Enable compact control sheets and typed requests for MCP previews
   --allow-jobs           Enable local build, capture and render jobs through MCP or Studio
@@ -196,7 +197,7 @@ try {
       contacts: { type: 'boolean' }, pair: { type: 'string' },
       frames: { type: 'string' }, views: { type: 'string' }, 'event-fraction': { type: 'string' }, first: { type: 'string' }, count: { type: 'string' }, rate: { type: 'string' },
       authoring: { type: 'boolean' }, 'control-sheet': { type: 'boolean' }, 'allow-write': { type: 'boolean' }, 'allow-jobs': { type: 'boolean' }, 'allow-gpu': { type: 'boolean' },
-      template: { type: 'string' }, sheet: { type: 'string' }, offset: { type: 'string' }, 'dry-run': { type: 'boolean' },
+      template: { type: 'string' }, sheet: { type: 'string' }, layout: { type: 'boolean' }, offset: { type: 'string' }, 'dry-run': { type: 'boolean' },
       subject: { type: 'string' }, part: { type: 'string' }, margin: { type: 'string' }, clearance: { type: 'string' }, stride: { type: 'string' },
       check: { type: 'boolean' }, compare: { type: 'boolean' }, budget: { type: 'string', multiple: true },
       input: { type: 'string' },
@@ -233,6 +234,9 @@ try {
       if (!supported) throw new Diagnostic('RG000', `--${option} is unavailable for ${command}.`);
     }
     if (values.authoring && command !== 'mcp') throw new Diagnostic('RG000', '--authoring is only available for mcp.');
+    if (values.layout && (command !== 'draft' || tokens.filter(t => t.kind === 'option' && t.name === 'layout').length !== 1)) {
+      throw new Diagnostic('RG000', 'Use --layout once with draft <brief>.');
+    }
     if (values.sheet !== undefined && (command !== 'check' || !name || !['parts', 'controls'].includes(values.sheet) ||
         values['dry-run'] || tokens.filter(t => t.kind === 'option' && t.name === 'sheet').length !== 1)) {
       throw new Diagnostic('RG000', 'Use check <target> with one --sheet parts or --sheet controls.');
@@ -334,7 +338,11 @@ try {
     if (values.compare && command !== 'verify-film' && !draftInspection) {
       throw new Diagnostic('RG000', 'Use --compare with verify-film or inspect --input.');
     }
-    if (command === 'draft') {
+    if (command === 'draft' && values.layout) {
+      const { draftLayout } = await import('../src/model-plan.mjs');
+      const layout = draftLayout(await readModelBrief(name, values.project));
+      report({ layout }, JSON.stringify(layout, null, 2));
+    } else if (command === 'draft') {
       const { draftModel } = await import('../src/brief.mjs');
       const draft = draftModel(await readModelBrief(name, values.project));
       report(draft, JSON.stringify(draft.plan, null, 2));

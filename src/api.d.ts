@@ -712,6 +712,9 @@ export interface ModelDraft {
 }
 /** Suggest an editable plan for a short English list of colored primitives. No network or model. */
 export declare function draftModel(brief: string): ModelDraft;
+/** Return named proportions and attachments only if layoutModel reproduces
+ * the draft source exactly. Requires explicit faces and single supports. */
+export declare function draftLayout(brief: string): ModelLayout & { height: number; parts: ModelLayoutPart[] };
 /** Complete updated plan with the edited part ID and its previous and new #RRGGBB swatches. */
 export interface ModelRepaint {
   plan: ModelPlan;

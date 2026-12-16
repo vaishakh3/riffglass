@@ -1,5 +1,5 @@
 // Type-check the public package entry and its discriminated unions without emitting JavaScript.
-import { composeModel, layoutModel, openProject } from 'riffglass';
+import { composeModel, draftLayout, layoutModel, openProject } from 'riffglass';
 import type { ControlPreview, ControlProposal, Project, ProjectControl } from 'riffglass';
 
 function display(control: ProjectControl): string {
@@ -54,6 +54,12 @@ function invalid(project: Project, proposal: ControlProposal) {
 
 const deck = { id: 'deck', shape: 'box', color: '#48715e', proportion: 'flat' } as const;
 const feet = { id: 'foot', shape: 'box', color: '#efbe78', proportion: 'small', on: 'deck', side: 'below' } as const;
+const parsed = draftLayout('A flat #4977dd box tray. A tiny #aae6fe sphere above the tray.');
+parsed.height.toFixed(3);
+composeModel(layoutModel(parsed));
+// @ts-expect-error The parser takes a brief, not a numeric plan.
+draftLayout(parsed);
+
 const fitted = layoutModel({ parts: [{ ...feet, axis: 'x', count: 2 }, deck] });
 composeModel({ ...fitted, height: fitted.height / 2 });
 // @ts-expect-error Rows must declare their axis.
