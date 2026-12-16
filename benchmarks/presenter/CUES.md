@@ -4,14 +4,20 @@ Use Python 3.10 or later with the standard library. Load the five-second alignme
 
 ```python
 import json
+import wave
 from pathlib import Path
 from cues import cues, metrics, sample
 
 speech = json.loads(Path("speech.json").read_text())
-tracks = cues(speech)
+with wave.open("speech.wav", "rb") as sound:
+    tracks = cues(speech, pcm=sound.readframes(240000))
 print(metrics(speech, tracks))
 print(sample(tracks["blink"], 40 / 24))
 ```
+
+The builder passes the verified five-second mono 48 kHz PCM16 recording to `cues`. The generator measures the energy and timing of each aligned vowel. Softer vowels open the jaw less. Strong vowels at least 370 ms apart can raise the brow ahead of a nod and influence the breath. The sweater expands up to 65 ms before the body lifts. The recording stays unchanged. Use `cues(speech)` for the original timing from the alignment alone.
+
+Run `python3 test_prosody.py` to check that changing relative vowel energy shifts the accents while preserving contacts, blinks and the key budget.
 
 Each track contains ordered `[seconds, value]` pairs. Interpolate linearly, including for the eyelids. The clip starts at frame 0 and displays frames 0 through 119 at 24 fps. The key at 5 s closes the editing interval.
 
@@ -20,3 +26,11 @@ Each track contains ordered `[seconds, value]` pairs. Interpolate linearly, incl
 - M, B and P close the lips through the full phone interval. A contact can start early to land on a picture. F and V use partial pressure. Diphthongs change the mouth shape during the sound.
 
 For another read, supply new ordered Flite intervals with sample indices and matching word references. Allow roughly 400 ms before speech and at least 650 ms after speech for the closing smile. The performance follows vowel and pause timing, with a separate emphasis on the word “smile” when present. `metrics` reports full closures and blink frames plus a small-angle estimate of gaze direction. Check lip contact, eyelids and gaze on the actual model after retargeting.
+
+## A glance between phrases
+
+Pass `--delivery candid` to `build.py` for one brief look away from the lens. The builder uses the pause between words nearest 55% of the spoken line. The pause must last at least 80 ms with 360 ms of the line before it and 420 ms after it. Without a suitable pause you get the casual performance. The recording and the five casual mouth tracks stay unchanged.
+
+The eyes move first, the head follows and the eyes return before the head settles. A blink that would cover the glance moves earlier. In `performance.json`, `glance.afterWord` is the zero-based word index. The four values of `glance.timesMs` mark departure, arrival, return start and renewed eye contact. A null `glance` means no pause qualified. To edit the motion, use `miraLookKeys`, `miraUpKeys` and `miraMotion` in `main.rg`.
+
+With `--probe`, each eye must stay within 2° of the intended point whenever at least half its normal opening is visible. During the glance, the point moves in the lens plane according to the plan in `performance.json`. Each eye’s `glance` rows in `eyeGeometry` report both its actual angle from the lens and its error from the planned point at visible frame starts. The full hold must be visible for at least two frames. Run `python3 test_candid.py` with the presenter build dependencies to check the timeline and the moving iris and lid geometry.

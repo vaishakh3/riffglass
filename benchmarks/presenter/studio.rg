@@ -2,7 +2,7 @@
 
 
 // VOICE
-const lens = perspective(point3(0.001m, 0.741m, 1.31m), point3(0m, 0.681m, 0.079m), 23.2deg)
+// CAMERA
 const lightAim = point3(0m, 0.709m, 0.115m)
 fn portrait(eye: View3D) -> Scene3D {
     return scene3d([

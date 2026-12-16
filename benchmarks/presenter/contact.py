@@ -1,6 +1,7 @@
 """Probe Mira’s posed mouth. Input meshes use decimetres, measurements use mm."""
 
 import numpy as np
+from cast import STUDIO
 
 from cues import FPS, sample
 
@@ -34,8 +35,8 @@ def _hits(vertices, triangles, width, height):
         yield (x + y * width)[hit], z[hit]
 
 
-def _view(weights, origin, lift):
-    # Riffglass joint order X, Y, Z. Sight along the default camera's ray
+def _view(weights, origin, lift, camera):
+    # Riffglass joint order X, Y, Z. Sight along the selected camera's ray
     # through the moving mouth, using the studio pivot and breath amplitude.
     angles = np.radians([weights[k] for k in ("pitch", "yaw", "roll")])
     x, y, z = np.cos(angles)
@@ -49,15 +50,15 @@ def _view(weights, origin, lift):
     )
     pivot = np.array([0.0, 6.9, 0.32])
     mouth = turn @ (origin - pivot) + pivot + [0.0, 0.014 * lift, 0.0]
-    front = np.array([0.01, 7.41, 13.1]) - mouth
+    front = 10.0 * np.asarray(camera) - mouth
     front /= np.linalg.norm(front)
     right = np.cross([0.0, 1.0, 0.0], front)
     right /= np.linalg.norm(right)
     return np.stack((right, np.cross(front, right), front)) @ turn
 
 
-def check_contacts(head, poses, tracks, kits):
-    """Probe the default studio view at frame starts and three frontal poses.
+def check_contacts(head, poses, tracks, kits, *, camera=STUDIO.eye):
+    """Probe the selected view at frame starts and three frontal poses.
 
     The aperture counts rays missing facial skin, including any exposed oral
     geometry. The signed vertical gap uses the central lip landmarks. The
@@ -138,7 +139,7 @@ def check_contacts(head, poses, tracks, kits):
     for frame in range(5 * FPS):
         weights = {k: sample(keys, frame / FPS) for k, keys in tracks.items()}
         lift = (weights["breath"] - breath[0]) / span
-        row = dict(frame=frame, **measure(weights, 0.2, _view(weights, origin, lift)))
+        row = dict(frame=frame, **measure(weights, 0.2, _view(weights, origin, lift, camera)))
         if weights["seal"] == 1:
             verify(f"frame {frame}", row)
             closed.append(row)

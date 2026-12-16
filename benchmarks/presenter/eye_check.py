@@ -12,6 +12,7 @@ median open area is exposed. These are regression limits for this asset.
 """
 
 import numpy as np
+from cast import STUDIO
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation
 
@@ -62,7 +63,7 @@ def _opening(lids, pupil, camera):
     return a[0] - b[0], min(a[0], -b[0]), area, positive.max()
 
 
-def _measure(tag, ids, face, eye, weights, camera):
+def _measure(tag, ids, face, eye, weights, camera, aim):
     uv = np.asarray(eye["uv"])
     centre_ids = np.flatnonzero(np.max(np.abs(uv - 0.5), axis=1) < 1.0e-6)
     if len(centre_ids) != 1:
@@ -70,21 +71,28 @@ def _measure(tag, ids, face, eye, weights, camera):
     pupil = _animated(eye, centre_ids[0], weights)
     lids = _animated(face, ids, weights)
     centre = _centre(np.asarray(face["positions"])[ids])
-    sight, target = pupil - centre, camera - centre
+    sight = pupil - centre
     radius = np.linalg.norm(sight, axis=1) * 100.0
     if not ((radius >= 11.0) & (radius <= 14.0)).all():
         raise ValueError(f"{tag} iris centre is off the fitted globe")
-    angle = np.degrees(
-        np.arctan2(np.linalg.norm(np.cross(sight, target), axis=1), np.sum(sight * target, axis=1))
-    )
+
+    def angle(point):
+        target = point - centre
+        return np.degrees(
+            np.arctan2(np.linalg.norm(np.cross(sight, target), axis=1), np.sum(sight * target, axis=1))
+        )
+
+    # Visibility always comes from the actual lens, including during a glance.
     data = np.array([_opening(*args) for args in zip(lids, pupil, camera)])
-    if not np.isfinite(data).all() or not np.isfinite(angle).all():
+    lens = angle(camera)
+    error = lens if aim is None else angle(aim)
+    if not np.isfinite(data).all() or not np.isfinite((lens, error)).all():
         raise ValueError(f"Non-finite {tag} geometry")
-    return (*data.T, angle)
+    return (*data.T, error, lens)
 
 
-def _report(tag, data, blink):
-    gap, clearance, area, peak, angle = data
+def _report(tag, data, blink, travel):
+    gap, clearance, area, peak, angle, lens = data
     rest = blink < 0.01
     reference = np.median(area[rest]) if rest.any() else 0.0
     if not (
@@ -103,7 +111,8 @@ def _report(tag, data, blink):
     visible = area >= 0.5 * reference
     worst = int(np.argmax(np.where(visible, angle, -1)))
     if angle[worst] > 2.0:
-        raise ValueError(f"{tag} misses the lens by {angle[worst]:.2f} degrees at frame {worst}")
+        point = "glance target" if travel is not None and travel[worst] else "lens"
+        raise ValueError(f"{tag} misses the {point} by {angle[worst]:.2f} degrees at frame {worst}")
 
     def rounded(x):
         return round(float(x), 3)
@@ -126,7 +135,7 @@ def _report(tag, data, blink):
                 areaReductionPercent=rounded(100 * (1 - area[f] / reference)),
             )
         )
-    return dict(
+    result = dict(
         openGapMm=[rounded(gap[rest].min()), rounded(gap[rest].max())],
         medianOpenAreaMm2=rounded(reference),
         minPupilClearanceMm=rounded(clearance[rest].min()),
@@ -134,9 +143,18 @@ def _report(tag, data, blink):
         maxGazeErrorDegrees=rounded(angle[worst]),
         maxGazeErrorFrame=worst,
     )
+    if travel is not None:
+        if np.count_nonzero(visible & (travel == 1)) < 2:
+            raise ValueError(f"{tag} did not hold a visible glance")
+        result["maxLensOffsetDegrees"] = rounded(lens[visible].max())
+        result["glance"] = [
+            dict(frame=int(i), lensDegrees=rounded(lens[i]), aimErrorDegrees=rounded(angle[i]))
+            for i in np.flatnonzero(visible & (travel > 0))
+        ]
+    return result
 
 
-def check_eyes(head, poses, tracks, kits, *, camera=(0.001, 0.741, 1.31)):
+def check_eyes(head, poses, tracks, kits, *, camera=STUDIO.eye, glance=None):
     """Return JSON-ready measurements. Camera is the lens position in metres."""
     time = np.arange(5 * FPS) / FPS
     weights = {name: np.interp(time, *np.asarray(keys).T) for name, keys in tracks.items()}
@@ -147,7 +165,17 @@ def check_eyes(head, poses, tracks, kits, *, camera=(0.001, 0.741, 1.31)):
     span = np.ptp(np.asarray(tracks["breath"])[:, 1]) or 1.0
     lens[:, 1] -= 0.014 * (weights["breath"] - weights["breath"][0]) / span
     angles = np.column_stack([weights[k] for k in ("pitch", "yaw", "roll")])
-    local = Rotation.from_euler("xyz", angles, degrees=True).inv().apply(lens - pivot) + pivot
+    inverse = Rotation.from_euler("xyz", angles, degrees=True).inv()
+    local = inverse.apply(lens - pivot) + pivot
+    aim = travel = None
+    if glance:
+        # A fixed point in the lens plane, offset from the camera as seen
+        # from the nominal 12 cm eye plane. Use the plan, never the eye keys.
+        travel = np.interp(1000 * time, glance["timesMs"], [0, 1, 1, 0])
+        amount = travel**2 * (3 - 2 * travel)
+        direction = np.array([glance["xDegrees"], glance["yDegrees"], 0.0])
+        shift = 10 * (camera[2] - 0.12) * np.tan(np.radians(direction))
+        aim = local + inverse.apply(amount[:, None] * shift)
     parts = {p["name"]: p for key in ("face", "eyes") for p in kits[key]}
     face = parts["Face"]
     tree = cKDTree(face["positions"])
@@ -162,6 +190,6 @@ def check_eyes(head, poses, tracks, kits, *, camera=(0.001, 0.741, 1.31)):
             np.asarray(face["poses"]["blink"])[ids], points(poses["blink"]), atol=1.0e-5, rtol=0
         ):
             raise ValueError(f"{tag} lid seam differs from the authored head")
-        data = _measure(tag, ids, face, parts[tag], weights, local)
-        report[tag] = _report(tag, data, weights["blink"])
+        data = _measure(tag, ids, face, parts[tag], weights, local, aim)
+        report[tag] = _report(tag, data, weights["blink"], travel)
     return {"eyeGeometry": report}

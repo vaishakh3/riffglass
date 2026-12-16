@@ -23,7 +23,15 @@ def donor():
 SOURCE, POSES = donor()
 
 
-def neutral():
+from lid_weights import lid_closure
+from features import features, soften_nose
+from affect import compensate
+from identity import ines
+from cast import MIRA, INES
+from throat import sculpt_neck
+
+
+def neutral(*, actor=MIRA):
     # Mix only the two adult endpoints. The age here is an artistic setting.
     def shape(end):
         return {i: np.array(xyz) for i, *xyz in POSES["caucasian-female-" + end]}
@@ -43,7 +51,7 @@ def neutral():
             [
                 x * (1.015 + 0.018 * cheek),
                 y + x * (0.006 * cheek - 0.023 * lip),
-                z + (0.023 + 0.012 * x) * cheek,
+                z + (0.017 + 0.012 * x) * cheek,
             ]
         )
     # The donor's inner lips leave a few small gaps beside the incisors.
@@ -86,19 +94,23 @@ def neutral():
         ridge = np.exp(-(((y - 7.002) / 0.155) ** 2) - ((a - 0.39) / 0.21) ** 2) * ramp((z - 0.84) / 0.22)
         chin = np.exp(-(((y - 6.404) / 0.108) ** 2) - ((x - 0.016) / 0.218) ** 2) * ramp((z - 1.0) / 0.25)
         dx += -0.051 * x * jaw + 0.018 * x * ridge
-        lift = 0.006 * jaw + 0.034 * ridge - 0.012 * chin
+        lift = 0.006 * jaw + 0.022 * ridge - 0.012 * chin
         sculpt[i] = (
             p
             + np.array(
                 [
                     dx - 0.025 * np.sign(x) * ear,
                     0.059 * ear + lift,
-                    0.007 * ear + 0.035 * ridge + 0.02 * chin,
+                    0.007 * ear + 0.027 * ridge + 0.02 * chin,
                 ]
             )
             + offset * (0.45 * ear * edge)
         )
-    return sculpt
+    points = features(sculpt)
+    if actor == INES:
+        points = ines(points)
+    points = soften_nose(points, SOURCE["f"], broader=actor == INES)
+    return deform(sculpt_neck(points), *lid_closure())
 
 
 def deform(head, *changes):
@@ -110,7 +122,7 @@ def deform(head, *changes):
 
 
 def close(head):
-    return deform(head, ("eye-left-closure", 0.965), ("eye-right-closure", 0.965))
+    return deform(head, *lid_closure(blink=True))
 
 
 def expressions(head):
@@ -119,29 +131,46 @@ def expressions(head):
         pose = deform(head, *(("mouth-" + name, a) for name, a in actions))
         for i, xyz in head.items():
             x, y, z = xyz
-            if z < 0.90 and y < 6.65:
-                t = np.clip((y - 6.26) / 0.35, 0, 1)
+            # The throat stays pinned. A gradual falloff towards it lets
+            # the two rows under the jaw compress together during speech.
+            if z < 1.04 and y < 6.65:
+                t = np.clip(max((y - 6.26) / 0.35, (z - 0.76) / 0.28), 0, 1)
                 pose[i] = xyz + (pose[i] - xyz) * (t * t * (3 - 2 * t))
         return pose
 
-    smile = mouth(("corner-puller", 0.55), ("upward-retraction", 0.135), ("elevation", 0.36))
+    smile = mouth(("corner-puller", 0.51), ("upward-retraction", 0.135), ("elevation", 0.36))
     smile = deform(smile, ("eye-left-slit", 0.10), ("eye-right-slit", 0.09))
     for i, xyz in head.items():
         x, y, z = xyz
         cheek = np.exp(
             -(((abs(x) - 0.34) / 0.235) ** 2) - ((y - 6.96) / 0.19) ** 2 - ((z - 1.16) / 0.30) ** 2
         )
-        smile[i] += np.array([0.022 * x, 0.06, 0.037]) * cheek
+        smile[i] += np.array([0.024 * x, 0.053, 0.025]) * cheek
         corner = np.exp(
             -(((abs(x) - 0.225) / 0.092) ** 2) - ((y - 6.67) / 0.13) ** 2 - ((z - 1.32) / 0.19) ** 2
         )
-        smile[i][1] += (0.043 - 0.061 * x) * corner
-        smile[i][0] += np.sign(x) * 0.032 * corner
+        smile[i][1] += (0.028 - 0.056 * x) * corner
+        smile[i][0] += np.sign(x) * 0.025 * corner
         # The cheek rises on the far side of the fold from the corner.
         mid = 0.135 + 0.159 * np.clip((6.94 - y) / 0.28, 0, 1)
         reach = np.exp(-(((y - 6.82) / 0.155) ** 2) - ((z - 1.30) / 0.245) ** 2)
-        smile[i][2] -= 0.022 * reach * np.exp(-(((abs(x) - mid) / 0.038) ** 2))
-    return dict(
+        smile[i][2] -= 0.012 * reach * np.exp(-(((abs(x) - mid) / 0.038) ** 2))
+    # Separate the inner margins instead of sliding the whole smile up.
+    # During a full bilabial seal the weight of this channel is zero.
+    for index, ring in enumerate(SOURCE["rings"]["mouth"][:10]):
+        factor = (1.0, 1.0, 1.0, 1.0, 0.97, 0.87, 0.67, 0.49, 0.28, 0.11)[index]
+        for k, i in enumerate(ring):
+            x = head[i][0]
+            weight = np.exp(-((x / 0.166) ** 4))
+            # The first arc goes under the lower lip. Both curves meet
+            # with negligible change at the commissures.
+            lift = (
+                -0.0081 - 0.0057 * np.exp(-(((abs(x) - 0.113) / 0.061) ** 2))
+                if k <= 14
+                else 0.0149 - 0.0086 * min(1.0, abs(x) / 0.118)
+            )
+            smile[i][1] += lift * weight * factor
+    poses = dict(
         open=mouth(("open", 0.51), ("elevation", 0.14)),
         wide=mouth(("retraction", 0.67), ("elevation", 0.22), ("corner-puller", 0.15)),
         round=mouth(("pursing", 0.54), ("protusion", 0.08)),
@@ -156,3 +185,4 @@ def expressions(head):
             ("eyebrows-right-inner-up", 0.18),
         ),
     )
+    return compensate(head, poses, SOURCE)

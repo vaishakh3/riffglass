@@ -1,0 +1,185 @@
+{
+  "format": "riffglass.mira-audit/1",
+  "source": "d2e1aafb9fac504ed2a6b087569d06a6a4ca5928b687897117c177ef92520650",
+  "assets": {
+    "brows": {
+      "sha256": "22c8df1ffbbce5236c7211802de4caed68dbfc0a1bab3840498a30e268311fb9",
+      "bytes": 1192092,
+      "triangles": 30400,
+      "errors": 0,
+      "warnings": 0,
+      "info": 0,
+      "notes": []
+    },
+    "eyes": {
+      "sha256": "3dc47e7fbd5b5acf4946a95835b8fb9541c457e5340931c3372513a37db739a7",
+      "bytes": 837488,
+      "triangles": 8664,
+      "errors": 0,
+      "warnings": 0,
+      "info": 2,
+      "notes": [
+        "IMAGE_NPOT_DIMENSIONS"
+      ]
+    },
+    "face": {
+      "sha256": "120d62ab39fd5dd1c37dfea90e88be8b9ea987dbfb0c0a788cf7587767d401fb",
+      "bytes": 2414124,
+      "triangles": 8440,
+      "errors": 0,
+      "warnings": 0,
+      "info": 2,
+      "notes": [
+        "IMAGE_NPOT_DIMENSIONS"
+      ]
+    },
+    "hair": {
+      "sha256": "0c9c4d93f7104c2a33a83bb0809333b0a8ef915c7aec94352016d636c727d97c",
+      "bytes": 1823704,
+      "triangles": 35132,
+      "errors": 0,
+      "warnings": 0,
+      "info": 0,
+      "notes": []
+    },
+    "oral": {
+      "sha256": "424a27b4560e698bbdd96ce80a5ccbb853b01305ceff37e542d245684d4da6d7",
+      "bytes": 449504,
+      "triangles": 11200,
+      "errors": 0,
+      "warnings": 0,
+      "info": 0,
+      "notes": []
+    },
+    "outfit": {
+      "sha256": "e5dcbb217710a899064264b12199ea4fd7e09115a0844e47c8d3ab1a68c1eb86",
+      "bytes": 1854944,
+      "triangles": 19316,
+      "errors": 0,
+      "warnings": 0,
+      "info": 6,
+      "notes": [
+        "IMAGE_NPOT_DIMENSIONS"
+      ]
+    }
+  },
+  "triangles": 113152,
+  "sound": {
+    "mediaHash": "74137d8fb410978990bea9612065d994e67c12a820f4a7cd4db45323fb5842ab",
+    "stereoPcm16": "a9a610109250fea4ff587b35e6bc48402d80b7c2065e8b8fa47a0157952d9d2b",
+    "sampleRate": 48000,
+    "samplePairs": 240000,
+    "first": 19348,
+    "last": 179992,
+    "firstPhone": 19200,
+    "leftFloat32": "7fce1f6c0b598639cef5e2b2839cbd0456c2824a4f44f14ec6b06a0a0af8b10e",
+    "rightFloat32": "7fce1f6c0b598639cef5e2b2839cbd0456c2824a4f44f14ec6b06a0a0af8b10e"
+  },
+  "sheet": {
+    "target": "Mira",
+    "sheetRevision": "1d564e8a4729396d4adc1c6b199eb79b56f16beefd80b9c350f7384337f0de66",
+    "columns": [
+      "id",
+      "type",
+      "value",
+      "options?"
+    ],
+    "rows": [
+      [
+        "main.rg#breathAmplitude",
+        "Length",
+        0.0014,
+        {
+          "label": "Breath amplitude",
+          "unit": "m",
+          "range": [
+            0,
+            0.003
+          ],
+          "step": 0.0001
+        }
+      ],
+      [
+        "main.rg#headSway",
+        "Float",
+        1,
+        {
+          "label": "Head sway",
+          "range": [
+            0,
+            1.25
+          ],
+          "step": 0.05
+        }
+      ],
+      [
+        "main.rg#smileAmount",
+        "Float",
+        1,
+        {
+          "label": "Smile amount",
+          "range": [
+            0,
+            1.2
+          ],
+          "step": 0.05
+        }
+      ],
+      [
+        "main.rg#eyeContact",
+        "Float",
+        1,
+        {
+          "label": "Eye contact",
+          "range": [
+            0,
+            1
+          ],
+          "step": 0.05
+        }
+      ]
+    ]
+  },
+  "samples": {
+    "width": 144,
+    "height": 256,
+    "frames": [
+      {
+        "frame": 104,
+        "rgba": "8c57f2b2fc9f19ae59026a8e3dc976ff35c9f3ae40458cbd8b6e84b14a5fb423"
+      },
+      {
+        "frame": 0,
+        "rgba": "7c5cddd870308ddcb375637893a4195488696ca7cd8c57f64bc5e4eda68577d8"
+      },
+      {
+        "frame": 14,
+        "rgba": "9a55d76e0df24fe5d38739fa8c7db04f5812db2dc5922c749a226f7854d2c2b0"
+      },
+      {
+        "frame": 27,
+        "rgba": "919ae9b5f43c769c248ce7b0e0ab42a6b88048187a51938aa9930fc07a06698d"
+      },
+      {
+        "frame": 40,
+        "rgba": "acf88cd197da9bad3f02b8d14bb42b34923f3b5c1d6bd3f565b68e44de22a625"
+      },
+      {
+        "frame": 104,
+        "rgba": "8c57f2b2fc9f19ae59026a8e3dc976ff35c9f3ae40458cbd8b6e84b14a5fb423"
+      }
+    ]
+  },
+  "preview": {
+    "control": "main.rg#smileAmount",
+    "value": 0,
+    "frames": [
+      27,
+      104
+    ],
+    "changedPixels": [
+      0,
+      3271
+    ]
+  }
+}

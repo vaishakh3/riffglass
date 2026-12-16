@@ -1,8 +1,10 @@
 """Turn five seconds of aligned Flite phones into editable linear animation curves."""
 
+from array import array
 from bisect import bisect_right
 import heapq
 import math
+import sys
 
 FPS = 24
 DURATION = 5000  # ms internally, seconds in the published curves
@@ -91,7 +93,41 @@ def _contacts(phones):
     return spans
 
 
-def _articulate(phones, contacts, t, smile, rest):
+def _prosody(phones, pcm, rate):
+    """Find the centre of energy of each voiced vowel in the aligned mono PCM16."""
+    if pcm is None:
+        return {}, []
+    if rate != 48000 or len(pcm) != 480000:
+        raise ValueError("Expected five seconds of mono PCM16 at 48 kHz")
+    samples = array("h")
+    samples.frombytes(pcm)
+    if sys.byteorder != "little":
+        samples.byteswap()
+    vowels = {}
+    for name, a, b, _ in phones:
+        if name[0] not in "aeiou":
+            continue
+        start, stop = round(a * 48), round(b * 48)
+        power, moment = 0, 0
+        for i in range(start, stop):
+            square = samples[i] ** 2
+            power += square
+            moment += i * square
+        center = (moment / power + 0.5) / 48 if power else (a + b) / 2
+        vowels[a] = (center, math.sqrt(power), b - a)
+    peak = max((v[1] for v in vowels.values()), default=0)
+    if not peak:
+        return {}, []
+    vowels = {t: (at, level / peak, width) for t, (at, level, width) in vowels.items()}
+    # A brief vowel can guide the jaw without adding another head gesture.
+    accents = []
+    for at, level, width in sorted(vowels.values(), key=lambda row: -row[1]):
+        if level >= 0.5 and all(abs(at - other) >= 370 for other, _, _ in accents):
+            accents.append((at, level, min(width, 250)))
+    return vowels, accents
+
+
+def _articulate(phones, contacts, t, smile, rest, vowels):
     # Anticipate the next phone and carry a little of the one before.
     # A short vowel is reduced by its neighbors. Longer diphthongs glide
     # between two targets without another onset of the jaw.
@@ -108,7 +144,16 @@ def _articulate(phones, contacts, t, smile, rest):
         weight = _ease(a - lead, a + min(17, 0.25 * span), t)
         weight *= 1 - _ease(b - min(28, 0.32 * span), b + 26, t)
         start, end = TARGET[name], TARGET[GLIDE.get(name, name)]
-        mix = _ease(0.22, 0.85, (t + 7 - a) / span)
+        # Softer, shorter vowels get less jaw excursion. Move a glide
+        # toward its recorded energy centre without moving the lip contacts.
+        shift = 0
+        if a in vowels:
+            center, level, _ = vowels[a]
+            shift = max(-10, min(10, 0.45 * (center - (a + b) / 2)))
+            gain = 0.82 + 0.18 * level
+            start = (gain * start[0], *start[1:])
+            end = (gain * end[0], *end[1:])
+        mix = _ease(0.22, 0.85, (t + 7 - shift - a) / span)
         for i in range(4):
             sums[i] += weight * (start[i] + mix * (end[i] - start[i]))
         total += weight
@@ -162,6 +207,35 @@ def _beats(speech, phones):
     return (start, first, pivot, focus, last, end, max(125, min(4000, blink)), min(DURATION - 200, second))
 
 
+def thought_glance(speech):
+    """Plan one fixation from the alignment, independently of the fitted animation."""
+    phones = _phones(speech)
+    start, end = phones[0][1], phones[-1][2]
+    gaps = [
+        (left[2], right[1], left[3])
+        for left, right in zip(phones, phones[1:])
+        if left[3] is not None
+        and right[3] is not None
+        and left[3] != right[3]
+        and right[1] - left[2] >= 80
+        and left[2] >= start + 360
+        and right[1] <= end - 420
+    ]
+    if not gaps:
+        return None
+    focus = start + 0.55 * (end - start)
+    a, b, word = min(gaps, key=lambda g: abs((g[0] + g[1]) / 2 - focus))
+    middle = (a + b) / 2
+    hold = round(min(280, max(135, b - a - 48)))
+    at = round(middle - hold / 2)
+    return dict(
+        afterWord=word,
+        timesMs=[at - 55, at, at + hold, at + hold + 70],
+        xDegrees=-4.6 if middle < focus else 4.6,
+        yDegrees=-1.15,
+    )
+
+
 def _blink_keys(one, two):
     # A quick downstroke, a short closed hold straddling an actual picture,
     # and a slower return. The second blink is a little longer.
@@ -182,7 +256,7 @@ def _blink_keys(one, two):
     return keys + [(DURATION, 0)]
 
 
-def _pose(t, beats):
+def _pose(t, beats, accents, *, conversational=False, glance=None):
     start, first, turn, focus, last, end, blink, release = beats
 
     def move(a, b):
@@ -261,10 +335,49 @@ def _pose(t, beats):
         + 0.57 * move(end - 82, release + 411)
         - 0.08 * move(release + 472, release + 1074)
     )
+    if accents:
+        # The brow leads the stressed sound. A softer nod follows it and
+        # settles more slowly over long vowels. Leave the broader phrasing.
+        pitch *= 0.72
+        roll *= 0.9
+        for at, level, width in accents:
+            lead = pulse(at - 76, 191 + 0.38 * width, 159 + 0.23 * width)
+            nod = pulse(at + 64, 161 + 0.31 * width, 230 + 0.42 * width)
+            pitch += level * (0.39 * nod - 0.16 * lead)
+            roll -= level * 0.19 * pulse(at + 105, 235, 282)
+            brow += level * (0.105 * lead - 0.027 * nod)
+            breath += level * 0.047 * (pulse(at - 115, 272, 275) - pulse(at + 154, 219, 352))
     # Keep the torso and face on different axes while meeting the lens.
-    yaw = min(5.99, yaw + 3.2)
-    pitch = min(3.99, pitch + 1.35)
-    roll = min(1.97, roll + 0.86)
+    if conversational:
+        # Address the phone just across the nose. Open out the head turn
+        # on the phrase break and come back to the listener on the last word.
+        yaw = 1.49 * yaw - 0.87 - 0.91 * pulse(turn + 31, 390, 558) + 0.59 * pulse(release + 280, 457, 683)
+        pitch = 1.16 * pitch + 0.66 + 0.71 * pulse(focus + 124, 258, 316)
+        roll = 1.29 * roll - 0.62 - 0.40 * pulse(focus - 95, 365, 770) + 0.18 * pulse(release, 278, 604)
+        yaw = min(5.72, max(-5.72, yaw))
+        pitch = min(3.96, max(-3.96, pitch))
+        roll = min(1.98, max(-1.98, roll))
+        # Let the smile come and go a little as the speaker listens.
+        smile *= 1.0 - 0.23 * move(release + 234, release + 1022)
+        brow += 0.112 * pulse(first - 24, 238, 384) + 0.078 * pulse(last - 97, 182, 391)
+    else:
+        yaw = min(5.99, yaw + 3.2)
+        pitch = min(3.99, pitch + 1.35)
+        roll = min(1.97, roll + 0.86)
+    if glance:
+        plan, anchor = glance
+        leave, arrive, back, lock = plan["timesMs"]
+        # The eyes move first, then hold a world-space fixation as the head
+        # catches up. Restore lens contact before the slower head settles.
+        gaze = move(leave, arrive) * (1 - move(back, lock))
+        x += (plan["xDegrees"] - x) * gaze
+        y += (plan["yDegrees"] - y) * gaze
+        follow = move(arrive + 12, back + 55)
+        settle = move(leave - 220, leave - 32) * (1 - move(lock + 35, lock + 430))
+        side = math.copysign(1, plan["xDegrees"])
+        heading = min(3.45, max(-1.45, side * anchor[0]))
+        yaw += (side * (heading + 1.95 * follow) - yaw) * settle
+        pitch += (min(anchor[1], 3.1) + 0.64 * follow - pitch) * settle
     return yaw, pitch, roll, (x - yaw) / 8, (y + pitch) / 6, breath, brow, smile, rest
 
 
@@ -297,17 +410,31 @@ def _fit(values, pins, error):
     return [[t / 1000, round(values[t], 4)] for t in sorted(kept)]
 
 
-def cues(speech):
+def cues(speech, *, pcm=None, conversational=False, glance=None):
     """Return {channel: [[seconds, value], ...]} with linear interpolation."""
     phones = _phones(speech)
+    vowels, accents = _prosody(phones, pcm, speech["sampleRate"])
     beats = _beats(speech, phones)
+    if glance:
+        leave, _, _, lock = glance["timesMs"]
+        if leave - 140 < beats[-2] < lock + 140:
+            # Prefer another phrase boundary. Avoid hiding either saccade.
+            earlier = [
+                (a[2] + b[1]) / 2
+                for a, b in zip(phones, phones[1:])
+                if b[1] - a[2] >= 150 and b[1] < leave - 140
+            ]
+            blink = earlier[-1] if earlier else max(125, beats[0] / 2)
+            beats = (*beats[:-2], blink, beats[-1])
+        anchor = _pose(leave - 90, beats, accents, conversational=conversational)
+        glance = (glance, anchor)
     contacts = _contacts(phones)
     pins = {t for span in contacts for t in span}
     names = (*MOUTH, "yaw", "pitch", "roll", "look", "up", "breath", "brow")
     samples = {name: {} for name in names}
     for t in sorted(set(range(0, DURATION + 1, 5)) | pins):
-        *pose, smile, rest = _pose(t, beats)
-        mouth = _articulate(phones, contacts, t, smile, rest)
+        *pose, smile, rest = _pose(t, beats, accents, conversational=conversational, glance=glance)
+        mouth = _articulate(phones, contacts, t, smile, rest, vowels)
         for name, value in zip(names, (*mouth, *pose)):
             lo, hi = RANGES[name]
             samples[name][t] = min(hi, max(lo, value))

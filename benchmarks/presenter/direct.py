@@ -75,7 +75,7 @@ def _shape(name, cues):
     return f"const mira{name.title()}Keys = " + _list(entries)
 
 
-def direct(cues):
+def direct(cues, *, inhale=False):
     """Return declarations for six shared-origin GLBs, ready to use in a scene."""
     for name in (*MOUTH, "brow", "blink", "look", "up", *HEAD, "breath"):
         keys = cues[name]
@@ -90,7 +90,18 @@ def direct(cues):
     air = cues["breath"]
     values = [v for _, v in air]
     span = (max(values) - min(values)) or 1
-    lift = _list(f"miraLift({_num(t*1000)}ms, {_num((v-values[0])/span)})" for t, v in air)
+    samples = [(t, _num((v - values[0]) / span)) for t, v in air]
+    lift = _list(f"miraLift({_num(t * 1000)}ms, {v})" for t, v in samples)
+    chest = ""
+    if inhale:
+        # The shape at weight one matches the maximum breath control.
+        # Clavicle expansion leads the rise of the head by up to 65 ms.
+        # Taper the lead at the ends to preserve both poses and key order.
+        def ahead(t):
+            return _num(1000 * (t - min(0.065, 0.25 * t, 0.25 * (5 - t))))
+
+        keys = _list(f"shapeKey({ahead(t)}ms, {v} * (breathAmplitude / 0.003m))" for t, v in samples)
+        chest = f'\n    .shaping("inhale", {keys})'
     shapes = "\n\n".join(_shape(name, cues) for name in (*MOUTH, "brow", "blink", "look", "up"))
     return f"""// Mira's performance. The six meshes share one origin in metres.
 input faceBase: Mesh = meshFile("face.glb")
@@ -111,7 +122,7 @@ const breathAmplitude: Length = control(0.0014m, min = 0m, max = 0.003m, step = 
 const miraOrigin = point3(0m, 0m, 0m)
 const miraPivot = point3(0m, 0.69m, 0.032m)
 const miraHeadWeight = fieldInput("y").smoothstep(0.626, 0.659)
-    .max(fieldInput("z").smoothstep(0.072, 0.087))
+    .max(fieldInput("z").smoothstep(0.076, 0.114))
 const miraNeck = skeleton([joint("base", miraOrigin), joint("head", miraPivot, parent = "base")])
 const miraRigid = skeleton([joint("head", miraPivot)])
 
@@ -174,5 +185,5 @@ const presenterBrows = object3d("brows", browsRig, miraOrigin, parent = "body").
 const presenterEyes = object3d("eyes", eyesRig, miraOrigin, parent = "body").playing("line")
 const presenterHair = object3d("hair", hairRig, miraOrigin, parent = "body").playing("line")
 const presenterOral = object3d("oral", oralRig, miraOrigin, parent = "body").playing("line")
-const presenterOutfit = object3d("outfit", outfitBase, miraOrigin, parent = "body")
+const presenterOutfit = object3d("outfit", outfitBase, miraOrigin, parent = "body"){chest}
 """

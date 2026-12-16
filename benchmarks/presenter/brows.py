@@ -2,6 +2,7 @@
 
 import numpy as np
 from head import SOURCE
+from cast import MIRA
 from meshfile import unit
 
 COUNT = 400  # per side
@@ -14,7 +15,7 @@ def smoothstep(x):
     return x * x * (3 - 2 * x)
 
 
-def guide(side, rng):
+def guide(side, rng, actor=MIRA):
     """Grow outwards, with an upright fan at the nose and a sparse outer tail."""
     # Sample follicles by local fullness. Break up regular rows and outlines.
     grid = np.linspace(-0.062, 1.012, 201)
@@ -44,19 +45,19 @@ def guide(side, rng):
     across = row[:, None] + (end - row)[:, None] * U + bow[:, None] * np.sin(np.pi * U)
     x = side * (0.112 + 0.405 * along)
     # Follow the underlying brow pigment with a little left/right variation.
-    center = 7.422 + 0.041 * np.sin(2.93 * along) + 0.034 * along - 0.036 * along**4 + 0.008 * x
+    center = 7.433 + actor.arch * np.sin(2.93 * along) + 0.025 * along - 0.028 * along**4 + 0.018 * x
     center += 0.0021 * np.sin(12 * along + side) - 0.0034 * np.exp(-(((along - 0.34) / 0.25) ** 2))
-    width = 0.032 + 0.009 * np.sin(4 * along + 0.44) - 0.014 * along
+    width = actor.thickness + 0.009 * np.sin(4 * along + 0.44) - 0.014 * along
     y = center + across * np.maximum(0.008, width)
     # Embed the root cap. Each fibre arcs off the skin by a fraction of a mm.
     lift = rng.uniform(0.12, 0.38, (COUNT, 1))
     tip = rng.uniform(0.15, 0.44, (COUNT, 1)) + stray[:, None] * 0.27
     relief = MM * (0.145 - 0.23 * np.exp(-22 * U) + lift * np.sin(np.pi * U) + (tip - 0.145) * U)
-    diameter = np.clip(0.111 + 0.023 * noise() - 0.012 * tail - 0.025 * stray, 0.068, 0.145)
+    diameter = np.clip(0.104 + 0.021 * noise() - 0.012 * tail - 0.025 * stray, 0.068, 0.145)
     radius = MM * 0.5 * diameter[:, None] * np.array([0.74, 0.96, 1.0, 0.91, 0.56])
     # Pigment varies across follicles. The finer ends pick up warmer light.
     tone = np.clip(noise() + 1.15 * stray + 0.27 * tail, -1.8, 2.75)
-    brown = [58, 36, 26] + tone[:, None] * [11, 7, 5]
+    brown = np.asarray(actor.brow_rgb) + tone[:, None] * [11, 7, 5]
     gradient = np.array([0.76, 0.85, 0.94, 1.0, 1.13, 1.34])
     rgb = brown[:, None] * gradient[None, :, None]
     colors = np.repeat(rgb, [4, 4, 4, 4, 4, 1], axis=1).reshape(-1, 3)
@@ -135,7 +136,7 @@ def topology():
     return (np.array(faces)[None] + 21 * np.arange(2 * COUNT)[:, None, None]).reshape(-1, 3)
 
 
-def brows(head, brow):
+def brows(head, brow, *, actor=MIRA):
     order = sorted(head)
     index = {i: k for k, i in enumerate(order)}
     quads = np.array([[index[i] for i, _ in face] for face in SOURCE["f"]])
@@ -143,7 +144,7 @@ def brows(head, brow):
     rng = np.random.default_rng(53411)
     base, normals, posed, shifted, colors = [], [], [], [], []
     for side in (-1, 1):
-        xy, relief, radius, pigment = guide(side, rng)
+        xy, relief, radius, pigment = guide(side, rng, actor)
         binding = bind(rest, quads, xy)
         for points, positions, directions in [(rest, base, normals), (raised, posed, shifted)]:
             p, n = strands(points, quads, *binding, relief, radius)

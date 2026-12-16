@@ -6,9 +6,10 @@ The upper and lower seams run from the medial to the temporal canthus.
 
 import numpy as np
 from scipy.interpolate import CubicSpline
-from scipy.ndimage import gaussian_filter1d
+from scipy.ndimage import gaussian_filter, gaussian_filter1d
 
 from lid_rings import SEAMS
+from cast import MIRA, STUDIO
 
 
 def _step(a, b, x):
@@ -43,7 +44,7 @@ def _lid(edge, x):
 class _Cornea:
     """Extend a smooth visible globe patch past the lid margin into the socket."""
 
-    def __init__(self, top, bottom, side):
+    def __init__(self, top, bottom, side, *, camera=STUDIO.eye):
         self.side = side
         self.top, self.bottom = top, bottom
         # Anchor the globe behind the centre of the aperture. Aim both eyes
@@ -51,8 +52,9 @@ class _Cornea:
         x = 0.95 * top[7, 0] + 0.05 * top[8, 0]
         (hi, zhi), (lo, zlo) = (_lid(lid, x) for lid in (top, bottom))
         centre = np.array([x, lo + 0.52 * (hi - lo), 0.5 * (zhi + zlo) - 0.123])
-        direction = _unit(np.array([0.0, 7.39, 13.1]) - centre)
-        self.x, self.y = (centre + 0.123 * direction)[:2]
+        self.axis = _unit(10.0 * np.asarray(camera) - centre)
+        self.radius = 0.1253
+        self.x, self.y, self.vertex = centre + self.radius * self.axis
         self.rx, self.ry = 0.162, 0.095
         # Choose the depth of the corneal edge from the edges of the waterlines.
         # Blending the two depths directly across the narrowing corners is unstable.
@@ -62,23 +64,40 @@ class _Cornea:
         dy = np.maximum(yu - yl, 0.035)
         tilt = np.clip((zu - zl) / dy, -0.22, 0.23)
         # Inset by the thickness of the lid at its visible seam.
-        peak = cz - 0.0083 + (yu - yl) ** 2 / (8 * 0.142)
+        peak = cz - 0.0059 + (yu - yl) ** 2 / (8 * 0.142)
         self.curve = CubicSpline(base, gaussian_filter1d(np.stack((cy, peak, tilt), 1), 5, axis=0))
 
     def _depth(self, x, y, dx, dy):
         cy, peak, tilt = np.moveaxis(self.curve(x), -1, 0)
         z = peak + tilt * (y - cy) - (y - cy) ** 2 / (2 * 0.142)
-        # Refract the apparent iris through a cap of smaller radius than the globe.
-        r2 = ((x - self.x - dx) / 0.065) ** 2 + ((y - self.y - dy) / 0.065) ** 2
-        z += 0.0031 * np.square(np.maximum(1 - r2, 0))
-        # Tuck the part of the globe outside the opening behind the skin.
+        # At the optical axis choose an 8.4 mm corneal radius. A prolate
+        # section eases its falloff into the wider scleral arc. Aim both the
+        # surface and its derivatives along the moving axis, including gaze.
+        u, v = x - self.x - dx, y - self.y - dy
+        r = np.hypot(u, v)
+        arc = r**2 / (0.084 + np.sqrt(np.maximum(0.0, 0.084**2 - 0.35 * r**2)))
+        nx, ny = self.axis[:2] + np.array([dx, dy]) / self.radius
+        peak = self.vertex - self.axis[0] * dx - self.axis[1] * dy
+        cap = peak - nx * u - ny * v - arc
+        z += (cap - z) * _step(0.074, 0.032, r)
+        # Narrow behind the canthi. The eyelid holds a small fluid recess
+        # against the visible conjunctiva.
         edge = self.side * (x - self.x)
-        z -= 0.036 * (_step(0.104, 0.157, edge) + _step(-0.106, -0.161, edge))
+        # Anchor the lateral fold at the outer canthus. A closer, offset
+        # lens moves the corneal apex sideways relative to that fixed seam.
+        lateral = 0.133 + self.side * (x - self.top[-1, 0])
+        z -= 0.019 * (_step(0.111, 0.157, lateral) + _step(-0.111, -0.161, edge))
+        z -= 0.014 * _step(0.130, 0.159, lateral)
         return z
 
+    def _pressure(self, x):
+        # Lid pressure pulls the central tear surface slightly behind the
+        # closed margin. The temporal and nasal folds need more clearance.
+        return 0.0048 + 0.0038 * _step(0.068, 0.107, abs(x - self.x))
+
     def surface(self, a, b, gaze=""):
-        dx = 0.123 * np.sin(np.deg2rad(8.0)) if gaze == "look" else 0.0
-        dy = 0.123 * np.sin(np.deg2rad(6.0)) if gaze == "up" else 0.0
+        dx = self.radius * np.sin(np.deg2rad(8.0)) if gaze == "look" else 0.0
+        dy = self.radius * np.sin(np.deg2rad(6.0)) if gaze == "up" else 0.0
         # Project a rotating globe onto its fixed socket. Fade rotation outside
         # the iris so neither lid seam is dragged along with the gaze.
         x = self.x + a + dx * np.sqrt(np.maximum(1 - (a / 0.123) ** 2, 0.0)) * _step(0.12, 0.078, np.abs(a))
@@ -88,126 +107,133 @@ class _Cornea:
             + dy * np.sqrt(np.maximum(1 - (b / 0.123) ** 2, 0.0)) * _step(0.094, 0.063, np.abs(b))
         )
         z = self._depth(x, y, dx, dy)
+        if gaze == "blink":
+            z -= self._pressure(x)
         return np.stack((x, y, z), -1)
 
-    def globe(self, name, rng):
+    def globe(self, name, actor=MIRA):
         u, v = np.meshgrid(np.linspace(0.0, 1.0, 49), np.linspace(1.0, 0.0, 21))
         a, b = (u.ravel() * 2 - 1) * self.rx, (1 - 2 * v.ravel()) * self.ry
         points = self.surface(a, b)
 
-        # A smaller central radius gives a coherent corneal reflection.
-        # Make its axis track the eyeball, preserving the fitted lid edges.
+        # Both renderer paths now use the fitted surface derivatives.
         def gloss(gaze):
             du = self.surface(a + 0.0003, b, gaze) - self.surface(a - 0.0003, b, gaze)
             dv = self.surface(a, b + 0.0003, gaze) - self.surface(a, b - 0.0003, gaze)
-            local = _unit(np.cross(du, dv))
-            shift = (self.surface(a, b, gaze) - points)[:, :2]
-            curvature = _step(0.105, 0.056, np.hypot(a, b))
-            radius = 0.153 - 0.056 * curvature
-            axis = np.stack((a, b, radius), 1)
-            axis[:, :2] += 0.75 * shift
-            weight = (0.46 + 0.34 * curvature)[:, None]
-            return _unit(_unit(axis) * weight + local * (1 - weight))
+            return _unit(np.cross(du, dv))
 
-        poses = {g: self.surface(a, b, g) for g in ("look", "up")}
+        poses = {g: self.surface(a, b, g) for g in ("look", "up", "blink")}
         return dict(
             name=name,
             positions=points,
             normals=gloss(""),
             triangles=_grid(*u.shape),
             uv=np.stack((u.ravel(), v.ravel()), 1),
-            texture=self.texture(rng),
+            texture=self.texture(actor),
             color="#ffffff",
             roughness=0.50,
             poses=poses,
             poseNormals={g: gloss(g) for g in poses},
         )
 
-    def texture(self, rng):
-        # Match pixel centres to GLB UVs, top row first. Independent detail
-        # draws keep pigment changes from moving the animated lash roots.
+    def texture(self, actor=MIRA):
+        # Stable coordinates in millimetres on the rotating upper-left UV
+        # chart. All absorption and stromal patterns are independent of pose.
         x, y = np.meshgrid(
-            ((np.arange(448) + 0.5) / 224 - 1) * self.rx, (1 - (np.arange(256) + 0.5) / 128) * self.ry
+            ((np.arange(512) + 0.5) / 256 - 1) * 16.2,
+            (1 - (np.arange(320) + 0.5) / 160) * 9.5,
         )
-        detail = np.random.default_rng(9279 + self.side)
-        t = self.side * x
-        r = np.hypot(x, y) / 0.061
-        a = np.arctan2(y, x) / (2 * np.pi)
+        rng = np.random.default_rng(8721 + self.side * 13)
+        r = np.hypot(x, y)
+        phase = np.arctan2(y, x) / (2 * np.pi)
+        temporal = x * self.side
 
-        # Cooler and slightly translucent at the limbus. The flesh colour
-        # of the medial canthus shows through the conjunctiva more strongly.
-        corner = _step(0.064, 0.133, np.abs(t))
-        white = _mix(np.array([166.0, 163.0, 156.0]), np.array([106.0, 79.0, 72.0]), corner)
-        white -= _step(-0.077, -0.125, t)[..., None] * np.array([0, 14, 11])
-        white -= np.exp(-(((r - 1.01) / 0.16) ** 2))[..., None] * np.array([22, 16, 7])
-        density = np.zeros_like(x)
-        for k in (-1, 1):
-            u = k * x
-            for _ in range(5):
-                at = rng.uniform(-0.035, 0.034) + rng.uniform(-0.22, 0.22) * (u - 0.1)
-                phase = rng.uniform(0, 6)
-                at += 0.0025 * np.sin(u * 200 + phase) + 0.0009 * np.cos(u * 490 + phase)
-                start = rng.uniform(0.061, 0.099)
-                strength = _step(start - 0.005, 0.119, u)
-                vessel = np.exp(-(((y - at) / (0.00039 + 0.00036 * strength)) ** 2)) * strength
-                # One finer, fading tributary. A warm halo softens both walls.
-                fork = at + detail.uniform(-0.46, 0.46) * (0.104 - u)
-                vessel += 0.58 * np.exp(-(((y - fork) / 0.00050) ** 2)) * strength * _step(0.105, 0.096, u)
-                vessel += 0.19 * np.exp(-(((y - at) / 0.00185) ** 2)) * strength
-                density += vessel
-        # Multiplicative attenuation keeps overlapping vessels translucent.
-        white *= np.exp(-density[..., None] * np.array([0.047, 0.32, 0.28]))
+        def noise(scale):
+            layer = gaussian_filter(rng.normal(size=x.shape), scale)
+            return layer / layer.std()
 
-        def waves(n, angle, source=rng):
-            values = source.normal(size=n)
+        def strand(n, angle):
+            values = rng.normal(size=n)
             return np.interp((angle % 1.0) * n, np.arange(n + 1), np.r_[values, values[0]])
 
-        # Fine radial strands ride on wider bands of melanin. Keep the
-        # wide structure visible even when the iris spans only 25–30 pixels.
-        pupil = 0.353 + 0.003 * waves(37, a)
-        edge = 1.0 + 0.009 * waves(42, a)
-        d = r + 0.009 * waves(64, a)
-        roots = a + 0.003 * np.sin(6 * r + 10 * np.pi * a) + 0.005 * waves(28, a) * (r - 0.4)
-        radial = waves(107, roots)
-        fine = waves(270, roots + 0.0006 * np.sin(52 * np.pi * a + 10 * r))
-        loops = waves(29, a)
-        bundles = waves(48, roots)
-        sectors = waves(13, roots, detail)
-        ochre = _step(0.86, 0.39, d + 0.082 * loops + 0.065 * sectors)
-        iris = _mix(np.array([63.0, 59.0, 42.0]), np.array([109.0, 66.0, 32.0]), ochre)
-        # An irregular collarette divides the inner ring from the more
-        # diffuse, olive ciliary zone. Dark crypts break up its outer margin.
-        border = 0.52 + 0.055 * loops + 0.017 * radial
-        contrast = 8 * radial + 5 * fine + 9 * bundles + 9 * sectors
-        contrast += 20 * np.exp(-(((d - border) / 0.036) ** 2))
-        contrast -= 25 * np.exp(-(((d - border - 0.073) / 0.084) ** 2)) * _step(-0.85, 0.67, -bundles)
-        for circle in (0.705, 0.805, 0.854):
-            contrast -= (
-                12 * np.exp(-(((d - circle - 0.017 * loops) / 0.012) ** 2)) * _step(-0.72, 0.64, fine)
+        # Ciliary and palpebral vessels fade before reaching the transparent
+        # cornea. A tapered branch diverges from each tortuous parent vessel.
+        vessels = np.zeros_like(x)
+        for direction in (-1, 1):
+            u = x * direction
+            for lane in range(9):
+                start = rng.uniform(6.08, 8.9)
+                offset = rng.uniform(-0.46, 0.46) + (lane - 4) * 0.86
+                rise = rng.uniform(-0.32, 0.32)
+                a, b, c = rng.uniform(0.0, 2 * np.pi, 3)
+                line = offset + rise * (u - 9.5)
+                line += 0.22 * np.sin(u * 1.47 + a) + 0.095 * np.cos(u * 3.8 + b)
+                line += 0.036 * np.sin(u * 7.4 + c) + 0.016 * np.sin(u * 13.0 + a)
+                flow = _step(start, start + 3.3, u)
+                width = 0.035 + rng.uniform(0.011, 0.034) * flow
+                trunk = np.exp(-(((y - line) / width) ** 2))
+                halo = np.exp(-(((y - line) / (0.11 + width)) ** 2))
+                pattern = trunk + 0.22 * halo
+                fork = rng.uniform(9.0, 11.8)
+                branch = line + (fork - u) * (rng.choice([-1.0, 1.0]) * 0.32 + 0.071 * np.sin(u * 2.8 + c))
+                pattern += (
+                    0.56 * np.exp(-(((y - branch) / 0.043) ** 2)) * _step(fork + 0.12, fork - 0.45, u)
+                )
+                vessels += pattern * flow * rng.uniform(0.50, 1.15)
+
+        corner = _step(6.7, 13.6, np.abs(temporal))
+        white = _mix(np.array([169.0, 168.0, 163.0]), np.array([146.0, 126.0, 119.0]), corner)
+        white -= _step(-7.5, -12.3, temporal)[..., None] * [2.0, 20.0, 14.0]
+        white += noise(11.0)[..., None] * [2.1, 2.5, 2.7]
+        white += noise(1.5)[..., None] * 1.25
+        white -= np.exp(-(((r - 6.0) / 0.58) ** 2))[..., None] * [30, 25, 13]
+        white *= np.exp(-vessels[..., None] * [0.032, 0.245, 0.206])
+
+        # Converging fascicles, larger pigment sectors and a collarette with
+        # a broken, scalloped outer edge. Angular fields wrap at the meridian.
+        sector = strand(14, phase)
+        sweep = phase + 0.0041 * np.sin(1.87 * r + 14 * np.pi * phase)
+        sweep += 0.0014 * strand(28, phase) * (r - 2.0)
+        bundles = strand(53, sweep)
+        strand1 = strand(117, sweep)
+        strand2 = strand(236, sweep + 0.0011 * np.sin(2.4 * r + 18 * np.pi * phase))
+        ridge = 2.97 + 0.145 * np.sin(2 * np.pi * 11 * phase) + 0.10 * strand(34, phase) + 0.034 * bundles
+        body = _step(5.22, 2.09, r + 0.25 * sector + 0.13 * bundles)
+        iris = _mix(np.asarray(actor.iris_edge), np.asarray(actor.iris_inner), body)
+        tonal = 6.2 * sector + 6.4 * bundles + 5.9 * strand1 + 3.9 * strand2
+        tonal += 12.5 * np.exp(-(((r - ridge) / 0.14) ** 2))
+        # The paired dark crypt and pale rim span at least one display pixel.
+        crypt = _step(-0.54, 0.88, -bundles + 0.39 * sector)
+        tonal -= 23.5 * np.exp(-(((r - ridge - 0.36) / 0.34) ** 2)) * crypt
+        tonal += 10.4 * np.exp(-(((r - ridge - 0.72) / 0.14) ** 2)) * crypt
+        for band in (4.37, 4.83, 5.11):
+            fold = band + 0.089 * np.sin(8 * np.pi * phase + band) + 0.035 * bundles
+            tonal -= (
+                14.0 * np.exp(-(((r - fold) / 0.069) ** 2)) * _step(-0.63, 0.41, sector + strand1 * 0.36)
             )
-        iris += contrast[..., None] * np.array([1.0, 0.81, 0.54])
-        # A few isolated pigment spots and interrupted pale stromal flecks.
-        for i in range(13):
-            radius = detail.uniform(0.57, 0.86)
-            phase = detail.uniform(-np.pi, np.pi)
-            px, py = 0.061 * radius * np.array([np.cos(phase), np.sin(phase)])
-            size = detail.uniform(0.0008, 0.0023)
-            spot = np.exp(-((x - px) ** 2 + (y - py) ** 2) / size**2)
-            iris += spot[..., None] * ([39, 31, 11] if i % 3 else [-42, -34, -17])
-        # Even dense pigment transmits a small amount of scattered light.
-        iris = np.maximum(iris, [23.0, 15.0, 11.0])
-        iris = _mix(iris, np.array([32.0, 29.0, 25.0]), _step(edge - 0.175, edge - 0.022, d))
-        iris = _mix(iris, np.array([42.0, 25.0, 16.0]), _step(pupil + 0.090, pupil, d))
-        iris = _mix(iris, np.array([17.0, 13.0, 12.0]), _step(pupil + 0.010, pupil - 0.008, r))
-        tex = _mix(iris, white, _step(edge - 0.055, edge + 0.078, r))
-        tex += rng.normal(0, 1.55, x.shape)[..., None]
-        # Broad socket falloff for native playback. The moving lid adds
-        # a narrower contact shadow in the offline material.
-        high, low = (_lid(lid, self.x + x[0])[:, 0] - self.y for lid in (self.top, self.bottom))
-        high = gaussian_filter1d(high, 17)
-        low = gaussian_filter1d(low, 17)
-        shade = (1 - 0.27 * _step(0.048, -0.010, high - y)) * (1 - 0.12 * _step(0.025, -0.006, y - low))
-        return _rgb(tex * shade[..., None])
+        iris += tonal[..., None] * [1.0, 0.85, 0.67]
+        # Sparse pigment freckles sit in the stroma, behind the wet interface.
+        for i in range(17):
+            a = rng.uniform(-np.pi, np.pi)
+            radius = rng.uniform(2.9, 5.02)
+            size = rng.uniform(0.058, 0.21)
+            spot = np.exp(-((x - radius * np.cos(a)) ** 2 + (y - radius * np.sin(a)) ** 2) / size**2)
+            iris += spot[..., None] * ([-31, -24, -18] if i % 3 else [39, 29, 19])
+        iris = np.maximum(iris, [28.0, 21.0, 16.0])
+        pupil = 1.86 + 0.014 * strand(41, phase)
+        edge = 5.95 + 0.048 * strand(50, phase)
+        iris = _mix(iris, np.array([37.0, 32.0, 29.0]), _step(edge - 0.94, edge - 0.36, r))
+        iris = _mix(iris, np.array([46.0, 31.0, 23.0]), _step(pupil + 0.39, pupil + 0.03, r))
+        iris = _mix(iris, np.array([19.0, 15.0, 14.0]), _step(pupil + 0.053, pupil - 0.032, r))
+        color = _mix(iris, white, _step(edge - 0.26, edge + 0.43, r))
+        color += rng.normal(0, 0.93, x.shape)[..., None]
+        # Only gentle broad falloff is baked. The close contact shadow in
+        # the studio follows the animated waterlines instead of the gaze.
+        high, low = (_lid(edge, self.x + 0.01 * x[0])[:, 0] - self.y for edge in (self.top, self.bottom))
+        high, low = gaussian_filter1d(high, 23), gaussian_filter1d(low, 23)
+        shade = 1 - 0.13 * _step(0.041, -0.017, high - 0.01 * y)
+        shade *= 1 - 0.056 * _step(0.022, -0.009, 0.01 * y - low)
+        return _rgb(color * shade[..., None])
 
     def catches(self, name):
         # The warm key is above the viewer's left. Reflection tracks only
@@ -228,13 +254,15 @@ class _Cornea:
         a, b = np.array(centres).T
 
         def surface(g=""):
-            dx = 0.123 * np.sin(np.deg2rad(8.0)) if g == "look" else 0.0
-            dy = 0.123 * np.sin(np.deg2rad(6.0)) if g == "up" else 0.0
+            dx = self.radius * np.sin(np.deg2rad(8.0)) if g == "look" else 0.0
+            dy = self.radius * np.sin(np.deg2rad(6.0)) if g == "up" else 0.0
             x, y = self.x + a + 0.60 * dx, self.y + b + 0.60 * dy
             # A fixed positive offset can intersect the globe when the
             # animator uses a negative weight for left/down. Reserve up to
             # .27 mm for linear extrapolation of this convex patch.
-            lift = 0.00188 - 0.0009 * (g == "look") - 0.00025 * (g == "up")
+            lift = 0.00205 - 0.0008 * (g == "look") - 0.00025 * (g == "up")
+            if g == "blink":
+                lift -= self._pressure(x)
             return np.stack((x, y, self._depth(x, y, dx, dy) + lift), 1)
 
         return dict(
@@ -243,7 +271,7 @@ class _Cornea:
             triangles=np.array(faces),
             color="#fff4dc",
             roughness=0.34,
-            poses={g: surface(g) for g in ("look", "up")},
+            poses={g: surface(g) for g in ("look", "up", "blink")},
         )
 
 
@@ -310,7 +338,7 @@ def _lashes(name, upper, edges, side, rng):
     )
 
 
-def eyes(head, blink, smile=None):
+def eyes(head, blink, smile=None, *, actor=MIRA, camera=STUDIO.eye):
     """Build independent CCW GLB primitives from absolute head poses."""
     out = []
     for side, rows, tag in zip((-1, 1), SEAMS, ("R", "L")):
@@ -320,8 +348,8 @@ def eyes(head, blink, smile=None):
             return [np.array([pose[i] for i in row]) for row in rows]
 
         poses = [points(pose) for pose in (head, blink, smile) if pose is not None]
-        globe = _Cornea(*poses[0][:2], side)
-        out.append(globe.globe("Eye" + tag, rng))
+        globe = _Cornea(*poses[0][:2], side, camera=camera)
+        out.append(globe.globe("Eye" + tag, actor))
         out.append(globe.catches("EyeCatch" + tag))
         for i, part in enumerate(("Upper", "Lower")):
             edges = [(p[i], p[i + 2]) for p in poses]

@@ -1,0 +1,222 @@
+[
+  {
+    "performer": "mira",
+    "camera": "studio",
+    "delivery": "casual",
+    "audio": "1403bd856952fe18a5a5be20ee08817bd5b90938a1db1ceeef7ba3c1889c3b6e",
+    "program": "6fb869ef8e9f36ace180b805ad976d812ec9438d195d2f3d4b61d97812d826db",
+    "models": {
+      "face": "120d62ab39fd5dd1c37dfea90e88be8b9ea987dbfb0c0a788cf7587767d401fb",
+      "eyes": "e2f597b8ece0f061ecfc714c8cc7de58ff2e942e50c055cf67cda9a4b7f5c78f",
+      "oral": "424a27b4560e698bbdd96ce80a5ccbb853b01305ceff37e542d245684d4da6d7",
+      "hair": "0c9c4d93f7104c2a33a83bb0809333b0a8ef915c7aec94352016d636c727d97c",
+      "brows": "22c8df1ffbbce5236c7211802de4caed68dbfc0a1bab3840498a30e268311fb9",
+      "outfit": "e5dcbb217710a899064264b12199ea4fd7e09115a0844e47c8d3ab1a68c1eb86"
+    },
+    "guides": "03d984cae4ca837eb835d4263987ff96903279c556a8b0ef3a452ffda5666abb",
+    "fullSeals": 7,
+    "maxGazeErrorDegrees": 0.808,
+    "blinks": [
+      41,
+      97
+    ]
+  },
+  {
+    "performer": "mira",
+    "camera": "studio",
+    "delivery": "casual",
+    "audio": "cf6340a9ea9ebf5a2d3ddfb63837f653f5a7afe1d008777b9a02b5e5f9bb4e8e",
+    "program": "9bf52b562394f9d90ca5c29c67acdf82af27993c42b99cfbf25a68bc0a6fb451",
+    "models": {
+      "face": "120d62ab39fd5dd1c37dfea90e88be8b9ea987dbfb0c0a788cf7587767d401fb",
+      "eyes": "e2f597b8ece0f061ecfc714c8cc7de58ff2e942e50c055cf67cda9a4b7f5c78f",
+      "oral": "424a27b4560e698bbdd96ce80a5ccbb853b01305ceff37e542d245684d4da6d7",
+      "hair": "0c9c4d93f7104c2a33a83bb0809333b0a8ef915c7aec94352016d636c727d97c",
+      "brows": "22c8df1ffbbce5236c7211802de4caed68dbfc0a1bab3840498a30e268311fb9",
+      "outfit": "e5dcbb217710a899064264b12199ea4fd7e09115a0844e47c8d3ab1a68c1eb86"
+    },
+    "guides": "03d984cae4ca837eb835d4263987ff96903279c556a8b0ef3a452ffda5666abb",
+    "fullSeals": 7,
+    "maxGazeErrorDegrees": 0.931,
+    "blinks": [
+      59,
+      100
+    ]
+  },
+  {
+    "performer": "mira",
+    "camera": "phone",
+    "delivery": "casual",
+    "audio": "1403bd856952fe18a5a5be20ee08817bd5b90938a1db1ceeef7ba3c1889c3b6e",
+    "program": "d2e1aafb9fac504ed2a6b087569d06a6a4ca5928b687897117c177ef92520650",
+    "models": {
+      "face": "120d62ab39fd5dd1c37dfea90e88be8b9ea987dbfb0c0a788cf7587767d401fb",
+      "eyes": "3dc47e7fbd5b5acf4946a95835b8fb9541c457e5340931c3372513a37db739a7",
+      "oral": "424a27b4560e698bbdd96ce80a5ccbb853b01305ceff37e542d245684d4da6d7",
+      "hair": "0c9c4d93f7104c2a33a83bb0809333b0a8ef915c7aec94352016d636c727d97c",
+      "brows": "22c8df1ffbbce5236c7211802de4caed68dbfc0a1bab3840498a30e268311fb9",
+      "outfit": "e5dcbb217710a899064264b12199ea4fd7e09115a0844e47c8d3ab1a68c1eb86"
+    },
+    "guides": "03d984cae4ca837eb835d4263987ff96903279c556a8b0ef3a452ffda5666abb",
+    "fullSeals": 7,
+    "maxGazeErrorDegrees": 0.802,
+    "blinks": [
+      41,
+      97
+    ]
+  },
+  {
+    "performer": "mira",
+    "camera": "phone",
+    "delivery": "casual",
+    "audio": "cf6340a9ea9ebf5a2d3ddfb63837f653f5a7afe1d008777b9a02b5e5f9bb4e8e",
+    "program": "37bfbb36209048d13c988a7985e01db0a11821193d44f538d4b5dd4a398bc51a",
+    "models": {
+      "face": "120d62ab39fd5dd1c37dfea90e88be8b9ea987dbfb0c0a788cf7587767d401fb",
+      "eyes": "3dc47e7fbd5b5acf4946a95835b8fb9541c457e5340931c3372513a37db739a7",
+      "oral": "424a27b4560e698bbdd96ce80a5ccbb853b01305ceff37e542d245684d4da6d7",
+      "hair": "0c9c4d93f7104c2a33a83bb0809333b0a8ef915c7aec94352016d636c727d97c",
+      "brows": "22c8df1ffbbce5236c7211802de4caed68dbfc0a1bab3840498a30e268311fb9",
+      "outfit": "e5dcbb217710a899064264b12199ea4fd7e09115a0844e47c8d3ab1a68c1eb86"
+    },
+    "guides": "03d984cae4ca837eb835d4263987ff96903279c556a8b0ef3a452ffda5666abb",
+    "fullSeals": 7,
+    "maxGazeErrorDegrees": 0.928,
+    "blinks": [
+      59,
+      100
+    ]
+  },
+  {
+    "performer": "mira",
+    "camera": "phone",
+    "delivery": "measured",
+    "audio": "cf6340a9ea9ebf5a2d3ddfb63837f653f5a7afe1d008777b9a02b5e5f9bb4e8e",
+    "program": "388a8c60c4ca490b44ec20d5962d13e7bef4f2e1a00716bb81a9df44a02c8982",
+    "models": {
+      "face": "120d62ab39fd5dd1c37dfea90e88be8b9ea987dbfb0c0a788cf7587767d401fb",
+      "eyes": "3dc47e7fbd5b5acf4946a95835b8fb9541c457e5340931c3372513a37db739a7",
+      "oral": "424a27b4560e698bbdd96ce80a5ccbb853b01305ceff37e542d245684d4da6d7",
+      "hair": "0c9c4d93f7104c2a33a83bb0809333b0a8ef915c7aec94352016d636c727d97c",
+      "brows": "22c8df1ffbbce5236c7211802de4caed68dbfc0a1bab3840498a30e268311fb9",
+      "outfit": "e5dcbb217710a899064264b12199ea4fd7e09115a0844e47c8d3ab1a68c1eb86"
+    },
+    "guides": "03d984cae4ca837eb835d4263987ff96903279c556a8b0ef3a452ffda5666abb",
+    "fullSeals": 7,
+    "maxGazeErrorDegrees": 1.209,
+    "blinks": [
+      59,
+      100
+    ]
+  },
+  {
+    "performer": "ines",
+    "camera": "studio",
+    "delivery": "casual",
+    "audio": "1403bd856952fe18a5a5be20ee08817bd5b90938a1db1ceeef7ba3c1889c3b6e",
+    "program": "6fb869ef8e9f36ace180b805ad976d812ec9438d195d2f3d4b61d97812d826db",
+    "models": {
+      "face": "44c2b94c53478dfe33af7f5a31bb2c7df2c452a9a7fb2eee9b9207e92b709595",
+      "eyes": "cb2840423d99585d45db96afe4eac6c8613d77be383d5a3253a72c4ea39b4452",
+      "oral": "fbae315264ad927be8cb9282e877e951923180b6716083460cf1574a2ecef42a",
+      "hair": "a6785812c48770c316bf8380f86903020222418bbd64b0851483f3535058a45e",
+      "brows": "beb44217caf3272e9b6c96a0348df134ed1bc26e5dce05513379ecea0f113216",
+      "outfit": "8618d6e20c55ad6568b88fee5a60b22d004fc72800eafb8d476990100c49ea9c"
+    },
+    "guides": "7eb1d31d9e68380bd8a3944479e4634e4acb01c7cf833500a07387edf2b7f741",
+    "fullSeals": 7,
+    "maxGazeErrorDegrees": 0.808,
+    "blinks": [
+      41,
+      97
+    ]
+  },
+  {
+    "performer": "ines",
+    "camera": "studio",
+    "delivery": "casual",
+    "audio": "cf6340a9ea9ebf5a2d3ddfb63837f653f5a7afe1d008777b9a02b5e5f9bb4e8e",
+    "program": "9bf52b562394f9d90ca5c29c67acdf82af27993c42b99cfbf25a68bc0a6fb451",
+    "models": {
+      "face": "44c2b94c53478dfe33af7f5a31bb2c7df2c452a9a7fb2eee9b9207e92b709595",
+      "eyes": "cb2840423d99585d45db96afe4eac6c8613d77be383d5a3253a72c4ea39b4452",
+      "oral": "fbae315264ad927be8cb9282e877e951923180b6716083460cf1574a2ecef42a",
+      "hair": "a6785812c48770c316bf8380f86903020222418bbd64b0851483f3535058a45e",
+      "brows": "beb44217caf3272e9b6c96a0348df134ed1bc26e5dce05513379ecea0f113216",
+      "outfit": "8618d6e20c55ad6568b88fee5a60b22d004fc72800eafb8d476990100c49ea9c"
+    },
+    "guides": "7eb1d31d9e68380bd8a3944479e4634e4acb01c7cf833500a07387edf2b7f741",
+    "fullSeals": 7,
+    "maxGazeErrorDegrees": 0.931,
+    "blinks": [
+      59,
+      100
+    ]
+  },
+  {
+    "performer": "ines",
+    "camera": "phone",
+    "delivery": "casual",
+    "audio": "1403bd856952fe18a5a5be20ee08817bd5b90938a1db1ceeef7ba3c1889c3b6e",
+    "program": "d2e1aafb9fac504ed2a6b087569d06a6a4ca5928b687897117c177ef92520650",
+    "models": {
+      "face": "44c2b94c53478dfe33af7f5a31bb2c7df2c452a9a7fb2eee9b9207e92b709595",
+      "eyes": "bd093bbf868f78a20c29d1bf1532ce2a3e5f9c1d57b42f4e9923ffda71790456",
+      "oral": "fbae315264ad927be8cb9282e877e951923180b6716083460cf1574a2ecef42a",
+      "hair": "a6785812c48770c316bf8380f86903020222418bbd64b0851483f3535058a45e",
+      "brows": "beb44217caf3272e9b6c96a0348df134ed1bc26e5dce05513379ecea0f113216",
+      "outfit": "8618d6e20c55ad6568b88fee5a60b22d004fc72800eafb8d476990100c49ea9c"
+    },
+    "guides": "7eb1d31d9e68380bd8a3944479e4634e4acb01c7cf833500a07387edf2b7f741",
+    "fullSeals": 7,
+    "maxGazeErrorDegrees": 0.802,
+    "blinks": [
+      41,
+      97
+    ]
+  },
+  {
+    "performer": "ines",
+    "camera": "phone",
+    "delivery": "casual",
+    "audio": "cf6340a9ea9ebf5a2d3ddfb63837f653f5a7afe1d008777b9a02b5e5f9bb4e8e",
+    "program": "37bfbb36209048d13c988a7985e01db0a11821193d44f538d4b5dd4a398bc51a",
+    "models": {
+      "face": "44c2b94c53478dfe33af7f5a31bb2c7df2c452a9a7fb2eee9b9207e92b709595",
+      "eyes": "bd093bbf868f78a20c29d1bf1532ce2a3e5f9c1d57b42f4e9923ffda71790456",
+      "oral": "fbae315264ad927be8cb9282e877e951923180b6716083460cf1574a2ecef42a",
+      "hair": "a6785812c48770c316bf8380f86903020222418bbd64b0851483f3535058a45e",
+      "brows": "beb44217caf3272e9b6c96a0348df134ed1bc26e5dce05513379ecea0f113216",
+      "outfit": "8618d6e20c55ad6568b88fee5a60b22d004fc72800eafb8d476990100c49ea9c"
+    },
+    "guides": "7eb1d31d9e68380bd8a3944479e4634e4acb01c7cf833500a07387edf2b7f741",
+    "fullSeals": 7,
+    "maxGazeErrorDegrees": 0.928,
+    "blinks": [
+      59,
+      100
+    ]
+  },
+  {
+    "performer": "ines",
+    "camera": "phone",
+    "delivery": "measured",
+    "audio": "cf6340a9ea9ebf5a2d3ddfb63837f653f5a7afe1d008777b9a02b5e5f9bb4e8e",
+    "program": "388a8c60c4ca490b44ec20d5962d13e7bef4f2e1a00716bb81a9df44a02c8982",
+    "models": {
+      "face": "44c2b94c53478dfe33af7f5a31bb2c7df2c452a9a7fb2eee9b9207e92b709595",
+      "eyes": "bd093bbf868f78a20c29d1bf1532ce2a3e5f9c1d57b42f4e9923ffda71790456",
+      "oral": "fbae315264ad927be8cb9282e877e951923180b6716083460cf1574a2ecef42a",
+      "hair": "a6785812c48770c316bf8380f86903020222418bbd64b0851483f3535058a45e",
+      "brows": "beb44217caf3272e9b6c96a0348df134ed1bc26e5dce05513379ecea0f113216",
+      "outfit": "8618d6e20c55ad6568b88fee5a60b22d004fc72800eafb8d476990100c49ea9c"
+    },
+    "guides": "7eb1d31d9e68380bd8a3944479e4634e4acb01c7cf833500a07387edf2b7f741",
+    "fullSeals": 7,
+    "maxGazeErrorDegrees": 1.209,
+    "blinks": [
+      59,
+      100
+    ]
+  }
+]

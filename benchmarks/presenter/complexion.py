@@ -4,8 +4,10 @@ import numpy as np
 from scipy.ndimage import distance_transform_edt, gaussian_filter
 from meshfile import unit
 from head import SOURCE
+from cast import MIRA, INES
+from throat import skin_part
 
-SKIN = "#af7154"
+SKIN = MIRA.skin
 REGIONS = SOURCE["regions"]
 LOOPS = SOURCE["rings"]
 SIZE = 512
@@ -58,11 +60,11 @@ def samples(uv, faces, values):
     return fill[rows, cols].transpose(2, 0, 1)
 
 
-def paint(uv, tris, ids, head, cavity, seed):
+def paint(uv, tris, ids, head, cavity, seed, actor=MIRA):
     rng = np.random.default_rng(seed)
     lips, lids = {}, {}
     for tag, shape, shares in [
-        ("mouth", lips, [1.0, 1.0, 1.0, 1.0, 1.0, 0.99, 0.89, 0.14]),
+        ("mouth", lips, [1.0, 1.0, 1.0, 1.0, 0.99, 0.886, 0.643, 0.214]),
         ("r-eye", lids, [1.0, 1.0, 1.0, 1.0, 0.82, 0.05, 0.0, 0.0]),
         ("l-eye", lids, [1.0, 1.0, 1.0, 1.0, 0.82, 0.05, 0.0, 0.0]),
     ]:
@@ -99,7 +101,7 @@ def paint(uv, tris, ids, head, cavity, seed):
     )
     color = mix(rgb(SKIN), "d6926f", front * glow)
     color = mix(
-        color, "a64e41", 0.27 * spot(0.418, 7.003, 0.18, 0.14) + 0.13 * spot(0.0, 7.02, 0.147, 0.11)
+        color, "a64e41", 0.145 * spot(0.418, 7.003, 0.18, 0.14) + 0.13 * spot(0.0, 7.02, 0.147, 0.11)
     )
     color = mix(
         color, "d8996d", 0.27 * spot(0.0, 7.2, 0.064, 0.235) + 0.22 * spot(0.26, 7.155, 0.149, 0.063)
@@ -107,17 +109,17 @@ def paint(uv, tris, ids, head, cavity, seed):
     color = mix(
         color, "693936", 0.105 * spot(0.28, 7.24, 0.19, 0.076) + 0.110 * spot(0.162, 7.316, 0.079, 0.183)
     )
-    color = mix(color, "592422", 0.37 * spot(0.080, 6.945, 0.047, 0.027) * np.clip((z - 1.39) * 14, 0, 1))
+    color = mix(color, "592422", 0.51 * spot(0.082, 6.947, 0.053, 0.029) * np.clip((z - 1.39) * 14, 0, 1))
     color = mix(color, "7b3827", 0.16 * spot(0, 6.866, 0.050, 0.056))
     color = mix(color, "724138", 0.26 * spot(0.331, 7.348, 0.174, 0.062))
     color = mix(color, "d3946f", 0.34 * spot(0.31, 7.388, 0.143, 0.043))
-    color = mix(color, "45242a", 0.67 * lid)
+    color = mix(color, "45242a", 0.51 * lid)
     # Model the shadows of the cheek plane and tear trough in the bind
     # frame. Their depth and hue vary along the fold and across the face.
     under = y - (7.169 + 0.86 * (side - 0.295) ** 2 + 0.054 * (side - 0.30) + 0.008 * x)
     top = y - (7.368 - 2.58 * (side - 0.314) ** 2 + 0.061 * (side - 0.32) + 0.008 * x)
     orbital = front * bell(side - 0.29, 0.163)
-    cheek = 0.62 * spot(0.40, 7.056, 0.187, 0.113) + 0.29 * spot(0.225, 7.02, 0.108, 0.085)
+    cheek = 0.43 * spot(0.412, 7.032, 0.182, 0.137) + 0.16 * spot(0.225, 7.02, 0.125, 0.093)
     color = mix(color, "964438", 0.39 * cheek)
     color = mix(color, "663939", 0.23 * bell(under - 0.021, 0.056) * orbital)
     color = mix(color, "955b51", 0.32 * bell(under + 0.032, 0.037) * orbital)
@@ -131,21 +133,21 @@ def paint(uv, tris, ids, head, cavity, seed):
     # Main oblique cheek fold and two partial creases under the eye.
     boundary = 0.132 + 0.56 * (6.952 - y) - 0.62 * (6.805 - y) ** 2 + 0.008 * np.sign(x)
     corner = side - boundary + 0.0022 * np.sin(50 * y + 4 * x)
-    fold = front * bell(y - 6.808, 0.165)
+    fold = 0.69 * front * bell(y - 6.808, 0.165)
     color = mix(color, "66332d", 0.135 * fold * bell(corner, 0.021))
     color = mix(color, "d18d6c", 0.25 * fold * bell(corner - 0.033, 0.030))
     color = mix(color, "ebac85", 0.34 * spot(0.053, 6.858, 0.017, 0.081))
     color = mix(color, "713a35", 0.22 * spot(0.011, 6.825, 0.025, 0.068))
     color = mix(color, "82382d", 0.13 * spot(0.023, 6.538, 0.17, 0.046))
-    edge_lip = np.clip(0.75 * lip**2.8 + 0.25 * lip**0.5, 0, 1)
+    edge_lip = np.clip(0.43 * lip**2.1 + 0.57 * lip**0.7, 0, 1)
     upper = np.clip((y - 6.663 - 0.007 * x) * 49, 0, 1)
-    edge = edge_lip * (0.87 + 0.09 * bell(side, 0.148))
-    color = mix(color, "a34d47", edge)
-    color = mix(color, "81362e", 0.44 * edge * upper)
-    color = mix(color, "dc7772", 0.52 * edge * spot(0.042, 6.63, 0.137, 0.038))
-    color = mix(color, "651f2b", 0.43 * edge * bell(y - 6.678, 0.012))
-    color = mix(color, "441721", 0.72 * edge * np.clip((1.412 - z) * 12, 0, 1))
-    color = mix(color, "5e2725", 0.38 * spot(0.228, 6.681, 0.019, 0.015))
+    edge = edge_lip * (0.79 + 0.12 * bell(side, 0.148))
+    color = mix(color, "ad5652", edge)
+    color = mix(color, "8c414a", 0.28 * edge * upper)
+    color = mix(color, "d87778", 0.38 * edge * spot(0.042, 6.63, 0.137, 0.038))
+    color = mix(color, "852c37", 0.43 * edge * bell(y - 6.678, 0.012))
+    color = mix(color, "441721", 0.57 * edge * np.clip((1.403 - z) * 12, 0, 1))
+    color = mix(color, "5e2725", 0.31 * spot(0.228, 6.681, 0.019, 0.015))
     # In adults, fine folds cross the forehead and fan out at the eyes.
     # All masks are sampled in rest geometry and follow each expression.
     wrinkle = np.zeros_like(x)
@@ -176,52 +178,89 @@ def paint(uv, tris, ids, head, cavity, seed):
     color = mix(color, "592d25", 0.248 * wrinkle)
     # Individual tapered brow hairs lean away from the bridge.
     t = (side - 0.112) / 0.405
-    base = 7.417 + 0.034 * np.sin(2.93 * t) + 0.030 * t - 0.026 * t**4 + x * 0.008
+    base = (
+        7.428
+        + (0.010 if actor == INES else 0.030) * np.sin(2.93 * t)
+        + 0.024 * t
+        - 0.025 * t**4
+        + x * 0.018
+    )
     spread = 0.022 + 0.008 * np.sin(4.0 * t + 0.44) - 0.014 * t
     r = (y - base) / np.maximum(0.012, spread)
     feather = np.clip(np.minimum(t * 7 + 0.12, (1 - t) * 9), 0, 1) * front
     strand = np.sin(486 * side - 22 * r + 2 * np.sin(41 * side) + noise(0.81, 1))
     hairs = (0.176 + 0.062 * strand + noise(0.061, 0.34)) * np.exp(-((r * 0.96) ** 4))
-    color = mix(color, "2f1c18", feather * (0.115 * bell(r, 1.52) + hairs))
+    color = mix(color, "2f1c18", feather * (0.091 * bell(r, 1.52) + 0.61 * hairs))
     # Pigment and very small marks remain in the UV frame, never in screen space.
     scatter = np.zeros_like(x)
     for _ in range(193):
         fx, fy = rng.uniform(-0.526, 0.526), rng.normal(7.032, 0.092)
         radius = rng.uniform(0.0034, 0.0115)
-        scatter += rng.uniform(0.095, 0.395) * bell((x - fx), radius) * bell((y - fy), radius * 0.86)
+        scatter += rng.uniform(0.075, 0.312) * bell((x - fx), radius) * bell((y - fy), radius * 0.86)
     color = mix(color, "673024", scatter * front)
-    color = mix(color, "482120", 0.80 * bell(x - 0.397, 0.008) * bell(y - 6.824, 0.009) * front)
+    if actor == INES:
+        mark = 0.86 * bell(x + 0.266, 0.012) * bell(y - 7.069, 0.011)
+    else:
+        mark = 0.80 * bell(x - 0.397, 0.008) * bell(y - 6.824, 0.009)
+    color = mix(color, "482120", mark * front)
     # Distribute melanin and flushing independently. On the cheeks a texel
     # spans roughly 0.4 mm. Small pores modulate relief more than pigment.
-    patches = 0.12 * noise(1.0, 13.0) + 0.081 * noise(1.0, 3.56) + 0.047 * noise(1.0, 1.17)
-    color += patches[..., None] * np.array([3.0, -17.0, -18.0]) * (1 + cheek)[..., None]
+    patches = 0.122 * noise(1.0, 13.0) + 0.109 * noise(1.0, 3.56) + 0.047 * noise(1.0, 1.17)
+    color += (
+        patches[..., None]
+        * np.array([10.0, -4.0, -9.0] if actor == INES else [3.0, -17.0, -18.0])
+        * (1 + cheek)[..., None]
+    )
     knots = np.maximum(0, noise(1.0, 0.49) - 1.22) ** 1.24
     pores = (
         gaussian_filter(knots, 0.415) * front * (0.46 + 0.7 * cheek + 0.45 * spot(0.015, 7.06, 0.11, 0.15))
     )
-    grain = noise(2.1, 0.33) + noise(1.81, 1.1) + noise(2.41, 5.4) - pores * 8.6
+    grain = noise(2.1, 0.33) + noise(1.81, 1.1) + noise(2.41, 5.4) - pores * 11.2
     color += grain[..., None] * np.array([1, 0.88, 0.85])
     # Local cavity closure from the bind mesh. Fade into the neck swatch.
     shade = np.clip(
-        1.0 - 0.31 * ao - 0.08 * spot(0.302, 7.286, 0.206, 0.067) - 0.10 * spot(0.11, 6.93, 0.063, 0.040),
+        1.0 - 0.171 * ao - 0.08 * spot(0.302, 7.286, 0.206, 0.067) - 0.10 * spot(0.11, 6.93, 0.063, 0.040),
         0.44,
         1,
     )
     shade -= 0.19 * spot(0.35, 7.959, 0.517, 0.132) + 0.07 * spot(0.549, 7.54, 0.098, 0.382)
-    shade -= 0.08 * spot(0.54, 6.72, 0.22, 0.41) + 0.18 * spot(0.779, 7.07, 0.08, 0.262)
+    shade -= 0.08 * spot(0.54, 6.72, 0.22, 0.41) + 0.26 * spot(0.766, 7.084, 0.076, 0.272)
+    ear = np.clip((side - 0.65) * 19, 0, 1) * np.clip((0.70 - z) * 8, 0, 1)
+    # Warm patches, cool capillaries near the eyelid, redness at the
+    # nostril crease and fine unpigmented spots. No camera-space marks.
+    red = 0.58 * spot(0.405, 6.94, 0.129, 0.127) + 0.52 * spot(0.172, 6.952, 0.08, 0.092)
+    red += 0.28 * spot(0.009, 6.442, 0.168, 0.056) + 0.37 * spot(0.028, 7.748, 0.221, 0.072)
+    flush = np.maximum(0.0, 1.0 + noise(0.41, 11.5) + noise(0.29, 3.21))
+    color = mix(color, "a23f39", 0.242 * red * front * flush)
+    color = mix(color, "75435b", 0.10 * front * bell(under - 0.022, 0.052) * orbital)
+    color = mix(color, "bf7957", 0.076 * front * bell(y - 7.532, 0.25))
+    freckles = np.maximum(0.0, noise(1.0, 0.76) - 1.74) ** 1.27
+    color = mix(
+        color, "603021", 0.252 * freckles * front * (0.17 + cheek + 0.25 * spot(0.096, 7.084, 0.14, 0.09))
+    )
+    spots = np.maximum(0.0, noise(1.0, 2.93) - 1.61)
+    color = mix(color, "ecbf99", 0.097 * spots * front)
+    color = mix(color, "a43c25", ear * (0.19 + 0.33 * bell(y - 7.113, 0.19)))
+    shade -= 0.22 * ear * bell(z - 0.477, 0.092) * bell(y - 7.132, 0.098)
     color *= shade[..., None]
-    color = mix(color, SKIN, (6.45 - y) * 4.0 * np.clip((1.1 - z) * 5, 0, 1))
+    # Tint the same painted features relative to each performer's neck,
+    # preserving the vermilion contrast at the wet lip.
+    if actor == INES:
+        pigment = np.array([134 / 175.0, 80 / 113.0, 59 / 84.0], dtype=np.float32)
+        pigment = pigment + (np.array([0.81, 0.68, 0.74]) - pigment) * edge[..., None]
+        color = color * pigment
+    color = mix(color, actor.skin, (6.45 - y) * 4.0 * np.clip((1.1 - z) * 5, 0, 1))
     surface = np.zeros_like(color)
-    wet = 0.135 * lip + 0.112 * spot(0.027, 7.057, 0.175, 0.155) + 0.055 * spot(0.023, 7.425, 0.134, 0.211)
+    wet = 0.166 * lip + 0.074 * spot(0.027, 7.057, 0.175, 0.155) + 0.055 * spot(0.023, 7.425, 0.134, 0.211)
     wet += 0.054 * spot(0.044, 7.626, 0.27, 0.194) + 0.061 * spot(0.428, 7.118, 0.178, 0.072)
     wet += 0.034 * spot(0.033, 6.468, 0.18, 0.071)
-    gloss = noise(0.024, 0.47) + noise(0.015, 3.4)
-    surface[:, :, 1] = 255 * np.clip(0.548 - wet + gloss + 0.055 * pores, 0.286, 0.71)
+    gloss = noise(0.027, 0.47) + noise(0.015, 3.4)
+    surface[:, :, 1] = 255 * np.clip(0.532 - wet + gloss + 0.055 * pores, 0.286, 0.71)
     # Keep broad folds, individual pores and broken vertical lip grooves
     # at separate scales. Green slopes follow the upper-left glTF origin.
     skin = noise(0.122, 0.488) + noise(0.161, 1.28) + noise(0.13, 2.48) - 0.57 * pores
     grooves = np.sin(537 * x + 1.22 * np.sin(187 * x) + 16 * y + noise(0.16, 0.96))
-    relief = np.clip(grooves + 0.09, 0, 1) ** 1.5 * (0.37 + noise(0.12, 1.9))
+    relief = np.clip(grooves + 0.09, 0, 1) ** 1.5 * (0.58 + noise(0.143, 1.68))
     bump = skin * (1 - 0.48 * lip) - relief * lip - 0.64 * wrinkle - 0.40 * fold * bell(corner, 0.015)
     dv, du = np.gradient(bump)
     n = unit(np.dstack((-du, dv, np.ones_like(du))))
@@ -232,7 +271,9 @@ def paint(uv, tris, ids, head, cavity, seed):
     )
 
 
-def face(head, poses, seed=324):
+def face(head, poses, seed=None, *, actor=MIRA):
+    if seed is None:
+        seed = actor.seed
     order = list(head)
     idx = {v: k for k, v in enumerate(order)}
     quads = np.array([[idx[i] for i, j in q] for q in SOURCE["f"]])
@@ -254,7 +295,7 @@ def face(head, poses, seed=324):
     parts = []
     for name, regions, color in [
         ("Face", ["skin"], "#ffffff"),
-        ("Neck", ["neck"], SKIN),
+        ("Neck", ["neck"], actor.skin),
         ("Socket", ["r-eye", "l-eye"], "#491d21"),
         ("Mouth", ["mouth"], "#391d23"),
     ]:
@@ -269,7 +310,7 @@ def face(head, poses, seed=324):
         )
         if name == "Face":
             uv = np.array([vt[j] for i, j in mapping])
-            pigment, surface, bump = paint(uv, tri, ids, head, cavity, seed)
+            pigment, surface, bump = paint(uv, tri, ids, head, cavity, seed, actor)
             part.update(
                 uv=uv, texture=pigment, surface=surface, roughness=1.0, normalMap=bump, normalScale=0.223
             )
@@ -281,5 +322,7 @@ def face(head, poses, seed=324):
             if np.max(np.abs(moved - p[keys])) > 1.0e-8 or np.max(np.abs(targets - normals[keys])) > 1.0e-6:
                 part["poses"][tag] = moved
                 part["poseNormals"][tag] = targets
+        if name == "Neck":
+            skin_part(part, actor.skin)
         parts.append(part)
     return parts

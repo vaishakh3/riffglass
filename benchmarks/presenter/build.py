@@ -12,19 +12,23 @@ import tempfile
 import wave
 
 from brows import brows
-from complexion import face, SKIN
+from cast import CAMERAS, CAST, INES
+from complexion import face
 from costume import costume
-from cues import cues, metrics
+from cues import cues, metrics, thought_glance
 from direct import direct
 from eyes import eyes
 from hair import hair
+from wave_hair import hair as waves
+from jacket import jacket
 from head import SOURCE, neutral, expressions
 from meshfile import glb
 from oral import oral
+from inhale import add_inhale
 from write_guides import write_guides
 
 HERE = Path(__file__).resolve().parent
-REPO = HERE.parent.parent
+REPO = HERE.parents[1]
 
 
 def command(directory, *args):
@@ -41,7 +45,8 @@ def validate_speech(wav, timing):
             samples.getnframes(),
         ) != (1, 2, 48000, 240000):
             raise ValueError("Use a 5 s mono PCM16 WAV at 48 kHz.")
-        if len(samples.readframes(240000)) != 480000:
+        pcm = samples.readframes(240000)
+        if len(pcm) != 480000:
             raise ValueError("Incomplete speech samples")
     if (timing.get("sampleRate"), timing.get("samples")) != (48000, 240000):
         raise ValueError("Use a matching alignment at 48 kHz")
@@ -52,9 +57,17 @@ def validate_speech(wav, timing):
         word = interval.get("word")
         if word is not None and (type(word) is not int or not 0 <= word < len(words)):
             raise ValueError("Invalid word reference in alignment")
+    return pcm
 
 
-def construct(destination, speech=None, *, probe=False):
+def construct(
+    destination, speech=None, *, probe=False, performer="mira", camera="studio", delivery="measured"
+):
+    if delivery not in ("measured", "casual", "candid"):
+        raise ValueError("Use measured, casual or candid delivery")
+    if performer not in CAST or camera not in CAMERAS:
+        raise ValueError("Choose a named performer and camera from cast.py")
+    actor, lens = CAST[performer], CAMERAS[camera]
     destination = destination.absolute()
     if destination.exists() or destination.is_symlink():
         raise FileExistsError(f"Use a new destination: {destination}")
@@ -67,29 +80,40 @@ def construct(destination, speech=None, *, probe=False):
         out.mkdir()
         if speech is None:
             speech = scratch / "synthesis"
-            subprocess.run([sys.executable, str(HERE / "speech.py"), str(speech)], check=True)
+            command_line = [sys.executable, str(HERE / "speech.py"), str(speech)]
+            if actor.line:
+                command_line.extend(["--line", actor.line])
+            subprocess.run(command_line, check=True)
         timing = json.loads((speech / "speech.json").read_text("utf-8"))
         wav = out / "speech.wav"
         shutil.copyfile(speech / "speech.wav", wav)
-        validate_speech(wav, timing)
-        tracks = cues(timing)
+        pcm = validate_speech(wav, timing)
+        glance = thought_glance(timing) if delivery == "candid" else None
+        tracks = cues(timing, pcm=pcm, conversational=delivery != "measured", glance=glance)
         performance = metrics(timing, tracks)
-        head = neutral()
+        if delivery == "candid":
+            performance["glance"] = glance
+        performance.update(performer=performer, camera=camera, delivery=delivery)
+        head = neutral(actor=actor)
         poses = expressions(head)
+        if actor == INES:
+            clothes = jacket(head, SOURCE["neck"], actor.skin)
+        else:
+            clothes = costume(head, SOURCE["neck"], actor.skin, mulberry=True)
         kits = dict(
-            face=face(head, poses),
-            eyes=eyes(head, poses["blink"], poses["smile"]),
+            face=face(head, poses, actor=actor),
+            eyes=eyes(head, poses["blink"], poses["smile"], actor=actor, camera=lens.eye),
             oral=oral(head, poses),
-            hair=hair(head),
-            brows=brows(head, poses["brow"]),
-            outfit=costume(head, SOURCE["neck"], SKIN),
+            hair=waves(head) if actor == INES else hair(head),
+            brows=brows(head, poses["brow"], actor=actor),
+            outfit=add_inhale(clothes),
         )
         if probe:
             from contact import check_contacts
             from eye_check import check_eyes
 
-            performance.update(check_contacts(head, poses, tracks, kits))
-            performance.update(check_eyes(head, poses, tracks, kits))
+            performance.update(check_contacts(head, poses, tracks, kits, camera=lens.eye))
+            performance.update(check_eyes(head, poses, tracks, kits, camera=lens.eye, glance=glance))
         files = {}
         for key, parts in kits.items():
             model = glb(parts)
@@ -118,8 +142,9 @@ def construct(destination, speech=None, *, probe=False):
         record("speech.json", timing)
         record("performance.json", dict(models=files, **performance))
         studio = (HERE / "studio.rg").read_text(encoding="utf-8")
+        studio = studio.replace("// CAMERA", lens.source())
         scene = studio.replace("// VOICE", declaration.replace("input source:", "input voice:"))
-        (out / "main.rg").write_bytes((direct(tracks) + scene).encode())
+        (out / "main.rg").write_bytes((direct(tracks, inhale=True) + scene).encode())
         print(command(out, "check", "Mira"))
         print("Total triangles", sum(m["triangles"] for m in files.values()))
         # A concurrent build that filled this name must never be replaced.
@@ -132,9 +157,28 @@ def construct(destination, speech=None, *, probe=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("destination", type=Path)
+    parser.add_argument(
+        "--performer", choices=tuple(CAST), default="mira", help="appearance and default line"
+    )
+    parser.add_argument(
+        "--camera", choices=tuple(CAMERAS), default="studio", help="framing and fixation point"
+    )
+    parser.add_argument(
+        "--delivery",
+        choices=("measured", "casual", "candid"),
+        default="measured",
+        help="phrase and emphasis gestures",
+    )
     parser.add_argument("--speech", type=Path, help="existing matching speech.wav and speech.json")
     parser.add_argument(
         "--probe", action="store_true", help="test projected teeth and eyelids over the full performance"
     )
     args = parser.parse_args()
-    construct(args.destination, args.speech, probe=args.probe)
+    construct(
+        args.destination,
+        args.speech,
+        probe=args.probe,
+        performer=args.performer,
+        camera=args.camera,
+        delivery=args.delivery,
+    )
