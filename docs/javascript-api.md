@@ -534,6 +534,33 @@ For a model plan in JSON use the same `shots` field with [`riffglass compose`](#
 
 After a camera edit, render the full film again in the same project. On the software renderer, `reusedFromRevision` counts [verified pictures from earlier edits](render-quality.md#reuse-frames-after-a-cut-changes). This optional count is part of `reusedFrames`.
 
+### Reveal a hidden detail
+
+A fitted shot can frame the right part from the wrong side. To try the radio example, replace `start: -18` in `tune-in` with `start: 162` before generating `main.rg`. Run this from the checkout. The method returns a normal [control preview](#preview-before-saving) when it finds a better angle. It never saves the change.
+
+```js
+import { openProject } from 'riffglass';
+
+const radio = openProject('radio-cuts');
+const result = radio.previewOrbit('Film', {
+  sheetRevision: radio.controlSheet('Film').sheetRevision,
+  shot: 'tune-in', part: 'dial', control: 'main.rg#start_tune_in',
+  size: '256x144', limit: 180
+});
+if (result.status === 'proposed') {
+  const { trials, winner } = result.search;
+  console.log(result.before, result.after, trials[winner].samples.map(s => s.subject.visible));
+  // Inspect result.comparison.saved.png and result.inspection.png before applying.
+} else {
+  console.log(result.reason);
+}
+```
+
+- Use a direct, named `Model.orbit(…).shot(…)` in a single sequence like the generated source above. The fixed product must be opaque, with at most 128 pieces and 65,536 triangles. The shot must focus on the exact part. The angle must control only its start. Match the authored aspect with even tile dimensions of 64–320 pixels. Choose a whole-degree `limit` from 0 to 180.
+- Trial zero checks the saved shot at every frame start (1–48 frames). An already clear shot, clipping, an unsafe margin, missing samples or fewer than four potential hits can stop the search. `search` is absent for an invalid request or unsupported source.
+- Candidates refit the camera in alternating 30° steps out to the limit, leaving the signed sweep and timing in place. Each frame needs at least eight visible hits and half the part's potential hits. Both the worst and median hit count must improve. The [ranking and examples](benchmarks/angle-recovery/) show how ties work.
+- Read the samples and both pictures. Only eight frames fit on a sheet. The ray grid treats faces as solid and says nothing about contrast, depth of field or motion between frames. Reopen and recheck the current revision before saving.
+
 ## Archive a stage capture
 
 ```js

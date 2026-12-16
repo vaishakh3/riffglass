@@ -33,6 +33,8 @@ From the front, the dial and pointer block all 41 rays to the port. From the bac
 
 Use an exact, case-sensitive key such as `pair/stud`. All pieces with that key count together. Generated numbers such as `#1` cannot select a part. A missing key produces `missing-part`. The 89×89 grid treats surfaces as opaque. With zero hits in isolation (`unsampled`) or just one to three (`sparse`), `subject.visibility` is `null`. Up to eight blockers are listed in descending hit count, with `blockersTotal` if more were found.
 
+For a film that orbits a hidden part, [try a different start angle](javascript-api.md#reveal-a-hidden-detail). Check both contact sheets. [Two studs](benchmarks/angle-recovery/) passed the ray test while barely standing out against their backing.
+
 ## Look at an unsaved change
 
 ```sh
