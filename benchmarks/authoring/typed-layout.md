@@ -2,6 +2,8 @@
 
 The question is whether constraining individual fields helps a model **build an editable assembly** when the wording, example, API and scoring stay fixed. The [matched runner](typed-layout-trials/run.mjs) collects new evidence for this question.
 
+[Read the results and replay all 32 answers](../../docs/release/agent-proof/typed-layout/). Neither profile met the criterion below.
+
 ## Use the grammar
 
 [typed-layout.mjs](typed-layout.mjs) exports the shared `card`, the fixed `layoutGrammar` string and an `input` helper. A model harness can call `input('fields', brief)` or `input('json', brief)` to get the complete system text, prompt, grammar string and seed. The following commands write its exact bytes and run the tests. For the optional native test, set `TOOLS` to a trusted external npm project that already contains node-llama-cpp 3.22.4.

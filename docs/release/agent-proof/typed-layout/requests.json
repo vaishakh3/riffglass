@@ -1,0 +1,95 @@
+[
+  {
+    "id": "stationers-seal",
+    "brief": "Make a wax seal stamp for a stationer's desk, 0.104 metres high overall. Its walnut grip is a medium sphere called grip in #673c30. Put grip above neck. Use a narrow cylinder called neck in #263d36 above die. The single root is die, a short cylinder in #bb8246.",
+    "expected": {
+      "height": 0.104,
+      "groups": [
+        ["die", "cylinder", "#bb8246", "short"],
+        ["neck", "cylinder", "#263d36", "narrow", "die", "above"],
+        ["grip", "sphere", "#673c30", "medium", "neck", "above"]
+      ],
+      "repaint": "neck"
+    }
+  },
+  {
+    "id": "theatre-cues",
+    "brief": "Build a theatre cue console with an overall height of 0.1 metres. Use the wide box desk in #283045 as the single root. Above desk, line up 4 small cylinders called keys in #ff7358 in a row along the x axis. On the front of desk, place a row of 4 tiny boxes called lamps in #8aefcd along the x axis.",
+    "expected": {
+      "height": 0.1,
+      "groups": [
+        ["desk", "box", "#283045", "wide"],
+        ["keys", "cylinder", "#ff7358", "small", "desk", "above", 4, "x"],
+        ["lamps", "box", "#8aefcd", "tiny", "desk", "front", 4, "x"]
+      ],
+      "repaint": "keys"
+    }
+  },
+  {
+    "id": "puppet-stage",
+    "brief": "For a tabletop puppet stage 0.48 metres tall overall, make a flat box called platform in #59344a the single root. Stand a row of 2 tall boxes called pillars in #ebbd70 above platform along the x axis. Place one wide box called marquee in #ba4250 above pillars, with pillars supporting marquee.",
+    "expected": null,
+    "reason": "The named support pillars is a row of two copies. Only a single piece can support marquee."
+  },
+  {
+    "id": "quayside-intercom",
+    "brief": "Model a quayside intercom, 0.35 metres high overall. Fit a narrow box called receiver in #153545 to the left of cabinet and a medium box called grille in #365866 to the front of cabinet. The single root cabinet is a broad box in #f2bf51. Put a small cylinder called beacon in #ec492d above cabinet.",
+    "expected": {
+      "height": 0.35,
+      "groups": [
+        ["cabinet", "box", "#f2bf51", "broad"],
+        ["receiver", "box", "#153545", "narrow", "cabinet", "left"],
+        ["grille", "box", "#365866", "medium", "cabinet", "front"],
+        ["beacon", "cylinder", "#ec492d", "small", "cabinet", "above"]
+      ],
+      "repaint": "cabinet"
+    }
+  },
+  {
+    "id": "print-drying-rack",
+    "brief": "I need a wall rack for drying fresh prints. Make it 0.72 metres high overall. Arrange 4 flat boxes called trays in #c98448 in a row along the y axis on the front of rail. On the back of rail, use 2 small boxes called mounts in #35485d in a row along the y axis. Use a tall box called rail in #51748a as the single root.",
+    "expected": {
+      "height": 0.72,
+      "groups": [
+        ["rail", "box", "#51748a", "tall"],
+        ["trays", "box", "#c98448", "flat", "rail", "front", 4, "y"],
+        ["mounts", "box", "#35485d", "small", "rail", "back", 2, "y"]
+      ],
+      "repaint": "trays"
+    }
+  },
+  {
+    "id": "pencil-sign",
+    "brief": "Make an upright pencil for an art shop window, 1.8 metres tall overall. The single root is barrel, a tall cylinder in #efac38. Put a small cone called point in #c28c60 above barrel. A small cylinder called eraser in #ed7980 sits below band. Make band a small cylinder in #909da2 below barrel.",
+    "expected": {
+      "height": 1.8,
+      "groups": [
+        ["barrel", "cylinder", "#efac38", "tall"],
+        ["point", "cone", "#c28c60", "small", "barrel", "above"],
+        ["band", "cylinder", "#909da2", "small", "barrel", "below"],
+        ["eraser", "cylinder", "#ed7980", "small", "band", "below"]
+      ],
+      "repaint": "eraser"
+    }
+  },
+  {
+    "id": "festival-counter",
+    "brief": "Make a festival ticket counter 1 metre high overall. Use a large box called kiosk in #302c55 as the single root. Add a row of 8 tiny boxes called bulbs in #ffd66c on the front of kiosk along the x axis. On the left of kiosk, put a row of 8 tiny boxes called stubs in #fd9475 along the y axis. On the right of kiosk, put a row of 8 tiny boxes called tokens in #63ddbc along the y axis.",
+    "expected": null,
+    "reason": "The kiosk plus three rows of eight pieces totals 25 physical pieces, exceeding the shared limit of 24."
+  },
+  {
+    "id": "marbling-rake",
+    "brief": "Build a paper marbling rake with an overall height of 0.11 metres. Its single root is the deep box spine in #805038. Attach a deep box called handle in #bb774a to the back of spine. On the right of spine, arrange 3 small boxes called clamps in #a79e90 in a row along the z axis. Below spine, set a row of 7 thin boxes called teeth in #515a62 along the z axis.",
+    "expected": {
+      "height": 0.11,
+      "groups": [
+        ["spine", "box", "#805038", "deep"],
+        ["handle", "box", "#bb774a", "deep", "spine", "back"],
+        ["clamps", "box", "#a79e90", "small", "spine", "right", 3, "z"],
+        ["teeth", "box", "#515a62", "thin", "spine", "below", 7, "z"]
+      ],
+      "repaint": "teeth"
+    }
+  }
+]
