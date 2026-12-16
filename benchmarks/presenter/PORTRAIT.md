@@ -413,6 +413,14 @@ lip film and eye glints with portrait-specific settings. Compare the same
 capture with `--detail --lip-film --eye-glint` to see the combined changes
 to the materials, brows and lashes. The optional finish does not modify the cached meshes.
 
+The [ear material](cycles/ear_detail.py) binds a second chart to the fitted
+rim, lobe, inner ridge and temple on each side. It adds smooth bump relief,
+warmer recesses, pores and a local film response. The procedural folds share
+a template across identities. Their detailed shape is an estimate. The
+silhouette, baked textures and exported geometry stay unchanged. To inspect
+the near ear, add `--portrait-surface --yaw 60 --source-height 1402` to a
+source-view take with `--portrait-light right`.
+
 The [portrait brow pass](cycles/portrait_strands.py) estimates local coverage
 from the widths and lengths of nearby shafts in the fitted rest pose. The
 groom tapers crowded groups near the bridge and spreads hairs along their

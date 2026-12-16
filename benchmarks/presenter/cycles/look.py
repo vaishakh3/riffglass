@@ -293,6 +293,10 @@ def shoot(cfg):
         neck_drape.bind(rig)
     if cfg.detail:
         skin.bind(rig, seed=CAST[take["performer"]].seed)
+    if cfg.portrait_surface:
+        import ear_detail
+
+        ear_detail.bind(rig)
     jawline.apply(rig)
     enamel.bind(rig, dentine=cfg.dentine)
     folds = Folds(rig)
