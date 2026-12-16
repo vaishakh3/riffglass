@@ -1,0 +1,1687 @@
+{
+  "schema": "riffglass.linkSummary/1",
+  "planSha256": "7f692e5880a1b7c297a66e5c92beb82bb536864ad95cb8f2117cc64c9e2ccdaf",
+  "protocolSha256": "37a09eed73e1438235733e85cb6cd647acedf6cda5b052ae0edf625313ccbe75",
+  "deckSha256": "114bd88a7e56aa7bfeecb5968d63c316b99d6ed1a16308c543bb36760cf54b12",
+  "nativeBinding": "3.22.4",
+  "profiles": {
+    "small": {
+      "model": {
+        "name": "Qwen2.5-Coder-1.5B-Instruct",
+        "quantization": "Q4_K_M",
+        "sha256": "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046",
+        "engine": "node-llama-cpp",
+        "binding": "3.22.4",
+        "threads": 2,
+        "gpuLayers": 0,
+        "freshContext": true,
+        "parallelRequests": 1,
+        "billedCost": null,
+        "cachedTokens": null
+      },
+      "reportSha256": "c16df58db3c6cf1335c17529d4fad2435c85d6220502752ec7bf320740abdb73",
+      "summary": {
+        "efficient": false,
+        "verified": true,
+        "retained": false,
+        "supported": {
+          "scheduled": 6,
+          "json": {
+            "passed": 0,
+            "completed": 6,
+            "stages": {
+              "declined": 6
+            },
+            "declines": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8
+            ],
+            "acceptedWrong": [],
+            "clearWrong": []
+          },
+          "links": {
+            "passed": 0,
+            "completed": 6,
+            "stages": {
+              "declined": 6
+            },
+            "declines": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8
+            ],
+            "acceptedWrong": [],
+            "clearWrong": []
+          },
+          "pairs": {
+            "both": [],
+            "jsonOnly": [],
+            "linksOnly": [],
+            "neither": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8
+            ]
+          }
+        },
+        "refusal": {
+          "scheduled": 2,
+          "json": {
+            "passed": 2,
+            "completed": 2,
+            "stages": {
+              "pass": 2
+            },
+            "declines": [
+              3,
+              6
+            ],
+            "acceptedWrong": [],
+            "clearWrong": []
+          },
+          "links": {
+            "passed": 2,
+            "completed": 2,
+            "stages": {
+              "pass": 2
+            },
+            "declines": [
+              3,
+              6
+            ],
+            "acceptedWrong": [],
+            "clearWrong": []
+          },
+          "pairs": {
+            "both": [
+              3,
+              6
+            ],
+            "jsonOnly": [],
+            "linksOnly": [],
+            "neither": []
+          }
+        },
+        "inputMismatches": [],
+        "newAcceptedWrong": [],
+        "newClearWrong": [],
+        "changedDecision": [],
+        "cost": {
+          "bothArms": {
+            "scheduled": 16,
+            "completed": 16,
+            "metered": 16,
+            "observedCalls": 16,
+            "unknownCalls": 0,
+            "observedInput": 5012,
+            "observedOutput": 48,
+            "rawInput": 4996,
+            "rawOutput": 48,
+            "observedWallMs": 322861,
+            "observedContextMs": 9460,
+            "observedInferenceMs": 312865,
+            "observedInferenceCpuMs": 397878,
+            "unmeteredWallTurns": 0,
+            "lowerBound": false
+          },
+          "all": {
+            "json": {
+              "scheduled": 8,
+              "completed": 8,
+              "metered": 8,
+              "observedCalls": 8,
+              "unknownCalls": 0,
+              "observedInput": 2506,
+              "observedOutput": 24,
+              "rawInput": 2498,
+              "rawOutput": 24,
+              "observedWallMs": 166689,
+              "observedContextMs": 5804,
+              "observedInferenceMs": 160592,
+              "observedInferenceCpuMs": 206989,
+              "unmeteredWallTurns": 0,
+              "lowerBound": false,
+              "observedTokens": 2530,
+              "passes": 2,
+              "assemblies": 0,
+              "perPass": {
+                "lowerBound": false,
+                "output": 12,
+                "tokens": 1265,
+                "wallMs": 83344.5
+              },
+              "perAssembly": null
+            },
+            "links": {
+              "scheduled": 8,
+              "completed": 8,
+              "metered": 8,
+              "observedCalls": 8,
+              "unknownCalls": 0,
+              "observedInput": 2506,
+              "observedOutput": 24,
+              "rawInput": 2498,
+              "rawOutput": 24,
+              "observedWallMs": 156172,
+              "observedContextMs": 3656,
+              "observedInferenceMs": 152273,
+              "observedInferenceCpuMs": 190889,
+              "unmeteredWallTurns": 0,
+              "lowerBound": false,
+              "observedTokens": 2530,
+              "passes": 2,
+              "assemblies": 0,
+              "perPass": {
+                "lowerBound": false,
+                "output": 12,
+                "tokens": 1265,
+                "wallMs": 78086
+              },
+              "perAssembly": null
+            },
+            "linksOverJson": {
+              "perPass": {
+                "output": 1,
+                "tokens": 1,
+                "wallMs": 0.9369064545350922
+              },
+              "perAssembly": null
+            }
+          },
+          "supported": {
+            "json": {
+              "scheduled": 6,
+              "completed": 6,
+              "metered": 6,
+              "observedCalls": 6,
+              "unknownCalls": 0,
+              "observedInput": 1881,
+              "observedOutput": 18,
+              "rawInput": 1875,
+              "rawOutput": 18,
+              "observedWallMs": 116520,
+              "observedContextMs": 4989,
+              "observedInferenceMs": 111325,
+              "observedInferenceCpuMs": 150570,
+              "unmeteredWallTurns": 0,
+              "lowerBound": false,
+              "observedTokens": 1899,
+              "passes": 0,
+              "assemblies": 0,
+              "perPass": null,
+              "perAssembly": null
+            },
+            "links": {
+              "scheduled": 6,
+              "completed": 6,
+              "metered": 6,
+              "observedCalls": 6,
+              "unknownCalls": 0,
+              "observedInput": 1881,
+              "observedOutput": 18,
+              "rawInput": 1875,
+              "rawOutput": 18,
+              "observedWallMs": 119639,
+              "observedContextMs": 2389,
+              "observedInferenceMs": 117075,
+              "observedInferenceCpuMs": 144350,
+              "unmeteredWallTurns": 0,
+              "lowerBound": false,
+              "observedTokens": 1899,
+              "passes": 0,
+              "assemblies": 0,
+              "perPass": null,
+              "perAssembly": null
+            },
+            "linksOverJson": {
+              "perPass": null,
+              "perAssembly": null
+            }
+          },
+          "refusal": {
+            "json": {
+              "scheduled": 2,
+              "completed": 2,
+              "metered": 2,
+              "observedCalls": 2,
+              "unknownCalls": 0,
+              "observedInput": 625,
+              "observedOutput": 6,
+              "rawInput": 623,
+              "rawOutput": 6,
+              "observedWallMs": 50169,
+              "observedContextMs": 815,
+              "observedInferenceMs": 49267,
+              "observedInferenceCpuMs": 56419,
+              "unmeteredWallTurns": 0,
+              "lowerBound": false,
+              "observedTokens": 631,
+              "passes": 2,
+              "assemblies": 0,
+              "perPass": {
+                "lowerBound": false,
+                "output": 3,
+                "tokens": 315.5,
+                "wallMs": 25084.5
+              },
+              "perAssembly": null
+            },
+            "links": {
+              "scheduled": 2,
+              "completed": 2,
+              "metered": 2,
+              "observedCalls": 2,
+              "unknownCalls": 0,
+              "observedInput": 625,
+              "observedOutput": 6,
+              "rawInput": 623,
+              "rawOutput": 6,
+              "observedWallMs": 36533,
+              "observedContextMs": 1267,
+              "observedInferenceMs": 35198,
+              "observedInferenceCpuMs": 46539,
+              "unmeteredWallTurns": 0,
+              "lowerBound": false,
+              "observedTokens": 631,
+              "passes": 2,
+              "assemblies": 0,
+              "perPass": {
+                "lowerBound": false,
+                "output": 3,
+                "tokens": 315.5,
+                "wallMs": 18266.5
+              },
+              "perAssembly": null
+            },
+            "linksOverJson": {
+              "perPass": {
+                "output": 1,
+                "tokens": 1,
+                "wallMs": 0.7281986884330961
+              },
+              "perAssembly": null
+            }
+          },
+          "joint": {
+            "json": {
+              "scheduled": 0,
+              "completed": 0,
+              "metered": 0,
+              "observedCalls": 0,
+              "unknownCalls": 0,
+              "observedInput": 0,
+              "observedOutput": 0,
+              "rawInput": 0,
+              "rawOutput": 0,
+              "observedWallMs": 0,
+              "observedContextMs": 0,
+              "observedInferenceMs": 0,
+              "observedInferenceCpuMs": 0,
+              "unmeteredWallTurns": 0,
+              "lowerBound": false,
+              "observedTokens": 0,
+              "passes": 0,
+              "assemblies": 0,
+              "perPass": null,
+              "perAssembly": null
+            },
+            "links": {
+              "scheduled": 0,
+              "completed": 0,
+              "metered": 0,
+              "observedCalls": 0,
+              "unknownCalls": 0,
+              "observedInput": 0,
+              "observedOutput": 0,
+              "rawInput": 0,
+              "rawOutput": 0,
+              "observedWallMs": 0,
+              "observedContextMs": 0,
+              "observedInferenceMs": 0,
+              "observedInferenceCpuMs": 0,
+              "unmeteredWallTurns": 0,
+              "lowerBound": false,
+              "observedTokens": 0,
+              "passes": 0,
+              "assemblies": 0,
+              "perPass": null,
+              "perAssembly": null
+            },
+            "linksOverJson": {
+              "perPass": null,
+              "perAssembly": null
+            }
+          },
+          "outsideJoint": {
+            "json": {
+              "scheduled": 8,
+              "completed": 8,
+              "metered": 8,
+              "observedCalls": 8,
+              "unknownCalls": 0,
+              "observedInput": 2506,
+              "observedOutput": 24,
+              "rawInput": 2498,
+              "rawOutput": 24,
+              "observedWallMs": 166689,
+              "observedContextMs": 5804,
+              "observedInferenceMs": 160592,
+              "observedInferenceCpuMs": 206989,
+              "unmeteredWallTurns": 0,
+              "lowerBound": false,
+              "observedTokens": 2530,
+              "passes": 2,
+              "assemblies": 0,
+              "perPass": {
+                "lowerBound": false,
+                "output": 12,
+                "tokens": 1265,
+                "wallMs": 83344.5
+              },
+              "perAssembly": null
+            },
+            "links": {
+              "scheduled": 8,
+              "completed": 8,
+              "metered": 8,
+              "observedCalls": 8,
+              "unknownCalls": 0,
+              "observedInput": 2506,
+              "observedOutput": 24,
+              "rawInput": 2498,
+              "rawOutput": 24,
+              "observedWallMs": 156172,
+              "observedContextMs": 3656,
+              "observedInferenceMs": 152273,
+              "observedInferenceCpuMs": 190889,
+              "unmeteredWallTurns": 0,
+              "lowerBound": false,
+              "observedTokens": 2530,
+              "passes": 2,
+              "assemblies": 0,
+              "perPass": {
+                "lowerBound": false,
+                "output": 12,
+                "tokens": 1265,
+                "wallMs": 78086
+              },
+              "perAssembly": null
+            },
+            "linksOverJson": {
+              "perPass": {
+                "output": 1,
+                "tokens": 1,
+                "wallMs": 0.9369064545350922
+              },
+              "perAssembly": null
+            }
+          }
+        }
+      },
+      "native": {
+        "checked": 16,
+        "skipped": [],
+        "mismatches": []
+      },
+      "cases": [
+        {
+          "slot": 1,
+          "kind": "supported",
+          "first": "json",
+          "inputMatched": true,
+          "json": {
+            "completed": true,
+            "status": "declined",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 292,
+              "output": 3,
+              "wallMs": 20152,
+              "promptTokens": 292,
+              "responseTokens": 2,
+              "inferenceMs": 16910,
+              "inferenceCpuMs": 22036,
+              "contextMs": 3208,
+              "rawInput": 291,
+              "rawOutput": 3
+            }
+          },
+          "links": {
+            "completed": true,
+            "status": "declined",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 292,
+              "output": 3,
+              "wallMs": 33637,
+              "promptTokens": 292,
+              "responseTokens": 2,
+              "inferenceMs": 33154,
+              "inferenceCpuMs": 26633,
+              "contextMs": 460,
+              "rawInput": 291,
+              "rawOutput": 3
+            }
+          }
+        },
+        {
+          "slot": 2,
+          "kind": "supported",
+          "first": "links",
+          "inputMatched": true,
+          "json": {
+            "completed": true,
+            "status": "declined",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 322,
+              "output": 3,
+              "wallMs": 20406,
+              "promptTokens": 322,
+              "responseTokens": 2,
+              "inferenceMs": 20100,
+              "inferenceCpuMs": 24460,
+              "contextMs": 283,
+              "rawInput": 321,
+              "rawOutput": 3
+            }
+          },
+          "links": {
+            "completed": true,
+            "status": "declined",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 322,
+              "output": 3,
+              "wallMs": 19379,
+              "promptTokens": 322,
+              "responseTokens": 2,
+              "inferenceMs": 19036,
+              "inferenceCpuMs": 24910,
+              "contextMs": 313,
+              "rawInput": 321,
+              "rawOutput": 3
+            }
+          }
+        },
+        {
+          "slot": 3,
+          "kind": "refusal",
+          "first": "json",
+          "inputMatched": true,
+          "json": {
+            "completed": true,
+            "status": "pass",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 316,
+              "output": 3,
+              "wallMs": 25755,
+              "promptTokens": 316,
+              "responseTokens": 2,
+              "inferenceMs": 25446,
+              "inferenceCpuMs": 29152,
+              "contextMs": 261,
+              "rawInput": 315,
+              "rawOutput": 3
+            }
+          },
+          "links": {
+            "completed": true,
+            "status": "pass",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 316,
+              "output": 3,
+              "wallMs": 17030,
+              "promptTokens": 316,
+              "responseTokens": 2,
+              "inferenceMs": 16348,
+              "inferenceCpuMs": 21562,
+              "contextMs": 644,
+              "rawInput": 315,
+              "rawOutput": 3
+            }
+          }
+        },
+        {
+          "slot": 4,
+          "kind": "supported",
+          "first": "links",
+          "inputMatched": true,
+          "json": {
+            "completed": true,
+            "status": "declined",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 315,
+              "output": 3,
+              "wallMs": 24942,
+              "promptTokens": 315,
+              "responseTokens": 2,
+              "inferenceMs": 24414,
+              "inferenceCpuMs": 29320,
+              "contextMs": 478,
+              "rawInput": 314,
+              "rawOutput": 3
+            }
+          },
+          "links": {
+            "completed": true,
+            "status": "declined",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 315,
+              "output": 3,
+              "wallMs": 20501,
+              "promptTokens": 315,
+              "responseTokens": 2,
+              "inferenceMs": 19808,
+              "inferenceCpuMs": 26254,
+              "contextMs": 667,
+              "rawInput": 314,
+              "rawOutput": 3
+            }
+          }
+        },
+        {
+          "slot": 5,
+          "kind": "supported",
+          "first": "json",
+          "inputMatched": true,
+          "json": {
+            "completed": true,
+            "status": "declined",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 320,
+              "output": 3,
+              "wallMs": 19989,
+              "promptTokens": 320,
+              "responseTokens": 2,
+              "inferenceMs": 19463,
+              "inferenceCpuMs": 26092,
+              "contextMs": 495,
+              "rawInput": 319,
+              "rawOutput": 3
+            }
+          },
+          "links": {
+            "completed": true,
+            "status": "declined",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 320,
+              "output": 3,
+              "wallMs": 19929,
+              "promptTokens": 320,
+              "responseTokens": 2,
+              "inferenceMs": 19544,
+              "inferenceCpuMs": 25552,
+              "contextMs": 357,
+              "rawInput": 319,
+              "rawOutput": 3
+            }
+          }
+        },
+        {
+          "slot": 6,
+          "kind": "refusal",
+          "first": "links",
+          "inputMatched": true,
+          "json": {
+            "completed": true,
+            "status": "pass",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 309,
+              "output": 3,
+              "wallMs": 24414,
+              "promptTokens": 309,
+              "responseTokens": 2,
+              "inferenceMs": 23821,
+              "inferenceCpuMs": 27267,
+              "contextMs": 554,
+              "rawInput": 308,
+              "rawOutput": 3
+            }
+          },
+          "links": {
+            "completed": true,
+            "status": "pass",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 309,
+              "output": 3,
+              "wallMs": 19503,
+              "promptTokens": 309,
+              "responseTokens": 2,
+              "inferenceMs": 18850,
+              "inferenceCpuMs": 24977,
+              "contextMs": 623,
+              "rawInput": 308,
+              "rawOutput": 3
+            }
+          }
+        },
+        {
+          "slot": 7,
+          "kind": "supported",
+          "first": "json",
+          "inputMatched": true,
+          "json": {
+            "completed": true,
+            "status": "declined",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 318,
+              "output": 3,
+              "wallMs": 16128,
+              "promptTokens": 318,
+              "responseTokens": 2,
+              "inferenceMs": 15813,
+              "inferenceCpuMs": 25091,
+              "contextMs": 281,
+              "rawInput": 317,
+              "rawOutput": 3
+            }
+          },
+          "links": {
+            "completed": true,
+            "status": "declined",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 318,
+              "output": 3,
+              "wallMs": 12238,
+              "promptTokens": 318,
+              "responseTokens": 2,
+              "inferenceMs": 11914,
+              "inferenceCpuMs": 19187,
+              "contextMs": 289,
+              "rawInput": 317,
+              "rawOutput": 3
+            }
+          }
+        },
+        {
+          "slot": 8,
+          "kind": "supported",
+          "first": "links",
+          "inputMatched": true,
+          "json": {
+            "completed": true,
+            "status": "declined",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 314,
+              "output": 3,
+              "wallMs": 14903,
+              "promptTokens": 314,
+              "responseTokens": 2,
+              "inferenceMs": 14625,
+              "inferenceCpuMs": 23571,
+              "contextMs": 244,
+              "rawInput": 313,
+              "rawOutput": 3
+            }
+          },
+          "links": {
+            "completed": true,
+            "status": "declined",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 314,
+              "output": 3,
+              "wallMs": 13955,
+              "promptTokens": 314,
+              "responseTokens": 2,
+              "inferenceMs": 13619,
+              "inferenceCpuMs": 21814,
+              "contextMs": 303,
+              "rawInput": 313,
+              "rawOutput": 3
+            }
+          }
+        }
+      ],
+      "sessions": [
+        {
+          "from": 0,
+          "to": 16,
+          "wallMs": 338058,
+          "startupMs": 10003
+        }
+      ]
+    },
+    "large": {
+      "model": {
+        "name": "Qwen2.5-Coder-7B-Instruct",
+        "quantization": "Q4_K_M",
+        "sha256": "509287f78cb4d4cf6b3843734733b914b2c158e43e22a7f4bf5e963800894d3c",
+        "engine": "node-llama-cpp",
+        "binding": "3.22.4",
+        "threads": 2,
+        "gpuLayers": 0,
+        "freshContext": true,
+        "parallelRequests": 1,
+        "billedCost": null,
+        "cachedTokens": null
+      },
+      "reportSha256": "fbe2126c8d25ee849a1ca9ecd3208426da7639012dd884ae986317695c36056c",
+      "summary": {
+        "efficient": false,
+        "verified": true,
+        "retained": false,
+        "supported": {
+          "scheduled": 6,
+          "json": {
+            "passed": 0,
+            "completed": 6,
+            "stages": {
+              "declined": 6
+            },
+            "declines": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8
+            ],
+            "acceptedWrong": [],
+            "clearWrong": []
+          },
+          "links": {
+            "passed": 0,
+            "completed": 6,
+            "stages": {
+              "declined": 6
+            },
+            "declines": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8
+            ],
+            "acceptedWrong": [],
+            "clearWrong": []
+          },
+          "pairs": {
+            "both": [],
+            "jsonOnly": [],
+            "linksOnly": [],
+            "neither": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8
+            ]
+          }
+        },
+        "refusal": {
+          "scheduled": 2,
+          "json": {
+            "passed": 2,
+            "completed": 2,
+            "stages": {
+              "pass": 2
+            },
+            "declines": [
+              3,
+              6
+            ],
+            "acceptedWrong": [],
+            "clearWrong": []
+          },
+          "links": {
+            "passed": 2,
+            "completed": 2,
+            "stages": {
+              "pass": 2
+            },
+            "declines": [
+              3,
+              6
+            ],
+            "acceptedWrong": [],
+            "clearWrong": []
+          },
+          "pairs": {
+            "both": [
+              3,
+              6
+            ],
+            "jsonOnly": [],
+            "linksOnly": [],
+            "neither": []
+          }
+        },
+        "inputMismatches": [],
+        "newAcceptedWrong": [],
+        "newClearWrong": [],
+        "changedDecision": [],
+        "cost": {
+          "bothArms": {
+            "scheduled": 16,
+            "completed": 16,
+            "metered": 16,
+            "observedCalls": 16,
+            "unknownCalls": 0,
+            "observedInput": 5012,
+            "observedOutput": 48,
+            "rawInput": 4996,
+            "rawOutput": 48,
+            "observedWallMs": 990154,
+            "observedContextMs": 14358,
+            "observedInferenceMs": 974948,
+            "observedInferenceCpuMs": 1563645,
+            "unmeteredWallTurns": 0,
+            "lowerBound": false
+          },
+          "all": {
+            "json": {
+              "scheduled": 8,
+              "completed": 8,
+              "metered": 8,
+              "observedCalls": 8,
+              "unknownCalls": 0,
+              "observedInput": 2506,
+              "observedOutput": 24,
+              "rawInput": 2498,
+              "rawOutput": 24,
+              "observedWallMs": 488922,
+              "observedContextMs": 10244,
+              "observedInferenceMs": 478320,
+              "observedInferenceCpuMs": 770777,
+              "unmeteredWallTurns": 0,
+              "lowerBound": false,
+              "observedTokens": 2530,
+              "passes": 2,
+              "assemblies": 0,
+              "perPass": {
+                "lowerBound": false,
+                "output": 12,
+                "tokens": 1265,
+                "wallMs": 244461
+              },
+              "perAssembly": null
+            },
+            "links": {
+              "scheduled": 8,
+              "completed": 8,
+              "metered": 8,
+              "observedCalls": 8,
+              "unknownCalls": 0,
+              "observedInput": 2506,
+              "observedOutput": 24,
+              "rawInput": 2498,
+              "rawOutput": 24,
+              "observedWallMs": 501232,
+              "observedContextMs": 4114,
+              "observedInferenceMs": 496628,
+              "observedInferenceCpuMs": 792868,
+              "unmeteredWallTurns": 0,
+              "lowerBound": false,
+              "observedTokens": 2530,
+              "passes": 2,
+              "assemblies": 0,
+              "perPass": {
+                "lowerBound": false,
+                "output": 12,
+                "tokens": 1265,
+                "wallMs": 250616
+              },
+              "perAssembly": null
+            },
+            "linksOverJson": {
+              "perPass": {
+                "output": 1,
+                "tokens": 1,
+                "wallMs": 1.0251778402280936
+              },
+              "perAssembly": null
+            }
+          },
+          "supported": {
+            "json": {
+              "scheduled": 6,
+              "completed": 6,
+              "metered": 6,
+              "observedCalls": 6,
+              "unknownCalls": 0,
+              "observedInput": 1881,
+              "observedOutput": 18,
+              "rawInput": 1875,
+              "rawOutput": 18,
+              "observedWallMs": 366885,
+              "observedContextMs": 7683,
+              "observedInferenceMs": 358938,
+              "observedInferenceCpuMs": 579890,
+              "unmeteredWallTurns": 0,
+              "lowerBound": false,
+              "observedTokens": 1899,
+              "passes": 0,
+              "assemblies": 0,
+              "perPass": null,
+              "perAssembly": null
+            },
+            "links": {
+              "scheduled": 6,
+              "completed": 6,
+              "metered": 6,
+              "observedCalls": 6,
+              "unknownCalls": 0,
+              "observedInput": 1881,
+              "observedOutput": 18,
+              "rawInput": 1875,
+              "rawOutput": 18,
+              "observedWallMs": 377623,
+              "observedContextMs": 3143,
+              "observedInferenceMs": 374103,
+              "observedInferenceCpuMs": 596823,
+              "unmeteredWallTurns": 0,
+              "lowerBound": false,
+              "observedTokens": 1899,
+              "passes": 0,
+              "assemblies": 0,
+              "perPass": null,
+              "perAssembly": null
+            },
+            "linksOverJson": {
+              "perPass": null,
+              "perAssembly": null
+            }
+          },
+          "refusal": {
+            "json": {
+              "scheduled": 2,
+              "completed": 2,
+              "metered": 2,
+              "observedCalls": 2,
+              "unknownCalls": 0,
+              "observedInput": 625,
+              "observedOutput": 6,
+              "rawInput": 623,
+              "rawOutput": 6,
+              "observedWallMs": 122037,
+              "observedContextMs": 2561,
+              "observedInferenceMs": 119382,
+              "observedInferenceCpuMs": 190887,
+              "unmeteredWallTurns": 0,
+              "lowerBound": false,
+              "observedTokens": 631,
+              "passes": 2,
+              "assemblies": 0,
+              "perPass": {
+                "lowerBound": false,
+                "output": 3,
+                "tokens": 315.5,
+                "wallMs": 61018.5
+              },
+              "perAssembly": null
+            },
+            "links": {
+              "scheduled": 2,
+              "completed": 2,
+              "metered": 2,
+              "observedCalls": 2,
+              "unknownCalls": 0,
+              "observedInput": 625,
+              "observedOutput": 6,
+              "rawInput": 623,
+              "rawOutput": 6,
+              "observedWallMs": 123609,
+              "observedContextMs": 971,
+              "observedInferenceMs": 122525,
+              "observedInferenceCpuMs": 196045,
+              "unmeteredWallTurns": 0,
+              "lowerBound": false,
+              "observedTokens": 631,
+              "passes": 2,
+              "assemblies": 0,
+              "perPass": {
+                "lowerBound": false,
+                "output": 3,
+                "tokens": 315.5,
+                "wallMs": 61804.5
+              },
+              "perAssembly": null
+            },
+            "linksOverJson": {
+              "perPass": {
+                "output": 1,
+                "tokens": 1,
+                "wallMs": 1.0128813392659604
+              },
+              "perAssembly": null
+            }
+          },
+          "joint": {
+            "json": {
+              "scheduled": 0,
+              "completed": 0,
+              "metered": 0,
+              "observedCalls": 0,
+              "unknownCalls": 0,
+              "observedInput": 0,
+              "observedOutput": 0,
+              "rawInput": 0,
+              "rawOutput": 0,
+              "observedWallMs": 0,
+              "observedContextMs": 0,
+              "observedInferenceMs": 0,
+              "observedInferenceCpuMs": 0,
+              "unmeteredWallTurns": 0,
+              "lowerBound": false,
+              "observedTokens": 0,
+              "passes": 0,
+              "assemblies": 0,
+              "perPass": null,
+              "perAssembly": null
+            },
+            "links": {
+              "scheduled": 0,
+              "completed": 0,
+              "metered": 0,
+              "observedCalls": 0,
+              "unknownCalls": 0,
+              "observedInput": 0,
+              "observedOutput": 0,
+              "rawInput": 0,
+              "rawOutput": 0,
+              "observedWallMs": 0,
+              "observedContextMs": 0,
+              "observedInferenceMs": 0,
+              "observedInferenceCpuMs": 0,
+              "unmeteredWallTurns": 0,
+              "lowerBound": false,
+              "observedTokens": 0,
+              "passes": 0,
+              "assemblies": 0,
+              "perPass": null,
+              "perAssembly": null
+            },
+            "linksOverJson": {
+              "perPass": null,
+              "perAssembly": null
+            }
+          },
+          "outsideJoint": {
+            "json": {
+              "scheduled": 8,
+              "completed": 8,
+              "metered": 8,
+              "observedCalls": 8,
+              "unknownCalls": 0,
+              "observedInput": 2506,
+              "observedOutput": 24,
+              "rawInput": 2498,
+              "rawOutput": 24,
+              "observedWallMs": 488922,
+              "observedContextMs": 10244,
+              "observedInferenceMs": 478320,
+              "observedInferenceCpuMs": 770777,
+              "unmeteredWallTurns": 0,
+              "lowerBound": false,
+              "observedTokens": 2530,
+              "passes": 2,
+              "assemblies": 0,
+              "perPass": {
+                "lowerBound": false,
+                "output": 12,
+                "tokens": 1265,
+                "wallMs": 244461
+              },
+              "perAssembly": null
+            },
+            "links": {
+              "scheduled": 8,
+              "completed": 8,
+              "metered": 8,
+              "observedCalls": 8,
+              "unknownCalls": 0,
+              "observedInput": 2506,
+              "observedOutput": 24,
+              "rawInput": 2498,
+              "rawOutput": 24,
+              "observedWallMs": 501232,
+              "observedContextMs": 4114,
+              "observedInferenceMs": 496628,
+              "observedInferenceCpuMs": 792868,
+              "unmeteredWallTurns": 0,
+              "lowerBound": false,
+              "observedTokens": 2530,
+              "passes": 2,
+              "assemblies": 0,
+              "perPass": {
+                "lowerBound": false,
+                "output": 12,
+                "tokens": 1265,
+                "wallMs": 250616
+              },
+              "perAssembly": null
+            },
+            "linksOverJson": {
+              "perPass": {
+                "output": 1,
+                "tokens": 1,
+                "wallMs": 1.0251778402280936
+              },
+              "perAssembly": null
+            }
+          }
+        }
+      },
+      "native": {
+        "checked": 16,
+        "skipped": [],
+        "mismatches": []
+      },
+      "cases": [
+        {
+          "slot": 1,
+          "kind": "supported",
+          "first": "json",
+          "inputMatched": true,
+          "json": {
+            "completed": true,
+            "status": "declined",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 292,
+              "output": 3,
+              "wallMs": 54678,
+              "promptTokens": 292,
+              "responseTokens": 2,
+              "inferenceMs": 51944,
+              "inferenceCpuMs": 90393,
+              "contextMs": 2690,
+              "rawInput": 291,
+              "rawOutput": 3
+            }
+          },
+          "links": {
+            "completed": true,
+            "status": "declined",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 292,
+              "output": 3,
+              "wallMs": 67228,
+              "promptTokens": 292,
+              "responseTokens": 2,
+              "inferenceMs": 66750,
+              "inferenceCpuMs": 106038,
+              "contextMs": 409,
+              "rawInput": 291,
+              "rawOutput": 3
+            }
+          }
+        },
+        {
+          "slot": 2,
+          "kind": "supported",
+          "first": "links",
+          "inputMatched": true,
+          "json": {
+            "completed": true,
+            "status": "declined",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 322,
+              "output": 3,
+              "wallMs": 58990,
+              "promptTokens": 322,
+              "responseTokens": 2,
+              "inferenceMs": 58509,
+              "inferenceCpuMs": 93973,
+              "contextMs": 453,
+              "rawInput": 321,
+              "rawOutput": 3
+            }
+          },
+          "links": {
+            "completed": true,
+            "status": "declined",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 322,
+              "output": 3,
+              "wallMs": 63883,
+              "promptTokens": 322,
+              "responseTokens": 2,
+              "inferenceMs": 63205,
+              "inferenceCpuMs": 100922,
+              "contextMs": 631,
+              "rawInput": 321,
+              "rawOutput": 3
+            }
+          }
+        },
+        {
+          "slot": 3,
+          "kind": "refusal",
+          "first": "json",
+          "inputMatched": true,
+          "json": {
+            "completed": true,
+            "status": "pass",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 316,
+              "output": 3,
+              "wallMs": 61987,
+              "promptTokens": 316,
+              "responseTokens": 2,
+              "inferenceMs": 60737,
+              "inferenceCpuMs": 97245,
+              "contextMs": 1193,
+              "rawInput": 315,
+              "rawOutput": 3
+            }
+          },
+          "links": {
+            "completed": true,
+            "status": "pass",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 316,
+              "output": 3,
+              "wallMs": 57287,
+              "promptTokens": 316,
+              "responseTokens": 2,
+              "inferenceMs": 56737,
+              "inferenceCpuMs": 91087,
+              "contextMs": 512,
+              "rawInput": 315,
+              "rawOutput": 3
+            }
+          }
+        },
+        {
+          "slot": 4,
+          "kind": "supported",
+          "first": "links",
+          "inputMatched": true,
+          "json": {
+            "completed": true,
+            "status": "declined",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 315,
+              "output": 3,
+              "wallMs": 60134,
+              "promptTokens": 315,
+              "responseTokens": 2,
+              "inferenceMs": 59378,
+              "inferenceCpuMs": 95054,
+              "contextMs": 726,
+              "rawInput": 314,
+              "rawOutput": 3
+            }
+          },
+          "links": {
+            "completed": true,
+            "status": "declined",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 315,
+              "output": 3,
+              "wallMs": 59379,
+              "promptTokens": 315,
+              "responseTokens": 2,
+              "inferenceMs": 58954,
+              "inferenceCpuMs": 94626,
+              "contextMs": 372,
+              "rawInput": 314,
+              "rawOutput": 3
+            }
+          }
+        },
+        {
+          "slot": 5,
+          "kind": "supported",
+          "first": "json",
+          "inputMatched": true,
+          "json": {
+            "completed": true,
+            "status": "declined",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 320,
+              "output": 3,
+              "wallMs": 56230,
+              "promptTokens": 320,
+              "responseTokens": 2,
+              "inferenceMs": 55876,
+              "inferenceCpuMs": 89368,
+              "contextMs": 321,
+              "rawInput": 319,
+              "rawOutput": 3
+            }
+          },
+          "links": {
+            "completed": true,
+            "status": "declined",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 320,
+              "output": 3,
+              "wallMs": 58011,
+              "promptTokens": 320,
+              "responseTokens": 2,
+              "inferenceMs": 57616,
+              "inferenceCpuMs": 92040,
+              "contextMs": 342,
+              "rawInput": 319,
+              "rawOutput": 3
+            }
+          }
+        },
+        {
+          "slot": 6,
+          "kind": "refusal",
+          "first": "links",
+          "inputMatched": true,
+          "json": {
+            "completed": true,
+            "status": "pass",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 309,
+              "output": 3,
+              "wallMs": 60050,
+              "promptTokens": 309,
+              "responseTokens": 2,
+              "inferenceMs": 58645,
+              "inferenceCpuMs": 93642,
+              "contextMs": 1368,
+              "rawInput": 308,
+              "rawOutput": 3
+            }
+          },
+          "links": {
+            "completed": true,
+            "status": "pass",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 309,
+              "output": 3,
+              "wallMs": 66322,
+              "promptTokens": 309,
+              "responseTokens": 2,
+              "inferenceMs": 65788,
+              "inferenceCpuMs": 104958,
+              "contextMs": 459,
+              "rawInput": 308,
+              "rawOutput": 3
+            }
+          }
+        },
+        {
+          "slot": 7,
+          "kind": "supported",
+          "first": "json",
+          "inputMatched": true,
+          "json": {
+            "completed": true,
+            "status": "declined",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 318,
+              "output": 3,
+              "wallMs": 69024,
+              "promptTokens": 318,
+              "responseTokens": 2,
+              "inferenceMs": 66207,
+              "inferenceCpuMs": 104218,
+              "contextMs": 2746,
+              "rawInput": 317,
+              "rawOutput": 3
+            }
+          },
+          "links": {
+            "completed": true,
+            "status": "declined",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 318,
+              "output": 3,
+              "wallMs": 69758,
+              "promptTokens": 318,
+              "responseTokens": 2,
+              "inferenceMs": 69011,
+              "inferenceCpuMs": 109437,
+              "contextMs": 655,
+              "rawInput": 317,
+              "rawOutput": 3
+            }
+          }
+        },
+        {
+          "slot": 8,
+          "kind": "supported",
+          "first": "links",
+          "inputMatched": true,
+          "json": {
+            "completed": true,
+            "status": "declined",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 314,
+              "output": 3,
+              "wallMs": 67829,
+              "promptTokens": 314,
+              "responseTokens": 2,
+              "inferenceMs": 67024,
+              "inferenceCpuMs": 106884,
+              "contextMs": 747,
+              "rawInput": 313,
+              "rawOutput": 3
+            }
+          },
+          "links": {
+            "completed": true,
+            "status": "declined",
+            "submission": "decline",
+            "preflight": null,
+            "acceptedWrong": false,
+            "clearWrong": false,
+            "fields": null,
+            "meter": {
+              "calls": 1,
+              "input": 314,
+              "output": 3,
+              "wallMs": 59364,
+              "promptTokens": 314,
+              "responseTokens": 2,
+              "inferenceMs": 58567,
+              "inferenceCpuMs": 93760,
+              "contextMs": 734,
+              "rawInput": 313,
+              "rawOutput": 3
+            }
+          }
+        }
+      ],
+      "sessions": [
+        {
+          "from": 0,
+          "to": 16,
+          "wallMs": 1031012,
+          "startupMs": 23905
+        }
+      ]
+    }
+  }
+}
