@@ -42,6 +42,19 @@ def png(rgb, size):
     return output.getvalue()
 
 
+def frame(frame_dir, render, recipe, meta):
+    receipt = document(frame_dir / ".frames/0000.json")
+    raw = source.read_bytes(frame_dir / "0000.png", 32 * MIB)
+    check(digest(render) == receipt["render"] and digest(raw) == receipt["files"]["0000.png"],
+          "Changed render recipe or neutral frame")
+    candidate, out = source.image(raw)
+    size = (out["width"], out["height"])
+    check(size == (recipe["shot"]["width"], recipe["shot"]["height"])
+          and size[0] == round(meta["width"] * size[1] / meta["height"]),
+          "Inspection dimensions differ from the shot or source aspect ratio")
+    return candidate, size, digest(raw)
+
+
 def stills(original, identity, frame_dir):
     render = source.read_bytes(frame_dir / "render.json", 2 * MIB)
     recipe = source.decode(render)
@@ -55,17 +68,9 @@ def stills(original, identity, frame_dir):
           and inspection["sourceSize"] == [meta["width"], meta["height"]]
           and recipe["settings"]["yaw"] == recipe["settings"]["pitch"] == 0,
           "Use an unturned neutral inspection from the source camera at frame 0")
-    receipt = document(frame_dir / ".frames/0000.json")
-    raw = source.read_bytes(frame_dir / "0000.png", 32 * MIB)
-    check(digest(render) == receipt["render"] and digest(raw) == receipt["files"]["0000.png"],
-          "Changed render recipe or neutral frame")
-    candidate, out = source.image(raw)
-    size = (out["width"], out["height"])
-    check(size == (recipe["shot"]["width"], recipe["shot"]["height"])
-          and size[0] == round(meta["width"] * size[1] / meta["height"]),
-          "Inspection dimensions differ from the shot or source aspect ratio")
+    candidate, size, image_hash = frame(frame_dir, render, recipe, meta)
     return {"source": png(pixels, size), "render": png(candidate, size)}, {
-        "identity": ref["sha256"], "source": meta["sha256"], "render": digest(raw), "size": size}
+        "identity": ref["sha256"], "source": meta["sha256"], "render": image_hash, "size": size}
 
 
 def packets(movie):
@@ -105,14 +110,21 @@ def defects(block):
         "Other", "None noticed", "Unsure"]
 
 
-def page(packet):
+def page(packet, template="likeness_view.html"):
     # Reuse the registered viewer's CSP and styles without modifying its frozen files.
     head, end, _ = (HERE / "viewer.html").read_bytes().partition(b"</head>")
     check(end and b"__SCRIPT_HASH__" in head, "Unexpected viewer header")
-    html = head.replace(b"Presenter comparison", b"Portrait review") + (HERE / "likeness_view.html").read_bytes()
+    html = head.replace(b"Presenter comparison", b"Portrait review") + (HERE / template).read_bytes()
     script = html.split(b"<script>")[1].split(b"</script>")[0]
     html = html.replace(b"__SCRIPT_HASH__", b64encode(hashlib.sha256(script).digest()))
     return html.replace(b"__PACKET__", encode(packet))
+
+
+def item(spec, name):
+    check(isinstance(name, str) and not Path(name).is_absolute(), "Use relative media paths")
+    path = local(spec.parent / name)
+    check(path.is_relative_to(spec.parent), "Keep media beneath the input directory")
+    return path
 
 
 def issue(spec, destination):
@@ -122,12 +134,6 @@ def issue(spec, destination):
           and all(isinstance(rows, list) for rows in config.values())
           and 1 <= sum(map(len, config.values())) <= 16, "Use 1 to 16 stills and/or speech trials")
 
-    def item(name):
-        check(isinstance(name, str) and not Path(name).is_absolute(), "Use relative media paths")
-        path = local(spec.parent / name)
-        check(path.is_relative_to(spec.parent), "Keep media beneath the input directory")
-        return path
-
     rng = secrets.SystemRandom()
     ledger, trials, total = [], [], 0
     for block, load in (("stills", stills), ("speech", speech)):
@@ -135,7 +141,7 @@ def issue(spec, destination):
         rng.shuffle(rows)
         for index, names in rows:
             check(type(names) is list and len(names) == 3, "Supply three paths per trial")
-            blobs, provenance = load(*(item(name) for name in names))
+            blobs, provenance = load(*(item(spec, name) for name in names))
             total += sum(map(len, blobs.values()))
             check(total <= 48 * MIB, "Use smaller batches of up to 48 MiB prepared media")
             order = list(blobs)

@@ -1,0 +1,218 @@
+<style>
+#work { display: block; margin-top: 12px; }
+#gallery { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .6rem; }
+#gallery figure { margin: 0; text-align: center; }
+#gallery img { height: auto; max-height: 44vh; }
+#gallery .target { grid-column: 1/-1; }
+#gallery .target img { max-height: 48vh; }
+#gallery.match { grid-template-columns: 1.24fr repeat(3,1fr); align-items: center; }
+#gallery.match .target { grid-column: auto; }
+#gallery.match img { max-height: 39vh; }
+#gallery figcaption { font-size: .95rem; font-weight: 600; margin: .25rem auto; }
+#gallery.large { grid-template-columns: 1fr; }
+#gallery.large img { width: min(100%,720px); margin-inline: auto; }
+#gallery.large.match { grid-template-columns: repeat(2,minmax(0,1fr)); }
+#gallery.large img { max-height: none; }
+#notice { min-height: 0; margin: .35rem 0; }
+#notice:empty { display: none; }
+#top { justify-content: space-between; margin-bottom: 10px; }
+fieldset { min-width: 0; }
+#confidence { margin-top: 1rem; }
+.scale { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.scale label { display: inline-flex; position: relative; flex: 0 1 72px; min-width: 44px; cursor: pointer; }
+.scale input { opacity: 0; position: absolute; }
+.scale span { border: 1px solid #9da4a8; border-radius: 6px; width: 100%; text-align: center;
+  padding: 8px 6px; min-height: 44px; background: white; }
+.scale input:checked + span { background: #1b4650; color: white; border-color: #1b4650; }
+.scale input:focus-visible + span { outline: 3px solid #9a4811; outline-offset: 2px; }
+.scale label:hover span { border-color: #1b4650; }
+#choice label { flex-basis: 88px; }
+.scale+small { display: block; margin-top: .35rem; }
+legend { font-size: 1rem; }
+@media(max-width:730px) {
+  #gallery.match { grid-template-columns: repeat(3,minmax(0,1fr)); gap: .25rem; }
+  #gallery.match .target { grid-column: 1/-1; }
+  #gallery.match .target img { max-height: 30vh; }
+  #gallery.large.match { grid-template-columns: 1fr; }
+  #gallery.large .target img { max-height: none; }
+  header { font-size: .88rem; }
+  h2 { font-size: 1.05rem; }
+  .scale label { flex: 1 1 44px; }
+  #choice label { flex: 1 1 24%; }
+  #choice label:nth-child(n+4) { flex: 1 1 40%; }
+  #top { margin-bottom: 4px; }
+  .actions { margin: 10px 0; }
+}
+</style>
+</head>
+<body>
+<main>
+<header><strong>Synthetic faces</strong><span id="mode"></span><span id="progress"></span>
+<button id="quit" hidden>Discard and leave</button></header>
+<article id="intro">
+  <h1>Do you recognize the same person?</h1>
+  <p>All images show fictional adults. First, rate how much each render looks like a person photographed
+     by a camera. Then choose which source portrait resembles the render. You can choose none or unsure.</p>
+  <p>Focus on the face. The order changes, and you will see some people more than once.
+     There is no feedback about the answers.</p>
+  <p class="note">Taking part is optional. Skip any item or discard everything. This page stays offline.
+     At the end you may save an anonymous response on this device. Keep both files private.</p>
+  <button class="primary" id="start">Start review</button>
+</article>
+<section id="work" hidden>
+  <div id="top" class="row">
+    <h2 id="stage" tabindex="-1"></h2>
+    <button id="zoom" aria-pressed="false" aria-controls="gallery">Enlarge</button>
+  </div>
+  <div id="gallery"></div>
+  <p id="notice" role="status"></p>
+  <fieldset id="human">
+    <legend>How much does the render look like a person in a photograph?</legend>
+    <div class="scale"></div><small>1 · Clearly artificial &nbsp; 5 · Looks photographed</small>
+  </fieldset>
+  <fieldset id="choice">
+    <legend>Which source portrait shows the same person as the render?</legend>
+    <div class="scale"></div>
+  </fieldset>
+  <fieldset id="confidence">
+    <legend>How confident are you about that choice?</legend>
+    <div class="scale"></div><small>1 · Very low &nbsp; 5 · Very high</small>
+  </fieldset>
+  <div class="row actions"><button class="primary" id="next" disabled>Next</button>
+    <button id="skip">Skip this item</button></div>
+</section>
+<article id="done" hidden>
+  <h1 id="end" tabindex="-1">Review complete</h1>
+  <p id="summary"></p>
+  <button class="primary" id="download" disabled>Save response locally</button>
+  <p id="status" role="status"></p>
+</article>
+</main>
+<script type="application/json" id="packet">__PACKET__</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const {format,mode,session,media,trials} = JSON.parse($('packet').textContent);
+const automated = navigator.webdriver === true;
+$('mode').textContent = mode === 'rehearsal' || automated ? 'Practice · excluded from results' : 'Local review';
+const answers = [];
+const scores = ['1','2','3','4','5'];
+for (const [key, values] of Object.entries({human:scores,choice:['A','B','C','none','unsure'],confidence:scores})) {
+  const group = $(key).querySelector('.scale');
+  for (const value of values) {
+    const label = document.createElement('label'), input = document.createElement('input');
+    input.type = 'radio';
+    input.name = key;
+    input.value = value;
+    input.onchange = update;
+    const text = document.createElement('span');
+    text.textContent = value[0].toUpperCase() + value.slice(1);
+    label.append(input,text);
+    group.append(label);
+  }
+}
+let trial, groups, matched, pending;
+function get(key) {
+  return $(key).querySelector('input:checked')?.value;
+}
+function update() {
+  $('next').disabled = pending !== 0 || !groups.every(get);
+}
+function show() {
+  $('intro').hidden = true;
+  $('quit').hidden = false;
+  const index = answers.length;
+  const gallery = $('gallery');
+  gallery.replaceChildren();
+  if (index === trials.length) {
+    $('work').hidden = true;
+    $('done').hidden = false;
+    $('summary').textContent = 'Skipped ' + answers.filter(a=>a.ratings===null).length + ' of 18 items.';
+    $('end').focus();
+    $('download').disabled = false;
+    return;
+  }
+  trial = trials[index];
+  matched = trial.options.length !== 0;
+  groups = matched ? ['choice','confidence'] : ['human'];
+  $('work').hidden = false;
+  $('progress').textContent = 'Part ' + (matched ? 2 : 1) + ' of 2 · ' + (1 + index % 9) + ' of 9';
+  $('stage').textContent = matched ? 'Match the face' : 'Rate the render';
+  $('notice').textContent = 'Loading…';
+  $('zoom').setAttribute('aria-pressed','false');
+  $('zoom').textContent = 'Enlarge';
+  gallery.className = matched ? 'match' : '';
+  for (const el of document.querySelectorAll('input')) el.checked = false;
+  for (const el of document.querySelectorAll('fieldset')) {
+    el.hidden = !groups.includes(el.id);
+    el.disabled = true;
+  }
+  const indices = [trial.target,...trial.options];
+  pending = indices.length;
+  update();
+  indices.forEach((slot,i)=>{
+    const figure = document.createElement('figure'), label = document.createElement('figcaption');
+    const image = document.createElement('img');
+    label.textContent = i===0 ? 'Render' : 'Source ' + 'ABC'[i-1];
+    image.alt = label.textContent + ' portrait';
+    if (!i) figure.className = 'target';
+    image.onload = ()=>{
+      if (!figure.isConnected || --pending !== 0) return;
+      $('notice').textContent = '';
+      for (const name of groups) $(name).disabled = false;
+      update();
+    };
+    image.onerror = ()=>{
+      if (!figure.isConnected) return;
+      pending = Infinity;
+      $('notice').textContent = 'A picture could not load. Please skip this item.';
+      update();
+    };
+    figure.append(image,label);
+    gallery.append(figure);
+    image.src = 'data:image/png;base64,' + media[slot];
+  });
+  $('stage').focus();
+  $('top').scrollIntoView();
+}
+function advance(skip) {
+  const ratings = skip ? null : matched ? {choice:get('choice'),confidence:Number(get('confidence'))}
+    : Number(get('human'));
+  answers.push({ratings,trial:trial.trial});
+  show();
+}
+$('zoom').onclick = ()=>{
+  const large = $('gallery').classList.toggle('large');
+  $('zoom').setAttribute('aria-pressed',large);
+  $('zoom').textContent = large ? 'Fit' : 'Enlarge';
+  $('top').scrollIntoView();
+};
+$('start').onclick = show;
+$('next').onclick = ()=>advance(false);
+$('skip').onclick = ()=>advance(true);
+$('quit').onclick = ()=>{
+  answers.length = 0;
+  document.querySelector('main').textContent = 'Responses discarded. You can close this page.';
+};
+$('download').onclick = async ()=>{
+  const data = {answers,automated,format,mode,session};
+  // Trial keys and top-level keys are in alphabetical order. All response values are ASCII.
+  try {
+    const bytes = new TextEncoder().encode(JSON.stringify(data));
+    const hash = await crypto.subtle.digest('SHA-256',bytes);
+    if (!answers.length) return;
+    data.sha256 = Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('');
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'match-' + session.slice(0,12) + '.json';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    $('status').textContent = 'Check your browser downloads for the response file.';
+  } catch {
+    $('status').textContent = 'Cannot compute the checksum. Use a browser with Web Crypto enabled on local pages.';
+  }
+};
+</script>
+</body>
+</html>
