@@ -54,7 +54,22 @@ def _save(scene, path, pixels):
         bpy.data.images.remove(image)
 
 
-def render_filtered(scene, path, repo, *, strength=1.0, oidn=None, threads=1, comparison=False):
+def _develop(scene, path, pixels, reference, response, *, span=0.5):
+    """Sample the same detector once per filtered exposure before display."""
+
+    def save(filename, values):
+        if response is not None:
+            values = response(values, span=span)
+        _save(scene, filename, values)
+
+    save(path, pixels)
+    if reference is not None:
+        save(str(path) + ".rg.png", reference)
+
+
+def render_filtered(
+    scene, path, repo, *, strength=1.0, oidn=None, threads=1, comparison=False, response=None
+):
     """Render a single-layer Cycles still, guide it in linear RGB and save a PNG.
 
     Use a fixed Cycles seed for reproducible frames. The SDK checkout at repo
@@ -87,7 +102,7 @@ def render_filtered(scene, path, repo, *, strength=1.0, oidn=None, threads=1, co
         with tempfile.TemporaryDirectory() as temp:
             source = Path(temp) / "passes.exr"
             bpy.data.images["Render Result"].save_render(str(source), scene=scene)
-            pixels = _filter(repo, source, layer.name, strength, oidn, threads)
+            pixels = _filter(repo, source, layer.name, strength, oidn if strength else None, threads)
             if comparison:
                 reference = _filter(repo, source, layer.name, 0.82)
     finally:
@@ -99,6 +114,4 @@ def render_filtered(scene, path, repo, *, strength=1.0, oidn=None, threads=1, co
             settings.color_mode,
             settings.exr_codec,
         ) = old
-    _save(scene, path, pixels)
-    if comparison:
-        _save(scene, str(path) + ".rg.png", reference)
+    _develop(scene, path, pixels, reference if comparison else None, response)

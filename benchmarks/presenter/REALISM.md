@@ -20,6 +20,16 @@ The first native test looked visibly synthetic. The gaze was fixed, the upper ch
 
 Work on stills at preview resolution first. Reinspect at 1080 × 1920 before accepting a final hero shot. Measure the native renderer and offline lighting separately. Never use a photograph, post-painted face, generated replacement frame or face restoration model to cover a defect. A real recording may be a comparison control only with permission to use it.
 
+## What changed in the two phone takes
+
+[Build the fitted head](cycles/#compare-a-close-up) before choosing a lighting setup. The model generator shapes the cheeks, chin, neck and collar. The extra shading, lid movement, individual hairs, lighting and simulated detector live in the offline renderer. A GLB viewer receives the authored rig and materials without those extra passes.
+
+On the 120-frame candid Mira and casual Inés readings at 540 × 960, the optional lid pass changed the mean pupil-axis opening on frames with zero blink weight from 7.38 to 8.78 mm for Mira and 7.39 to 8.77 mm for Inés. Both eyes contribute. The four full blinks kept their exact vertex positions. All affected child triangles kept their orientation against the same posed geometry. The largest change in clearance at the free-margin landmarks was under 0.00001 mm. The reference is the fitted eye surface. These measurements establish no clinical target.
+
+At hair densities 0.64 and 0.58, the first segments of 239 new short hairs on Mira and 214 on Inés crossed the display scalp outwards at all 611 and 583 captured face-weight keys respectively. A rooted strand may still appear too bright, expose a gap, or catch the wrong highlight in motion. Inspect the hairline under changes of light and viewing angle.
+
+These are fitted development takes. Neither test measures how often a viewer can spot the render.
+
 ## What to test next
 
 1. **Check identity independently of the script.** [Ten builds](../../docs/benchmarks/mira/cast.md) crossed the two performers with two camera positions and two lines. The same script and direction ran on both rigs. They share a base topology, much of the orbital region and the stock voice. Move beyond these development cases before claiming a general actor generator.

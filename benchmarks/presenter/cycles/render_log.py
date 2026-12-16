@@ -40,10 +40,11 @@ def recipe(cfg, stream, header, blender):
             HERE.parent / "source" / "portrait.json.gz",
         ]
     )
-    settings = {
-        k: getattr(cfg, k)
-        for k in ("samples", "taps", "density", "filter", "fstop", "yaw", "pitch", "compare")
-    }
+    fields = ("samples", "taps", "density", "filter", "fstop", "yaw", "pitch", "compare")
+    settings = {k: getattr(cfg, k) for k in fields}
+    for option in ("detail", "dentine", "atelier", "phone_sensor", "lid_follow"):
+        if getattr(cfg, option, False):
+            settings[option] = True
     return {
         "version": 1,
         "capture": hashlib.sha256(stream).hexdigest(),

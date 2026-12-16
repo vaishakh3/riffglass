@@ -43,7 +43,7 @@ def shader(name):
     return mat, tree, base
 
 
-def material(actor, part, info, maps, *, bob, density):
+def material(actor, part, info, maps, *, bob, density, finish=pores.finish):
     """One independent shader per original named part."""
     mat, tree, bs = shader(actor + "." + part)
     link = tree.links.new
@@ -115,7 +115,7 @@ def material(actor, part, info, maps, *, bob, density):
         setval("Sheen Weight", 0.024)
         setval("Sheen Roughness", 0.52)
         if part == "Face":
-            pores.finish(tree, bs, bump.outputs[0])
+            finish(tree, bs, bump.outputs[0])
     elif actor == "outfit":
         tone = (
             jacket_shade.shade(tree, bs, part, tone)
@@ -242,24 +242,49 @@ def shoot(cfg):
     scene.render.image_settings.color_mode = "RGB"
     scene.render.image_settings.color_depth = "8"
     scene.render.image_settings.compression = 32
-    mat = partial(material, bob=bob, density=cfg.density)
+    skin = pores
+    if cfg.detail:
+        import hero_skin as skin
+        from orbit import Orbit
+
+    mat = partial(material, bob=bob, density=cfg.density, finish=skin.finish)
     rig = Bridge(src, mat, face_archive=HERE.parent / "source" / "portrait.json.gz")
+    if cfg.detail:
+        skin.bind(rig, seed=CAST[take["performer"]].seed)
     jawline.apply(rig)
-    enamel.bind(rig)
+    enamel.bind(rig, dentine=cfg.dentine)
     folds = Folds(rig)
     rig.camera.data.dof.use_dof = True
     rig.camera.data.dof.focus_distance = 0.678 if take["camera"] == "phone" else 1.18
     rig.camera.data.dof.aperture_fstop = cfg.fstop
     rig.camera.data.dof.aperture_blades = 9
-    studio(scene, bob)
-    eyes = cornea.Eyes(rig, lamp, power=1.24)
+    if cfg.atelier:
+        from atelier import studio as apartment
+
+        apartment(scene, bob, lamp, shader, box)
+    else:
+        studio(scene, bob)
+    eyes = cornea.Eyes(rig, lamp, power=1.24, focus=cfg.detail)
     down = Vellus(rig, density=1.0)
     lash = lashes.Lashes(rig, eyes)
+    orbital = Orbit(rig, lash, down, take["performer"]) if cfg.detail else None
     fibre = build_hair(cfg.project / "guides.npz", density=cfg.density, rig=rig) if cfg.density else None
+    if fibre and cfg.detail:
+        from groom import refine
+
+        refine(fibre, rig, cfg.project / "guides.npz", bob=bob, density=cfg.density)
     flex = WaveMotion(rig, fibre) if fibre and bob else None
 
+    adjust = None
+    if cfg.lid_follow:
+        from lid_follow import LidFollow
+
+        adjust = LidFollow(src, eyes, rig.face_subdivision)
+
     def pose(index):
-        snapshot = rig.apply(index)
+        snapshot = rig.apply(index, adjust=adjust)
+        if orbital:
+            orbital.apply(snapshot)
         folds.apply(snapshot)
         if cfg.yaw or cfg.pitch:
             examine(rig, cfg.yaw, cfg.pitch)
@@ -275,12 +300,16 @@ def shoot(cfg):
     scene.render.dither_intensity = 0
     output = dict(strength=cfg.filter, oidn=cfg.oidn, comparison=cfg.compare)
     for index in todo:
+        if cfg.phone_sensor:
+            from phone_sensor import capture
+
+            output["response"] = partial(capture, camera=rig.camera.data, index=index, fps=src.fps)
         t = time.monotonic()
         with frames.drawing(index) as path:
             scene.render.filepath = str(path)
             if cfg.taps > 1:
                 render_exposed(scene, str(path), REPO, index, src.frames, pose, taps=cfg.taps, **output)
-            elif cfg.filter:
+            elif cfg.filter or cfg.phone_sensor:
                 pose(index)
                 render_filtered(scene, str(path), REPO, **output)
             else:
@@ -301,6 +330,31 @@ if __name__ == "__main__":
     parser.add_argument("--density", type=float, default=0.45)
     parser.add_argument("--fstop", type=float, default=7.1)
     parser.add_argument("--filter", type=float, default=0.79)
+    parser.add_argument(
+        "--lid-follow",
+        action="store_true",
+        help="relax the lid aperture and follow vertical fixation across the fitted cornea",
+    )
+    parser.add_argument(
+        "--phone-sensor",
+        action="store_true",
+        help="sample the equivalent phone optics and detector after path filtering, before AgX",
+    )
+    parser.add_argument(
+        "--detail",
+        action="store_true",
+        help="use regional skin shading, moving orbital folds, corneal light and fine hair",
+    )
+    parser.add_argument(
+        "--dentine",
+        action="store_true",
+        help="vary the transmission and colour across each tooth",
+    )
+    parser.add_argument(
+        "--atelier",
+        action="store_true",
+        help="use an afternoon apartment with indirect window light",
+    )
     parser.add_argument("--oidn", type=Path, help="optional local oidnDenoise executable")
     parser.add_argument(
         "--compare", action="store_true", help="also save a version using the Riffglass filter"

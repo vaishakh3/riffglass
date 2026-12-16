@@ -413,11 +413,14 @@ class Bridge:
             maps[name] = self.images[key]
         return maps
 
-    def apply(self, frame, *, initialize=False):
+    def apply(self, frame, *, initialize=False, adjust=None):
         """Update the mesh buffers in place and return the native-space Frame."""
         from mathutils import Matrix
 
-        self.current = snapshot = self.source.at(frame)
+        snapshot = self.source.at(frame)
+        if adjust is not None:
+            snapshot = adjust(snapshot)
+        self.current = snapshot
         self.camera.matrix_world = Matrix((BASIS @ snapshot.camera).tolist())
         cam, lens = self.camera.data, snapshot.optics
         cam.sensor_fit = "VERTICAL"

@@ -56,16 +56,50 @@ The [encoder](ENCODING.md) checks the render record, frame receipts, decoded vid
 | `--density 0.45` | Scale the number of hair strands. Zero keeps the raster hair. Some root and flyaway counts are rounded. |
 | `--filter 0.79` | Without another executable, use the Riffglass guide filter. Zero disables filtering. With `--oidn /path/to/oidnDenoise` this is the share of the denoised result blended into the filtered image in linear light. |
 | `--compare` | Also keep the guide-filtered image with suffix `.png.rg.png`. Requires a nonzero filter and the optional denoiser. |
+| `--detail` | Attach regional pore relief and oil to the moving face, shape orbital tissue, reflect the window through the cornea and add fine hair at the roots. A positive hair density enables the fibre pass. |
+| `--lid-follow` | Move the upper and lower eyelids over each eye as fixation changes. Full blinks keep their original vertices. The animated GLB is untouched. |
+| `--dentine` | Vary reflectance, roughness and scattering across each crown and its cutting edge. |
+| `--atelier` | Use the afternoon apartment with side light, a chair and leaf shadows. |
+| `--phone-sensor` | Add a small optical spread and deterministic, frame-dependent shot and read noise to the integrated linear signal before AgX. This approximation assumes 250 lux and an equivalent quarter-size sensor. It has no measured phone calibration. |
 | `--yaw 35 --pitch 5` | Rotate the inspection view around the head in degrees. This changes the physical view, leaving the performance and gaze directions fixed. |
 
 For our two phone studies we use [Open Image Denoise 2.5.1](https://github.com/RenderKit/oidn/releases/tag/v2.5.1) on the CPU, `--filter 0.82 --taps 3`, Inés at `--samples 15 --density 0.58` and Mira at `--samples 18 --density 0.64`. Set these options from the first render. The SHA-256 of the upstream Linux x86-64 archive used here is `743c3e2aff8c220d5d70fe6cb970fb3d36f2702d2693c61d1d148e404cf37cd6`. The tool uses a trained image denoiser to reduce sampling noise from Cycles RGB, albedo and normal passes. There is no video generation model or external service. Use only trusted binaries and local projects.
 
 The lighting is an artistic approximation. The mouth lining and tongue receive a small fill through the emission inputs. Eye and catchlight layers replace the native highlight geometry. Local hair lag is confined to Inés’s bob. The render uses the pinned facial topology for subdivision and ornaments, requires these exact part names, and does not model every rigid contact or facial muscle. Check edge sparkle, waxy skin, flickering highlights and mouth corners during speech.
 
+## Compare a close-up
+
+Generate the same Inés take with a fitted jaw and collar and separately animated cheeks. Keep the scene capture fixed and change only the lid pass. Use `oidn` to point to your optional denoiser or omit the `--oidn` argument on **both** renders.
+
+```sh
+python3 "$p/build.py" "$out/fitted" --performer ines --camera phone --delivery casual \
+  --speech "$out/voice" --probe --refine --proportions --native-mouth --native-eyes --independent-cheeks
+node --max-old-space-size=1680 "$c/sample.mjs" . "$out/fitted" Mira 540 960 1 > "$out/fitted.bin"
+render_opening() {
+  blender --factory-startup -b -t 1 --python-exit-code 1 --python "$c/look.py" -- \
+    "$out/fitted.bin" "$out/fitted" "$@" --samples 15 --taps 3 --density .58 \
+    --detail --dentine --atelier --filter .82 --oidn "$oidn"
+}
+render_opening "$out/relaxed" 104 59 --lid-follow
+render_opening "$out/original" 104 59
+python3 -B "$c/check_lid_follow.py" "$out/fitted.bin"
+python3 -B "$c/check_hair_contact.py" "$out/fitted.bin" "$out/fitted" --density .58
+```
+
+Frame 104 holds a small smile. Frame 59 is the full blink of this specific reading. The images integrate three times around the frame start, so a matching closed pose need not produce identical pixels. [Check the opening](check_lid_follow.py) at display times, including the eye corners, full blinks, facing of the changed triangles and depth over the moving eye. [Check the fringe](check_hair_contact.py) at the captured shape keys. It tests the first segment of each new short strand against nearby scalp triangles. It does not test a strand’s full length, finite radius or contact with other hairs.
+
+Run a separate test of the simulated camera using `--phone-sensor`. The sample seed depends on the frame index, image size and row. Shutter taps share a single exposure. A filter comparison uses the same noise draws on both versions. Inspect playback as well as individual frames.
+
+Choose a fresh directory for **every** new recipe. When changing the renderer code, keep the original revision to resume an old film, even if you leave all options off.
+
 ## Check the bridge
 
 ```sh
 python3 -B -m unittest discover -s "$c"
+for name in atelier hero_skin groom
+do
+  blender --factory-startup -b -t 1 --python-exit-code 1 --python "$c/test_$name.py"
+done
 python3 -B "$c/check_mesh.py" "$out/shot.bin"
 python3 -B "$c/check_clearance.py" "$out/shot.bin"
 blender --factory-startup -b -t 1 --python-exit-code 1 --python "$c/check_shutter.py"

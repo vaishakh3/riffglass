@@ -37,6 +37,7 @@ Both projects use the same recording and the same models. Inspect the middle of 
 | `--delivery measured`, `casual` or `candid` | Use restrained movements, wider turns or a thought glance during a pause. Candid falls back to casual if there is no suitable gap. |
 | `--independent-cheeks` | Add a separate cheek and lid curve from the phrase gesture. Lip contacts stay on their original keys. The smile control scales both curves in the project and web player. |
 | `--structure` | Change the jaw, cheek pads, chin, nose and upper neck by performer before computing expressions. The lids, oral anchors, scalp fit and neck edge stay pinned. |
+| `--proportions` | Shape each cheek and chin, broaden the neck and raise the fitted collar. This includes `--structure`. Both choices appear in `performance.json`. |
 | `--speech DIR` | Supply a matched `speech.wav` and `speech.json`. Use [an aligned recording](NARRATION.md), [stock speech](VOICE.md) or [a new reading with emphasis and pauses](DELIVERY.md). Without a directory the builder generates the character’s default line. |
 | `--refine` | Shape the nasal tip and wings and vary the colour and roughness of the lips from the inner lining outwards. The control leaves the eyelid anchors and mouth perimeter in place. |
 | `--native-mouth` and `--native-eyes` | Add [resting shadows](NATIVE-SHADE.md) independently. Inspect closed lips and side glances after moving the camera or changing the light. |
@@ -45,6 +46,8 @@ Both projects use the same recording and the same models. Inspect the middle of 
 The defaults are `mira`, `studio` and `measured`. Both performers use the same stock English SLT voice unless you supply a recording. Changing `--delivery` changes motion. Use `delivery.py` to change the sound.
 
 ## Watch and edit
+
+Choose a word in the [offline editor](web/WORDS.md) to hear it, adjust brow emphasis, split captions and export `main.rg`. Run `node benchmarks/presenter/web/words.mjs ../mira ../direct-mira.html` and open the HTML file. It embeds the source and the original narration.
 
 Build a [browser player](web/) to scrub the performance, listen to the take or adjust the smile at a chosen frame. Attach the [native MP4](web/NATIVE.md) to play without drawing each frame on the device. The live controls use the actual rig.
 

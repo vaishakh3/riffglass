@@ -199,9 +199,10 @@ def render_exposed(
     oidn=None,
     threads=1,
     comparison=False,
+    response=None,
 ):
     """Use the existing filterlight handoff once, after integrating the shutter."""
-    from filterlight import _filter, _save
+    from filterlight import _filter, _develop
 
     if not 0 <= strength <= 1 or scene.render.image_settings.file_format != "PNG":
         raise ValueError("Use PNG output and a filter strength from zero to one")
@@ -211,6 +212,4 @@ def render_exposed(
         pixels = _filter(repo, source, layer, strength, oidn if strength else None, threads)
         if comparison:
             reference = _filter(repo, source, layer, 0.82)
-    _save(scene, path, pixels)
-    if comparison:
-        _save(scene, str(path) + ".rg.png", reference)
+    _develop(scene, path, pixels, reference if comparison else None, response, span=span)

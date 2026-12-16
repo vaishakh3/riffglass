@@ -1,0 +1,177 @@
+"""Optional soft tissue over the movable lids of the Cycles display mesh.
+
+Create Orbit(rig, lash, down, performer) after Lashes, then call apply(snapshot) after each
+rig.apply(index), including exposure samples. No history or rig edits.
+"""
+
+import numpy as np
+
+
+def _ramp(t):
+    t = np.clip(t, 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def _bell(t, width):
+    return np.exp(-((t / width) ** 2))
+
+
+def _margins(detail, p):
+    """Register each curve to the actual lash margin in bind millimetres."""
+    from lid_rings import SEAMS
+
+    x = p[:, 0]
+    hi, lo = np.empty_like(x), np.empty_like(x)
+    for side, pair in zip((-1, 1), SEAMS):
+        active = x * side >= 0
+        for values, ids in zip((hi, lo), pair):
+            arc = p[np.searchsorted(detail.ids, ids)]
+            arc = arc[arc[:, 0].argsort()]
+            values[active] = np.interp(x[active], arc[:, 0], arc[:, 1])
+    return hi, lo
+
+
+def _paint(detail, actor, skin):
+    """Reduce the old baked crease where the overhang now shades itself."""
+    p = actor.vertices[detail.to_glb].astype(float)
+    edges = p[detail.pair].mean(1)
+    centers = p[detail.quads[:, [0, 2]]].mean(1)
+    x, y, z = 1000 * np.concatenate((p, edges, centers)).T
+    a = abs(x)
+    # Match the flat triangle charts and the crease path in complexion.py.
+    top = y - (736.8 - 0.0258 * (a - 31.4) ** 2 + 0.061 * (a - 32) + 0.008 * x)
+    orbital = _bell(a - 29, 16.3) * _ramp((a - 11.2) / 6) * _ramp((49 - a) / 6)
+    orbital *= _ramp((z - 110) / 8) * _ramp((6 - abs(top)) / 3)
+    orbital[detail.faces[detail.slots != skin]] = 0
+    # The glTF paint already supplies warm lid colour. Keep the lash
+    # shadow and lift the dark ink just outside the free edge.
+    mask = np.zeros(len(p))
+    for eye in ("r-eye", "l-eye"):
+        mask[detail.rings[eye][3:6]] = [[0.28], [0.36], [0.035]]
+    lid = np.r_[mask, mask[detail.pair].mean(1), mask[detail.quads[:, [0, 2]]].mean(1)]
+    lid *= _ramp((a - 14) / 6.0) * _ramp((43 - a) / 4.5)
+    return np.column_stack((lid, np.clip(top / 0.97, -12, 12), orbital * 0.16)).astype("f")
+
+
+class Tissue:
+    def __init__(self, detail, actor, groom, down, performer):
+        if performer not in ("mira", "ines"):
+            raise ValueError("Expected a presenter identity")
+        ines = performer == "ines"
+        self.detail = detail
+        self.inverse = actor.inverse[list(actor.joints).index("head")]
+        self.slot = next(i for i, part in enumerate(actor.parts) if part.name == "Face")
+        self.pigment = _paint(detail, actor, self.slot)
+        p = detail.evaluate(actor.vertices) * 1000.0
+        x, y, z = p.T
+        a, s = abs(x), np.sign(x)
+        hi, lo = _margins(detail, p)
+
+        # Leave both margins, waterline, brow support, socket and every
+        # triangle carrying a lash in exactly the existing position.
+        fixed = np.zeros(len(p), bool)
+        fixed[detail.faces[detail.slots != self.slot]] = True
+        fixed[detail.children.reshape(-1, 4, 4)[detail.brow_quads]] = True
+        fixed[down.faces] = True
+        for row in groom.rows:
+            fixed[row.faces] = True
+        pins = np.zeros(detail.count, bool)
+        for eye in ("r-eye", "l-eye"):
+            pins[detail.rings[eye][:5]] = True
+        fixed[detail.children.reshape(-1, 4, 4)[pins[detail.quads].all(1)]] = True
+
+        keep = (~fixed) * _ramp((z - 114) / 7.5)
+        keep *= _ramp((a - 15.9) / 8.5) * _ramp((43.8 - a) / 6.9)
+        # The pretarsal roll sits below the upper fold. Its tapered ends
+        # vary with the nasal and temporal margins of this particular lid.
+        t = (a - 29.7) / 12.5
+        height = 3.58 + 0.21 * t - 0.88 * t**2 + 0.16 * s * (0.40 - t)
+        if ines:
+            height += 0.24 - 0.36 * t + 0.08 * s
+        u = y - hi
+        d = u - height
+        upper = keep * _ramp((u - 1.10) / 1.05) * _ramp((8.4 - u) / 2.5)
+        roll = (0.186 if ines else 0.235) * _bell(d + 1.58, 1.21)
+        sulcus = -0.245 * _bell(d, 0.89)
+        hood = (0.297 if ines else 0.234) * _bell(d - 1.48, 1.51)
+        self.upper = upper * (roll + sulcus + hood)
+
+        # A cushion of orbicularis over the cheek follows a shallower
+        # curve than the rim, with the longest return on the temporal side.
+        v = lo - y
+        d = v - (3.19 + 0.26 * t - 0.42 * t**2 + 0.17 * s * (0.5 + t))
+        if ines:
+            d -= 0.36 * (0.8 + t)
+        lower = keep * _ramp((v - 1.81) / 1.28) * _ramp((7.4 - v) / 2.1)
+        self.lower = lower * ((0.254 if ines else 0.302) * _bell(d, 1.65) - 0.073 * _bell(d - 2.35, 1.14))
+        self.active = np.flatnonzero((self.upper != 0) | (self.lower != 0))
+
+    def offsets(self, weights):
+        # Unroll the upper fold across closure. A raised cheek gathers
+        # the lower cushion even while the lid sweeps over the globe.
+        blink = _ramp((weights.get("blink", 0.0) - 0.03) / 0.92)
+        smile = np.clip(weights.get("cheek", weights.get("smile", 0.0)), 0, 1)
+        brow = np.clip(weights.get("brow", 0.0), 0, 1)
+        upper = (1 - 0.95 * blink) * (1 - 0.18 * brow)
+        lower = 1.0 + 0.41 * smile + 0.13 * blink
+        return (self.upper * upper + self.lower * lower) * 0.001
+
+    def deform(self, face):
+        points = self.detail.evaluate(face.vertices)
+        forward = (face.joints["head"] @ self.inverse)[:3, 2]
+        points[self.active] += self.offsets(face.weights)[self.active, None] * forward
+        return points
+
+
+def _adjust(mesh, slot, pigment):
+    attr = mesh.attributes.new("OrbitalTint", "FLOAT_VECTOR", "POINT")
+    attr.data.foreach_set("vector", pigment.ravel())
+    tree = mesh.materials[slot].node_tree
+    link = tree.links.new
+    node = tree.nodes.new
+    value = node("ShaderNodeAttribute")
+    value.attribute_name = attr.name
+    split = node("ShaderNodeSeparateXYZ")
+    link(value.outputs["Vector"], split.inputs[0])
+    lid, distance, crease = split.outputs
+
+    def math(op, *args):
+        n = node("ShaderNodeMath")
+        n.operation = op
+        for socket, value in zip(n.inputs, args):
+            if isinstance(value, float):
+                socket.default_value = value
+            else:
+                link(value, socket)
+        return n.outputs[0]
+
+    phase = math("MULTIPLY", distance, distance)
+    weight = math("EXPONENT", math("MULTIPLY", phase, -1.0))
+    lift = math("MULTIPLY_ADD", crease, weight, lid)
+    bs = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED")
+    color = bs.inputs["Base Color"]
+    mul = node("ShaderNodeMixRGB")
+    mul.blend_type = "MULTIPLY"
+    link(lift, mul.inputs[0])
+    link(color.links[0].from_socket, mul.inputs[1])
+    mul.inputs[2].default_value = (1.93, 2.15, 1.96, 1.0)
+    link(mul.outputs[0], color)
+
+
+class Orbit:
+    def __init__(self, rig, lash, down, performer):
+        self.mesh = rig.objects["face"].data
+        self.tissue = Tissue(
+            rig.face_subdivision, rig.source.actors["face"], lash.groom, down.groom, performer
+        )
+        _adjust(self.mesh, self.tissue.slot, self.tissue.pigment)
+
+    def apply(self, snapshot):
+        from bridge import BASIS, _floats
+
+        p = self.tissue.deform(snapshot.poses["face"])
+        n = self.tissue.detail.normals(p)
+        mesh = self.mesh
+        mesh.attributes["position"].data.foreach_set("vector", _floats(p @ BASIS[:3, :3].T))
+        mesh.update()
+        mesh.normals_split_custom_set_from_vertices(n @ BASIS[:3, :3].T)

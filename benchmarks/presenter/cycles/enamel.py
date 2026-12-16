@@ -29,7 +29,34 @@ def _shells(faces):
         yield np.asarray(sorted(found))
 
 
-def _arch(actor, part, p, color, layer):
+def _dentine(q, axis, height, side, lobe, phase, upper, rgb, layer):
+    # Each crown has a short bare enamel rim. The warmer, opaque dentine
+    # behind it ends in gently unequal lobes that follow the cutting edge.
+    # Measure from this crown's own bevel in mm, including its local tilt.
+    x = q @ axis
+    edge = np.min(height + 0.48 * (x[:, None] - x) ** 2, axis=1)
+    depth = height - edge
+    reach = (1.67 if upper else 1.25) + 0.31 * np.sin(phase) - 0.51 * lobe
+    bare = 1 - _ramp((depth - reach + 0.89) / 1.78)
+    rim = 1 - _ramp(depth / 0.38)
+    thin = bare * (1 - 0.74 * rim)
+
+    # Keep the lingual return and the buried root. Soften interproximal
+    # shadows by scattering more at the narrow faces of adjacent crowns.
+    front = q @ [-axis[2], 0, axis[0]]
+    face = _ramp((front + 0.62) / 1.23) * (1 - _ramp((depth - 4.4) / 3.8))
+    flank = side * _ramp(depth / 0.99)
+    value = (0.868 if upper else 0.678) * (1 + 0.043 * np.sin(phase))
+    gain = value * (1 - 0.21 * thin) + 0.29 * flank
+    tint = gain[:, None] * (1 - thin[:, None] * [0.051, 0.018, -0.083])
+    rgb *= 1 + face[:, None] * (tint - 1)
+    layer[:, 0] += face * (0.032 + 0.016 * lobe - 0.018 * rim)
+    layer[:, 1] *= 1 + face * (0.45 * thin - 0.78 * flank)
+    layer[:, 2] += face * (0.083 * thin + 0.165 * flank)
+    return rgb, layer
+
+
+def _arch(actor, part, p, color, layer, dentine):
     upper = part.name == "OralUpper"
     # The gingival cuff spans the arch while the individual crowns are narrow.
     shells = list(_shells(part.faces))
@@ -71,9 +98,13 @@ def _arch(actor, part, p, color, layer):
         layer[ids, 0] = 0.381 + 0.05 * neck + 0.023 * side + 0.012 * lobe
         layer[ids, 1] = 0.009 + 0.123 * edge + 0.021 * side
         layer[ids, 2] = 0.495 + 0.163 * edge - 0.061 * neck
+        if dentine:
+            color[ids], layer[ids] = _dentine(
+                q, axis, h * np.ptp(q[:, 1]), side, lobe, phase, upper, color[ids], layer[ids]
+            )
 
 
-def _fields(actor):
+def _fields(actor, *, dentine=False):
     p = actor.vertices.astype(float) * 1000
     color = actor.colors[:, :3].astype(float)
     layer = np.full_like(color, np.nan)
@@ -91,7 +122,7 @@ def _fields(actor):
             layer[ids, 0] = 0.377 + 0.122 * top
             layer[ids, 1:] = (0, 0.5)
         elif part.name in ("OralUpper", "OralLower"):
-            _arch(actor, part, p, color, layer)
+            _arch(actor, part, p, color, layer, dentine)
     if not np.isfinite(layer).all():
         raise ValueError("Unexpected presenter oral parts")
     return color, layer
@@ -161,11 +192,11 @@ def _write(mesh, name, data):
     attr.data.foreach_set("vector", np.ascontiguousarray(data, dtype=np.float32).ravel())
 
 
-def bind(rig):
+def bind(rig, *, dentine=False):
     """Attach one fixed material sample to each existing display vertex."""
     actor = rig.source.actors["oral"]
     mesh = rig.objects["oral"].data
-    color, layer = _fields(actor)
+    color, layer = _fields(actor, dentine=dentine)
     _write(mesh, "OralRest", actor.vertices * 1000)
     _write(mesh, "OralTint", color)
     _write(mesh, "OralLayer", layer)

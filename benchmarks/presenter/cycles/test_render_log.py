@@ -5,7 +5,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from render_log import Frames, verify_models, MODELS, digest
+from types import SimpleNamespace
+from render_log import Frames, verify_models, MODELS, digest, recipe
 
 
 class RestartTest(unittest.TestCase):
@@ -21,6 +22,33 @@ class RestartTest(unittest.TestCase):
             path.write_bytes(b"frame")
             self.assertFalse(self.run.paths(29)[0].exists())
         self.assertTrue(self.run.ready(29))
+
+    def test_optical_settings_cannot_mix_between_frames(self):
+        fixed = dict(
+            samples=15,
+            taps=3,
+            density=0.55,
+            filter=0.8,
+            fstop=7.1,
+            yaw=0,
+            pitch=0,
+            compare=False,
+            oidn=None,
+        )
+
+        def job(**options):
+            return recipe(SimpleNamespace(**fixed, **options), b"same", {}, "cpu")
+
+        baseline = job()
+        folder = self.folder / "fixed"
+        Frames(folder, baseline, False)
+        for name in ("detail", "dentine", "atelier", "phone_sensor", "lid_follow"):
+            with self.subTest(option=name):
+                self.assertEqual(job(**{name: False}), baseline)
+                alternative = job(**{name: True})
+                self.assertIs(alternative["settings"][name], True)
+                with self.assertRaises(ValueError):
+                    Frames(folder, alternative, True)
 
     def test_restart_after_draw_failure(self):
         with self.assertRaises(InterruptedError):
