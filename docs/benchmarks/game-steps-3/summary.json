@@ -1,0 +1,1245 @@
+{
+  "format": "riffglass.game-step-summary/2",
+  "revision": "b5eb1109a2cd9893e0adf9a335d9014ed6e26f3f",
+  "harness": "70dc1ded07d2d2c353d8e3615e149e1331dd22a5ede87891e835e551352d4d55",
+  "sources": {
+    "A": {
+      "core": "bdcac0fefb31d54ac27b220b74a6aa94e76685173c58bb276f1ff67e7ec3b546",
+      "compiler": "8587043ff638b893e82d80cb9abf46954517630f69d20c85a2bcd0d8f4e08ea8",
+      "bytes": 345872,
+      "common": "b045b8cf60049abeed38e846481a031b93a676743671c6aac5db64dbdda86797"
+    },
+    "B": {
+      "core": "36ee9bc4df4032435c04c82f27966f7b172432fadc732f124fcd97b1748b9da6",
+      "compiler": "8587043ff638b893e82d80cb9abf46954517630f69d20c85a2bcd0d8f4e08ea8",
+      "bytes": 346700,
+      "common": "b045b8cf60049abeed38e846481a031b93a676743671c6aac5db64dbdda86797"
+    },
+    "C": {
+      "core": "1c893577c6e0089b967b119ab847ae44067cc1d5419f36cd609eb9f5f66e91ef",
+      "compiler": "09c7c597240c5a067acba052425674971f79eb992ad72f15e3f65440682d80dd",
+      "bytes": 348082,
+      "common": "b045b8cf60049abeed38e846481a031b93a676743671c6aac5db64dbdda86797"
+    },
+    "D": {
+      "core": "e744c5f0ea17783efe06d4f083ae573de24b2575cffa432a8591be2c18e45001",
+      "compiler": "477d0de42f0f511e3f1370d522b2bf3f70b245ab1ba584e2525c5256f504fb13",
+      "bytes": 350202,
+      "common": "b045b8cf60049abeed38e846481a031b93a676743671c6aac5db64dbdda86797"
+    }
+  },
+  "games": {
+    "Tidelands": {
+      "sha256": "24902db4c9d913ac5ea5ea133d01782a9d929ad2d90cfad68766639229114830",
+      "ticks": 360,
+      "tickRate": 30,
+      "sequence": "ABDCCDBABCADDACBCDBAABDCDACBBCAD",
+      "live": {
+        "frames": 361,
+        "objects": 81371,
+        "digest": "d5d1c40bdf274480a2e059aa5463470ac18b6ecb6b3b472aee7ec653bf83efa7"
+      },
+      "plans": {
+        "A": {
+          "digest": "f6245226fa5e7ca651f8bc95f0e16739d7079d8c8023b31ec6956a5735b3f662",
+          "bytes": 1176126,
+          "compact": 0,
+          "interaction": 0
+        },
+        "B": {
+          "digest": "f6245226fa5e7ca651f8bc95f0e16739d7079d8c8023b31ec6956a5735b3f662",
+          "bytes": 1176126,
+          "compact": 0,
+          "interaction": 0
+        },
+        "C": {
+          "digest": "f6245226fa5e7ca651f8bc95f0e16739d7079d8c8023b31ec6956a5735b3f662",
+          "bytes": 1184875,
+          "compact": 673,
+          "interaction": 0
+        },
+        "D": {
+          "digest": "f6245226fa5e7ca651f8bc95f0e16739d7079d8c8023b31ec6956a5735b3f662",
+          "bytes": 1185083,
+          "compact": 673,
+          "interaction": 16
+        }
+      },
+      "base": {
+        "cpuMs": 1407.65037,
+        "positiveHeapBytesPerTick": 494880.39678,
+        "elapsedMs": 1623.57727,
+        "p95Ms": 6.36131
+      },
+      "dispatch": {
+        "cpuMs": {
+          "value": 764.42098,
+          "ratio": 0.54305,
+          "lower": 8,
+          "higher": 0,
+          "trend": "lower"
+        },
+        "positiveHeapBytesPerTick": {
+          "value": 368177.24944,
+          "ratio": 0.74397,
+          "lower": 8,
+          "higher": 0,
+          "trend": "lower"
+        },
+        "elapsedMs": {
+          "value": 890.176,
+          "ratio": 0.54828,
+          "lower": 8,
+          "higher": 0,
+          "trend": "lower"
+        },
+        "p95Ms": {
+          "value": 3.43682,
+          "ratio": 0.54027,
+          "lower": 6,
+          "higher": 2,
+          "trend": "lower"
+        }
+      },
+      "classified": {
+        "cpuMs": {
+          "value": 835.68753,
+          "ratio": 0.59368,
+          "lower": 8,
+          "higher": 0,
+          "trend": "lower"
+        },
+        "positiveHeapBytesPerTick": {
+          "value": 368166.28975,
+          "ratio": 0.74395,
+          "lower": 8,
+          "higher": 0,
+          "trend": "lower"
+        },
+        "elapsedMs": {
+          "value": 960.60878,
+          "ratio": 0.59166,
+          "lower": 8,
+          "higher": 0,
+          "trend": "lower"
+        },
+        "p95Ms": {
+          "value": 4.07166,
+          "ratio": 0.64007,
+          "lower": 6,
+          "higher": 2,
+          "trend": "lower"
+        }
+      },
+      "interaction": {
+        "cpuMs": {
+          "value": 783.31548,
+          "ratio": 0.55647,
+          "lower": 8,
+          "higher": 0,
+          "trend": "lower"
+        },
+        "positiveHeapBytesPerTick": {
+          "value": 364993.4997,
+          "ratio": 0.73754,
+          "lower": 8,
+          "higher": 0,
+          "trend": "lower"
+        },
+        "elapsedMs": {
+          "value": 905.93232,
+          "ratio": 0.55799,
+          "lower": 8,
+          "higher": 0,
+          "trend": "lower"
+        },
+        "p95Ms": {
+          "value": 3.91045,
+          "ratio": 0.61472,
+          "lower": 7,
+          "higher": 1,
+          "trend": "lower"
+        }
+      },
+      "classifiedVsDispatch": {
+        "cpuMs": {
+          "value": 835.68753,
+          "ratio": 1.09323,
+          "lower": 3,
+          "higher": 5,
+          "trend": "mixed"
+        },
+        "positiveHeapBytesPerTick": {
+          "value": 368166.28975,
+          "ratio": 0.99997,
+          "lower": 4,
+          "higher": 4,
+          "trend": "mixed"
+        },
+        "elapsedMs": {
+          "value": 960.60878,
+          "ratio": 1.07912,
+          "lower": 3,
+          "higher": 5,
+          "trend": "mixed"
+        },
+        "p95Ms": {
+          "value": 4.07166,
+          "ratio": 1.18472,
+          "lower": 5,
+          "higher": 3,
+          "trend": "mixed"
+        }
+      },
+      "interactionVsClassified": {
+        "cpuMs": {
+          "value": 783.31548,
+          "ratio": 0.93733,
+          "lower": 7,
+          "higher": 1,
+          "trend": "lower"
+        },
+        "positiveHeapBytesPerTick": {
+          "value": 364993.4997,
+          "ratio": 0.99138,
+          "lower": 8,
+          "higher": 0,
+          "trend": "mixed"
+        },
+        "elapsedMs": {
+          "value": 905.93232,
+          "ratio": 0.94308,
+          "lower": 7,
+          "higher": 1,
+          "trend": "lower"
+        },
+        "p95Ms": {
+          "value": 3.91045,
+          "ratio": 0.96041,
+          "lower": 4,
+          "higher": 4,
+          "trend": "mixed"
+        }
+      }
+    },
+    "Aphelion": {
+      "sha256": "fa615f9677df04cc9a857815553d65706c5cc62f552f11fc9e91468e223b6c6d",
+      "ticks": 252,
+      "tickRate": 24,
+      "sequence": "BCADDACBCDBAABDCDACBBCADABDCCDBA",
+      "live": {
+        "frames": 253,
+        "objects": 7084,
+        "digest": "f4e4f68113a7805047ede1dc834f05bbc6f0e64461147826573edd545bb1de09"
+      },
+      "plans": {
+        "A": {
+          "digest": "23c943bff7ec7d6575e3c2536fcf98c48c6a77211854084a12c45b7d3a5f64b9",
+          "bytes": 385960,
+          "compact": 0,
+          "interaction": 0
+        },
+        "B": {
+          "digest": "23c943bff7ec7d6575e3c2536fcf98c48c6a77211854084a12c45b7d3a5f64b9",
+          "bytes": 385960,
+          "compact": 0,
+          "interaction": 0
+        },
+        "C": {
+          "digest": "23c943bff7ec7d6575e3c2536fcf98c48c6a77211854084a12c45b7d3a5f64b9",
+          "bytes": 387884,
+          "compact": 148,
+          "interaction": 0
+        },
+        "D": {
+          "digest": "23c943bff7ec7d6575e3c2536fcf98c48c6a77211854084a12c45b7d3a5f64b9",
+          "bytes": 388430,
+          "compact": 148,
+          "interaction": 42
+        }
+      },
+      "base": {
+        "cpuMs": 528.05237,
+        "positiveHeapBytesPerTick": 492663.29786,
+        "elapsedMs": 531.45824,
+        "p95Ms": 5.72162
+      },
+      "dispatch": {
+        "cpuMs": {
+          "value": 426.32103,
+          "ratio": 0.80735,
+          "lower": 6,
+          "higher": 2,
+          "trend": "lower"
+        },
+        "positiveHeapBytesPerTick": {
+          "value": 469102.32907,
+          "ratio": 0.95218,
+          "lower": 8,
+          "higher": 0,
+          "trend": "mixed"
+        },
+        "elapsedMs": {
+          "value": 431.93781,
+          "ratio": 0.81274,
+          "lower": 5,
+          "higher": 3,
+          "trend": "mixed"
+        },
+        "p95Ms": {
+          "value": 4.2199,
+          "ratio": 0.73754,
+          "lower": 5,
+          "higher": 3,
+          "trend": "mixed"
+        }
+      },
+      "classified": {
+        "cpuMs": {
+          "value": 525.95895,
+          "ratio": 0.99604,
+          "lower": 5,
+          "higher": 3,
+          "trend": "mixed"
+        },
+        "positiveHeapBytesPerTick": {
+          "value": 472600.95336,
+          "ratio": 0.95928,
+          "lower": 8,
+          "higher": 0,
+          "trend": "mixed"
+        },
+        "elapsedMs": {
+          "value": 528.77651,
+          "ratio": 0.99495,
+          "lower": 5,
+          "higher": 3,
+          "trend": "mixed"
+        },
+        "p95Ms": {
+          "value": 5.6485,
+          "ratio": 0.98722,
+          "lower": 4,
+          "higher": 4,
+          "trend": "mixed"
+        }
+      },
+      "interaction": {
+        "cpuMs": {
+          "value": 410.22269,
+          "ratio": 0.77686,
+          "lower": 5,
+          "higher": 3,
+          "trend": "mixed"
+        },
+        "positiveHeapBytesPerTick": {
+          "value": 467786.85512,
+          "ratio": 0.94951,
+          "lower": 8,
+          "higher": 0,
+          "trend": "lower"
+        },
+        "elapsedMs": {
+          "value": 412.62056,
+          "ratio": 0.77639,
+          "lower": 5,
+          "higher": 3,
+          "trend": "mixed"
+        },
+        "p95Ms": {
+          "value": 3.92449,
+          "ratio": 0.6859,
+          "lower": 6,
+          "higher": 2,
+          "trend": "lower"
+        }
+      },
+      "classifiedVsDispatch": {
+        "cpuMs": {
+          "value": 525.95895,
+          "ratio": 1.23372,
+          "lower": 4,
+          "higher": 4,
+          "trend": "mixed"
+        },
+        "positiveHeapBytesPerTick": {
+          "value": 472600.95336,
+          "ratio": 1.00746,
+          "lower": 0,
+          "higher": 8,
+          "trend": "mixed"
+        },
+        "elapsedMs": {
+          "value": 528.77651,
+          "ratio": 1.2242,
+          "lower": 4,
+          "higher": 4,
+          "trend": "mixed"
+        },
+        "p95Ms": {
+          "value": 5.6485,
+          "ratio": 1.33854,
+          "lower": 5,
+          "higher": 3,
+          "trend": "mixed"
+        }
+      },
+      "interactionVsClassified": {
+        "cpuMs": {
+          "value": 410.22269,
+          "ratio": 0.77995,
+          "lower": 7,
+          "higher": 1,
+          "trend": "lower"
+        },
+        "positiveHeapBytesPerTick": {
+          "value": 467786.85512,
+          "ratio": 0.98981,
+          "lower": 8,
+          "higher": 0,
+          "trend": "mixed"
+        },
+        "elapsedMs": {
+          "value": 412.62056,
+          "ratio": 0.78033,
+          "lower": 7,
+          "higher": 1,
+          "trend": "lower"
+        },
+        "p95Ms": {
+          "value": 3.92449,
+          "ratio": 0.69478,
+          "lower": 6,
+          "higher": 2,
+          "trend": "lower"
+        }
+      }
+    },
+    "Rimepost": {
+      "sha256": "95443d79b7efbaa785446a361eb8ee20194c5f91712396a375b429da1258c3a0",
+      "ticks": 484,
+      "tickRate": 30,
+      "sequence": "CDBAABDCDACBBCADABDCCDBABCADDACB",
+      "live": {
+        "frames": 485,
+        "objects": 75213,
+        "digest": "499e2dbcf8c235f0c009714832a1b3c2b31df054a10a1f1d45bddaad9477dc70"
+      },
+      "plans": {
+        "A": {
+          "digest": "eb30721f136864230fb3d4a1d88cea1184eab9c3ff23423d664b5bc24c0a21d3",
+          "bytes": 912929,
+          "compact": 0,
+          "interaction": 0
+        },
+        "B": {
+          "digest": "eb30721f136864230fb3d4a1d88cea1184eab9c3ff23423d664b5bc24c0a21d3",
+          "bytes": 912929,
+          "compact": 0,
+          "interaction": 0
+        },
+        "C": {
+          "digest": "eb30721f136864230fb3d4a1d88cea1184eab9c3ff23423d664b5bc24c0a21d3",
+          "bytes": 918688,
+          "compact": 443,
+          "interaction": 0
+        },
+        "D": {
+          "digest": "eb30721f136864230fb3d4a1d88cea1184eab9c3ff23423d664b5bc24c0a21d3",
+          "bytes": 919000,
+          "compact": 443,
+          "interaction": 24
+        }
+      },
+      "base": {
+        "cpuMs": 2752.10609,
+        "positiveHeapBytesPerTick": 1223728.13837,
+        "elapsedMs": 2760.79334,
+        "p95Ms": 9.25192
+      },
+      "dispatch": {
+        "cpuMs": {
+          "value": 2535.87488,
+          "ratio": 0.92143,
+          "lower": 7,
+          "higher": 1,
+          "trend": "lower"
+        },
+        "positiveHeapBytesPerTick": {
+          "value": 1070424.08196,
+          "ratio": 0.87472,
+          "lower": 8,
+          "higher": 0,
+          "trend": "lower"
+        },
+        "elapsedMs": {
+          "value": 2546.65848,
+          "ratio": 0.92244,
+          "lower": 6,
+          "higher": 2,
+          "trend": "lower"
+        },
+        "p95Ms": {
+          "value": 10.27365,
+          "ratio": 1.11043,
+          "lower": 2,
+          "higher": 6,
+          "trend": "higher"
+        }
+      },
+      "classified": {
+        "cpuMs": {
+          "value": 2791.59495,
+          "ratio": 1.01435,
+          "lower": 4,
+          "higher": 4,
+          "trend": "mixed"
+        },
+        "positiveHeapBytesPerTick": {
+          "value": 1068933.49403,
+          "ratio": 0.87351,
+          "lower": 8,
+          "higher": 0,
+          "trend": "lower"
+        },
+        "elapsedMs": {
+          "value": 2806.88663,
+          "ratio": 1.0167,
+          "lower": 4,
+          "higher": 4,
+          "trend": "mixed"
+        },
+        "p95Ms": {
+          "value": 10.84078,
+          "ratio": 1.17173,
+          "lower": 2,
+          "higher": 6,
+          "trend": "higher"
+        }
+      },
+      "interaction": {
+        "cpuMs": {
+          "value": 2567.29959,
+          "ratio": 0.93285,
+          "lower": 6,
+          "higher": 2,
+          "trend": "lower"
+        },
+        "positiveHeapBytesPerTick": {
+          "value": 1059312.73097,
+          "ratio": 0.86564,
+          "lower": 8,
+          "higher": 0,
+          "trend": "lower"
+        },
+        "elapsedMs": {
+          "value": 2574.86959,
+          "ratio": 0.93266,
+          "lower": 6,
+          "higher": 2,
+          "trend": "lower"
+        },
+        "p95Ms": {
+          "value": 9.39986,
+          "ratio": 1.01599,
+          "lower": 3,
+          "higher": 5,
+          "trend": "mixed"
+        }
+      },
+      "classifiedVsDispatch": {
+        "cpuMs": {
+          "value": 2791.59495,
+          "ratio": 1.10084,
+          "lower": 3,
+          "higher": 5,
+          "trend": "mixed"
+        },
+        "positiveHeapBytesPerTick": {
+          "value": 1068933.49403,
+          "ratio": 0.99861,
+          "lower": 4,
+          "higher": 4,
+          "trend": "mixed"
+        },
+        "elapsedMs": {
+          "value": 2806.88663,
+          "ratio": 1.10218,
+          "lower": 3,
+          "higher": 5,
+          "trend": "mixed"
+        },
+        "p95Ms": {
+          "value": 10.84078,
+          "ratio": 1.0552,
+          "lower": 5,
+          "higher": 3,
+          "trend": "mixed"
+        }
+      },
+      "interactionVsClassified": {
+        "cpuMs": {
+          "value": 2567.29959,
+          "ratio": 0.91965,
+          "lower": 6,
+          "higher": 2,
+          "trend": "lower"
+        },
+        "positiveHeapBytesPerTick": {
+          "value": 1059312.73097,
+          "ratio": 0.991,
+          "lower": 7,
+          "higher": 1,
+          "trend": "mixed"
+        },
+        "elapsedMs": {
+          "value": 2574.86959,
+          "ratio": 0.91734,
+          "lower": 6,
+          "higher": 2,
+          "trend": "lower"
+        },
+        "p95Ms": {
+          "value": 9.39986,
+          "ratio": 0.86708,
+          "lower": 5,
+          "higher": 3,
+          "trend": "mixed"
+        }
+      }
+    },
+    "Pelagic": {
+      "sha256": "4adc8a43e6fb25d8f37017579d3b8a63d912e8990133c5d90162e2ad99a25ff9",
+      "ticks": 486,
+      "tickRate": 30,
+      "sequence": "DACBBCADABDCCDBABCADDACBCDBAABDC",
+      "live": {
+        "frames": 487,
+        "objects": 118300,
+        "digest": "a18107cf07713051f02dbb14dcc69e6db7a7a51bbdf5056132de380d8d7be833"
+      },
+      "plans": {
+        "A": {
+          "digest": "508bd743616105f133d7277518e6a4472c016bb8944efcf7d77e145a7aea0ccd",
+          "bytes": 1139998,
+          "compact": 0,
+          "interaction": 0
+        },
+        "B": {
+          "digest": "508bd743616105f133d7277518e6a4472c016bb8944efcf7d77e145a7aea0ccd",
+          "bytes": 1139998,
+          "compact": 0,
+          "interaction": 0
+        },
+        "C": {
+          "digest": "508bd743616105f133d7277518e6a4472c016bb8944efcf7d77e145a7aea0ccd",
+          "bytes": 1149982,
+          "compact": 768,
+          "interaction": 0
+        },
+        "D": {
+          "digest": "508bd743616105f133d7277518e6a4472c016bb8944efcf7d77e145a7aea0ccd",
+          "bytes": 1150151,
+          "compact": 768,
+          "interaction": 13
+        }
+      },
+      "base": {
+        "cpuMs": 2965.28367,
+        "positiveHeapBytesPerTick": 955779.3407,
+        "elapsedMs": 3026.12711,
+        "p95Ms": 10.50173
+      },
+      "dispatch": {
+        "cpuMs": {
+          "value": 2336.25326,
+          "ratio": 0.78787,
+          "lower": 8,
+          "higher": 0,
+          "trend": "lower"
+        },
+        "positiveHeapBytesPerTick": {
+          "value": 910838.76035,
+          "ratio": 0.95298,
+          "lower": 3,
+          "higher": 5,
+          "trend": "mixed"
+        },
+        "elapsedMs": {
+          "value": 2427.73823,
+          "ratio": 0.80226,
+          "lower": 7,
+          "higher": 1,
+          "trend": "lower"
+        },
+        "p95Ms": {
+          "value": 8.29163,
+          "ratio": 0.78955,
+          "lower": 6,
+          "higher": 2,
+          "trend": "lower"
+        }
+      },
+      "classified": {
+        "cpuMs": {
+          "value": 2888.00012,
+          "ratio": 0.97394,
+          "lower": 4,
+          "higher": 4,
+          "trend": "mixed"
+        },
+        "positiveHeapBytesPerTick": {
+          "value": 817736.64863,
+          "ratio": 0.85557,
+          "lower": 4,
+          "higher": 4,
+          "trend": "mixed"
+        },
+        "elapsedMs": {
+          "value": 3054.85907,
+          "ratio": 1.00949,
+          "lower": 4,
+          "higher": 4,
+          "trend": "mixed"
+        },
+        "p95Ms": {
+          "value": 11.31847,
+          "ratio": 1.07777,
+          "lower": 5,
+          "higher": 3,
+          "trend": "mixed"
+        }
+      },
+      "interaction": {
+        "cpuMs": {
+          "value": 2532.48407,
+          "ratio": 0.85404,
+          "lower": 6,
+          "higher": 2,
+          "trend": "lower"
+        },
+        "positiveHeapBytesPerTick": {
+          "value": 882866.23579,
+          "ratio": 0.92371,
+          "lower": 4,
+          "higher": 4,
+          "trend": "mixed"
+        },
+        "elapsedMs": {
+          "value": 2711.17955,
+          "ratio": 0.89592,
+          "lower": 5,
+          "higher": 3,
+          "trend": "mixed"
+        },
+        "p95Ms": {
+          "value": 10.49129,
+          "ratio": 0.99901,
+          "lower": 4,
+          "higher": 4,
+          "trend": "mixed"
+        }
+      },
+      "classifiedVsDispatch": {
+        "cpuMs": {
+          "value": 2888.00012,
+          "ratio": 1.23617,
+          "lower": 0,
+          "higher": 8,
+          "trend": "higher"
+        },
+        "positiveHeapBytesPerTick": {
+          "value": 817736.64863,
+          "ratio": 0.89778,
+          "lower": 2,
+          "higher": 6,
+          "trend": "mixed"
+        },
+        "elapsedMs": {
+          "value": 3054.85907,
+          "ratio": 1.25831,
+          "lower": 0,
+          "higher": 8,
+          "trend": "higher"
+        },
+        "p95Ms": {
+          "value": 11.31847,
+          "ratio": 1.36505,
+          "lower": 2,
+          "higher": 6,
+          "trend": "higher"
+        }
+      },
+      "interactionVsClassified": {
+        "cpuMs": {
+          "value": 2532.48407,
+          "ratio": 0.8769,
+          "lower": 6,
+          "higher": 2,
+          "trend": "lower"
+        },
+        "positiveHeapBytesPerTick": {
+          "value": 882866.23579,
+          "ratio": 1.07965,
+          "lower": 4,
+          "higher": 4,
+          "trend": "mixed"
+        },
+        "elapsedMs": {
+          "value": 2711.17955,
+          "ratio": 0.8875,
+          "lower": 5,
+          "higher": 3,
+          "trend": "mixed"
+        },
+        "p95Ms": {
+          "value": 10.49129,
+          "ratio": 0.92692,
+          "lower": 6,
+          "higher": 2,
+          "trend": "lower"
+        }
+      }
+    },
+    "Carillon": {
+      "sha256": "c71492f9e3a0b389915ec85bd7c98212f72ec7b211fedcc7a9058a3bf7dd094d",
+      "ticks": 432,
+      "tickRate": 24,
+      "sequence": "ABDCCDBABCADDACBCDBAABDCDACBBCAD",
+      "live": {
+        "frames": 433,
+        "objects": 39983,
+        "digest": "7ff3e8d20ac696c809d12f923bf34b29254f4b240abd350303825b203ec279d8"
+      },
+      "plans": {
+        "A": {
+          "digest": "de4c2cad842e54cf522732870b99b8377a6dd777f1d2651ed005f3c86348cbe7",
+          "bytes": 870066,
+          "compact": 0,
+          "interaction": 0
+        },
+        "B": {
+          "digest": "de4c2cad842e54cf522732870b99b8377a6dd777f1d2651ed005f3c86348cbe7",
+          "bytes": 870066,
+          "compact": 0,
+          "interaction": 0
+        },
+        "C": {
+          "digest": "de4c2cad842e54cf522732870b99b8377a6dd777f1d2651ed005f3c86348cbe7",
+          "bytes": 876280,
+          "compact": 478,
+          "interaction": 0
+        },
+        "D": {
+          "digest": "de4c2cad842e54cf522732870b99b8377a6dd777f1d2651ed005f3c86348cbe7",
+          "bytes": 876410,
+          "compact": 478,
+          "interaction": 10
+        }
+      },
+      "base": {
+        "cpuMs": 1994.72426,
+        "positiveHeapBytesPerTick": 538122.71224,
+        "elapsedMs": 2264.8989,
+        "p95Ms": 8.58975
+      },
+      "dispatch": {
+        "cpuMs": {
+          "value": 1293.16837,
+          "ratio": 0.64829,
+          "lower": 6,
+          "higher": 2,
+          "trend": "lower"
+        },
+        "positiveHeapBytesPerTick": {
+          "value": 348903.28962,
+          "ratio": 0.64837,
+          "lower": 8,
+          "higher": 0,
+          "trend": "lower"
+        },
+        "elapsedMs": {
+          "value": 1504.61655,
+          "ratio": 0.66432,
+          "lower": 6,
+          "higher": 2,
+          "trend": "lower"
+        },
+        "p95Ms": {
+          "value": 5.62695,
+          "ratio": 0.65508,
+          "lower": 7,
+          "higher": 1,
+          "trend": "lower"
+        }
+      },
+      "classified": {
+        "cpuMs": {
+          "value": 1341.46536,
+          "ratio": 0.67251,
+          "lower": 7,
+          "higher": 1,
+          "trend": "lower"
+        },
+        "positiveHeapBytesPerTick": {
+          "value": 350986.98747,
+          "ratio": 0.65224,
+          "lower": 8,
+          "higher": 0,
+          "trend": "lower"
+        },
+        "elapsedMs": {
+          "value": 1513.17925,
+          "ratio": 0.6681,
+          "lower": 7,
+          "higher": 1,
+          "trend": "lower"
+        },
+        "p95Ms": {
+          "value": 5.29021,
+          "ratio": 0.61588,
+          "lower": 6,
+          "higher": 2,
+          "trend": "lower"
+        }
+      },
+      "interaction": {
+        "cpuMs": {
+          "value": 1142.06596,
+          "ratio": 0.57254,
+          "lower": 8,
+          "higher": 0,
+          "trend": "lower"
+        },
+        "positiveHeapBytesPerTick": {
+          "value": 353179.61064,
+          "ratio": 0.65632,
+          "lower": 8,
+          "higher": 0,
+          "trend": "lower"
+        },
+        "elapsedMs": {
+          "value": 1329.70258,
+          "ratio": 0.58709,
+          "lower": 8,
+          "higher": 0,
+          "trend": "lower"
+        },
+        "p95Ms": {
+          "value": 5.42281,
+          "ratio": 0.63131,
+          "lower": 6,
+          "higher": 2,
+          "trend": "lower"
+        }
+      },
+      "classifiedVsDispatch": {
+        "cpuMs": {
+          "value": 1341.46536,
+          "ratio": 1.03735,
+          "lower": 4,
+          "higher": 4,
+          "trend": "mixed"
+        },
+        "positiveHeapBytesPerTick": {
+          "value": 350986.98747,
+          "ratio": 1.00597,
+          "lower": 1,
+          "higher": 7,
+          "trend": "mixed"
+        },
+        "elapsedMs": {
+          "value": 1513.17925,
+          "ratio": 1.00569,
+          "lower": 6,
+          "higher": 2,
+          "trend": "mixed"
+        },
+        "p95Ms": {
+          "value": 5.29021,
+          "ratio": 0.94016,
+          "lower": 5,
+          "higher": 3,
+          "trend": "mixed"
+        }
+      },
+      "interactionVsClassified": {
+        "cpuMs": {
+          "value": 1142.06596,
+          "ratio": 0.85136,
+          "lower": 4,
+          "higher": 4,
+          "trend": "mixed"
+        },
+        "positiveHeapBytesPerTick": {
+          "value": 353179.61064,
+          "ratio": 1.00625,
+          "lower": 5,
+          "higher": 3,
+          "trend": "mixed"
+        },
+        "elapsedMs": {
+          "value": 1329.70258,
+          "ratio": 0.87875,
+          "lower": 2,
+          "higher": 6,
+          "trend": "mixed"
+        },
+        "p95Ms": {
+          "value": 5.42281,
+          "ratio": 1.02506,
+          "lower": 3,
+          "higher": 5,
+          "trend": "mixed"
+        }
+      }
+    },
+    "Tidemark": {
+      "sha256": "4a0098c2c4723f452cc1de71db203410018f83818a6da0d87e1de43c090fb589",
+      "ticks": 486,
+      "tickRate": 30,
+      "sequence": "BCADDACBCDBAABDCDACBBCADABDCCDBA",
+      "live": {
+        "frames": 487,
+        "objects": 23771,
+        "digest": "815da3559a4eb9419166254e5b75855426d150cdc8f18544a032eaeaef913069"
+      },
+      "plans": {
+        "A": {
+          "digest": "86087d300d751353bd627ccb6dbf11558f89ddc52143f6cb6304f17edcde5f13",
+          "bytes": 858291,
+          "compact": 0,
+          "interaction": 0
+        },
+        "B": {
+          "digest": "86087d300d751353bd627ccb6dbf11558f89ddc52143f6cb6304f17edcde5f13",
+          "bytes": 858291,
+          "compact": 0,
+          "interaction": 0
+        },
+        "C": {
+          "digest": "86087d300d751353bd627ccb6dbf11558f89ddc52143f6cb6304f17edcde5f13",
+          "bytes": 863608,
+          "compact": 409,
+          "interaction": 0
+        },
+        "D": {
+          "digest": "86087d300d751353bd627ccb6dbf11558f89ddc52143f6cb6304f17edcde5f13",
+          "bytes": 863842,
+          "compact": 409,
+          "interaction": 18
+        }
+      },
+      "base": {
+        "cpuMs": 857.60715,
+        "positiveHeapBytesPerTick": 186289.23747,
+        "elapsedMs": 860.36882,
+        "p95Ms": 1.7609
+      },
+      "dispatch": {
+        "cpuMs": {
+          "value": 563.91761,
+          "ratio": 0.65755,
+          "lower": 7,
+          "higher": 1,
+          "trend": "lower"
+        },
+        "positiveHeapBytesPerTick": {
+          "value": 137237.59531,
+          "ratio": 0.73669,
+          "lower": 8,
+          "higher": 0,
+          "trend": "lower"
+        },
+        "elapsedMs": {
+          "value": 565.06874,
+          "ratio": 0.65678,
+          "lower": 7,
+          "higher": 1,
+          "trend": "lower"
+        },
+        "p95Ms": {
+          "value": 1.55743,
+          "ratio": 0.88445,
+          "lower": 5,
+          "higher": 3,
+          "trend": "mixed"
+        }
+      },
+      "classified": {
+        "cpuMs": {
+          "value": 723.99446,
+          "ratio": 0.8442,
+          "lower": 6,
+          "higher": 2,
+          "trend": "lower"
+        },
+        "positiveHeapBytesPerTick": {
+          "value": 137263.41598,
+          "ratio": 0.73683,
+          "lower": 8,
+          "higher": 0,
+          "trend": "lower"
+        },
+        "elapsedMs": {
+          "value": 729.96331,
+          "ratio": 0.84843,
+          "lower": 6,
+          "higher": 2,
+          "trend": "lower"
+        },
+        "p95Ms": {
+          "value": 2.06508,
+          "ratio": 1.17274,
+          "lower": 5,
+          "higher": 3,
+          "trend": "mixed"
+        }
+      },
+      "interaction": {
+        "cpuMs": {
+          "value": 714.20703,
+          "ratio": 0.83279,
+          "lower": 6,
+          "higher": 2,
+          "trend": "lower"
+        },
+        "positiveHeapBytesPerTick": {
+          "value": 128690.48241,
+          "ratio": 0.69081,
+          "lower": 8,
+          "higher": 0,
+          "trend": "lower"
+        },
+        "elapsedMs": {
+          "value": 717.40397,
+          "ratio": 0.83383,
+          "lower": 6,
+          "higher": 2,
+          "trend": "lower"
+        },
+        "p95Ms": {
+          "value": 2.16766,
+          "ratio": 1.231,
+          "lower": 4,
+          "higher": 4,
+          "trend": "mixed"
+        }
+      },
+      "classifiedVsDispatch": {
+        "cpuMs": {
+          "value": 723.99446,
+          "ratio": 1.28387,
+          "lower": 4,
+          "higher": 4,
+          "trend": "mixed"
+        },
+        "positiveHeapBytesPerTick": {
+          "value": 137263.41598,
+          "ratio": 1.00019,
+          "lower": 7,
+          "higher": 1,
+          "trend": "mixed"
+        },
+        "elapsedMs": {
+          "value": 729.96331,
+          "ratio": 1.29181,
+          "lower": 4,
+          "higher": 4,
+          "trend": "mixed"
+        },
+        "p95Ms": {
+          "value": 2.06508,
+          "ratio": 1.32596,
+          "lower": 4,
+          "higher": 4,
+          "trend": "mixed"
+        }
+      },
+      "interactionVsClassified": {
+        "cpuMs": {
+          "value": 714.20703,
+          "ratio": 0.98648,
+          "lower": 5,
+          "higher": 3,
+          "trend": "mixed"
+        },
+        "positiveHeapBytesPerTick": {
+          "value": 128690.48241,
+          "ratio": 0.93754,
+          "lower": 8,
+          "higher": 0,
+          "trend": "lower"
+        },
+        "elapsedMs": {
+          "value": 717.40397,
+          "ratio": 0.98279,
+          "lower": 5,
+          "higher": 3,
+          "trend": "mixed"
+        },
+        "p95Ms": {
+          "value": 2.16766,
+          "ratio": 1.04967,
+          "lower": 4,
+          "higher": 4,
+          "trend": "mixed"
+        }
+      }
+    }
+  },
+  "host": {
+    "node": "v24.22.3",
+    "v8": "13.6.233.17-node.63",
+    "flags": [
+      "--single-threaded",
+      "--v8-pool-size=1",
+      "--expose-gc"
+    ],
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "platform": "linux",
+    "arch": "x64",
+    "timer": "threadCpuUsage"
+  },
+  "screen": {
+    "dispatch": {
+      "lowerCPU": [
+        "Tidelands",
+        "Aphelion",
+        "Rimepost",
+        "Pelagic",
+        "Carillon",
+        "Tidemark"
+      ],
+      "higherCPU": [],
+      "higherP95": [
+        "Rimepost"
+      ],
+      "passes": false
+    },
+    "classified": {
+      "lowerCPU": [
+        "Tidelands",
+        "Carillon",
+        "Tidemark"
+      ],
+      "higherCPU": [],
+      "higherP95": [
+        "Rimepost"
+      ],
+      "passes": false
+    },
+    "interaction": {
+      "lowerCPU": [
+        "Tidelands",
+        "Rimepost",
+        "Pelagic",
+        "Carillon",
+        "Tidemark"
+      ],
+      "higherCPU": [],
+      "higherP95": [],
+      "passes": true
+    }
+  }
+}
