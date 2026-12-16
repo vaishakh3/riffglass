@@ -542,6 +542,38 @@ export type ControlPreview = Extract<ControlProposal, { status: 'declined' }> |
     };
   });
 
+export interface OrbitRequest {
+  readonly sheetRevision: string;
+  readonly shot: string;
+  /** Exact key on the product mesh, including copy prefixes. */
+  readonly part: string;
+  /** ID of this shot's start angle in the film control sheet. */
+  readonly control: string;
+  /** Even WIDTHxHEIGHT from 64 to 320 on each axis, at the authored aspect. */
+  readonly size: string;
+  /** Maximum absolute change in degrees, an integer from 0 to 180. */
+  readonly limit: number;
+}
+
+export interface OrbitTrial {
+  readonly start: number;
+  readonly offset: number;
+  readonly eligible: boolean;
+  readonly reason?: string;
+  readonly samples: readonly FramingSample[];
+}
+
+export type OrbitPreview = {
+  readonly status: 'declined';
+  readonly target: string;
+  readonly reason: string;
+  readonly search?: { readonly trials: readonly OrbitTrial[] };
+} | (Extract<ControlPreview, { status: 'proposed'; type: 'Angle' }> & {
+  readonly comparison: NonNullable<Extract<ControlPreview, { status: 'proposed' }>['comparison']>;
+  /** The saved shot is trial zero. Winner is an index into trials. */
+  readonly search: { readonly trials: readonly OrbitTrial[]; readonly winner: number };
+});
+
 export type PlacementSide = Exclude<ModelPlacement['side'], 'center'>;
 interface PlacementRelation { readonly support: string; readonly side: PlacementSide }
 export interface PlacementSheet {
@@ -628,6 +660,8 @@ export interface Project {
   partSheet(name: string): PartSheet;
   /** List existing face attachments in a direct primitive assembly. */
   placementSheet(name: string): PlacementSheet;
+  /** Search a blocked product detail shot for a better start. No file writes. */
+  previewOrbit(name: string, request: OrbitRequest): OrbitPreview;
   /** Verify contact and motion in both meshes before inspecting a draft. No source writes. */
   previewPlacement(name: string, request: (PlacementRequest & { move?: never }) | PlacementDirection,
     options?: Pick<ControlPreviewOptions, 'compare' | 'size' | 'views' | 'part' | 'contacts'>): PlacementPreview;

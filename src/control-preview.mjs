@@ -8,6 +8,7 @@ import { inspectTarget } from './inspection.mjs';
 import { checkEditPath, hash, inputsMatch, loadProject } from './project.mjs';
 import { proposeControl } from './project-controls.mjs';
 import { applyPlacementPatch, proposePlacement, selectPlacement } from './part-placement.mjs';
+import { previewOrbit } from './orbit-preview.mjs';
 import { auditPlacement } from './placement-audit.mjs';
 
 const stale = () => new Diagnostic('RG411', 'Project inputs changed. Reopen the project and preview the control again.');
@@ -176,6 +177,8 @@ export function openForPreview(directory, sources) {
 
   return {
     project,
+    previewOrbit: (name, request) => previewOrbit(project, sources, name, request,
+      reviewInputs(project, sources, initial, name), previewChange),
     previewControl: (name, request, options) => previewChange(name, request, options),
     previewPlacement: (name, request, options) => previewChange(name, request, options, true),
   };

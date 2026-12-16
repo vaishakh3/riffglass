@@ -2,6 +2,20 @@
 import { composeModel, draftLayout, layoutModel, openProject } from 'riffglass';
 import type { ControlPreview, ControlProposal, Project, ProjectControl } from 'riffglass';
 
+export function inspectDetail(project: Project) {
+  const sheetRevision = project.controlSheet('Film').sheetRevision;
+  const request = { sheetRevision, shot: 'detail', control: 'main.rg#start_detail', part: 'port', size: '240x192', limit: 120 };
+  const preview = project.previewOrbit('Film', request);
+  // @ts-expect-error The angle limit must be a number
+  project.previewOrbit('Film', { ...request, limit: '180deg' });
+  // @ts-expect-error A preview needs an exact part
+  project.previewOrbit('Film', { sheetRevision, shot: 'detail', control: request.control, size: '240x192', limit: 120 });
+  if (preview.status === 'declined') return preview.reason;
+  const { trials, winner } = preview.search;
+  const angle: number = preview.value;
+  return [angle, trials[winner]?.samples, preview.comparison.changedPixels, preview.inspection.png];
+}
+
 export function moveLamp(project: Project) {
   const { sheetRevision, parts } = project.placementSheet('Model');
   const lamp = parts.find(part => part.key === 'lamp');
