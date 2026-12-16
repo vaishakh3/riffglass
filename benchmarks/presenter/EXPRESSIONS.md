@@ -131,6 +131,10 @@ invalidates that receipt. Leave `brow` unmapped to author word accents,
 or adjust the source track and rebuild. No third-party model or audio
 weights are bundled. Check the rights for any external inputs separately.
 
+The [LAM WebRender study](WEB-RENDER.md) checks sparse morphs and a real
+coefficient file, including timestamps between SDK frames. Channel names must
+be matched explicitly. No source slot matches the mesh by index in that fixture.
+
 ## Compare a control and its imported motion
 
 Use the same cache, line, WAV and direction. This script checks geometry
