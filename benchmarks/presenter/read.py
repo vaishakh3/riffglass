@@ -86,7 +86,23 @@ def fresh(path):
         raise FileExistsError(f"Choose an unused destination at {path}")
 
 
-def render(script, destination, *, supplied=None, player=True):
+def portrait_options(take):
+    """One fitted rig for both the interactive player and the path tracer."""
+    options = [
+        "--nasal-shape",
+        "--incisor-contours",
+        "--smile-shape",
+        "--chin-shape",
+        "--sockets",
+        "--native-hair",
+        "--native-window",
+    ]
+    if take["camera"] == "phone":
+        options.append("--refocus")
+    return options
+
+
+def render(script, destination, *, supplied=None, player=True, portrait=False):
     source, take = resolve(script, supplied)
     destination = destination.absolute()
     fresh(destination)
@@ -123,6 +139,8 @@ def render(script, destination, *, supplied=None, player=True):
             "--native-eyes",
             "--probe",
         ]
+        if portrait:
+            build.extend(portrait_options(take))
         if take["handheld"]:
             build.append("--handheld")
         subprocess.run(build, check=True)
@@ -169,6 +187,11 @@ def main():
     cli.add_argument("--speech", type=Path, help="prepared narration with identical transcript")
     cli.add_argument("--check", action="store_true", help="resolve only, without synthesis or rendering")
     cli.add_argument("--no-player", action="store_true", help="skip the browser player")
+    cli.add_argument(
+        "--portrait",
+        action="store_true",
+        help="fit the face and hair, use window light and refocus on the phone lens",
+    )
     args = cli.parse_args()
     if args.check and (args.destination is not None or args.no_player):
         cli.error("Use --check without a destination or --no-player")
@@ -176,9 +199,18 @@ def main():
         cli.error("Use --check or supply a new destination")
     try:
         if args.check:
-            print(json.dumps(resolve(args.script, args.speech)[1], indent=2, ensure_ascii=False))
+            _, take = resolve(args.script, args.speech)
+            if args.portrait:
+                take["portrait"] = portrait_options(take)
+            print(json.dumps(take, indent=2, ensure_ascii=False))
         else:
-            report = render(args.script, args.destination, supplied=args.speech, player=not args.no_player)
+            report = render(
+                args.script,
+                args.destination,
+                supplied=args.speech,
+                player=not args.no_player,
+                portrait=args.portrait,
+            )
             print(json.dumps(report, indent=2))
             print("Ready", args.destination)
     except (OSError, ValueError, subprocess.SubprocessError) as error:

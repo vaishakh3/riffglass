@@ -36,3 +36,11 @@ Compare matched frames at an open vowel, a near closure, a full blink and
 a side glance. Check incisor separation, shadow at the back teeth, and
 catchlights against the unshaded controls. Verify that a full seal shows
 no extra tooth exposure. Lighting alone cannot fix an incorrect lip pose.
+
+## Window light
+
+`--native-window` replaces the studio light directions, room colours and exposure on the generated scene. The broad panel faces the performer from camera left. The two others represent the rear pane and the room return. The player still evaluates three panels. It has no room geometry, area shadows from the window frame or traced light bounces. Expect the iris and the middle of the forehead to differ from Cycles. Keep the framing, time, pose and materials fixed when comparing the two lighting setups.
+
+## Hair in the player
+
+`--native-hair` follows the long-wave guides with tapered, pigmented ribbons. It also roots short hairs at the hairline of both performers. Two-sided shading on the loose bob closes the gap where the lifted curl exposes its inner surface. It can increase the amount of visible surface to shade. Check it at an oblique angle as well as from the front. The browser reads `hair.glb` and the path tracer grows its strands from the original `guides.npz`.

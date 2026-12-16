@@ -3,7 +3,11 @@ interior and hide HairWisps. All controls stay in bind-space Blender metres.
 """
 
 import numpy as np
-import cycles_hair as base
+
+if __package__:
+    from . import cycles_hair as base
+else:
+    import cycles_hair as base
 
 _unit, _ramp = base._unit, base._ramp
 _TARGET = (3450, 8830, 68, 3370, 3010, 574, 1260)

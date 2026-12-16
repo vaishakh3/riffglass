@@ -39,6 +39,8 @@ python3 -B "$p/read.py" "$p/lines/ines.rg" ../reading
 python3 -m http.server 8044 --bind 127.0.0.1 --directory ../reading/web
 ```
 
+For a fitted close-up, run `python3 -B "$p/read.py" "$p/lines/lift.rg" ../portrait --portrait`. This uses the question’s written pitch accents and camera, fits the jaw, eyes, nose, teeth and cheeks, and changes the live lighting and hair. The phone shot refocuses on the lens. The studio camera keeps its original gaze. Add `--portrait` to the first command above to inspect the active options without speaking or building a model. The ordinary reading remains available with the original rig.
+
 Go to [localhost:8044](http://localhost:8044) to play and adjust the live 3D scene. Open `../reading/words.html` from disk to hear the line, move a brow accent or regroup captions. Reset restores the direction, including its initial caption setting. Save an edit and reopen it in that same HTML file. Replace `main.rg` in a **copy** of `../reading/project` with the downloaded source. [Repack](web/) the copy for an updated player. Rebuild into another new folder to change the words or the timing of the speech. The HTML and project contain the sound and transcript.
 
 The original direction and library are saved with the take. The runner uses one import of its own bundled `presenter.rg` and one `const Shot` with literal fields, up to 8 KiB of UTF-8. It never opens a library from the script directory. The compiler checks the types and binds the fields. This is a restricted entry point for this example. Use the expanded project for general Riffglass code.
@@ -96,6 +98,8 @@ Both projects use the same recording and the same models. Inspect the middle of 
 | `--refine` | Shape the nasal tip and wings and vary the colour and roughness of the lips from the inner lining outwards. The control leaves the eyelid anchors and mouth perimeter in place. |
 | `--incisor-contours` | Round the inner shoulders of the four upper front teeth where the crowns meet. The movement is less than half a millimetre on the two fitted heads. Inspect an open smile from both sides. |
 | `--native-mouth` and `--native-eyes` | Add [resting shadows](NATIVE-SHADE.md) independently. Inspect closed lips and side glances after moving the camera or changing the light. |
+| `--native-hair` | Reuse the hair triangle budget for tapered locks and rooted hairs. Both sides of the loose bob are visible. The offline groom still reads the original guides. |
+| `--native-window` | Approximate daylight from the left with [three native lights](NATIVE-SHADE.md#window-light). Works with both camera positions. |
 | `--probe` | Measure the actual eyelids, pupils and visible opening between the lips against the planned direction and speech at every displayed frame. |
 
 The defaults are `mira`, `studio` and `measured`. Both performers use the same stock English SLT voice unless you supply a recording. Changing `--delivery` changes motion. Use `delivery.py` to change the sound.

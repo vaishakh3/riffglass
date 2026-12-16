@@ -82,6 +82,8 @@ def construct(
     incisor_contours=False,
     native_mouth=False,
     native_eyes=False,
+    native_hair=False,
+    native_window=False,
     independent_cheeks=False,
     jaw_inertia=False,
     handheld=False,
@@ -232,7 +234,16 @@ def construct(
                 check_eyes(head, poses, tracks, kits, camera=viewpoint, glance=glance, screen=screen)
             )
         files = {}
+        if native_window:
+            performance["nativeWindow"] = True
         for key, parts in kits.items():
+            if native_hair and key == "hair":
+                from native_hair import native_hair as style
+
+                # Publish the lightweight surface only. The strand groom uses
+                # the original topology in kits, including its guide indices.
+                parts = style(parts, kits["face"][0], bob=actor == INES)
+                performance["nativeHair"] = True
             model = glb(parts)
             (out / (key + ".glb")).write_bytes(model)
             files[key] = dict(
@@ -259,6 +270,10 @@ def construct(
         record("speech.json", timing)
         record("performance.json", dict(models=files, **performance))
         studio = (HERE / "studio.rg").read_text(encoding="utf-8")
+        if native_window:
+            from native_window import stage
+
+            studio = stage(studio, performer)
         if handheld:
             studio = phone.stage(studio, movement)
         studio = studio.replace("// CAMERA", lens.source())
@@ -360,6 +375,12 @@ if __name__ == "__main__":
         action="store_true",
         help="look up from the phone display before speaking and shift fixation during long holds",
     )
+    parser.add_argument(
+        "--native-hair", action="store_true", help="fit the browser hair ribbons to the strand groom"
+    )
+    parser.add_argument(
+        "--native-window", action="store_true", help="use three native panels to approximate window light"
+    )
     args = parser.parse_args()
     construct(
         args.destination,
@@ -380,6 +401,8 @@ if __name__ == "__main__":
         incisor_contours=args.incisor_contours,
         native_mouth=args.native_mouth,
         native_eyes=args.native_eyes,
+        native_hair=args.native_hair,
+        native_window=args.native_window,
         independent_cheeks=args.independent_cheeks,
         jaw_inertia=args.jaw_inertia,
         handheld=args.handheld,

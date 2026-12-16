@@ -64,11 +64,23 @@ class ReadingTests(unittest.TestCase):
         with mock.patch.object(read.delivery, "generate", side_effect=AssertionError):
             raw, take = read.resolve(script)
             self.assertEqual(raw, script.read_bytes())
-            self.assertEqual(read.pitch_args(take), [
-                "--turn", "5.1=0.6", "--turn", "7.1=-0.8", "--pitch", "9.1=1.45", "--turn", "11.1=1.1",
-            ])
-            self.script.write_text('use "presenter.rg"\nconst Shot = Reading('
-                                   'Presenter.Mira(), "Hi!", pitch = [Pitch.Turn("Hi", 1, 1)])')
+            self.assertEqual(
+                read.pitch_args(take),
+                [
+                    "--turn",
+                    "5.1=0.6",
+                    "--turn",
+                    "7.1=-0.8",
+                    "--pitch",
+                    "9.1=1.45",
+                    "--turn",
+                    "11.1=1.1",
+                ],
+            )
+            self.script.write_text(
+                'use "presenter.rg"\nconst Shot = Reading('
+                'Presenter.Mira(), "Hi!", pitch = [Pitch.Turn("Hi", 1, 1)])'
+            )
             with self.assertRaisesRegex(ValueError, "pitch"):
                 read.resolve(self.script, self.root)
 
@@ -84,16 +96,26 @@ class ReadingTests(unittest.TestCase):
 
     def test_stock_pitch_follows_delivery_only_when_requested(self):
         base = dict(line="Hi!", emphasis=None, pause_after=None)
-        with mock.patch.object(read.delivery, "generate") as generate, mock.patch.object(read.subprocess, "run") as run:
+        with mock.patch.object(read.delivery, "generate") as generate, mock.patch.object(
+            read.subprocess, "run"
+        ) as run:
             self.assertEqual(read.stock_voice(self.root, base), self.root / "voice")
             run.assert_not_called()
             base["pitch"] = [dict(shape="turn", word="Hi", vowel=1, semitones=0.8)]
             edited = read.stock_voice(self.root, base)
             generate.assert_called_with(self.root / "voice", "Hi!", emphasis=None, pause_after=None)
-            run.assert_called_once_with([
-                read.sys.executable, "-B", str(read.HERE / "phrasing.py"), str(self.root / "voice"),
-                str(edited), "--turn", "1.1=0.8",
-            ], check=True)
+            run.assert_called_once_with(
+                [
+                    read.sys.executable,
+                    "-B",
+                    str(read.HERE / "phrasing.py"),
+                    str(self.root / "voice"),
+                    str(edited),
+                    "--turn",
+                    "1.1=0.8",
+                ],
+                check=True,
+            )
 
     def test_recording_requires_exact_transcript_and_audio(self):
         with self.assertRaisesRegex(ValueError, "Omit emphasis"):
@@ -112,6 +134,41 @@ class ReadingTests(unittest.TestCase):
         meta.write_text(json.dumps({**data, "line": "Hello?"}))
         with self.assertRaisesRegex(ValueError, "differs"):
             read.resolve(self.script, self.root)
+
+    def test_portrait_preset_keeps_studio_gaze_and_reports_without_synthesis(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+
+        studio = read.portrait_options({"camera": "studio"})
+        for opt in ["--sockets", "--native-hair", "--native-window", "--incisor-contours"]:
+            self.assertIn(opt, studio)
+        self.assertNotIn("--refocus", studio)
+        with mock.patch.object(read.sys, "argv", ["read.py", str(self.script), "--portrait", "--check"]):
+            with mock.patch.object(read.delivery, "generate", side_effect=AssertionError):
+                with redirect_stdout(StringIO()) as output:
+                    read.main()
+        plan = json.loads(output.getvalue())
+        self.assertEqual(plan["camera"], "phone")
+        self.assertEqual(plan["portrait"], [*studio, "--refocus"])
+
+    def test_both_build_paths_keep_direction_and_no_implicit_portrait(self):
+        class StopAfterBuild(Exception):
+            pass
+
+        _, take = read.resolve(self.script)
+        for portrait in (False, True):
+            with self.subTest(portrait=portrait), mock.patch.object(
+                read, "resolve", return_value=(b"", take)
+            ):
+                with mock.patch.object(read.subprocess, "run", side_effect=StopAfterBuild) as call:
+                    with self.assertRaises(StopAfterBuild):
+                        read.render(self.script, self.root / "out", supplied=self.root, portrait=portrait)
+                (command,) = call.call_args.args
+                for option in read.portrait_options(take):
+                    self.assertEqual(command.count(option), int(portrait))
+                self.assertIn("--handheld", command)
+                self.assertEqual(command[command.index("--attitude") + 1], take["attitude"])
+                self.assertFalse((self.root / "out").exists())
 
     def test_failure_does_not_publish_half_a_project(self):
         dest = self.root / "new"
