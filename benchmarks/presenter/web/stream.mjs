@@ -3,6 +3,7 @@
 const mapNames = ['texture', 'normalMap', 'surfaceMap', 'glowMap', 'shadeMap'];
 const lanes = 12; // Three vec4s in a joint, morph offset or expression header.
 const format = 'mira.web/1';
+const followsSmile = name => name === 'smile' || name === 'cheek';
 function requireValue(condition, message) {
   if (!condition) throw Error(message);
 }
@@ -80,11 +81,11 @@ export function compileTake(graphics, count, sample) {
       }
       if (pose.rigid) row.volume = pose.volume;
       else row.boxes = pose.boxes ?? graphics.skinBoxes(geometry);
-      // The smile slider scales a single authored channel. Bounds at both
+      // The slider scales the lips and optional cheeks together. Bounds at both
       // endpoints enclose the interpolated surface for every slider value.
-      if (actorData.names.includes('smile')) {
+      if (actorData.names.some(followsSmile)) {
         requireValue(!pose.rigid, 'Smile requires a jointed actor.');
-        const amounts = morph.amounts.map(([name, amount]) => [name, name === 'smile' ? 0 : amount]);
+        const amounts = morph.amounts.map(([name, amount]) => [name, followsSmile(name) ? 0 : amount]);
         const neutral = graphics.targets.frame([{ actor, morph: { rest: source, amounts } }]).instances[0];
         row.boxes = row.boxes.map((box, joint) => box.map((n, axis) =>
           (axis < 3 ? Math.min : Math.max)(n, neutral.boxes[joint][axis])));
@@ -126,8 +127,9 @@ export function openTake(graphics, take) {
       const pose = { drawMesh: meshes[slot], rows, boxes, volume, rigid: !rows };
       if (row.header) {
         pose.header = row.header.slice();
-        const at = names.indexOf('smile');
-        if (at >= 0) pose.header[at] *= smile;
+        names.forEach((name, at) => {
+          if (followsSmile(name)) pose.header[at] *= smile;
+        });
       }
       return { id, position, yaw, scale, ...(spin && { spin }), ...(row.header ? { morph: pose } : { actor: { pose } }) };
     });

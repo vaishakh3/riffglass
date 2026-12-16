@@ -70,14 +70,21 @@ def _shape(name, cues):
             for t in _times(keys, head)
         )
     else:
-        key = "miraSmile" if name == "smile" else "shapeKey"
+        key = "miraSmile" if name in ("smile", "cheek") else "shapeKey"
         entries = (f"{key}({_num(t*1000)}ms, {_num(v)})" for t, v in cues[name])
     return f"const mira{name.title()}Keys = " + _list(entries)
 
 
 def direct(cues, *, inhale=False):
     """Return declarations for six shared-origin GLBs, ready to use in a scene."""
-    for name in (*MOUTH, "brow", "blink", "look", "up", *HEAD, "breath"):
+    channels = (*MOUTH, "brow", "blink", "look", "up")
+    face_cheek = ""
+    eye_lift = "smile"
+    if "cheek" in cues:
+        channels += ("cheek",)
+        face_cheek = '\n    .withShapeClip("line", "cheek", miraCheekKeys)'
+        eye_lift = "cheek"
+    for name in (*channels, *HEAD, "breath"):
         keys = cues[name]
         if (
             not 2 <= len(keys) <= 128
@@ -102,7 +109,7 @@ def direct(cues, *, inhale=False):
 
         keys = _list(f"shapeKey({ahead(t)}ms, {v} * (breathAmplitude / 0.003m))" for t, v in samples)
         chest = f'\n    .shaping("inhale", {keys})'
-    shapes = "\n\n".join(_shape(name, cues) for name in (*MOUTH, "brow", "blink", "look", "up"))
+    shapes = "\n\n".join(_shape(name, cues) for name in channels)
     return f"""// Mira's performance. The six meshes share one origin in metres.
 input faceBase: Mesh = meshFile("face.glb")
 input browsBase: Mesh = meshFile("brows.glb")
@@ -169,13 +176,13 @@ const faceRig = miraMouth(faceBase.skinned(miraNeck)
     .withWeights([influence("base", miraHeadWeight.oneMinus()), influence("head", miraHeadWeight)])
     .withClip("line", miraMotion))
     .withShapeClip("line", "brow", miraBrowKeys)
-    .withShapeClip("line", "blink", miraBlinkKeys)
+    .withShapeClip("line", "blink", miraBlinkKeys){face_cheek}
 const browsRig = miraHeadPart(browsBase)
     .withShapeClip("line", "brow", miraBrowKeys)
 const eyesRig = miraHeadPart(eyesBase)
     .withShapeClip("line", "look", miraLookKeys)
     .withShapeClip("line", "up", miraUpKeys)
-    .withShapeClip("line", "smile", miraSmileKeys)
+    .withShapeClip("line", "{eye_lift}", mira{eye_lift.title()}Keys)
     .withShapeClip("line", "blink", miraBlinkKeys)
 const hairRig = miraHeadPart(hairBase)
 const oralRig = miraMouth(miraHeadPart(oralBase))

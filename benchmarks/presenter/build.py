@@ -11,6 +11,7 @@ import sys
 import tempfile
 import wave
 
+from affect import split_smile
 from brows import brows
 from cast import CAMERAS, CAST, INES
 from complexion import face
@@ -70,8 +71,10 @@ def construct(
     camera="studio",
     delivery="measured",
     refine=False,
+    structure=False,
     native_mouth=False,
     native_eyes=False,
+    independent_cheeks=False,
 ):
     if delivery not in ("measured", "casual", "candid"):
         raise ValueError("Use measured, casual or candid delivery")
@@ -99,7 +102,10 @@ def construct(
         shutil.copyfile(speech / "speech.wav", wav)
         pcm = validate_speech(wav, timing)
         glance = thought_glance(timing) if delivery == "candid" else None
-        tracks = cues(timing, pcm=pcm, conversational=delivery != "measured", glance=glance)
+        tracks = cues(
+            timing, pcm=pcm, conversational=delivery != "measured", glance=glance,
+            independent_cheeks=independent_cheeks,
+        )
         performance = metrics(timing, tracks)
         if delivery == "candid":
             performance["glance"] = glance
@@ -107,14 +113,24 @@ def construct(
         if refine:
             performance["refine"] = True
         head = neutral(actor=actor, refine=refine)
+        if structure:
+            from structure import sculpt
+
+            head = sculpt(head, SOURCE, performer)
+            performance["structure"] = True
         poses = expressions(head)
+        lift = "smile"
+        if independent_cheeks:
+            performance["independentCheeks"] = True
+            poses = split_smile(head, poses, SOURCE)
+            lift = "cheek"
         if actor == INES:
             clothes = jacket(head, SOURCE["neck"], actor.skin)
         else:
             clothes = costume(head, SOURCE["neck"], actor.skin, mulberry=True)
         kits = dict(
             face=face(head, poses, actor=actor, tissue=refine),
-            eyes=eyes(head, poses["blink"], poses["smile"], actor=actor, camera=lens.eye),
+            eyes=eyes(head, poses["blink"], poses[lift], actor=actor, camera=lens.eye, lift=lift),
             oral=oral(head, poses),
             hair=waves(head) if actor == INES else hair(head),
             brows=brows(head, poses["brow"], actor=actor),
@@ -194,10 +210,17 @@ if __name__ == "__main__":
         help="shape the nose and grade the lips by distance from the mouth lining",
     )
     parser.add_argument(
+        "--structure", action="store_true", help="sculpt each presenter’s jaw, cheeks, nose and upper neck"
+    )
+    parser.add_argument(
         "--native-mouth", action="store_true", help="bake a soft cavity shadow into oral materials"
     )
     parser.add_argument(
         "--native-eyes", action="store_true", help="bake a soft resting lid shadow on both globes"
+    )
+    parser.add_argument(
+        "--independent-cheeks", action="store_true",
+        help="keep cheek and lid expression independent of lip closures and rounding",
     )
     args = parser.parse_args()
     construct(
@@ -208,6 +231,8 @@ if __name__ == "__main__":
         camera=args.camera,
         delivery=args.delivery,
         refine=args.refine,
+        structure=args.structure,
         native_mouth=args.native_mouth,
         native_eyes=args.native_eyes,
+        independent_cheeks=args.independent_cheeks,
     )

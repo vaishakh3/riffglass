@@ -65,13 +65,17 @@ test('the aggregate table cap and locked stage are enforced before publication',
   assert.throws(() => compileTake(createGraphics(), 1, i => ({ ...sample(i), tracing: {} })), /lit portrait/);
 });
 
-function castSample() {
+function castSample(split = false) {
   const channels = {
     outfit: ['inhale'], hair: [],
     face: ['open', 'wide', 'round', 'seal', 'smile', 'blink', 'brow'],
     brows: ['brow'], eyes: ['look', 'up', 'smile', 'blink'],
     oral: ['open', 'wide', 'round', 'seal', 'smile'],
   };
+  if (split) {
+    channels.face.push('cheek');
+    channels.eyes[2] = 'cheek';
+  }
   const cast = Object.entries(channels).map(([id, names]) => {
     const mesh = model(undefined, id !== 'outfit');
     const [part] = mesh;
@@ -95,6 +99,7 @@ function castSample() {
       if (id !== 'outfit') base.actor = { rest: mesh, pose, drawPose: pose };
       const amounts = names.map(name => [name,
         name === 'inhale' ? (index - 1) * .44 : name === 'smile' ? smile * index * .35 :
+          name === 'cheek' ? smile * (.2 + index * .025) :
           name === 'look' ? -.3 : name === 'up' ? .08 : .001 * index]);
       if (names.length) base.morph = { rest: mesh, amounts };
       return base;
@@ -103,13 +108,13 @@ function castSample() {
   };
 }
 
-test('all six actors carry signed inhale, gaze, blink, colour, normal maps and tangent deltas across seeks', () => {
+for (const split of [false, true]) test('all six actors carry expression and material data across seeks, split=' + split, () => {
   const source = createGraphics(), preview = createGraphics();
-  const frame = castSample();
+  const frame = castSample(split);
   const take = deserialize(serialize(compileTake(source, 3, frame)).buffer);
   const read = openTake(preview, take);
   const reference = source.stageSkins(), live = preview.stageSkins();
-  assert.equal(take.targetCount, 18);
+  assert.equal(take.targetCount, split ? 19 : 18);
   for (const [i, smile] of [[2, 1], [0, 1], [2, .15], [1, 0], [2, 1]]) {
     const original = frame(i, smile);
     const recovered = read(i, smile);

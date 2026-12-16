@@ -35,6 +35,8 @@ Both projects use the same recording and the same models. Inspect the middle of 
 | `--performer mira` or `ines` | Mira wears a high knit with her hair pinned up. Inés wears a denim jacket and has a loose bob. The sculpt, brows, irises, skin and shoulder line change with the cast. |
 | `--camera studio` or `phone` | Change field of view from 23.2° to 36°, move closer and refit each eye to the new lens. The camera stays fixed for the shot. |
 | `--delivery measured`, `casual` or `candid` | Use restrained movements, wider turns or a thought glance during a pause. Candid falls back to casual if there is no suitable gap. |
+| `--independent-cheeks` | Add a separate cheek and lid curve from the phrase gesture. Lip contacts stay on their original keys. The smile control scales both curves in the project and web player. |
+| `--structure` | Change the jaw, cheek pads, chin, nose and upper neck by performer before computing expressions. The lids, oral anchors, scalp fit and neck edge stay pinned. |
 | `--speech DIR` | Supply a matched `speech.wav` and `speech.json`. Use [an aligned recording](NARRATION.md), [stock speech](VOICE.md) or [a new reading with emphasis and pauses](DELIVERY.md). Without a directory the builder generates the character’s default line. |
 | `--refine` | Shape the nasal tip and wings and vary the colour and roughness of the lips from the inner lining outwards. The control leaves the eyelid anchors and mouth perimeter in place. |
 | `--native-mouth` and `--native-eyes` | Add [resting shadows](NATIVE-SHADE.md) independently. Inspect closed lips and side glances after moving the camera or changing the light. |

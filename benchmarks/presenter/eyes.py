@@ -275,7 +275,7 @@ class _Cornea:
         )
 
 
-def _lashes(name, upper, edges, side, rng):
+def _lashes(name, upper, edges, side, rng, lift="smile"):
     count = 74 if upper else 34
     # Slightly uneven clusters leave negative space between neighbouring lashes.
     t = (np.arange(count) + rng.uniform(0.08, 0.92, count)) / count
@@ -327,7 +327,7 @@ def _lashes(name, upper, edges, side, rng):
     if len(edges) == 3:
         # Shift the roots with the smiling lid, preserving the blink curl when
         # the host adds both target displacements to the same neutral mesh.
-        poses["smile"] = strands(*edges[2], False)
+        poses[lift] = strands(*edges[2], False)
     return dict(
         name=name,
         positions=strands(*edges[0], False),
@@ -338,7 +338,7 @@ def _lashes(name, upper, edges, side, rng):
     )
 
 
-def eyes(head, blink, smile=None, *, actor=MIRA, camera=STUDIO.eye):
+def eyes(head, blink, smile=None, *, actor=MIRA, camera=STUDIO.eye, lift="smile"):
     """Build independent CCW GLB primitives from absolute head poses."""
     out = []
     for side, rows, tag in zip((-1, 1), SEAMS, ("R", "L")):
@@ -353,5 +353,5 @@ def eyes(head, blink, smile=None, *, actor=MIRA, camera=STUDIO.eye):
         out.append(globe.catches("EyeCatch" + tag))
         for i, part in enumerate(("Upper", "Lower")):
             edges = [(p[i], p[i + 2]) for p in poses]
-            out.append(_lashes("Eye" + part + tag, i == 0, edges, side, rng))
+            out.append(_lashes("Eye" + part + tag, i == 0, edges, side, rng, lift))
     return out

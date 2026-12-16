@@ -410,7 +410,7 @@ def _fit(values, pins, error):
     return [[t / 1000, round(values[t], 4)] for t in sorted(kept)]
 
 
-def cues(speech, *, pcm=None, conversational=False, glance=None):
+def cues(speech, *, pcm=None, conversational=False, glance=None, independent_cheeks=False):
     """Return {channel: [[seconds, value], ...]} with linear interpolation."""
     phones = _phones(speech)
     vowels, accents = _prosody(phones, pcm, speech["sampleRate"])
@@ -432,8 +432,13 @@ def cues(speech, *, pcm=None, conversational=False, glance=None):
     pins = {t for span in contacts for t in span}
     names = (*MOUTH, "yaw", "pitch", "roll", "look", "up", "breath", "brow")
     samples = {name: {} for name in names}
+    cheeks = {}
     for t in sorted(set(range(0, DURATION + 1, 5)) | pins):
         *pose, smile, rest = _pose(t, beats, accents, conversational=conversational, glance=glance)
+        if independent_cheeks:
+            # Keep the phrase gesture before bilabial closure and lip rounding
+            # attenuate the corners. No timing pins from individual phones.
+            cheeks[t] = min(1.0, max(0.0, smile))
         mouth = _articulate(phones, contacts, t, smile, rest, vowels)
         for name, value in zip(names, (*mouth, *pose)):
             lo, hi = RANGES[name]
@@ -445,6 +450,8 @@ def cues(speech, *, pcm=None, conversational=False, glance=None):
             tolerance = 0.04
         result[name] = _fit(values, pins if name in MOUTH else set(), tolerance)
     result["blink"] = [[t / 1000, value] for t, value in _blink_keys(*beats[-2:])]
+    if independent_cheeks:
+        result["cheek"] = _fit(cheeks, set(), 0.003)
     return result
 
 
@@ -460,9 +467,10 @@ def sample(keys, seconds):
 
 def metrics(speech, tracks):
     """Check the exported curves and summarize cues at zero-based frame starts."""
-    if tracks.keys() != RANGES.keys():
-        raise ValueError("Expected the 13 presenter channels")
-    for channel, (low, high) in RANGES.items():
+    ranges = dict(RANGES, cheek=(0, 1)) if "cheek" in tracks else RANGES
+    if tracks.keys() != ranges.keys():
+        raise ValueError("Expected the 13 presenter channels with optional cheek motion")
+    for channel, (low, high) in ranges.items():
         keys = tracks[channel]
         if not 2 <= len(keys) <= LIMIT or keys[0][0] != 0 or keys[-1][0] != 5:
             raise ValueError(f"{channel} needs 2–{LIMIT} keys from 0s through 5s")

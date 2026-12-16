@@ -99,3 +99,38 @@ def compensate(head, poses, source):
         0.17 * corner + 0.36 * lower - 0.12 * pad,
     )
     return result
+
+
+
+def split_smile(head, poses, source):
+    """Split a displacement, never two independently generated facial surfaces.
+
+    Work on anatomical vertices before the eyes, UV cuts, normals and tangents
+    are made. In the bind head the outermost lip ring bounds the pinned patch.
+    Values are in millimetres so both identities get the same transition width.
+    """
+    order = list(head)
+    x, y, _ = np.array([head[i] for i in order]).T * 100
+    rim = np.array([head[i] for i in source["rings"]["mouth"][-1]]) * 100
+
+    def fade(t):
+        u = np.clip(t, 0.0, 1.0)
+        return u * u * (3.0 - 2.0 * u)
+
+    # Keep the jaw under articulation control. Ease over the upper lip into
+    # the malar pad and laterally past the commissures. At the waterline the
+    # entire old smile belongs to the slow track, including the lash anchors.
+    upper = fade((y - rim[:, 1].max() - 1.5) / 22.0)
+    outer = fade((abs(x) - abs(rim[:, 0]).max() - 1.5) / 22.0)
+    jaw = fade((y - rim[:, 1].min()) / 22.0)
+    share = (upper + (1.0 - upper) * outer) * jaw
+    fixed = {i for row in source["rings"]["mouth"] for i in row}
+    fixed.update(i for f in source["regions"]["mouth"] for i, _ in source["f"][f])
+    fixed.update(source["neck"])
+    fixed.update((558, 575, 592))  # Oral hinge landmarks.
+    delta = {}
+    for i, w in zip(order, share):
+        delta[i] = 0.0 if i in fixed else w * (poses["smile"][i] - head[i])
+    smile = {i: poses["smile"][i] - delta[i] for i in order}
+    cheek = {i: head[i] + delta[i] for i in order}
+    return dict(poses, smile=smile, cheek=cheek)
