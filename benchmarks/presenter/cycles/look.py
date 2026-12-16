@@ -292,6 +292,10 @@ def shoot(cfg):
         from parting import comb
 
         comb(fibre, rig, cfg.project / "guides.npz", bob=bob)
+    if fibre and cfg.fine_locks:
+        from hair_locks import finish as finish_locks
+
+        finish_locks(fibre, rig, cfg.project / "guides.npz", bob=bob)
     flex = WaveMotion(rig, fibre) if fibre and bob else None
 
     adjust = None
@@ -367,6 +371,11 @@ if __name__ == "__main__":
         help="vary reflected sky light and integrate reflections on the lower tear rim",
     )
     parser.add_argument(
+        "--fine-locks",
+        action="store_true",
+        help="separate light and dark locks, lift short wisps and break up the part",
+    )
+    parser.add_argument(
         "--parting",
         action="store_true",
         help="re-comb rooted banks over the fitted scalp and gather loose lengths",
@@ -416,4 +425,6 @@ if __name__ == "__main__":
         parser.error("--compare requires --oidn and nonzero --filter")
     if cfg.parting and not cfg.density:
         parser.error("--parting requires positive hair density")
+    if cfg.fine_locks and not cfg.density:
+        parser.error("--fine-locks requires positive hair density")
     shoot(cfg)

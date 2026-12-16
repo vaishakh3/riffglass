@@ -62,6 +62,7 @@ The [encoder](ENCODING.md) checks the render record, frame receipts, decoded vid
 | `--lip-film` | Let the wet band move as the lips part. Lip creases respond to local stretch. Keep checking the lower lip for flashes in oblique views. |
 | `--eye-glint` | Vary the reflected window with viewing angle, soften the sclera and integrate the reflected light over the wet lower lid. This affects camera rays at the rim. Check a blink and a change of gaze for flashes. |
 | `--parting` | Comb the roots to either side of a fitted line on the scalp before the hair starts moving. Requires positive `--density`. Inspect under side light for a bright gap or a ridge at the first bend. |
+| `--fine-locks` | Gather small groups along the existing shafts, vary their pigment and lift short curls. Requires positive `--density`. With `--parting`, this runs after the roots have been combed. Check the bright rim, the part and the tips during a turn. |
 | `--dentine` | Vary reflectance, roughness and scattering across each crown and its cutting edge. |
 | `--atelier` | Use the afternoon apartment with side light, a chair and leaf shadows. |
 | `--phone-sensor` | Add a small optical spread and deterministic, frame-dependent shot and read noise to the integrated linear signal before AgX. This approximation assumes 250 lux and an equivalent quarter-size sensor. It has no measured phone calibration. |
@@ -103,12 +104,13 @@ Choose a fresh directory for **every** new recipe. When changing the renderer co
 
 ```sh
 python3 -B -m unittest discover -s "$c"
-for name in atelier hero_skin groom parting eye_glint lip_film fabric
+for name in atelier hero_skin groom parting hair_locks eye_glint lip_film fabric
 do
   blender --factory-startup -b -t 1 --python-exit-code 1 --python "$c/test_$name.py"
 done
 python3 -B "$c/check_mesh.py" "$out/shot.bin"
 python3 -B "$c/check_clearance.py" "$out/shot.bin"
+python3 -B "$c/check_hair_locks.py" "$out/shot.bin" "$out/actor" --density 0.58
 blender --factory-startup -b -t 1 --python-exit-code 1 --python "$c/check_shutter.py"
 node --expose-gc --max-old-space-size=1768 "$c/portable.mjs" "$out/actor" "$out/shot.bin"
 ```

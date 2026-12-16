@@ -49,6 +49,7 @@ class RestartTest(unittest.TestCase):
             "phone_sensor",
             "lid_follow",
             "parting",
+            "fine_locks",
             "eye_glint",
             "lip_film",
             "fabric",
