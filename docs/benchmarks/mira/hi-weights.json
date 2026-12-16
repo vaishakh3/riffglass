@@ -1,0 +1,302 @@
+{
+  "source": "4320174c451cf1e3925b9b75a9f64dfbb69b7a26186fe796f1cf91f00e7eb43c",
+  "three": "187",
+  "speech": "5c2d817cf4b4e7e435f7a3033b2ad440c135e52fc653a9a36b887eee66507250",
+  "comparedTimes": 5087,
+  "lastPicture": 238000,
+  "sampleRate": 48000,
+  "displayed": {
+    "sha256": "a262413d25b5d1d8b6ed088c6e995e4c2e89e88d881c2a27ceaab30d559ce525",
+    "bytes": 10652352,
+    "errors": 0,
+    "warnings": 0,
+    "notices": [
+      "IMAGE_NPOT_DIMENSIONS"
+    ],
+    "samples": 121,
+    "added": 0,
+    "peak": 0.23992824547600333,
+    "displayedError": 0.000001625105619129652,
+    "peakAfterLastPicture": 0.006131907260371161,
+    "holdError": 1.1835534552417926e-8,
+    "endpoints": [
+      {
+        "sample": 54598,
+        "native": 1,
+        "actual": 1,
+        "error": 0
+      },
+      {
+        "sample": 56205,
+        "native": 1,
+        "actual": 1,
+        "error": 0
+      },
+      {
+        "sample": 60705,
+        "native": 1,
+        "actual": 0.8155776947285606,
+        "error": 0.18442230527143944
+      },
+      {
+        "sample": 112867,
+        "native": 1,
+        "actual": 0.9807767987038158,
+        "error": 0.019223201296184156
+      },
+      {
+        "sample": 114126,
+        "native": 1,
+        "actual": 0.946128802381652,
+        "error": 0.05387119761834802
+      },
+      {
+        "sample": 129369,
+        "native": 1,
+        "actual": 0.9323148856889725,
+        "error": 0.06768511431102753
+      },
+      {
+        "sample": 132236,
+        "native": 1,
+        "actual": 0.9046522486584252,
+        "error": 0.0953477513415748
+      }
+    ],
+    "worst": {
+      "open": {
+        "sample": 114720,
+        "native": 0.0672,
+        "actual": 0.19588761637188812,
+        "error": 0.12868761637188814
+      },
+      "wide": {
+        "sample": 61200,
+        "native": 0.0422,
+        "actual": 0.21595354409555748,
+        "error": 0.1737535440955575
+      },
+      "round": {
+        "sample": 143040,
+        "native": 0.7436,
+        "actual": 0.5239240565795233,
+        "error": 0.2196759434204767
+      },
+      "seal": {
+        "sample": 60960,
+        "native": 0.9888,
+        "actual": 0.7488717545239967,
+        "error": 0.23992824547600333
+      },
+      "smile": {
+        "sample": 114960,
+        "native": 0.0982,
+        "actual": 0.18862363600991075,
+        "error": 0.09042363600991075
+      },
+      "blink": {
+        "sample": 187152,
+        "native": 0.18,
+        "actual": 0.2913701769205506,
+        "error": 0.11137017692055062
+      },
+      "brow": {
+        "sample": 89040,
+        "native": 0.37,
+        "actual": 0.3588373199183085,
+        "error": 0.011162680081691523
+      }
+    },
+    "heldTail": {
+      "open": {
+        "sample": 239952,
+        "native": 0.11153346153846155,
+        "actual": 0.11289422959089279,
+        "error": 0.0013607680524312382
+      },
+      "wide": {
+        "sample": 239952,
+        "native": 0.10022432692307692,
+        "actual": 0.10121361911296844,
+        "error": 0.000989292189891522
+      },
+      "round": {
+        "sample": 239952,
+        "native": 0.0000011803278688528752,
+        "actual": 0.00004918032936984673,
+        "error": 0.000048000001500993856
+      },
+      "seal": {
+        "sample": 238032,
+        "native": 0,
+        "actual": 0,
+        "error": 0
+      },
+      "smile": {
+        "sample": 239952,
+        "native": 0.6905507843137255,
+        "actual": 0.6966826915740967,
+        "error": 0.006131907260371161
+      },
+      "blink": {
+        "sample": 238032,
+        "native": 0,
+        "actual": 0,
+        "error": 0
+      },
+      "brow": {
+        "sample": 239952,
+        "native": 0.1400336363636364,
+        "actual": 0.1414015144109726,
+        "error": 0.0013678780473362073
+      }
+    }
+  },
+  "authored": {
+    "sha256": "e0ecdc743d0e26cb9385dffc6d129f2767e3b8f39c34ed5e90782a8fbd84cd94",
+    "bytes": 10740652,
+    "errors": 0,
+    "warnings": 0,
+    "notices": [
+      "IMAGE_NPOT_DIMENSIONS"
+    ],
+    "samples": 515,
+    "added": 394,
+    "peak": 0.000002819569456247173,
+    "displayedError": 0.0000019051402785630334,
+    "peakAfterLastPicture": 0.006131907260371161,
+    "holdError": 1.1835534552417926e-8,
+    "endpoints": [
+      {
+        "sample": 54598,
+        "native": 1,
+        "actual": 1,
+        "error": 0
+      },
+      {
+        "sample": 56205,
+        "native": 1,
+        "actual": 1,
+        "error": 0
+      },
+      {
+        "sample": 60705,
+        "native": 1,
+        "actual": 1,
+        "error": 0
+      },
+      {
+        "sample": 112867,
+        "native": 1,
+        "actual": 1,
+        "error": 0
+      },
+      {
+        "sample": 114126,
+        "native": 1,
+        "actual": 1,
+        "error": 0
+      },
+      {
+        "sample": 129369,
+        "native": 1,
+        "actual": 1,
+        "error": 0
+      },
+      {
+        "sample": 132236,
+        "native": 1,
+        "actual": 1,
+        "error": 0
+      }
+    ],
+    "worst": {
+      "open": {
+        "sample": 115200,
+        "native": 0.283,
+        "actual": 0.28299768643907175,
+        "error": 0.000002313560928224323
+      },
+      "wide": {
+        "sample": 116000,
+        "native": 0.3023666666666623,
+        "actual": 0.3023654918700075,
+        "error": 0.0000011747966547903665
+      },
+      "round": {
+        "sample": 124752,
+        "native": 0.14591999999999833,
+        "actual": 0.14591856995208236,
+        "error": 0.0000014300479159734536
+      },
+      "seal": {
+        "sample": 115200,
+        "native": 0.6211500000000033,
+        "actual": 0.6211528195694596,
+        "error": 0.000002819569456247173
+      },
+      "smile": {
+        "sample": 115200,
+        "native": 0.16794999999999843,
+        "actual": 0.16794867399392763,
+        "error": 0.0000013260060708064625
+      },
+      "blink": {
+        "sample": 192240,
+        "native": 0.648604651162787,
+        "actual": 0.6486067571869025,
+        "error": 0.0000021060241155446136
+      },
+      "brow": {
+        "sample": 150240,
+        "native": 0.2361399999999999,
+        "actual": 0.2361398882842486,
+        "error": 1.117157513164102e-7
+      }
+    },
+    "heldTail": {
+      "open": {
+        "sample": 239952,
+        "native": 0.11153346153846155,
+        "actual": 0.11289422959089279,
+        "error": 0.0013607680524312382
+      },
+      "wide": {
+        "sample": 239952,
+        "native": 0.10022432692307692,
+        "actual": 0.10121361911296844,
+        "error": 0.000989292189891522
+      },
+      "round": {
+        "sample": 239952,
+        "native": 0.0000011803278688528752,
+        "actual": 0.00004918032936984673,
+        "error": 0.000048000001500993856
+      },
+      "seal": {
+        "sample": 238032,
+        "native": 0,
+        "actual": 0,
+        "error": 0
+      },
+      "smile": {
+        "sample": 239952,
+        "native": 0.6905507843137255,
+        "actual": 0.6966826915740967,
+        "error": 0.006131907260371161
+      },
+      "blink": {
+        "sample": 238032,
+        "native": 0,
+        "actual": 0,
+        "error": 0
+      },
+      "brow": {
+        "sample": 239952,
+        "native": 0.1400336363636364,
+        "actual": 0.1414015144109726,
+        "error": 0.0013678780473362073
+      }
+    }
+  }
+}

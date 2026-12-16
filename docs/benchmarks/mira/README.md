@@ -24,6 +24,8 @@ At [b2da896](https://github.com/vaishakh3/riffglass/commit/b2da896fea4f4b789c9ac
 
 The six GLBs contain 107,784 triangles in 7,574,732 bytes. Every file hash matched across takes. The Khronos validator reported zero errors, zero warnings and seven information messages about non-power-of-two maps. Rebuilding the first take reproduced every file on the same machine, including `guides.npz`. Different system voices, codecs, math libraries or toolchains can affect those hashes.
 
+[A motion transfer test](weight-timing.md) measures how closely Three.js follows both scripts between frames. Preserving authored key times held all 13 lip-contact boundaries across the two reads.
+
 ## How to check the result
 
 Use the [build instructions](../../../benchmarks/presenter/README.md) at the revision above. The head starts from CC0 MakeHuman topology and expression offsets. The program shapes and rigs the adult face and builds the pigmentation, eyes, brows, mouth, garment and hair. The result contains no photograph or generated video frames.
