@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-{{scriptHash}}'; style-src 'sha256-{{cssHash}}'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Direct the line · Riffglass</title>
+<style>{{css}}</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 13v6m6-13v20M16 2v28M22 9v14M28 12v8"/></svg>
+    Riffglass <span>Word editor</span>
+  </div>
+  <div class="tools">
+    <input type="file" id="file" accept=".rg" hidden>
+    <button id="open">Reopen edit</button>
+    <button id="copy">Copy source</button>
+    <button id="save" class="primary">Download .rg</button>
+  </div>
+</header>
+<main>
+  <div class="intro">
+    <div><h1>Direct the line</h1><p>Pick a spoken word to shape the brow movement or split a caption.</p></div>
+    <div class="tools"><button id="undo" disabled>Undo</button><button id="redo" disabled>Redo</button><button id="reset" disabled>Reset all</button></div>
+  </div>
+  <div class="grid">
+    <section class="score" aria-labelledby="lineTitle">
+      <div class="row"><h2 id="lineTitle">Transcript</h2><span id="length"></span></div>
+      <div id="words" role="group" aria-label="Choose a word"></div>
+      <div class="row legend">
+        <strong>Brow lift</strong><span class="original">Original</span><span class="edited">Your edit</span>
+      </div>
+      <svg id="plot" viewBox="0 0 1000 210" preserveAspectRatio="none" role="img" aria-label="Brow lift over five seconds with the speech waveform below">
+        <rect id="band" y="0" height="210"/>
+        <path class="gridlines" d="M0 70H1000M0 128H1000M200 0V210M400 0V210M600 0V210M800 0V210"/>
+        <path id="wave"/>
+        <path id="after"/>
+        <path id="before"/>
+        <line id="head" y1="0" y2="210"/>
+      </svg>
+      <input type="range" aria-label="Seek in the line" id="seek" min="0" max="5000" step="1" value="0">
+      <div class="row transport">
+        <button id="play" class="primary">Play</button><button id="hear">Hear word</button>
+        <output for="seek" id="time" aria-live="off"></output>
+      </div>
+    </section>
+    <section class="accent" aria-labelledby="wordTitle">
+      <div class="row"><h2 id="wordTitle">Word accent</h2><span id="position"></span></div>
+      <div class="row selected"><button id="prev" aria-label="Previous word">‹</button><strong id="name"></strong><button id="next" aria-label="Next word">›</button></div>
+      <p id="bounds"></p>
+      <label for="gain">Brow adjustment <output id="strength" for="gain"></output></label>
+      <input id="gain" type="range" min="-50" max="50" step="5" value="0">
+      <div class="presets"><button id="low">Soften</button><button id="flat">Original</button><button id="high">Lift</button></div>
+      <label for="offset">Accent timing <output for="offset" id="shift"></output></label>
+      <input id="offset" type="range" min="-120" max="120" step="10" value="0">
+      <div class="ends"><span>Earlier</span><span>Later</span></div>
+      <p id="effect"></p>
+    </section>
+    <section class="captions" aria-labelledby="captionTitle">
+      <div class="row"><h2 id="captionTitle">Caption groups</h2>
+        <label class="toggle"><input type="checkbox" id="include">Export timed captions</label>
+      </div>
+      <div id="groups" role="group" aria-label="Select a group"></div>
+      <button id="split"></button>
+      <p class="fine">Group changes enable caption export. The film writes separate SRT and WebVTT files.</p>
+    </section>
+    <section class="summary" aria-labelledby="statusTitle">
+      <h2 id="statusTitle">Edit summary</h2>
+      <p id="changes"></p>
+      <p>The recording, lips and blinks stay unchanged. Reopen a downloaded edit here to continue.</p>
+      <p id="status" role="status"></p>
+      <textarea id="manual" hidden readonly rows="4" aria-label="Select and copy the edited source"></textarea>
+    </section>
+  </div>
+  <footer>Local preview of timing and motion curves. Each .rg download needs the original project assets.</footer>
+</main>
+<script type="application/json" id="data">{{data}}</script>
+<script>{{script}}</script>
+</body>
+</html>
