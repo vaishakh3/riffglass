@@ -23,6 +23,7 @@ import drape
 import enamel
 from filterlight import render_filtered
 from inspect_views import examine
+import source_view
 import jacket_shade
 import jawline
 import lashes
@@ -215,12 +216,17 @@ def shoot(cfg):
     src = Source(stream)
     if src.frames != take["frames"] or src.fps != take["fps"] or not 0 < src.width * src.height <= 16777216:
         raise ValueError("Unexpected shot dimensions or duration")
+    if cfg.source_view:
+        src = source_view.Inspection(src, take, cfg)
     if not cfg.frames:
         cfg.frames = range(src.frames)
     if any(i < 0 or i >= src.frames for i in cfg.frames):
         raise ValueError("Choose frames from this shot")
     build = bpy.app.version_string + " " + bpy.app.build_hash.decode()
-    frames = Frames(cfg.folder, recipe(cfg, stream, header, build), cfg.resume)
+    job = recipe(cfg, stream, header, build)
+    if cfg.source_view:
+        job = src.record(job)
+    frames = Frames(cfg.folder, job, cfg.resume)
     todo = [i for i in dict.fromkeys(cfg.frames) if not frames.ready(i)]
     if len(todo) < len(cfg.frames):
         print("Reused or repeated", len(cfg.frames) - len(todo), flush=True)
@@ -256,7 +262,10 @@ def shoot(cfg):
         import fabric
 
         src = fabric.tailor(src)
-    rig = Bridge(src, mat, face_archive=HERE.parent / "source" / "portrait.json.gz")
+    rig = Bridge(
+        src, mat, face_archive=HERE.parent / "source" / "portrait.json.gz",
+        face_strength=0.0 if cfg.source_view and not cfg.source_smooth else 1.0,
+    )
     if cfg.fabric:
         fabric.bind(rig)
     if cfg.detail:
@@ -290,6 +299,8 @@ def shoot(cfg):
         eye_lamp = apartment(scene, bob, lamp, shader, box, window_light=cfg.window_light)
     else:
         studio(scene, bob)
+    if cfg.source_view:
+        src.configure(rig)
     if cfg.eye_glint:
         from eye_glint import Eyes
     else:
@@ -305,7 +316,9 @@ def shoot(cfg):
     lash = lashes.Lashes(
         rig, eyes, brow_fit=brow_fit, sockets=take.get("sockets", False), lash_fan=cfg.lash_fan
     )
-    orbital = Orbit(rig, lash, down, take["performer"]) if cfg.detail else None
+    orbital = None
+    if cfg.detail and (not cfg.source_view or cfg.source_smooth):
+        orbital = Orbit(rig, lash, down, take["performer"])
     fibre = build_hair(cfg.project / "guides.npz", density=cfg.density, rig=rig) if cfg.density else None
     if fibre and cfg.detail:
         from groom import refine
@@ -508,7 +521,9 @@ if __name__ == "__main__":
     )
     parser.add_argument("--yaw", type=float, default=0.0, help="inspection camera offset in degrees")
     parser.add_argument("--pitch", type=float, default=0.0)
+    source_view.arguments(parser)
     cfg = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
+    source_view.validate(parser, cfg)
     if not (
         cfg.taps <= cfg.samples <= 2**24
         and 0 <= cfg.density <= 1
