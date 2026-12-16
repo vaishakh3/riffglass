@@ -96,10 +96,13 @@ function inspect(text) {
     film.body.length === 1 && film.body[0].kind === 'sequence', 'Expected one 24 fps video sequence.');
   const sequence = film.body[0].value;
   const shot = sequence?.items?.[0];
+  // A handheld take wraps the same shot in a view track before narration.
+  const clip = shot?.target;
+  const scene = clip?.kind === 'method' && clip.name === 'withViews' ? clip.target : clip;
   const input = declarations.find(n => n.kind === 'input' && n.name === shot?.args?.[0]?.value.name);
   const path = input?.value?.args?.[0]?.value?.value;
   requireThat(sequence.items?.length === 1 && shot?.kind === 'method' && shot.name === 'narrate' &&
-    shot.target.callee?.name === 'sceneShot' && ms(shot.target.args[1]?.value) === duration &&
+    scene?.callee?.name === 'sceneShot' && ms(scene.args[1]?.value) === duration &&
     (shot.args.length === 1 || (shot.args.length === 2 && ms(shot.args[1].value) === 0)) &&
     input?.value?.callee?.name === 'mediaFile' && typeof path === 'string' && mediaPath.test(path),
     'Use one five-second sceneShot narrated from time zero with a pinned voice input.');
@@ -129,11 +132,9 @@ function alignedWords(speech) {
   });
 }
 
-export function prepare(project) {
+export function readNarration(project, path) {
+  requireThat(typeof path === 'string' && mediaPath.test(path), 'Expected a pinned voice input.');
   const file = name => join(project, name);
-  const source = readText(file('main.rg'), 262144);
-  requireThat(!source.includes('// riffglass.words/1 '), 'Start from the original project. Reopen the edit in the HTML file.');
-  const { path, ...parts } = inspect(source);
   const alignment = bytes(file('speech.json'));
   const speech = JSON.parse(alignment), words = alignedWords(speech);
   const headerPath = file('performance.json');
@@ -149,8 +150,17 @@ export function prepare(project) {
   requireThat(hash(recording) === mediaPath.exec(path)[1] && info.source === speech.sha256 &&
     media.kind === 'audio' && media.samples === samples && media.pcm16().some(Boolean),
     'The narration does not match the timing record and source.');
+  return { alignment, words, line: speech.line, pcm: media.pcm16() };
+}
+
+export function prepare(project) {
+  const file = name => join(project, name);
+  const source = readText(file('main.rg'), 262144);
+  requireThat(!source.includes('// riffglass.words/1 '), 'Start from the original project. Reopen the edit in the HTML file.');
+  const { path, ...parts } = inspect(source);
+  const { alignment, words, line, pcm } = readNarration(project, path);
   const id = hash(JSON.stringify([hash(source), hash(alignment)]));
-  return { seed: { id, source, line: speech.line, duration, words, ...parts }, pcm: media.pcm16() };
+  return { seed: { id, source, line, duration, words, ...parts }, pcm };
 }
 
 export function verify(seed, source) {

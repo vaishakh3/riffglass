@@ -5,13 +5,18 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
-async function fixture() {
+async function fixture(captions) {
   const elements = new Map();
   function get(id) {
-    if (!elements.has(id)) elements.set(id, { setAttribute() {}, addEventListener() {} });
+    if (!elements.has(id)) elements.set(id, {
+      setAttribute(key, value) { this[key] = value; }, addEventListener() {},
+      after(node) { elements.set(node.id, node); },
+    });
     return elements.get(id);
   }
   const video = get('video'), button = get('toggle');
+  const track = { cues: [], addCue(cue) { this.cues.push(cue); } };
+  video.addTextTrack = kind => { track.kind = kind; return track; };
   Object.assign(get('smile'), { valueAsNumber: 100 });
   let scheduled = null, pauses = 0;
   Object.assign(video, {
@@ -22,14 +27,18 @@ async function fixture() {
   Object.defineProperty(video, 'src', { set() { this.onloadeddata(); } });
   const player = vm.runInNewContext(readFileSync(new URL('./play.mjs', import.meta.url), 'utf8'), {
     performance: { mark() {} },
-    fetch: async () => ({ ok: true, json: () => ({ count: 120, fps: 24, proxy: 'native.mp4' }) }),
+    VTTCue: class {
+      constructor(start, end, text) { Object.assign(this, { start, end, text }); }
+    },
+    fetch: async () => ({ ok: true, json: () => ({ count: 120, fps: 24, proxy: 'native.mp4', captions, line: 'One two.' }) }),
     requestAnimationFrame(f) { scheduled = f; return 1; },
     cancelAnimationFrame() { scheduled = null; },
-    document: { getElementById: get, querySelector: get, addEventListener() {} },
+    document: { getElementById: get, querySelector: get, addEventListener() {},
+      documentElement: { lang: 'en' }, createElement: tag => get(tag) },
   });
   await player;
   assert.equal(button.textContent, 'Play');
-  return { video, button, get, pauses: () => pauses, async start() {
+  return { video, button, get, track, pauses: () => pauses, async start() {
     button.onclick();
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(button.textContent, 'Pause');
@@ -75,4 +84,52 @@ test('ended completes the final frame even before the next animation frame', asy
   assert.equal(app.button.textContent, 'Replay');
   assert.equal(app.get('clock').textContent, '5.00 s');
   assert.equal(app.get('current').textContent, 'Frame 119');
+});
+
+test('captions follow half-open intervals between frames, mute, seeking and replay', async () => {
+  const { video, get, track, ...app } = await fixture([
+    { start: 500, end: 511, text: 'One' }, { start: 512, end: 1000, text: 'two.' },
+  ]);
+  const cc = get('cc'), cue = get('cue'), seek = get('frame');
+  assert.equal(cc['aria-label'], 'Captions');
+  assert.equal(cc['aria-controls'], cue.id);
+  assert.equal(cue.role, 'status');
+  assert.equal(get('stage')['aria-describedby'], 'line');
+  assert.equal(video['aria-describedby'], 'line');
+  assert.equal(track.kind, 'captions');
+  assert.equal(track.mode, 'hidden');
+  assert.deepEqual(track.cues.map(c => [c.start, c.end, c.text]), [[.5, .511, 'One'], [.512, 1, 'two.']]);
+  seek.valueAsNumber = 12;
+  seek.oninput();
+  assert.equal(cue.textContent, 'One');
+  cc.onclick();
+  assert.equal(cc['aria-pressed'], 'false');
+  assert.equal(track.mode, 'disabled');
+  assert.equal(cue.textContent, '');
+  cc.onclick();
+  get('sound').onclick();
+  assert.equal(cue.textContent, 'One');
+  await app.start();
+  video.currentTime = .512;
+  track.oncuechange();
+  assert.equal(cue.textContent, 'two.');
+  for (const guard of ['hidden', 'paused', 'seeking']) {
+    video[guard] = true;
+    video.currentTime = .5;
+    track.oncuechange();
+    assert.equal(cue.textContent, 'two.');
+    video[guard] = false;
+  }
+  for (const [time, text] of [[.511, ''], [.512, 'two.'], [1, ''], [5, '']]) {
+    video.currentTime = time;
+    app.tick();
+    assert.equal(cue.textContent, text);
+  }
+  video.ended = true;
+  video.onended();
+  await app.start();
+  assert.equal(cue.textContent, '');
+  video.currentTime = .5;
+  app.tick();
+  assert.equal(cue.textContent, 'One');
 });

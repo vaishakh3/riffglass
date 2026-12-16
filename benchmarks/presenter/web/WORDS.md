@@ -59,6 +59,34 @@ and performance measurements describe the earlier source. Review the
 edited take again and rebuild the web site and any rendered deliveries
 you plan to use. An existing MP4 will still show the original motion.
 
+### Play timed captions
+
+Save an edit with **Export timed captions** enabled, verify it against
+the original and put it in a copy of that same take as `main.rg`. Pack
+the copy into a fresh directory. Both fixed views and views from
+`--camera phone --handheld` work.
+
+```sh
+node benchmarks/presenter/web/words.mjs --verify ../mira ../performance.rg
+node --expose-gc --max-old-space-size=1680 benchmarks/presenter/web/pack.mjs ../mira-edited ../mira-site
+```
+
+[Serve the new site locally](README.md) to view it. **CC** starts on.
+Click it or use Enter or Space while focused to switch captions off and
+on. The visible text follows the live audio clock, frame seeks and both
+movie editions, even while muted. The full quote remains available to
+screen readers. Movies also expose a standard text track. Switching
+editions preserves the caption setting.
+
+The packer reads the evaluated subtitle track. Each group must match the
+exact text and millisecond boundaries of consecutive words from this
+take, in order, covering the complete line. The original recording must
+match the mix. Cues include the start and exclude the end. A gap between
+groups clears the text. Burned captions and unrelated tracks need the
+regular Riffglass film workflow. The web pack does not modify video files.
+Rebuild and attach movies from the edited project as its fingerprint
+changes even when the only edit is timing.
+
 ## Supported takes
 
 Use an unedited single-module presenter source with one 24 fps sequence,
@@ -84,9 +112,11 @@ Choose the second **One** and try a different lift.
 ```sh
 node benchmarks/presenter/web/words/example.mjs ../practice
 node benchmarks/presenter/web/words.mjs ../practice ../practice.html
-node --test benchmarks/presenter/web/words.test.mjs
+node --test benchmarks/presenter/web/words.test.mjs benchmarks/presenter/web/play.test.mjs
 ```
 
 The tests check all 120 poses of both boxes against the edited curve,
 read the actual SDK caption intervals, compare the audio samples and
-reject malformed or stale inputs. They produce no film renders.
+reject malformed or stale inputs. They also pack caption edits with
+fixed and moving views and exercise the player clock at cue boundaries.
+They produce no film renders.

@@ -8,6 +8,7 @@ import { core, loadProject } from '../../../src/project.mjs';
 import { graphics, mixWav } from '../../../src/artifacts.mjs';
 import { compileTake, serialize } from './stream.mjs';
 import { portrait } from './profile.mjs';
+import { readNarration } from './words.mjs';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 
@@ -24,6 +25,32 @@ function labels(root) {
     voiceLabel: voice === 'supplied' ? 'Supplied narration' : 'Synthetic voice' };
 }
 
+// The editor exports one plain-text track of consecutive word groups.
+// Use the evaluated timeline, including offsets, trims and retiming. Never
+// guess cue boundaries from punctuation or quantize them to stage frames.
+function captions(root, timeline, line, audio) {
+  if (timeline.subtitles.some(cue => cue.burn)) throw Error('Use non-burned presenter captions.');
+  if (timeline.audio.length !== 1) throw Error('Captions need the original narration.');
+  const voice = readNarration(root, timeline.audio[0].media.path);
+  if (voice.line !== line || !audio.subarray(44).equals(voice.pcm)) {
+    throw Error('Captions need the original narration.');
+  }
+  const { words } = voice;
+  let next = 0;
+  const matches = (time, ms) => core.compare(time, core.tickTime(ms, 1000)) === 0;
+  const cues = timeline.subtitles.map(({ start, end, text }) => {
+    const first = words[next];
+    const last = words.findIndex(word => matches(end, word.end));
+    if (last < next || !matches(start, first.start) || text !== line.slice(first.from, words[last].to)) {
+      throw Error('Caption text or timing differs from the aligned words.');
+    }
+    next = last + 1;
+    return { start: first.start, end: words[last].end, text };
+  });
+  if (next !== words.length) throw Error('Captions must cover the entire spoken line.');
+  return cues;
+}
+
 export function pack(projectDir, outDir) {
   const output = resolve(outDir);
   if (existsSync(output)) throw Error('Use a new directory for the web preview.');
@@ -38,9 +65,10 @@ export function pack(projectDir, outDir) {
       core.asNumber(timeline.duration) !== count / portrait.fps) {
     throw Error('Expected a five-second take at 24 fps.');
   }
-  const take = compileTake(graphics, count, frame => timeline.sample(core.frameTime(frame, plan.fps)), info);
   const audio = mixWav(timeline, 48000);
   if (audio.length !== 44 + count * 2000 * 4) throw Error('The soundtrack duration does not match the performance.');
+  if (timeline.subtitles.length) info.captions = captions(projectDir, timeline, info.line, audio);
+  const take = compileTake(graphics, count, frame => timeline.sample(core.frameTime(frame, plan.fps)), info);
   take.voice = new Int16Array(audio.buffer.slice(audio.byteOffset + 44, audio.byteOffset + audio.byteLength));
   take.fps = portrait.fps;
   take.sampleRate = 48000;

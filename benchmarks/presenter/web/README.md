@@ -13,6 +13,8 @@ For Inés, use the Inés project's directory and a fresh site directory in the s
 
 Open [the player](http://127.0.0.1:8071). Choose **Play** for the five-second performance, drag the timeline to seek, or use the two arrow buttons to move one frame at a time. On frame 104, move **Smile** between 0% and 100%. The face, eyes and mouth use the same adjustment. At a closed M, the lip smile stays zero. With `--independent-cheeks` the cheeks and lids can still respond.
 
+If the edit exports [timed captions](WORDS.md#play-timed-captions), **CC** switches them on or off across live 3D and both video editions. The button only appears for a captioned take. Captions start on, remain visible while muted and follow the playback clock between frame boundaries.
+
 The player needs a current browser with WebGL2, Web Audio and gzip decompression. The hosted directory contains the scene, sound and runtime. It needs no external scripts, services or asset downloads. Serve it over HTTPS or on localhost to verify SHA-256 in the browser. Opening the HTML directly from disk blocks module and data requests in many browsers.
 
 ## Play the rendered movie on slower devices

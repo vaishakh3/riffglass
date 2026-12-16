@@ -3,6 +3,61 @@ const canvas = get('stage'), video = get('video'), mode = get('mode');
 const transport = get('transport'), status = get('status');
 const play = get('toggle'), frame = get('frame'), smile = get('smile'), mute = get('sound');
 
+// Both movie editions and the live stage share this clock. Only the
+// captioned editor export adds controls, a live region and a text track.
+function timedCaptions(cues, line, duration) {
+  if (!Array.isArray(cues) || !cues.length || cues.length > 24 || !cues.every((c, i) =>
+    Number.isInteger(c?.start) && Number.isInteger(c.end) && c.start >= (i ? cues[i - 1].end : 0) &&
+    c.end > c.start && c.end <= duration * 1000 && typeof c.text === 'string' && c.text.trim()) ||
+    cues.map(c => c.text).join(' ').replace(/ +/g, ' ') !== line.replace(/ +/g, ' ')) {
+    throw Error('Invalid captions for this line.');
+  }
+  const cue = document.createElement('p');
+  cue.id = 'cue';
+  cue.setAttribute('role', 'status');
+  cue.setAttribute('aria-atomic', 'true');
+  status.after(cue);
+  const button = document.createElement('button');
+  button.id = 'cc';
+  button.textContent = 'CC';
+  button.title = 'Captions';
+  button.setAttribute('aria-label', 'Captions');
+  button.setAttribute('aria-controls', cue.id);
+  get('current').after(button);
+  for (const media of [video, canvas]) media.setAttribute('aria-describedby', 'line');
+  get('clock').setAttribute('aria-live', 'off');
+
+  // Keep standard movie cues available to the browser. The shared visible
+  // region also works with canvas, and avoids a second copy over the video.
+  const track = typeof VTTCue === 'function'
+    ? video.addTextTrack?.('captions', 'Spoken line', document.documentElement.lang) : null;
+  if (track) {
+    track.mode = 'hidden';
+    for (const c of cues) track.addCue(new VTTCue(c.start / 1000, c.end / 1000, c.text));
+    // A media cue can change before the next animation frame. Queued movie
+    // events must never overwrite a live or paused seek.
+    track.oncuechange = () => {
+      if (!video.hidden && !video.paused && !video.seeking) update(video.currentTime);
+    };
+  }
+  let enabled = true, cursor = 0;
+  function update(time) {
+    cursor = time;
+    const native = !video.hidden && track?.mode === 'showing';
+    const active = cues.find(c => time >= c.start / 1000 && time < c.end / 1000);
+    const text = enabled && !native && active ? active.text : '';
+    if (cue.textContent !== text) cue.textContent = text;
+  }
+  button.setAttribute('aria-pressed', 'true');
+  button.onclick = () => {
+    enabled = !enabled;
+    button.setAttribute('aria-pressed', String(enabled));
+    if (track) track.mode = enabled ? 'hidden' : 'disabled';
+    update(cursor);
+  };
+  return update;
+}
+
 async function start() {
   const response = await fetch('./config.json');
   if (!response.ok) throw Error('Missing performance configuration.');
@@ -16,6 +71,7 @@ async function start() {
   video.setAttribute('aria-label', displayName + ' speaking to camera, rendered video');
   const last = count - 1, duration = count / fps;
   get('line').textContent = '“' + line + '”';
+  const caption = config.captions === undefined ? null : timedCaptions(config.captions, line, duration);
   frame.max = last;
 
   let live, usingVideo = false, hasVideo = false, playing = false, muted = false, resumeSeek = false;
@@ -32,6 +88,7 @@ async function start() {
       get('current').textContent = 'Frame ' + String(i).padStart(3, '0');
       frame.setAttribute('aria-valuetext', 'Frame ' + i + ' of ' + last);
     }
+    caption?.(cursor);
     get('clock').textContent = cursor.toFixed(2) + ' s';
     get('back').disabled = i === 0;
     get('forward').disabled = i === last;

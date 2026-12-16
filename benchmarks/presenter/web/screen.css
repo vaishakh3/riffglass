@@ -108,3 +108,17 @@ footer { margin-top: 36px; }
   .expression { margin-top: 2px; }
   #mode { height: 26px; }
 }
+
+/* The same cue follows either movie and the live portrait. */
+#frame:has(+ .caption #cc) { height: 25px; }
+#cc { height: 24px; min-width: 34px; padding: 0 .5em; font-size: .78rem; }
+#cc[aria-pressed=true] { color: #fff; background: #39281f; border-color: #39281f; }
+#cue { position: absolute; left: 50%; bottom: 5%; transform: translateX(-50%);
+  margin: 0; width: max-content; max-width: 92%; pointer-events: none; background: #211a16ed; color: white;
+  font-size: clamp(.9rem, 1.6vw, 1.18rem); font-weight: 600; line-height: 1.3; text-align: center;
+  text-wrap: balance; overflow-wrap: anywhere; border-radius: 5px; }
+#cue:not(:empty) { padding: .25em .6em; }
+#status:not([hidden]) + #cue { display: none; }
+@media (max-width: 519px), (max-width: 780px) and (min-height: 696px) {
+  #cue { max-width: min(88vw, 20rem); }
+}

@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { gunzipSync } from 'node:zlib';
 import { mixWav } from '../../../src/artifacts.mjs';
 import { core, loadProject } from '../../../src/project.mjs';
+import { pack } from './pack.mjs';
+import { deserialize } from './stream.mjs';
 import { editor, prepare, verify } from './words.mjs';
 import { example } from './words/example.mjs';
 import { wordModel } from './words/model.mjs';
@@ -113,5 +116,62 @@ test('reject stale words, voice and unsupported curves before publishing an edit
   ]) {
     writeFileSync(file('main.rg'), change(seed.source));
     assert.throws(() => prepare(project), message);
+  }
+});
+
+for (const handheld of [false, true]) test('a caption edit packs with ' + (handheld ? 'phone views' : 'a fixed view'), t => {
+  const { project, file, seed } = fixture(t);
+  // Give the two calibration boxes the presenter's target name, explicit
+  // normals for the GPU stream and a lit stage. No model files or rendering.
+  const views = '[viewKey(0ms, lens, "linear"), viewKey(5s, perspective(point3(0.03m, 0m, 4m), point3(0m, 0m, 0m), 28deg), "linear")]';
+  let source = seed.source.replaceAll('Practice', 'Mira')
+    .replace('const leftBlock', '    .morphNormals()\nconst leftBlock')
+    .replace('"#345461")', '"#345461").lit(point3(0m, 4m, 3m))');
+  if (handheld) {
+    source = source.replace('video Mira', 'const phoneViews = ' + views + '\nvideo Mira')
+      .replace('.narrate(', '.withViews(phoneViews, "curved").narrate(');
+    const { sha256 } = JSON.parse(readFileSync(file('speech.json')));
+    writeFileSync(file('performance.json'), JSON.stringify({ frames: 120, fps: 24, audio: sha256, handheld: { views: 2 } }));
+  }
+  writeFileSync(file('main.rg'), source);
+  const data = prepare(project), model = wordModel(data.seed), plan = model.initial();
+  plan.accents[2] = [35, -30];
+  plan.cuts[2] = true;
+  const build = name => {
+    const directory = join(project, '..', name);
+    const { source } = model.edit(plan);
+    assert.deepEqual(model.reopen(source), plan);
+    assert.equal(verify(data.seed, source).captions, plan.captions ? 3 : 0);
+    writeFileSync(file('main.rg'), source);
+    pack(project, directory);
+    const config = JSON.parse(readFileSync(join(directory, 'config.json')));
+    const bytes = readFileSync(join(directory, 'take.bin'));
+    return { source, config, bytes };
+  };
+  const plain = build('plain');
+  assert.ok(!Object.hasOwn(plain.config, 'captions'));
+  plan.captions = true;
+  const edited = build('edited');
+  assert.notEqual(edited.config.fingerprint, plain.config.fingerprint);
+  assert.deepEqual(edited.bytes, plain.bytes);
+  const take = deserialize(Uint8Array.from(gunzipSync(edited.bytes)).buffer);
+  assert.equal(take.format, handheld ? 'mira.web/2' : 'mira.web/1');
+  if (handheld) assert.ok(take.views[119].eye[0] > .029);
+  assert.deepEqual(edited.config.captions, [
+    { start: 500, end: 1350, text: 'One two.' },
+    { start: 2000, end: 2350, text: 'One' },
+    { start: 2450, end: 2800, text: 'more?' },
+  ]);
+  if (handheld) return;
+  for (const [change, error] of [
+    [s => s.replace('subtitleCue(500ms', 'subtitleCue(501ms'), /aligned words/],
+    [s => s.replace('One two.', 'Other line.'), /aligned words/],
+    [s => s.replace(']))]', ']), burn = true)]'), /non-burned/],
+    [s => s.replace('at = 0s', 'at = 1ms'), /original narration/],
+  ]) {
+    writeFileSync(file('main.rg'), change(edited.source));
+    const destination = join(project, '..', 'rejected');
+    assert.throws(() => pack(project, destination), error);
+    assert.ok(!existsSync(destination));
   }
 });
