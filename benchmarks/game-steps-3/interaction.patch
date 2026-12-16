@@ -1,0 +1,579 @@
+diff --git a/src/core.mjs b/src/core.mjs
+--- a/src/core.mjs
++++ b/src/core.mjs
+@@ -1343,7 +1343,9 @@
+       if (items.length >= 4096) fault('RG302', 'Appending is limited to 4096 list elements.', loc);
+       if (!local || !privateLists?.has(items)) {
+         charge(items.length, loc);
+-        if (!local) return [...items, item];
++        // Include a nested list as one item. Allocate the final size without
++        // growing a second backing store when this list is a snapshot.
++        if (!local) return items.toSpliced(items.length, 0, item);
+         items = items.slice();
+         (privateLists ??= new WeakSet()).add(items);
+       }
+@@ -1777,9 +1779,174 @@
+       return { image: makeImage(), width, depth, height, columns, rows };
+     }
+
++    function checkArguments(values, loc) {
++      for (let i = 0; i < values.length; i++) {
++        if (values[i]?.rgbe !== undefined) fault('RG435', 'A sky file holds light for withSkyImage(); it cannot be painted on a mesh.', loc);
++      }
++    }
++
++    const coordinate = value => Number.isFinite(value) && Math.abs(value) <= 10_000;
++    function point3(x, y, z, loc) {
++      if (!coordinate(x) || !coordinate(y) || !coordinate(z)) {
++        fault('RG308', 'Point coordinates must be finite and inside ±10,000m.', loc);
++      }
++      return { x, y, z };
++    }
++
++    // Scalar work and scene layout run on every game tick. Keep closures
++    // used by the mesh, audio and film operations out of these calls.
++    function compactBuiltin(name, values, loc) {
++      const a = values[0], b = values[1], c = values[2];
++      switch (name) {
++        case 'abs': return Math.abs(a);
++        case 'min': return Math.min(a, b);
++        case 'max': return Math.max(a, b);
++        case 'clamp':
++          if (b > c) fault('RG302', 'clamp() needs low at or below high.');
++          return Math.min(Math.max(a, b), c);
++        case 'sqrt':
++          if (a < 0) fault('RG302', 'sqrt() needs a value of zero or more.');
++          return Math.sqrt(a);
++        // Halves round away from zero, so round(-2.5) mirrors round(2.5).
++        case 'round': return Math.sign(a) * Math.round(Math.abs(a)) + 0;
++        case 'roundDown': return Math.floor(a);
++        case 'roundUp': return Math.ceil(a) + 0;
++        case 'sin': return Math.sin(a * Math.PI / 180);
++        case 'cos': return Math.cos(a * Math.PI / 180);
++        case 'asin':
++        case 'acos':
++          if (!(a >= -1 && a <= 1)) fault('RG302', name + '() needs a number between -1 and 1.', loc);
++          return (name === 'asin' ? Math.asin(a) : Math.acos(a)) / radians;
++        case 'atan2': return a || b ? Math.atan2(a, b) / radians + 0 : 0;
++        case 'angleDelta': return signedAngle(signedAngle(b) - signedAngle(a));
++        case 'lerp': return a + (b - a) * c;
++        case 'smoothstep': { const t = Math.min(Math.max(a, 0), 1); return t * t * (3 - 2 * t); }
++        case 'easeIn': { const t = Math.min(Math.max(a, 0), 1); return t * t * t; }
++        case 'easeOut': { const t = 1 - Math.min(Math.max(a, 0), 1); return 1 - t * t * t; }
++        case 'range':
++          if (a < 0 || a > 4096) fault('RG302', 'range() accepts 0–4096 elements.');
++          return Array.from({ length: a }, (_, index) => index);
++        case 'seeded': return random(a, b);
++        case 'text':
++          if (!Number.isFinite(a) || !Number.isInteger(b) || b < 0 || b > 6) fault('RG302', 'text() shows a finite number with 0–6 decimal places.', loc);
++          return a.toFixed(b).replace(/^-(0(\.0*)?)$/, '$1');
++        case 'point2':
++          if (!coordinate(a) || !coordinate(b)) fault('RG308', 'Point coordinates must be finite and inside ±10,000m.', loc);
++          return { x: a, y: b };
++        case 'point3': return point3(a, b, c, loc);
++        case 'object3d': return transformNode(a, b, c, values[3], values[4], values[5], values[6], values[7], loc);
++        case 'group3d': return transformNode(a, undefined, b, c, values[3], values[4], values[5], values[6], loc);
++        case 'perspective':
++        case 'orthographic': return view3d(name, a, b, c, loc);
++        case 'scene3d': return sceneGraph(a, b, c, loc);
++      }
++      fault('RG304', `Host operation ${name} is unavailable.`);
++    }
++
++    // Screen queries and collisions retain their validation and work charges.
++    function interactionBuiltin(name, values, loc) {
++      const [a, b, c, d, e, f, g] = values;
++      switch (name) {
++        case 'boxCollider': return collision.box(a, b, c, d, e, loc);
++        case 'sphereBody': return spheres.body(a, b, c, d, e, f, g, loc);
++        case 'body': return collision.body(a, b, c, { x: 0, y: 0, z: 0 }, d, e, f, loc);
++        case 'walker': return collision.walker(a, b, c, d, e, loc);
++        case 'rampColliders': return collision.ramp(a, b, c, d, e, f, loc);
++        case 'meshColliders':
++          charge(b.length, loc);
++          return collision.fromMesh(a, b, c, d, e, loc);
++        case 'collisionWorld':
++          charge(a.length, loc);
++          return collision.world(a, loc);
++        case 'hudText': {
++          const [shown, x, y, size, color, align] = values;
++          // A message is drawn in its source wording here; a player with another language chosen words it again.
++          const words = typeof shown === 'string' ? shown : wording(shown);
++          if (words.length > 120) fault('RG302', 'A HUD text holds up to 120 characters.', loc);
++          if (![x, y].every(value => value >= 0 && value <= 1) || !(size >= 8 && size <= 200)) fault('RG302', 'A HUD text sits at x and y from 0 to 1 with a size of 8px–200px.', loc);
++          if (!/^#[\da-f]{6}$/i.test(color)) fault('RG302', 'Use a six-digit HUD color such as "#ffffff".', loc);
++          if (!['left', 'center', 'right'].includes(align)) fault('RG308', 'HUD text aligns "left", "center" or "right".', loc);
++          return { kind: 'text', text: words, x, y, size, color: color.toLowerCase(), align, ...(shown !== words && { message: shown }) };
++        }
++        case 'hudBar': {
++          const [fill, x, y, width, height, color, back] = values;
++          if (![fill, x, y, width, height].every(value => value >= 0 && value <= 1) || x + width > 1 + 1e-9 || y + height > 1 + 1e-9 || !(width > 0 && height > 0)) {
++            fault('RG302', 'A HUD bar needs a fill from 0 to 1 and a rectangle inside the view, as fractions of its width and height.', loc);
++          }
++          if (![color, back].every(value => /^#[\da-f]{6}$/i.test(value))) fault('RG302', 'Use six-digit HUD colors such as "#ffffff".', loc);
++          return { kind: 'bar', fill, x, y, width, height, color: color.toLowerCase(), back: back.toLowerCase() };
++        }
++      }
++      fault('RG304', `Host operation ${name} is unavailable.`);
++    }
++
++    function interactionMethod(node, target, values) {
++      const type = node.target.type;
++      const [a, b, c, d, e, f, g, h, i] = values;
++      if ((node.target.type === 'View3D' && (node.name === 'project' || node.name === 'unproject')) ||
++          (node.target.type === 'Scene3D' && (node.name === 'pick' || node.name === 'raycast'))) {
++        screenTools ??= tools.createScreenTools({
++          graphics: coordinateTools ??= tools.createGraphics(), sampleScene, triangleCount,
++          poseIndex: tools.poseIndex, areaVector: tools.areaVector, skinPoint, zero, compare, charge, fault,
++        });
++        return screenTools[node.name](target, ...values, node.loc);
++      }
++      if (type === 'BoxCollider' && node.name === 'withContact') return collision.contact(target, a, b, c, node.loc);
++      if (node.target.type === 'CollisionWorld') {
++        charge(target.colliders.length * (node.name === 'moveBox' ? 8 : 1), node.loc);
++        if (node.name === 'castSphere') return spheres.cast(target, a, b, c, d, e, node.loc);
++        if (node.name === 'overlapSphere') return spheres.overlap(target, a, b, c, d, node.loc);
++        if (node.name === 'simulateSpheres') {
++          return spheres.simulate(target, a, asNumber(b), c, d, node.loc, cost => charge(cost, node.loc),
++            spherePaths && compare(spherePaths.dt, b) === 0 ? spherePaths : undefined);
++        }
++        if (node.name === 'simulate') {
++          charge(a.length * (target.colliders.length + a.length) * 8, node.loc);
++          return collision.simulate(target, a, asNumber(b), c, d, node.loc);
++        }
++        if (node.name === 'walkOn') {
++          charge(i.length, node.loc); // Each sweep charges the selected boxes below.
++          return collision.walk(target, b, c, d, e, asNumber(f), h, i, values[9], node.loc, {
++            field: a, maxSlope: g, id: values[10], walk: tools.walkGround, heightAt, terrainSurface, terrainSpans,
++            charge: cost => charge(cost, node.loc),
++          });
++        }
++        if (node.name === 'walk') {
++          charge((target.colliders.length + g.length) * 48, node.loc);
++          return collision.walk(target, a, b, c, d, asNumber(e), f, g, h, node.loc);
++        }
++        if (node.name === 'moveBox') return collision.sweep(target, a, b, c, d, node.loc);
++        if (node.name === 'overlapBox') return collision.overlap(target, a, b, c, d, node.loc);
++        return collision.ray(target, a, b, c, d, node.loc);
++      }
++      if (node.target.type === 'Walker') return collision.walker(a, target.half, target.speed, target.jump, target.step, node.loc);
++      if (type === 'SphereBody') {
++        const sweep = spherePaths?.get(target);
++        if (node.name !== 'node') {
++          const result = spheres.change(target, node.name, a, b, c, node.loc);
++          if (sweep && node.name !== 'movedTo') spherePaths.set(result, sweep);
++          return result;
++        }
++        const object = transformNode(target.id, a, target.at, '', 0, b, 0, 0, node.loc);
++        object.pose.tilt = spheres.orientation(target, node.loc);
++        // A retained Node3D may outlive the tick. Never serialize its path as game state.
++        if (sweep) Object.defineProperty(object.pose, 'sweep', { get: () => spherePaths?.get(target) });
++        return object;
++      }
++      if (node.target.type === 'Body') {
++        const { x, y, z } = a;
++        const { id, at, half, velocity, mass, bounce, friction } = target;
++        const speed = node.name === 'push' ? { x: velocity.x + x / mass, y: velocity.y + y / mass, z: velocity.z + z / mass } :
++          node.name === 'withVelocity' ? a : velocity;
++        const moved = collision.body(id, node.name === 'movedTo' ? a : at, half, speed, mass, bounce, friction, node.loc);
++        return node.name === 'movedTo' ? moved : { ...moved, grounded: target.grounded, contacts: target.contacts, triggers: target.triggers, carry: target.carry };
++      }
++      fault('RG304', `Host operation ${node.name} is unavailable.`);
++    }
++
+     function builtin(name, values, loc) {
++      checkArguments(values, loc);
+       const [a, b, c, d, e, f, g, h] = values;
+-      if (values.some(value => value?.rgbe !== undefined)) fault('RG435', 'A sky file holds light for withSkyImage(); it cannot be painted on a mesh.', loc);
+       switch (name) {
+         case 'box': return part('box', [a, b, c]);
+         case 'roundedBox': {
+@@ -1813,15 +1980,6 @@
+           if (skins.size > 1) fault('RG302', 'A merged mesh must share one skin: merge the pieces first, then call skinned() once.', loc);
+           return mergeShapes(parts, loc);
+         }
+-        case 'range':
+-          if (a < 0 || a > 4096) fault('RG302', 'range() accepts 0–4096 elements.');
+-          return Array.from({ length: a }, (_, index) => index);
+-        case 'seeded': return random(a, b);
+-        case 'point2':
+-          if ([a, b].some(value => !Number.isFinite(value) || Math.abs(value) > 10_000)) {
+-            fault('RG308', 'Point coordinates must be finite and inside ±10,000m.', loc);
+-          }
+-          return { x: a, y: b };
+         case 'section':
+           if (![a, d, e].every(value => Number.isFinite(value) && Math.abs(value) <= 10_000) ||
+               ![b, c].every(value => value >= 0.001 && value <= 1000)) {
+@@ -1943,31 +2101,6 @@
+           // `wrapped` marks a layout made here, which an export leaves out until an image uses it.
+           return [{ color: defaultColor, uvs, wrapped: true, kind: 'solid', size, center, polygons }];
+         }
+-        case 'abs': return Math.abs(a);
+-        case 'min': return Math.min(a, b);
+-        case 'max': return Math.max(a, b);
+-        case 'clamp':
+-          if (b > c) fault('RG302', 'clamp() needs low at or below high.');
+-          return Math.min(Math.max(a, b), c);
+-        case 'sqrt':
+-          if (a < 0) fault('RG302', 'sqrt() needs a value of zero or more.');
+-          return Math.sqrt(a);
+-        // Halves round away from zero, so round(-2.5) mirrors round(2.5).
+-        case 'round': return Math.sign(a) * Math.round(Math.abs(a)) + 0;
+-        case 'roundDown': return Math.floor(a);
+-        case 'roundUp': return Math.ceil(a) + 0;
+-        case 'sin': return Math.sin(a * Math.PI / 180);
+-        case 'cos': return Math.cos(a * Math.PI / 180);
+-        case 'asin':
+-        case 'acos':
+-          if (!(a >= -1 && a <= 1)) fault('RG302', name + '() needs a number between -1 and 1.', loc);
+-          return (name === 'asin' ? Math.asin(a) : Math.acos(a)) / radians;
+-        case 'atan2': return a || b ? Math.atan2(a, b) / radians + 0 : 0;
+-        case 'angleDelta': return signedAngle(signedAngle(b) - signedAngle(a));
+-        case 'lerp': return a + (b - a) * c;
+-        case 'smoothstep': { const t = Math.min(Math.max(a, 0), 1); return t * t * (3 - 2 * t); }
+-        case 'easeIn': { const t = Math.min(Math.max(a, 0), 1); return t * t * t; }
+-        case 'easeOut': { const t = 1 - Math.min(Math.max(a, 0), 1); return 1 - t * t * t; }
+         case 'track': return track(a, b, c, d);
+         case 'rally':
+           if ([a, f, g].some(mesh => mesh && meshFields(mesh))) fault('RG302', 'A live surface needs a lit stage game. Use bakeSurface() for rally textures.', loc);
+@@ -2328,27 +2461,19 @@
+           };
+           return { kind: 'composition', clips: [opening, rest], duration: add(opening.duration, rest.duration) };
+         }
+-        case 'point3':
+-          if ([a, b, c].some(value => !Number.isFinite(value) || Math.abs(value) > 10_000)) {
+-            fault('RG308', 'Point coordinates must be finite and inside ±10,000m.', loc);
+-          }
+-          return { x: a, y: b, z: c };
+-        case 'boxCollider': return collision.box(a, b, c, d, e, loc);
+-        case 'sphereBody': return spheres.body(a, b, c, d, e, f, g, loc);
+-        case 'body': return collision.body(a, b, c, { x: 0, y: 0, z: 0 }, d, e, f, loc);
+-        case 'walker': return collision.walker(a, b, c, d, e, loc);
+-        case 'rampColliders': return collision.ramp(a, b, c, d, e, f, loc);
++        case 'hudText':
++        case 'hudBar':
++        case 'boxCollider':
++        case 'sphereBody':
++        case 'body':
++        case 'walker':
++        case 'rampColliders':
+         case 'meshColliders':
+-          charge(b.length, loc);
+-          return collision.fromMesh(a, b, c, d, e, loc);
+         case 'collisionWorld':
+-          charge(a.length, loc);
+-          return collision.world(a, loc);
++          return interactionBuiltin(name, values, loc);
+         case 'objectGrid':
+           charge(a.length, loc);
+           return tools.makeObjectGrid(a, b, message => fault('RG308', message, loc));
+-        case 'object3d': return transformNode(a, b, c, d, e, f, g, h, loc);
+-        case 'group3d': return transformNode(a, undefined, b, c, d, e, f, g, loc);
+         case 'poseKey':
+           if (compare(a, zero) < 0) fault('RG308', 'A keyframe time must be nonnegative.', loc);
+           // The normalized pose alone loses the number and direction of turns.
+@@ -2455,15 +2580,9 @@
+           if (name === 'shutterKey') return { time: a, angle: shutterAngle(b, loc), easing: c };
+           if (name === 'focusKey') return { time: a, distance: focusDistance(b, loc), easing: c };
+           return { time: a, [name === 'viewKey' ? 'view' : 'camera']: b, easing: c };
+-        case 'perspective':
+-        case 'orthographic': return view3d(name, a, b, c, loc);
+-        case 'scene3d': return sceneGraph(a, b, c, loc);
+         case 'sceneShot':
+           if (compare(b, zero) <= 0) fault('RG308', 'A scene shot needs a positive duration.', loc);
+           return { kind: 'scene3d', scene: a, duration: b };
+-        case 'text':
+-          if (!Number.isFinite(a) || !Number.isInteger(b) || b < 0 || b > 6) fault('RG302', 'text() shows a finite number with 0–6 decimal places.', loc);
+-          return a.toFixed(b).replace(/^-(0(\.0*)?)$/, '$1');
+         case 'tapButton': {
+           const [label, x, y, accent] = values;
+           const word = typeof label === 'string' ? label : wording(label);
+@@ -2497,24 +2616,6 @@
+             fault('RG302', 'Use a finite score within the safe integer range, 0–6 digits and a unit up to 24 characters.', loc);
+           }
+           return { title, detail: line, score, unit, digits, lower };
+-        }
+-        case 'hudText': {
+-          const [shown, x, y, size, color, align] = values;
+-          // A message is drawn in its source wording here; a player with another language chosen words it again.
+-          const words = typeof shown === 'string' ? shown : wording(shown);
+-          if (words.length > 120) fault('RG302', 'A HUD text holds up to 120 characters.', loc);
+-          if (![x, y].every(value => value >= 0 && value <= 1) || !(size >= 8 && size <= 200)) fault('RG302', 'A HUD text sits at x and y from 0 to 1 with a size of 8px–200px.', loc);
+-          if (!/^#[\da-f]{6}$/i.test(color)) fault('RG302', 'Use a six-digit HUD color such as "#ffffff".', loc);
+-          if (!['left', 'center', 'right'].includes(align)) fault('RG308', 'HUD text aligns "left", "center" or "right".', loc);
+-          return { kind: 'text', text: words, x, y, size, color: color.toLowerCase(), align, ...(shown !== words && { message: shown }) };
+-        }
+-        case 'hudBar': {
+-          const [fill, x, y, width, height, color, back] = values;
+-          if (![fill, x, y, width, height].every(value => value >= 0 && value <= 1) || x + width > 1 + 1e-9 || y + height > 1 + 1e-9 || !(width > 0 && height > 0)) {
+-            fault('RG302', 'A HUD bar needs a fill from 0 to 1 and a rectangle inside the view, as fractions of its width and height.', loc);
+-          }
+-          if (![color, back].every(value => /^#[\da-f]{6}$/i.test(value))) fault('RG302', 'Use six-digit HUD colors such as "#ffffff".', loc);
+-          return { kind: 'bar', fill, x, y, width, height, color: color.toLowerCase(), back: back.toLowerCase() };
+         }
+         case 'tilemap':
+           charge(a.length * 128, loc);
+@@ -2537,12 +2638,56 @@
+           if (compare(b, zero) <= 0) fault('RG302', 'Frame rate must be positive.');
+           return frameTime(a, b);
+       }
+-      fault('RG304', `Host operation ${name} is unavailable.`);
++      // Older serialized declarations have no dispatch hint.
++      return compactBuiltin(name, values, loc);
++    }
++
++    function compactMethod(node, target, values) {
++      const type = node.target.type;
++      const a = values[0], b = values[1];
++      if (type === 'Point3') {
++        const { x, y, z } = target;
++        if (node.name === 'scale') return point3(x * a, y * a, z * a, node.loc);
++        if (node.name === 'rotated') {
++          const turn = rotation(signedAngle(a), localTurn(signedAngle(b), signedAngle(values[2])));
++          const at = rotated(turn, [x, y, z]);
++          return point3(at[0], at[1], at[2], node.loc);
++        }
++        if (node.name === 'add') return point3(x + a.x, y + a.y, z + a.z, node.loc);
++        if (node.name === 'subtract') return point3(x - a.x, y - a.y, z - a.z, node.loc);
++        const dx = a.x - x, dy = a.y - y, dz = a.z - z;
++        if (node.name === 'mix') return point3(x + dx * b, y + dy * b, z + dz * b, node.loc);
++        if (node.name === 'distanceTo') return Math.hypot(dx, dy, dz);
++        // Negative Z is forward. The result can go straight into an object pose.
++        if (node.name === 'yawTo') return dx || dz ? signedAngle(Math.atan2(-dx, -dz) / radians) : 0;
++        return Math.atan2(dy, Math.hypot(dx, dz)) / radians + 0;
++      }
++      if (type.startsWith('List<')) {
++        switch (node.name) {
++          case 'length': return target.length;
++          case 'at': return a >= 0 && a < target.length ? { variant: 'Some', values: [target[a]] } : { variant: 'None', values: [] };
++          case 'map':
++          case 'filter':
++            charge(target.length, node.loc);
++            return node.name === 'map' ? target.map(a) : target.filter(a);
++          case 'append': return append(target, a, node.loc);
++          case 'concat':
++            if (target.length + a.length > 4096) fault('RG302', 'Concatenating is limited to 4096 list elements.');
++            charge(target.length + a.length, node.loc);
++            return target.concat(a);
++          case 'updated':
++            if (a < 0 || a >= target.length) return { variant: 'Err', values: [`List index ${a} is out of bounds.`] };
++            if (target.length > 4096) return { variant: 'Err', values: ['Updating is limited to 4096 list elements.'] };
++            charge(target.length, node.loc);
++            return { variant: 'Ok', values: [target.with(a, b)] };
++        }
++      }
++      fault('RG304', `Host operation ${node.name} is unavailable.`);
+     }
+
+     function method(node, target, values) {
++      if (node.name !== 'withSkyImage') checkArguments(values, node.loc);
+       const [a, b, c, d, e, f, g, h, i] = values;
+-      if (node.name !== 'withSkyImage' && values.some(value => value?.rgbe !== undefined)) fault('RG435', 'A sky file holds light for withSkyImage(); it cannot be painted on a mesh.', node.loc);
+       const type = node.target.type;
+       if (type === 'Clip' || type === 'Take' || type === 'AudioLevels' || type.startsWith('Events<') || type.startsWith('Event<')) {
+         editClip ??= tools.createClipEditor({
+@@ -2552,13 +2697,11 @@
+         });
+         return editClip(node, target, values);
+       }
+-      if ((node.target.type === 'View3D' && (node.name === 'project' || node.name === 'unproject')) ||
+-          (node.target.type === 'Scene3D' && (node.name === 'pick' || node.name === 'raycast'))) {
+-        screenTools ??= tools.createScreenTools({
+-          graphics: coordinateTools ??= tools.createGraphics(), sampleScene, triangleCount,
+-          poseIndex: tools.poseIndex, areaVector: tools.areaVector, skinPoint, zero, compare, charge, fault,
+-        });
+-        return screenTools[node.name](target, ...values, node.loc);
++      if (type === 'CollisionWorld' || type === 'Walker' || type === 'SphereBody' || type === 'Body' ||
++          type === 'BoxCollider' && node.name === 'withContact' ||
++          type === 'View3D' && (node.name === 'project' || node.name === 'unproject') ||
++          type === 'Scene3D' && (node.name === 'pick' || node.name === 'raycast')) {
++        return interactionMethod(node, target, values);
+       }
+       if (type === 'TitleScreen') {
+         const actionOnly = node.name === 'withActionOnly';
+@@ -2580,48 +2723,7 @@
+       if (['Field', 'ColorField', 'Surface'].includes(node.target.type)) {
+         return fieldTools.operate(node.target.type, target, node.name, values, node.loc);
+       }
+-      if (type === 'BoxCollider' && node.name === 'withContact') return collision.contact(target, a, b, c, node.loc);
+-      if (node.target.type === 'CollisionWorld') {
+-        charge(target.colliders.length * (node.name === 'moveBox' ? 8 : 1), node.loc);
+-        if (node.name === 'castSphere') return spheres.cast(target, a, b, c, d, e, node.loc);
+-        if (node.name === 'overlapSphere') return spheres.overlap(target, a, b, c, d, node.loc);
+-        if (node.name === 'simulateSpheres') {
+-          return spheres.simulate(target, a, asNumber(b), c, d, node.loc, cost => charge(cost, node.loc),
+-            spherePaths && compare(spherePaths.dt, b) === 0 ? spherePaths : undefined);
+-        }
+-        if (node.name === 'simulate') {
+-          charge(a.length * (target.colliders.length + a.length) * 8, node.loc);
+-          return collision.simulate(target, a, asNumber(b), c, d, node.loc);
+-        }
+-        if (node.name === 'walkOn') {
+-          charge(i.length, node.loc); // Each sweep charges the selected boxes below.
+-          return collision.walk(target, b, c, d, e, asNumber(f), h, i, values[9], node.loc, {
+-            field: a, maxSlope: g, id: values[10], walk: tools.walkGround, heightAt, terrainSurface, terrainSpans,
+-            charge: cost => charge(cost, node.loc),
+-          });
+-        }
+-        if (node.name === 'walk') {
+-          charge((target.colliders.length + g.length) * 48, node.loc);
+-          return collision.walk(target, a, b, c, d, asNumber(e), f, g, h, node.loc);
+-        }
+-        if (node.name === 'moveBox') return collision.sweep(target, a, b, c, d, node.loc);
+-        if (node.name === 'overlapBox') return collision.overlap(target, a, b, c, d, node.loc);
+-        return collision.ray(target, a, b, c, d, node.loc);
+-      }
+-      if (node.target.type === 'Point3') {
+-        const { x, y, z } = target;
+-        const point = values => builtin('point3', values, node.loc);
+-        if (node.name === 'scale') return point([x * a, y * a, z * a]);
+-        if (node.name === 'rotated') return point(rotated(rotation(signedAngle(a), localTurn(signedAngle(b), signedAngle(c))), [x, y, z]));
+-        if (node.name === 'add') return point([x + a.x, y + a.y, z + a.z]);
+-        if (node.name === 'subtract') return point([x - a.x, y - a.y, z - a.z]);
+-        const dx = a.x - x, dy = a.y - y, dz = a.z - z;
+-        if (node.name === 'mix') return point([x + dx * b, y + dy * b, z + dz * b]);
+-        if (node.name === 'distanceTo') return Math.hypot(dx, dy, dz);
+-        // Negative Z is forward. The result can go straight into an object pose.
+-        if (node.name === 'yawTo') return dx || dz ? signedAngle(Math.atan2(-dx, -dz) / radians) : 0;
+-        return Math.atan2(dy, Math.hypot(dx, dz)) / radians + 0;
+-      }
++      if (type === 'Point3' || type.startsWith('List<')) return compactMethod(node, target, values);
+       if (node.target.type === 'Curve3D') {
+         if (node.name === 'pointAt' || node.name === 'tangentAt') {
+           return curveTools.sample(target, a, b, node.name === 'tangentAt', node.loc);
+@@ -2668,48 +2770,6 @@
+       }
+       if (node.target.type === 'Tilemap') return tilemapMethod(node.name, target, values, node.loc);
+       if (node.target.type === 'Entities') return entitiesMethod(node, target, values);
+-      if (node.target.type === 'Walker') return collision.walker(a, target.half, target.speed, target.jump, target.step, node.loc);
+-      if (type === 'SphereBody') {
+-        const sweep = spherePaths?.get(target);
+-        if (node.name !== 'node') {
+-          const result = spheres.change(target, node.name, a, b, c, node.loc);
+-          if (sweep && node.name !== 'movedTo') spherePaths.set(result, sweep);
+-          return result;
+-        }
+-        const object = transformNode(target.id, a, target.at, '', 0, b, 0, 0, node.loc);
+-        object.pose.tilt = spheres.orientation(target, node.loc);
+-        // A retained Node3D may outlive the tick. Never serialize its path as game state.
+-        if (sweep) Object.defineProperty(object.pose, 'sweep', { get: () => spherePaths?.get(target) });
+-        return object;
+-      }
+-      if (node.target.type === 'Body') {
+-        const { x, y, z } = a;
+-        const { id, at, half, velocity, mass, bounce, friction } = target;
+-        const speed = node.name === 'push' ? { x: velocity.x + x / mass, y: velocity.y + y / mass, z: velocity.z + z / mass } :
+-          node.name === 'withVelocity' ? a : velocity;
+-        const moved = collision.body(id, node.name === 'movedTo' ? a : at, half, speed, mass, bounce, friction, node.loc);
+-        return node.name === 'movedTo' ? moved : { ...moved, grounded: target.grounded, contacts: target.contacts, triggers: target.triggers, carry: target.carry };
+-      }
+-      if (node.target.type.startsWith('List<')) {
+-        switch (node.name) {
+-          case 'length': return target.length;
+-          case 'at': return a >= 0 && a < target.length ? { variant: 'Some', values: [target[a]] } : { variant: 'None', values: [] };
+-          case 'map':
+-          case 'filter':
+-            charge(target.length, node.loc);
+-            return node.name === 'map' ? target.map(item => a(item)) : target.filter(item => a(item));
+-          case 'append': return append(target, a, node.loc);
+-          case 'concat':
+-            if (target.length + a.length > 4096) fault('RG302', 'Concatenating is limited to 4096 list elements.');
+-            charge(target.length + a.length, node.loc);
+-            return [...target, ...a];
+-          case 'updated':
+-            if (a < 0 || a >= target.length) return { variant: 'Err', values: [`List index ${a} is out of bounds.`] };
+-            if (target.length > 4096) return { variant: 'Err', values: ['Updating is limited to 4096 list elements.'] };
+-            charge(target.length, node.loc);
+-            return { variant: 'Ok', values: [target.with(a, b)] };
+-        }
+-      }
+       if (['at', 'place', 'row', 'radial', 'rotate', 'scale', 'fitSize', 'fitWithin', 'subtract', 'intersect', 'union', 'posed', 'skinned', 'simplify'].includes(node.name) &&
+         Array.isArray(target) && target.some(part => part.skin)) {
+         fault('RG302', `${node.name}() would move a skinned mesh away from its joints; apply it before skinned().`, node.loc);
+@@ -3546,14 +3606,33 @@
+           }
+           case 'call': {
+             const values = args(node, locals);
+-            result = node.builtin ? builtin(node.builtin, values, node.loc) : invoke(node.binding, values);
++            if (!node.builtin) result = invoke(node.binding, values);
++            else if (node.dispatch === 1) {
++              checkArguments(values, node.loc);
++              result = compactBuiltin(node.builtin, values, node.loc);
++            } else if (node.dispatch === 2) {
++              checkArguments(values, node.loc);
++              result = interactionBuiltin(node.builtin, values, node.loc);
++            } else result = builtin(node.builtin, values, node.loc);
+             // A mesh that a built-in makes is paid for like one an operation works on.
+             if (node.builtin && node.type === 'Mesh' && Array.isArray(result)) meshCharge(result, node.loc);
+             break;
+           }
+-          case 'method':
+-            result = node.variant ? { variant: node.variant, values: args(node, locals) } : method(node, expr(node.target, locals), args(node, locals));
++          case 'method': {
++            if (node.variant) {
++              result = { variant: node.variant, values: args(node, locals) };
++              break;
++            }
++            const target = expr(node.target, locals), values = args(node, locals);
++            if (node.dispatch === 1) {
++              checkArguments(values, node.loc);
++              result = compactMethod(node, target, values);
++            } else if (node.dispatch === 2) {
++              checkArguments(values, node.loc);
++              result = interactionMethod(node, target, values);
++            } else result = method(node, target, values);
+             break;
++          }
+         }
+         if (node.component) result = { variant: node.component, values: [result] };
+         if (typeof result === 'number' && (!Number.isFinite(result) || (node.type === 'Int' && !Number.isSafeInteger(result)))) {
+diff --git a/src/compiler.mjs b/src/compiler.mjs
+--- a/src/compiler.mjs
++++ b/src/compiler.mjs
+@@ -4,6 +4,18 @@
+ import { Diagnostic } from './diagnostic.mjs';
+ import { controlKey, isHex6 } from './control-value.mjs';
+ import { builtins, collisionFields, methods, soundStatements } from './builtins.mjs';
++
++// This is an execution hint on resolved calls. Keep the source kind, name,
++// receiver type and bound arguments for tools and serialized programs.
++const compactCalls = new Set([
++  'abs', 'min', 'max', 'clamp', 'sqrt', 'round', 'roundDown', 'roundUp', 'sin',
++  'cos', 'asin', 'acos', 'atan2', 'angleDelta', 'lerp', 'smoothstep', 'easeIn', 'easeOut',
++  'range', 'seeded', 'text', 'point2', 'point3', 'object3d', 'group3d', 'perspective', 'orthographic',
++  'scene3d',
++]);
++const interactionCalls = new Set([
++  'hudText', 'hudBar', 'boxCollider', 'sphereBody', 'body', 'walker', 'rampColliders', 'meshColliders', 'collisionWorld',
++]);
+
+ // Serialize the executable declarations once. Both the CLI and the playground
+ // can select the runtime modules from the same walk, including dormant branches.
+@@ -785,6 +797,8 @@
+           node.builtin = name;
+           semantic?.builtin(name, node.loc, builtin);
+           result = bind(node, builtin, ctx);
++          if (compactCalls.has(name)) node.dispatch = 1;
++          else if (interactionCalls.has(name)) node.dispatch = 2;
+         } else {
+           const decl = reference(name, ctx, node);
+           if (!decl.result || decl.kind === 'system') fail('RG203', `${name} is not callable here.`, node);
+@@ -793,7 +807,17 @@
+         }
+         break;
+       }
+-      case 'method': result = method(node, ctx, expected); break;
++      case 'method': {
++        result = method(node, ctx, expected);
++        if (node.variant) break;
++        const type = node.target.type;
++        if (type === 'Point3' || type.startsWith('List<')) node.dispatch = 1;
++        else if (type === 'CollisionWorld' || type === 'Walker' || type === 'SphereBody' || type === 'Body' ||
++          type === 'BoxCollider' && node.name === 'withContact' ||
++          type === 'View3D' && (node.name === 'project' || node.name === 'unproject') ||
++          type === 'Scene3D' && (node.name === 'pick' || node.name === 'raycast')) node.dispatch = 2;
++        break;
++      }
+       case 'field': {
+         const target = expression(node.target, ctx);
+         const event = declarations.get(inside(target, 'Event'));
