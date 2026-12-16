@@ -137,17 +137,18 @@ def glb(parts):
             or pixels.ndim != 3
             or pixels.shape[-1] != 3
             or min(pixels.shape) < 1
-            or max(pixels.shape) > 512
+            or max(pixels.shape) > 1024
         ):
-            raise ValueError("Expected a nonempty RGB8 texture of up to 512 x 512")
+            raise ValueError("Expected a nonempty RGB8 texture of up to 1024 x 1024")
         key = (pixels.shape, pixels.tobytes())
         if key not in images:
             png = BytesIO()
             Image.fromarray(pixels).save(png, format="PNG", compress_level=6)
             doc.setdefault("samplers", [dict(magFilter=9729, minFilter=9987, wrapS=10497, wrapT=10497)])
-            doc.setdefault("images", []).append(
-                dict(bufferView=buffer(png.getvalue()), mimeType="image/png")
-            )
+            image = dict(bufferView=buffer(png.getvalue()), mimeType="image/png")
+            if max(pixels.shape) > 512:
+                image["extras"] = {"riffglassTexture": {"version": 1, "maxSide": 1024}}
+            doc.setdefault("images", []).append(image)
             images[key] = len(images)
             doc.setdefault("textures", []).append(dict(source=images[key], sampler=0))
         return dict(index=images[key])

@@ -81,6 +81,7 @@ def construct(
     sockets=False,
     chin_shape=False,
     incisor_contours=False,
+    portrait_map=False,
     native_mouth=False,
     native_eyes=False,
     native_hair=False,
@@ -168,6 +169,8 @@ def construct(
         performance.update(performer=performer, camera=camera, delivery=delivery)
         if refine:
             performance["refine"] = True
+        if portrait_map:
+            performance["portraitMap"] = True
         head = neutral(actor=actor, refine=refine)
         proportions = proportions or mandible
         if structure or proportions:
@@ -223,7 +226,9 @@ def construct(
         else:
             clothes = costume(head, SOURCE["neck"], actor.skin, mulberry=True)
         kits = dict(
-            face=face(head, poses, actor=actor, tissue=refine),
+            face=face(
+                head, poses, actor=actor, tissue=refine, portrait_map=portrait_map, alar_roll=alar_roll
+            ),
             eyes=eyes(
                 head, poses["blink"], poses[lift], actor=actor, camera=lens.eye, lift=lift, sockets=sockets
             ),
@@ -273,7 +278,10 @@ def construct(
         def record(name, obj):
             (out / name).write_bytes((json.dumps(obj, indent=2, allow_nan=False) + "\n").encode())
 
-        record("riffglass.json", dict(name="Mira", format=1, entry="main.rg"))
+        manifest = dict(name="Mira", format=1, entry="main.rg")
+        if portrait_map:
+            manifest["textureProfile"] = "32MiB"
+        record("riffglass.json", manifest)
         record("riffglass.lock.json", dict(format=1, toolchain=toolchain, dependencies=[]))
         (out / "main.rg").touch()
         declaration = command(out, "ingest", "speech.wav")
@@ -375,6 +383,9 @@ if __name__ == "__main__":
         help="soften the grooves between the four upper incisors",
     )
     parser.add_argument(
+        "--portrait-map", action="store_true", help="use 1024 px pigment, roughness and normal maps"
+    )
+    parser.add_argument(
         "--native-mouth", action="store_true", help="bake a soft cavity shadow into oral materials"
     )
     parser.add_argument(
@@ -426,6 +437,7 @@ if __name__ == "__main__":
         sockets=args.sockets,
         chin_shape=args.chin_shape,
         incisor_contours=args.incisor_contours,
+        portrait_map=args.portrait_map,
         native_mouth=args.native_mouth,
         native_eyes=args.native_eyes,
         native_hair=args.native_hair,

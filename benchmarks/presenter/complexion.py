@@ -11,6 +11,7 @@ SKIN = MIRA.skin
 REGIONS = SOURCE["regions"]
 LOOPS = SOURCE["rings"]
 SIZE = 512
+NORMAL_SCALE = 0.223
 
 
 def norms(head, order, quads):
@@ -60,7 +61,23 @@ def samples(uv, faces, values):
     return fill[rows, cols].transpose(2, 0, 1)
 
 
-def paint(uv, tris, ids, head, cavity, seed, actor=MIRA, *, tissue=False):
+def _lining(ids):
+    """Grade the nostril colour from the inner margin into the vestibule."""
+    # These are the inner edge of each opening, the next ring and the six
+    # controls closing its roof. Use the donor's geometric IDs so that UV
+    # splits share one value. The last fraction tapers across the rim.
+    margin = (349, 350, 351, 352, 353, 354, 355, 345, 348, 347, 346, 367)
+    opposite = (7110, 7111, 7112, 7113, 7114, 7115, 7116, 7106, 7109, 7108, 7107, 7127)
+    depth = dict.fromkeys(margin + opposite, 0.19)
+    for base in (382, 7142):
+        depth.update(dict.fromkeys(range(base, base + 12), 0.78))
+        depth.update(dict.fromkeys(range(base + 12, base + 18), 1.0))
+    return [depth.get(i, 0.0) for i in ids]
+
+
+def paint(
+    uv, tris, ids, head, cavity, seed, actor=MIRA, *, tissue=False, portrait_map=False, alar_roll=False
+):
     rng = np.random.default_rng(seed)
     lips, lids = {}, {}
     for tag, shape, shares in [
@@ -75,6 +92,8 @@ def paint(uv, tris, ids, head, cavity, seed, actor=MIRA, *, tissue=False):
     if tissue:
         depth = {i: 8 - k for k, row in enumerate(LOOPS["mouth"]) for i in row}
         att = np.column_stack((att, [depth.get(i, 0) for i in ids]))
+    if alar_roll:
+        att = np.column_stack((att, _lining(ids)))
     x, y, z, lip, lid, ao, *extra = samples(uv, tris, att)
     side = np.abs(x)
 
@@ -112,7 +131,19 @@ def paint(uv, tris, ids, head, cavity, seed, actor=MIRA, *, tissue=False):
     color = mix(
         color, "693936", 0.105 * spot(0.28, 7.24, 0.19, 0.076) + 0.110 * spot(0.162, 7.316, 0.079, 0.183)
     )
-    color = mix(color, "592422", 0.51 * spot(0.082, 6.947, 0.053, 0.029) * np.clip((z - 1.39) * 14, 0, 1))
+    tint = 0.51 * spot(0.082, 6.947, 0.053, 0.029) * np.clip((z - 1.39) * 14, 0, 1)
+    recess = 0.10 * spot(0.11, 6.93, 0.063, 0.040)
+    undertone = 0.33 * front * spot(0.095, 6.946, 0.051, 0.022)
+    if alar_roll:
+        # The old projection also reaches the nape. Keep the existing paint
+        # everywhere except the front of the nose, clear of the mouth and lids.
+        patch = np.clip((z - 1.30) * 9, 0, 1) * np.clip((0.27 - side) * 14, 0, 1)
+        patch *= np.clip((0.14 - abs(y - 6.94)) * 15, 0, 1)
+        lining = extra[-1]
+        tint += patch * (0.64 * lining - tint)
+        recess += patch * (0.155 * lining - recess)
+        undertone += patch * (0.25 * lining - undertone)
+    color = mix(color, "592422", tint)
     # Let light reveal the central groove instead of doubling it with pigment.
     columns = 1.0 - 0.68 * front if tissue else 1.0
     color = mix(color, "7b3827", 0.16 * columns * spot(0, 6.866, 0.050, 0.056))
@@ -132,7 +163,7 @@ def paint(uv, tris, ids, head, cavity, seed, actor=MIRA, *, tissue=False):
     color = mix(color, "7f4235", 0.31 * bell(top - 0.01, 0.034) * orbital)
     color = mix(color, "d58a6b", 0.26 * bell(top + 0.009, 0.014) * orbital)
     color = mix(color, "ae4d44", 0.29 * front * spot(0.063, 6.998, 0.092, 0.085))
-    color = mix(color, "72463b", 0.33 * front * spot(0.095, 6.946, 0.051, 0.022))
+    color = mix(color, "72463b", undertone)
     color = mix(color, "913d31", 0.18 * front * spot(0.308, 6.693, 0.135, 0.112))
     color = mix(color, "7e3427", 0.19 * spot(0.712, 7.026, 0.062, 0.20))
     # Main oblique cheek fold and two partial creases under the eye.
@@ -231,7 +262,7 @@ def paint(uv, tris, ids, head, cavity, seed, actor=MIRA, *, tissue=False):
     color += grain[..., None] * np.array([1, 0.88, 0.85])
     # Local cavity closure from the bind mesh. Fade into the neck swatch.
     shade = np.clip(
-        1.0 - 0.171 * ao - 0.08 * spot(0.302, 7.286, 0.206, 0.067) - 0.10 * spot(0.11, 6.93, 0.063, 0.040),
+        1.0 - 0.171 * ao - 0.08 * spot(0.302, 7.286, 0.206, 0.067) - recess,
         0.44,
         1,
     )
@@ -276,14 +307,19 @@ def paint(uv, tris, ids, head, cavity, seed, actor=MIRA, *, tissue=False):
     bump = skin * (1 - 0.48 * lip) - relief * lip - 0.64 * wrinkle - 0.40 * fold * bell(corner, 0.015)
     dv, du = np.gradient(bump)
     n = unit(np.dstack((-du, dv, np.ones_like(du))))
-    return (
+    base = (
         np.uint8(np.rint(color.clip(0, 255))),
         np.uint8(np.rint(surface)),
         np.uint8(np.rint(127.5 * (n + 1))),
     )
+    if portrait_map:
+        from portrait_map import portrait_maps
+
+        return portrait_maps(base, (x, y, z, lip, lid, mark), head, seed, NORMAL_SCALE)
+    return base
 
 
-def face(head, poses, seed=None, *, actor=MIRA, tissue=False):
+def face(head, poses, seed=None, *, actor=MIRA, tissue=False, portrait_map=False, alar_roll=False):
     if seed is None:
         seed = actor.seed
     order = list(head)
@@ -322,9 +358,25 @@ def face(head, poses, seed=None, *, actor=MIRA, tissue=False):
         )
         if name == "Face":
             uv = np.array([vt[j] for i, j in mapping])
-            pigment, surface, bump = paint(uv, tri, ids, head, cavity, seed, actor, tissue=tissue)
+            pigment, surface, bump = paint(
+                uv,
+                tri,
+                ids,
+                head,
+                cavity,
+                seed,
+                actor,
+                tissue=tissue,
+                portrait_map=portrait_map,
+                alar_roll=alar_roll,
+            )
             part.update(
-                uv=uv, texture=pigment, surface=surface, roughness=1.0, normalMap=bump, normalScale=0.223
+                uv=uv,
+                texture=pigment,
+                surface=surface,
+                roughness=1.0,
+                normalMap=bump,
+                normalScale=NORMAL_SCALE,
             )
         part["poses"] = {}
         part["poseNormals"] = {}
