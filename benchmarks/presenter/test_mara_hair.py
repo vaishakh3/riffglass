@@ -20,6 +20,7 @@ class MaraHairTests(unittest.TestCase):
         # used for measuring Mara's silhouette.
         head = neutral(actor=MIRA, refine=True)
         cls.source = hair(head)
+        cls.original = hair(head, swept=False)
         cls.face = _skin(head)
         cls.before = _guides(cls.source)
         tri = cls.face["positions"][cls.face["triangles"]]
@@ -53,6 +54,54 @@ class MaraHairTests(unittest.TestCase):
             a, b, c = item["positions"][f].astype(float).transpose(1, 0, 2)
             facing = np.einsum("ij,ikj->ik", np.cross(b - a, c - a), n[f])
             self.assertTrue((facing > 0).all())
+
+    def test_preserve_fit_and_tie(self):
+        before, after = self.original[0], self.source[0]
+        np.testing.assert_array_equal(before["uv"], after["uv"])
+        np.testing.assert_array_equal(before["texture"], after["texture"])
+        np.testing.assert_array_equal(before["normalMap"], after["normalMap"])
+        with np.load(BytesIO(self.before), allow_pickle=False) as guides:
+            grids = guides["grids"]
+            kinds = np.repeat(grids[:, 0], grids[:, 1:].prod(1))
+            knot = (kinds >= 3) & (kinds <= 5)
+            np.testing.assert_array_equal(before["positions"][knot], after["positions"][knot])
+            # The whole root ring is still in the original fitted chart.
+            old, cap = [item["positions"][kinds == 0].reshape(2, 70, 30, 3) for item in (before, after)]
+            np.testing.assert_array_equal(old[:, :, 0], cap[:, :, 0])
+            # Keep the shared lip on a single, increasing path for parting._seam.
+            np.testing.assert_array_equal(cap[0, 0], cap[1, 0])
+            lip = cap[0, 0, :15]
+            angle = np.arctan2(lip[:, 1] - 7.46, lip[:, 2] - 0.50)
+            self.assertTrue((np.diff(angle) > 0).all())
+            # Follow the new outward turn on both banks before gathering.
+            self.assertLess(cap[0, 11, 10, 0], old[0, 11, 10, 0] - 0.05)
+            self.assertGreater(cap[1, 11, 10, 0], old[1, 11, 10, 0] + 0.05)
+            drop = 100 * (old[:, :, :, 1].max() - cap[:, :, :, 1].max())
+            self.assertGreater(drop, 0.5)
+            self.assertLess(drop, 6)
+
+    def test_crossing_and_loose_ends(self):
+        with np.load(BytesIO(self.before), allow_pickle=False) as guides:
+            p = guides["xyz"]
+            lip = p[:15]
+            # The raised forelock crosses both banks of the part throughout
+            # the exposed forehead. Interpolate the lip at its control points.
+            stations = np.r_[0, 0.013, 0.027, 0.045, 0.069, 0.098, 0.136, np.linspace(0.174, 1, 23)]
+            t = 0.013 + 0.80 * np.arange(2, 11) / 28
+            edge = np.stack([np.interp(t, stations[:15], a) for a in lip.T], axis=1)
+            sheet = p[-7 * 29 :].reshape(7, 29, 3)[:, 2:11]
+            radial = _unit((edge - [0, -0.050, 0.746]) / np.square([0.070, 0.092, 0.090]))
+            lateral = _unit(np.cross(np.gradient(edge, axis=0), radial))
+            over = sheet - edge
+            side = (over * lateral).sum(2)
+            self.assertTrue(((side.min(0) < 0) & (side.max(0) > 0)).all())
+            self.assertTrue(((over * radial).sum(2).max(0) > 0.003).all())
+            self.assertEqual((guides["counts"] == 7).sum(), 272)
+        for name in ("positions", "triangles"):
+            count = sum(len(item[name]) for item in self.source)
+            previous = sum(len(item[name]) for item in self.original)
+            self.assertGreater(count, previous)
+            self.assertLess(count, 1.06 * previous)
 
     def test_native(self):
         kit = native_hair(self.source, self.face, bob=False)
