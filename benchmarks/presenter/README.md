@@ -2,6 +2,8 @@
 
 Can one small program direct a speaking human in a portrait video, change a performance and render it again without generating new pictures? Start with a single fully clothed fictional adult, one sentence and a locked camera. The first delivery is a research example. No likeness, face photograph, cloned voice, training service or video generation model is needed.
 
+[How we will judge realism](REALISM.md) covers close-ups, motion and a blinded comparison against filmed controls. No human-equivalence result is available.
+
 ## Baseline and experiment
 
 Riffglass already has [morphs and joint animation](../../docs/language.md), material maps, [shot controls](../../docs/scenes.md) and [audio](../../docs/media.md). The two-box [expression fixture](../../test/fixtures/expressions.mjs) proves combined playback. At [eded7a8](https://github.com/vaishakh3/riffglass/commit/eded7a8465f35e11e4ab3cf80bdb92b90b76c124) there was no speaking human example, checked facial rig, phone-to-mouth track, or human realism study. A green rig test cannot tell us whether someone looks alive.

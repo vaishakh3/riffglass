@@ -1,0 +1,31 @@
+# Matching a filmed human
+
+**Goal** — A viewer should be unable to pick out the programmed presenter when shown comparable recorded footage. Test a motionless close-up, then a silent expression and a spoken vertical video. Show which render path produced each result after scoring. A perfect score on our engineering checks says those checks passed. It cannot establish perfect resemblance, identity with a photograph, or realism in every scene.
+
+## Starting point
+
+The first native test looked visibly synthetic. The gaze was fixed, the upper cheeks and ears looked sculpted, and the hair formed a solid edge against the forehead. The bright teeth and rigid sweater also gave it away. A single better-lit still would miss most of the difficult problems. Keep the first pose, an open vowel, a closed M, a blink and the held smile as recurring views. Keep rejected attempts separate from the result.
+
+## Work in order
+
+| Pass | What to build | What would make us repeat the pass |
+| --- | --- | --- |
+| Structure | Control facial proportions and asymmetry, neck and shoulder line, jaw volume, tooth spacing and lid fit on an adult head. Compare front, both three-quarter views, profile, raised chin and downcast eyes. | Broken silhouette, floating brows, exposed seams, overlapping teeth or a jaw that shrinks while talking. Check every animated vertex for finite values, normals and unbroken deformation. |
+| Eyes | Fit two moving eyes, sockets, lids, wet lower margins, separate iris and corneal shading, tapered lashes and natural catchlights. Animate pursuit, fixation shifts, lid compression and reopening. | For Mira’s directed glance into the lens, require both open eyes within 2° of the lens, at least 98% projected closure, no gap above 0.75 mm at a blink and at least 90% opening again within four frames. Inspect the rendered lashes and reflections separately. |
+| Mouth | Change jaw, cheeks, upper lip, lip compression and tongue together. Align each phone with the original PCM and keep colliding expressions bounded. | Any visible teeth through sealed lips, broken corners, teeth sliding with the cheek, or a missing contact at an M, P or B. Check every frame of the five-second take, plus the interval between frame samples at closures. |
+| Surfaces | Attach pigment, pores, fine folds and roughness to deforming skin. Vary the tear film, enamel, lip and skin highlights. Break up hair roots and the silhouette using anchored fibres. Check a window, side light and backlight at matched exposure. | Features that swim over the surface, uniform gloss, waxy cheeks, faceted ears, opaque hair edges, lashes entering the eye, changing blemishes, plastic knit or filtering that erases detail. |
+| Performance | Give the eyes a target before the head follows. Coordinate the brows, lower lids, cheeks, jaw, breath and shoulders. Check the same face during silence, speech, laughter and a pause. | Dead time, identical cycles, blinking in unison with emphasis, repeated jaw trajectories, rigid head translation or an expression that persists through an incompatible consonant. Compare against a static head and flat delivery. |
+| Capture | Render both native Riffglass and an offline reference with the same performance, camera, aspect, time and voice. Evaluate focus, motion blur, noise and colour before encoding. | Missing frames, a broken pose after random access, flicker, audio offset over one picture, missing shot controls or inability to reproduce a take from its files. Inspect the lossless frames and the delivered video at phone size and 1:1. |
+| Transfer | Keep the actor and the director independently editable. Change the line, performance, camera and lighting one at a time. Repeat with a second identity, including different complexion and hair. | A second script needs a manually redrawn mouth, the identity drifts, or a one-line change silently alters unrelated files. List every unsupported export or dropped control. |
+
+Work on stills at preview resolution first. Reinspect at 1080 × 1920 before accepting a final hero shot. Measure the native renderer and offline lighting separately. Never use a photograph, post-painted face, generated replacement frame or face restoration model to cover a defect. A real recording may be a comparison control only with permission to use it.
+
+## How to decide whether it looks real
+
+1. **Prepare a held-out set.** Match fictional performers to consenting adult control footage by shot class, lens, light, framing, action, compression and duration. Use different people and lines from development. Strip labels and filenames from the test display. Preserve provenance separately.
+2. **Separate sources of error.** Run still, silent motion and audiovisual rounds. Use the same permitted recording for lip sync and the paired filmed control in the audiovisual round. Test the stock computer voice separately. Include a neutral baseline and recognizable earlier renders as diagnostic controls.
+3. **Freeze the study first.** Register the actual stimulus hashes, recruitment, randomization seed commitment, exclusion criteria, minimum independent identities, viewers per clip, power analysis, stopping rule and confidence interval method before collecting ratings. Do not tune the model using these clips. Recruit people who did not build it. Tell them the study mixes recorded and synthetic presenters.
+4. **Check discrimination and defects.** Randomize side and order. Ask which member of each pair was rendered, then ask about the eyes, skin, mouth, movement, voice and believability. Do not count repeated frames as independent trials. Estimate uncertainty across both viewers and identities. Report each shot class and subgroup as well as the combined result.
+5. **Use an equivalence criterion.** Aim for a simultaneous 95% confidence interval wholly within 45–55% correct for each of the three rounds, with no repeatable giveaway in a held-out lighting or motion condition. An underpowered study that fails to distinguish the two is inconclusive. A failed round stays visible. Repair, register fresh clips and retest.
+
+No filmed controls or independent ratings have been collected. A successful study would support the tested conditions only. Keep real people’s likenesses, voices, consent records and any unpublished footage out of the repository.
