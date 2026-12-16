@@ -44,6 +44,8 @@ A clear line of sight does not guarantee that a detail stands out. When you sele
 - `deltaE` summarizes the OKLab distance in D65 sRGB. `deltaL` is the absolute lightness change. `deltaC` compares chroma magnitudes. `deltaAB` includes changes in hue at constant chroma. Each reports `p10`, `median` and `p90`. With zero pairs all four summaries and `nearEqualFraction` are `null`.
 - `nearEqualPairs` counts unrounded distances below `nearEqualThreshold` (0.02). Divide by `pairs` for `nearEqualFraction`. This descriptive bin uses the scale in [CSS Color 4](https://www.w3.org/TR/css-color-4/). It cannot establish readability, accessibility or viewer preference.
 
+[See the 64-frame comparison](benchmarks/angle-recovery/#do-the-revealed-edges-stand-out) for a dial, rear port, key and two studs.
+
 The edge needs one lit opaque raster view. `contrast.reason` records `transparent` for visible translucent geometry or clear water and `requires-single-lit-view` for unlit, captioned or composited pictures. Film tiles use layout lighting and a pinhole view. Bloom, shadows, framing and resolution can change these measurements. Review the image at delivery size before choosing a finish.
 
 ## Look at an unsaved change

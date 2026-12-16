@@ -32,6 +32,23 @@ Trials start at −30°, +30° relative to the saved view, then step outward to 
 
 **Visibility has limits.** The two studs and shield share a paint color. The recovered angle reveals the faces, but the matching green makes the shapes hard to read except at their lit edges. The score cannot demonstrate legibility or artistic preference.
 
+## Do the revealed edges stand out?
+
+The recovered studs had no occlusion on the 65 × 37 grid. In the actual pictures, **2,211 of 4,280** neighboring pixel pairs across their outlines had almost the same color. The other three details had zero such pairs across 10,182 boundaries.
+
+| Recovered detail | Resolution | Median ΔE_OK | Near-equal pairs | Frames with at least half near-equal |
+| --- | ---: | ---: | ---: | ---: |
+| Dial | 144 × 256 | 0.4031 | 0 / 4,192 | 0 / 8 |
+| Rear port | 240 × 192 | 0.3089 | 0 / 3,132 | 0 / 8 |
+| Second key | 144 × 192 | 0.3791 | 0 / 2,858 | 0 / 8 |
+| Twin studs | 240 × 240 | 0 | 2,211 / 4,280 | 5 / 8 |
+
+The median takes the middle of each frame’s distribution first, then the middle across eight frames. Pair counts pool all frames. The near-equal bin uses an unrounded OKLab distance below 0.02. All 32 saved frames had zero visible part pixels and null contrast summaries. All 32 recovered frames had measurable boundaries. The predeclared expectation for the studs was at least four such frames out of eight. We had already seen the pictures. This checks a symptom in familiar shots. Only a viewer can say whether the details are clear enough.
+
+All eight inspection sheets and 64 frame PNGs matched the first study byte for byte. The independent framing checks, camera poses and source hashes matched too. To reproduce, use [afd0b76](https://github.com/vaishakh3/riffglass/commit/afd0b7696f0eda399dd422110b27c9af366e398e) and the [measurement procedure](../../../benchmarks/angle-recovery/CONTRAST.md). The original angle search is never repeated.
+
+[Use the diagnostic](../../inspection.md#check-the-visible-edge) · [Frozen plan](contrast-plan.json) · [All 64 readings](contrast.json)
+
 ## Verification
 
 The [independent checker](../../../benchmarks/angle-recovery/geometry.mjs) projected every face vertex and depth-tested triangles at the grid centers. It agreed with the ray counts, blockers, rectangles and flags for **64 trials × 8 frames**. Each fitted orbit kept its signed sweep, elevation, motion timing, lighting, actor pose, camera clearance and at least 12% inset. The camera refits its radius and lens for each arc.
