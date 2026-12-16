@@ -76,12 +76,14 @@ def _separated(shell, arch, margin=.18):
     return True
 
 
-def calibrate(track, kits, weights):
+def calibrate(track, kits, weights, *, curves=None):
     """Fit one pitch per contiguous phonetic hold, keeping its timing.
 
     The same alignment can yield different incisor clearance on different
     identities. Evaluate their cached geometry with the actual authored
-    shape weights. Work only on triangles touching the lip influence.
+    shape weights. A rapid jaw change can bring the lip much closer to
+    the incisors between frame starts. Probe every intervening shape key
+    during the hold too. The continuous SDK sweep is still required.
     """
     if track is None:
         return None
@@ -101,16 +103,16 @@ def calibrate(track, kits, weights):
     if not lip:
         raise ValueError("Missing lower lip influence")
 
-    def pose(part, frame, ids=slice(None)):
+    def pose(part, values, ids=slice(None)):
         rest = part["positions"][ids]
         points = rest.copy()
         for key, target in part.get("poses", {}).items():
-            points += weights[key][frame] * (target[ids] - rest)
+            points += values[key] * (target[ids] - rest)
         return points / 10
 
-    def geometry(frame):
-        arch = pose(upper, frame)[upper["triangles"]] * 1000
-        skin = [(part["positions"][ids] / 10, pose(part, frame, ids), tri) for part, ids, tri in lip]
+    def geometry(values):
+        arch = pose(upper, values)[upper["triangles"]] * 1000
+        skin = [(part["positions"][ids] / 10, pose(part, values, ids), tri) for part, ids, tri in lip]
         return arch, skin
 
     def normals(points):
@@ -129,13 +131,23 @@ def calibrate(track, kits, weights):
             shell.append(after)
         return _separated(np.vstack(shell) * 1000, arch)
 
+    parts = [upper] + [part for part, _, _ in lip]
+    channels = {key for part in parts for key in part.get("poses", {})}
+    extra = {}
+    if curves is not None:
+        extra = {key: curves[key] for key in channels}
+    times = sorted({t for keys in extra.values() for t, _ in keys})
+
     frames = []
     for target, group in groupby(track["pitchFrames"], key=lambda item: item[1]):
         rows = list(group)
         if not target:
             frames.extend(rows)
             continue
-        samples = [geometry(i) for i, _ in rows]
+        samples = [geometry({key: weights[key][i] for key in channels}) for i, _ in rows]
+        for t in times:
+            if rows[0][0] < t * FPS < rows[-1][0]:
+                samples.append(geometry({key: sample(keys, t) for key, keys in extra.items()}))
         for candidate in _pitches(target):
             if all(clears(candidate, *row) for row in samples):
                 frames.extend([i, candidate] for i, _ in rows)

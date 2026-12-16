@@ -208,7 +208,7 @@ def construct(
             lip = plan(timing, tracks["seal"], (head[521] + head[524]) / 20)
             if lip is not None:
                 weights = {k: [sample(keys, i / FPS) for i in range(5 * FPS)] for k, keys in tracks.items()}
-                lip = calibrate(lip, kits, weights)
+                lip = calibrate(lip, kits, weights, curves=tracks)
                 performance["labiodental"] = lip
         if probe:
             from contact import check_contacts

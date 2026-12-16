@@ -150,8 +150,13 @@ class Contact(unittest.TestCase):
         proposal = roll.plan(speech(("f", 54001, 60001)), IDLE, ORIGIN)
         weights = dict(open=np.ones(120))
         self.assertEqual(roll.calibrate(proposal, kits, weights), proposal)
+        # Even if every displayed pose clears the tooth, the jaw can
+        # briefly close at an authored knot between frames 28 and 29.
+        curves = {"open": [(0, 1), (28 / 24, 1), (28.5 / 24, 0), (29 / 24, 1), (5, 1)]}
+        hidden = roll.calibrate(proposal, kits, weights, curves=curves)
         weights["open"][29] = 0
         adjusted = roll.calibrate(proposal, kits, weights)
+        self.assertEqual(hidden, adjusted)
         a = roll.pitch(adjusted)
         self.assertEqual(np.flatnonzero(a).tolist(), [28, 29, 30])
         self.assertEqual(len(set(a[28:31])), 1)

@@ -292,8 +292,10 @@ then measures the shortest native 3D gap from the weighted lip triangles
 to the upper arch. An active frame over 1 mm away fails this experiment.
 The 0.01 mm separation test still applies. These are engineering thresholds.
 For each uninterrupted F or V, the builder tests the posed mesh at every
-active frame. It backs off in half-degree steps until the lip clears the
-incisors by at least 0.18 mm and each affected triangle retains over 35%
+active frame and each intervening authored shape key during the hold.
+A jaw key between display frames can briefly bring the lip closer to the
+upper incisors. The builder backs off in half-degree steps until the lip
+clears the arch by at least 0.18 mm and each affected triangle retains over 35%
 of its original area projected onto its pre-roll plane. If no pitch
 qualifies, the builder reports the first frame of the hold. The clearance
 audit still needs to check the intervals between frames and subdivision.

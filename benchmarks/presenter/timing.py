@@ -120,7 +120,7 @@ def verify_lip(text, shot, speech, perf, project=None):
             from portrait.asset import probes
 
             _, _, kits = probes(project)
-            expected = calibrate(expected, kits, shot.w)
+            expected = calibrate(expected, kits, shot.w, curves=shot.face_curves)
         require(shot.lip == expected, "Labiodental track disagrees with speech, seal keys or calibration")
 
 
@@ -173,10 +173,15 @@ class Shot:
         self.shift[:, 1] += self.lift
         self.local_eye = np.einsum("fji,fj->fi", self.R, self.eye - self.shift)
         self.w = {}
+        self.face_curves = {}
         for key in ("open", "wide", "round", "seal", "smile", "brow", "blink", "look", "up"):
             name = "mira" + key.title() + "Keys"
             fn = dict(smile="miraSmile", look="miraGaze", up="miraGaze").get(key, "shapeKey")
-            _, lanes = read_keys(string_keys(text, name), fn, 2 if fn == "miraGaze" else 1)
+            keys = string_keys(text, name)
+            _, lanes = read_keys(keys, fn, 2 if fn == "miraGaze" else 1)
+            if fn != "miraGaze":
+                factor = control("smileAmount") if key == "smile" else 1
+                self.face_curves[key] = [(t / 1000, v * factor) for t, v in key_rows(keys, fn, 1)]
             self.w[key] = lanes[0]
             if len(lanes) > 1:
                 self.w[key] += lanes[1] * (control("eyeContact") * control("headSway") - 1)
@@ -188,6 +193,10 @@ class Shot:
                 "Expected both face and eyes to use cheek keys",
             )
             self.w["cheek"] = cheek * control("smileAmount")
+            self.face_curves["cheek"] = [
+                (t / 1000, v * control("smileAmount"))
+                for t, v in key_rows(string_keys(text, "miraCheekKeys"), "miraSmile", 1)
+            ]
         inhale = re.search(r'\.shaping\("inhale", \[(.*?)\]', text, re.S)
         self.it, (chest,) = read_keys(inhale.group(1), "shapeKey", 1)
         self.w["inhale"] = chest * control("breathAmplitude") / 0.003
