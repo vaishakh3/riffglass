@@ -53,7 +53,7 @@ def _basis(q, weights, seam, *, posed=None):
     sx = np.zeros_like(x)
     body = _smooth((z - 22) / 60)
     jaw = _smooth((z - 60) / 47) * _smooth((726 - y) / 48)
-    eye, oral = weights
+    eye, oral, lip, lateral = weights
     nx = np.exp(-((a / 24) ** 4 + ((y - 695) / 15) ** 4)) * _smooth((z - 111) / 26)
     nose = nx * (1 - oral) * (1 - eye)
     outer = _smooth((a - 20) / 30) * (1 - eye) * (1 - oral)
@@ -98,6 +98,12 @@ def _basis(q, weights, seam, *, posed=None):
         "earWidth": vector(sign * rim * 5.7),
         "earAsymmetry": vector(rim * 1.2),
         "earHeight": vector(dy=rim * (py - 693) * 0.099),
+        # Keep these last. The local fit starts at mouthCentre. A positive
+        # roll exposes more vermilion. Bow width peaks near x = ±5 mm.
+        "mouthCentre": vector(lateral * 0.85),
+        "upperRoll": vector(dy=np.maximum(lip, 0) * 1.40),
+        "bowWidth": vector(np.maximum(lip, 0) * (x / 5) * np.exp(0.5 - (x / 5) ** 2 / 2) * 0.70),
+        "lowerRoll": vector(dy=np.minimum(lip, 0) * 1.40),
     }
     field = np.stack(list(fields.values()), axis=2)
     field[seam] = 0
@@ -114,7 +120,24 @@ def _support(q, keys, source):
     for region, field, count in [("l-eye", e, 5), ("r-eye", e, 5), ("mouth", m, 8)]:
         for row in source["rings"][region][:count]:
             field[[index[i] for i in row]] = 1
-    return (e, m), [index[i] for i in source["neck"]]
+    # Give the exposed upper and lower lip rolls independent support.
+    # Add the same displacement to every pose, so a jaw opening is never
+    # amplified by the shape adjustment. Protect the wet contact margin.
+    centre = y[[index[i] for i in ANCHORS["seam"]]].mean()
+    height = y - centre
+    # Broad, piecewise-linear falloff keeps a bounded gradient on the
+    # philtro-labial surface even when a wide vowel compresses it.
+    border = _smooth((21 - a) / 15) * _smooth((z - 112) / 15)
+    lip = np.interp(height, [-25, -9, -1.5, 1.5, 8, 12, 18], [0, -1, 0, 0, 1, 0.35, 0]) * border
+    protected = {i for j in source["regions"]["mouth"] for i, _ in source["f"][j]}
+    # Shift the full oral lining with the corners, including the throat
+    # side of the upper recess. A neutral-space vertical gate would shear
+    # those narrow cells when the face compresses on a wide vowel.
+    lateral = m.copy()
+    lateral[[index[i] for i in sorted(protected)]] = 1
+    protected.update(i for row in source["rings"]["mouth"][:3] for i in row)
+    lip[[index[i] for i in sorted(protected)]] = 0
+    return (e, m, lip, lateral), [index[i] for i in source["neck"]]
 
 
 def _camera(p, centre, f0):
@@ -167,6 +190,28 @@ def _width(xy, e, scan, sense):
     return np.max(np.where(use, x * sense[:, None], -1e5), axis=1) * sense
 
 
+def _lower_roll(y, column, index):
+    """Bounded adult prior when the lower red lip is unobserved."""
+
+    # Half pigment support between the outer two rings (0.643 and
+    # 0.214 in complexion.py). Use the donor vertices, never the image
+    # trace or the annotated position of a reserved landmark.
+    def rim(field, i, j):
+        return (2 * field[index[i]] + field[index[j]]) / 3
+
+    unit = -rim(column, 497, 493)
+    if unit <= 1e-8:
+        return 0.0
+    mid = y[[index[i] for i in ANCHORS["seam"]]].mean()
+    upper = rim(y, 467, 456) - mid
+    lower = mid - rim(y, 497, 493)
+    # The two studies report ratios of group means between 1.20 and
+    # 1.33 (doi:10.1590/1807-3107bor-2024.vol38.0105 and
+    # doi:10.1097/GOX.0000000000004942). A single approximation is
+    # shared across the cast. Individual proportions can differ widely.
+    return np.clip((1.25 * upper - lower) / unit, -1.65, 1.65)
+
+
 def fit(head, poses, source, annotation):
     im = annotation["image"]
     centre = (np.array([im["width"], im["height"]]) - 1) / 2
@@ -191,14 +236,18 @@ def fit(head, poses, source, annotation):
     p0 = np.r_[s0, anchor, 0.0, 0.0, 0.0, 0.0]
     cam_box = np.array([0.23 * s0, 32 * s0, 32 * s0, 10.0, 10.0, 8.0, 2.0])
 
+    sigma = s0 * 1.08
+
     def residual(p, stats=False):
+        # The local corrections are disabled in both the camera and the
+        # broad identity solve. Keep the diagnostic evaluations complete.
         cam = _camera(p, centre, f0)
-        m = p[7:] if len(p) > 7 else np.zeros(len(names))
-        fitted = project(base + modes @ m, cam)[0]
+        m = p[7:]
+        fitted = project(base + modes[:, :, : len(m)] @ m, cam)[0]
         err = fitted - points
-        terms = [(err[use] * np.sqrt(weight[use, None]) / (s0 * 1.08)).ravel(), p[3:7] / [3, 3, 2, 1]]
+        terms = [(err[use] * np.sqrt(weight[use, None]) / sigma).ravel(), p[3:7] / [3, 3, 2, 1]]
         if len(p) > 7 or stats:
-            uv, depth = project(q + B @ m, cam)
+            uv, depth = project(q + B[:, :, : len(m)] @ m, cam)
             x = _width(uv, edges, scan, sense)
             delta = x - scan[:, 0]
             dy = uv[bottom, 1].max() - low
@@ -207,9 +256,9 @@ def fit(head, poses, source, annotation):
                 return fitted, err, delta, dy, uv, depth
         return np.concatenate(terms)
 
-    def solve(start, lo, hi):
+    def solve(start, lo, hi, objective=residual):
         sol = least_squares(
-            residual,
+            objective,
             start,
             bounds=(lo, hi),
             loss="soft_l1",
@@ -224,8 +273,39 @@ def fit(head, poses, source, annotation):
         return sol.x
 
     p1 = solve(p0, p0 - cam_box, p0 + cam_box)
-    pad = np.full(len(names), 1.65)
-    p2 = solve(np.r_[p1, np.zeros(len(names))], np.r_[p0 - cam_box, -pad], np.r_[p0 + cam_box, pad])
+    # Lock camera and global proportions before refining the lips. Otherwise
+    # a local shift of the lip centre can be traded for head rotation.
+    split = names.index("mouthCentre")
+    pad = np.full(split, 1.65)
+    broad = solve(np.r_[p1, np.zeros_like(pad)], np.r_[p0 - cam_box, -pad], np.r_[p0 + cam_box, pad])
+    cam = _camera(broad, centre, f0)
+    anchors = base + modes[:, :, :split] @ broad[7:]
+    local = modes[:, :, split:]
+    seam_id = list(ANCHORS).index("seam")
+    lateral = use & (local[:, 0] != 0).any(1)
+    upper = use & np.isin(list(ANCHORS), ["leftPeak", "rightPeak", "upperLip"])
+    lower = use & np.isin(list(ANCHORS), ["lowerLip"])
+
+    def refine(m):
+        predicted = project(anchors + local @ m, cam)[0]
+        error = (predicted - points) / sigma
+        terms = [error[lateral, 0] * np.sqrt(weight[lateral]), m]
+        # Measure lip heights relative to the seam. This cancels common
+        # shifts of the muzzle. The same seam appears in both peak offsets,
+        # so count its uncertainty once when averaging their residuals.
+        for row in (upper, lower):
+            if row.any() and use[seam_id]:
+                delta = np.average(error[row, 1], weights=weight[row]) - error[seam_id, 1]
+                variance = 1 / weight[row].sum() + 1 / weight[seam_id]
+                terms.append([delta / np.sqrt(variance)])
+        return np.concatenate(terms)
+
+    limits = np.full(local.shape[-1], 1.65)
+    p2 = np.r_[broad, solve(np.zeros_like(limits), -limits, limits, refine)]
+    if upper.any() and use[seam_id] and not lower.any():
+        column = names.index("lowerRoll")
+        y = q[:, 1] + B[:, 1] @ p2[7:]
+        p2[7 + column] = _lower_roll(y, B[:, 1, column], index)
 
     def move(shape):
         pos = 100 * np.array([shape[i] for i in keys])
