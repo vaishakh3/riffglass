@@ -1,0 +1,114 @@
+[
+  {
+    "id": "spout-follows-tank",
+    "source": "docs/release/agent-proof/spatial/assets/recheck-t3a.rg",
+    "target": "Model",
+    "request": {"child":"spout","support":"tank","side":"left"},
+    "expect": {"status":"accepted","moved":["spout","nozzle"],"deltaM":[-1.8,0,0],"edits":1}
+  },
+  {
+    "id": "spout-is-root",
+    "source": "docs/release/agent-proof/spatial/assets/recheck-t3b.rg",
+    "target": "Model",
+    "request": {"child":"spout","support":"tank","side":"left"},
+    "expect": {"status":"refused","phase":"resolver","reason":"Choose a placed child and a single support from the sheet."}
+  },
+  {
+    "id": "spout-on-nozzle",
+    "source": "docs/release/agent-proof/spatial/assets/recheck-t3a.rg",
+    "target": "Model",
+    "request": {"child":"spout","support":"nozzle","side":"front"},
+    "expect": {"status":"refused","phase":"resolver","reason":"That support would create a cycle."}
+  },
+  {
+    "id": "nozzle-above",
+    "source": "docs/release/agent-proof/spatial/assets/recheck-t3a.rg",
+    "target": "Model",
+    "request": {"child":"nozzle","support":"spout","side":"above"},
+    "expect": {"status":"accepted","moved":["nozzle"],"deltaM":[0,0.5,0],"edits":1}
+  },
+  {
+    "id": "eye-between-feet",
+    "source": "docs/release/agent-proof/spatial/assets/t2a.rg",
+    "target": "Model",
+    "request": {"child":"eye","support":"body","side":"below"},
+    "expect": {"status":"accepted","moved":["eye"],"deltaM":[0,-0.2,-0.28],"edits":1}
+  },
+  {
+    "id": "single-foot",
+    "source": "docs/release/agent-proof/spatial/assets/t2a.rg",
+    "target": "Model",
+    "request": {"child":"copy1/feet","support":"body","side":"back"},
+    "expect": {"status":"refused","phase":"resolver","reason":"Choose a placed child and a single support from the sheet."}
+  },
+  {
+    "id": "pendant-on-cap",
+    "source": "docs/release/agent-proof/spatial/assets/t1a.rg",
+    "target": "Model",
+    "request": {"child":"pendant","support":"cap","side":"above"},
+    "expect": {"status":"accepted","moved":["pendant"],"deltaM":[0,0.65,0],"edits":2}
+  },
+  {
+    "id": "pendant-refits-shade",
+    "source": "docs/release/agent-proof/spatial/assets/t1a.rg",
+    "target": "Model",
+    "request": {"child":"pendant","support":"shade","side":"front"},
+    "expect": {"status":"refused","phase":"audit","reason":"A piece changed shape, size or attributes."}
+  },
+  {
+    "id": "front-lens-on-grip",
+    "source": "docs/release/agent-proof/spatial/assets/h2a.rg",
+    "target": "Model",
+    "request": {"child":"lenses_front","support":"grip","side":"front"},
+    "expect": {"status":"accepted","moved":["lenses_front"],"deltaM":[1.5,0,0],"edits":1}
+  },
+  {
+    "id": "protect-film",
+    "source": "docs/release/agent-proof/spatial/assets/h2a.rg",
+    "target": "Model",
+    "request": {"child":"lenses_front","support":"grip","side":"front","preserveTargets":["Film"]},
+    "expect": {"status":"refused","phase":"resolver","reason":"An export marked for preservation is unknown or depends on this part."}
+  },
+  {
+    "id": "satellite-on-panel",
+    "source": "docs/release/agent-proof/spatial/assets/h4b.rg",
+    "target": "Model",
+    "request": {"child":"turquoise_cylinder","support":"silver_box","side":"above"},
+    "expect": {"status":"accepted","moved":["turquoise_cylinder","orange_sphere"],"deltaM":[1.2,0,0],"edits":1}
+  },
+  {
+    "id": "coincident-panels",
+    "source": "docs/release/agent-proof/spatial/assets/h4b.rg",
+    "target": "Model",
+    "request": {"child":"silver_box_2","support":"midnight_box","side":"right"},
+    "expect": {"status":"refused","phase":"audit","reason":"The draft contains an overlap or inconclusive clearance.","riskKind":"coincident"}
+  },
+  {
+    "id": "retained-edge",
+    "source": "docs/release/agent-proof/fixed-15/holdout/x1-43.rg",
+    "target": "Model",
+    "request": {"child":"c","support":"a","side":"back"},
+    "expect": {"status":"accepted","moved":["c"],"deltaM":[0,0,-4.6],"edits":1}
+  },
+  {
+    "id": "new-edge",
+    "source": "docs/release/agent-proof/fixed-15/holdout/x2-83.rg",
+    "target": "Model",
+    "request": {"child":"c","support":"a","side":"back"},
+    "expect": {"status":"refused","phase":"audit","reason":"Another pair began touching.","riskKind":"new-touch"}
+  },
+  {
+    "id": "extend-row",
+    "source": "docs/release/agent-proof/fixed-15/holdout/x2-83.rg",
+    "target": "Model",
+    "request": {"child":"c","support":"b","side":"right"},
+    "expect": {"status":"accepted","moved":["c"],"deltaM":[1.5,0,0],"edits":2}
+  },
+  {
+    "id": "offset-sign",
+    "source": "docs/release/agent-proof/fixed/signal.rg",
+    "target": "Model",
+    "request": {"child":"signboard","support":"post","side":"left"},
+    "expect": {"status":"refused","phase":"resolver","reason":"Use direct placements without an at offset, gap or alignment adjustment."}
+  }
+]
