@@ -93,6 +93,10 @@ def read_keys(text, fn, width):
         keys.append(list(map(float, values)))
     t, *v = np.array(keys).T
     require(t[0] == 0 and t[-1] == 5000 and (np.diff(t) > 0).all(), "Expected complete 5 s track")
+    if fn == "phoneFrame":
+        from handheld import views_at
+
+        return t, views_at(keys, TIME).T
     return t, np.array([np.interp(MS, t, z) for z in v])
 
 
@@ -117,10 +121,16 @@ class Shot:
             require(fragment in text, "Only the generated camera, skeleton, controls & voice are supported")
         p = np.array(re.findall(NUMBER + r"(?=m|deg)", const("lens")), float)
         require(len(p) == 7, "Expected generated perspective")
-        self.eye = p[:3]
-        backward = unit(self.eye - p[3:6])
+        self.eye, aim = p[:3], p[3:6]
+        if ".withViews(" in text:
+            require('.withViews(phoneViews, "curved")' in text, "Expected generated phone trajectory")
+            require('point3(aimX, aimY, 0.079m), 36deg), "linear")' in text, "Changed phone projection")
+            _, fields = read_keys(string_keys(text, "phoneViews"), "phoneFrame", 5)
+            self.eye = fields[:3].T
+            aim = np.column_stack((fields[3:].T, np.full(len(TIME), 0.079)))
+        backward = unit(self.eye - aim)
         right = unit(np.cross([0, 1, 0], backward))
-        self.cam = np.array([right, np.cross(backward, right), -backward])
+        self.cam = np.stack((right, np.cross(backward, right), -backward), axis=-2)
         self.focal = np.array([PIXELS[1] / PIXELS[0], -1]) * (0.5 / np.tan(np.deg2rad(p[6] * 0.5)))
         self.pivot = np.array(re.findall(NUMBER + r"(?=m)", const("miraPivot")), float)
         self.tk, angles = read_keys(string_keys(text, "miraMotion"), "miraTurn", 3)
@@ -158,7 +168,11 @@ class Shot:
         return self.spin(p) + self.shift
 
     def project(self, world):
-        cam = (world - self.eye) @ self.cam.T
+        cam = (
+            np.einsum("fij,fj->fi", self.cam, world - self.eye)
+            if self.cam.ndim == 3
+            else ((world - self.eye) @ self.cam.T)
+        )
         require(np.min(cam[:, 2]) > 0, "Point behind camera")
         scale = self.focal / cam[:, 2:]
         return 0.5 + scale * cam[:, :2], np.abs(scale)
@@ -360,6 +374,21 @@ def capture_source(path, sha, shot, wave):
         maxAbsMatrixDiff=np.max(abs(sdk[:, :3, :3] - shot.R)),
         maxTranslationDiffMm=1000 * norm(sdk[:, :3, 3] - shot.shift).max(),
     )
+    if shot.eye.ndim == 2:
+        from bridge import _transform
+
+        (camera,) = [i for i, node in enumerate(nodes) if "camera" in node]
+        motion = {t["path"]: v for t, v in tracks if t.get("node") == camera}
+        rows = np.searchsorted(grid, TIME.astype("<f4"))
+        matrices = np.array(
+            [_transform(dict(nodes[camera], **{k: v[i] for k, v in motion.items()})) for i in rows]
+        )
+        out["maxCameraDiffMm"] = 1000 * norm(matrices[:, :3, 3] - shot.eye).max()
+        basis = matrices[:, :3, :3].transpose(0, 2, 1)
+        out["maxCameraBasisDiff"] = abs(basis - shot.cam * np.array([1, 1, -1])[:, None]).max()
+        require(
+            out["maxCameraDiffMm"] < 0.001 and out["maxCameraBasisDiff"] < 1e-5, "Camera differs from SDK"
+        )
     flex = Flex(c) if wave else None
     return out, flex
 
@@ -616,7 +645,7 @@ def gaze_measure(shot, perf, lid, gaze, xy):
         )
     mean = np.mean(xy, axis=1)
     normal = open_eyes.copy()
-    if "glance" in perf:
+    if perf.get("glance") is not None:
         a, _, _, b = perf["glance"]["timesMs"]
         normal &= (MS < a) | (MS > b)
     steps = norm(np.diff(mean, axis=0))

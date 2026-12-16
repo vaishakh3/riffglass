@@ -136,10 +136,11 @@ def check_contacts(head, poses, tracks, kits, *, camera=STUDIO.eye):
     rows, closed = [], []
     breath = np.array(tracks["breath"])[:, 1]
     span = np.ptp(breath) or 1.0
+    lenses = np.broadcast_to(camera, (5 * FPS, 3))
     for frame in range(5 * FPS):
         weights = {k: sample(keys, frame / FPS) for k, keys in tracks.items()}
         lift = (weights["breath"] - breath[0]) / span
-        row = dict(frame=frame, **measure(weights, 0.2, _view(weights, origin, lift, camera)))
+        row = dict(frame=frame, **measure(weights, 0.2, _view(weights, origin, lift, lenses[frame])))
         if weights["seal"] == 1:
             verify(f"frame {frame}", row)
             closed.append(row)

@@ -90,7 +90,12 @@ export async function preflight(site, project, directOnly) {
   assert.ok(html.includes('<title>' + name + ' • Riffglass</title>') && html.includes('<h1 id="name">' + name + '</h1>'));
   const take = await header(join(site, 'take.bin'));
   assert.deepEqual([take.format, take.frames.length, take.fps, take.sampleRate, take.line],
-    ['mira.web/1', 120, 24, 48000, speech.line]);
+    [perf.handheld ? 'mira.web/2' : 'mira.web/1', 120, 24, 48000, speech.line]);
+  if (perf.handheld) {
+    assert.equal(cfg.handheld, true);
+    assert.equal(take.views.length, 120);
+    assert.ok(take.views.some(v => v.eye.some((n, axis) => n !== take.view.eye[axis])), 'Frozen phone');
+  }
   assert.deepEqual([take.voice.arrayType, take.voice.count], ['Int16Array', 480000]);
   const channels = Object.fromEntries(take.actors.map(a => [a.id, a.names]));
   assert.deepEqual(Object.keys(channels).sort(), ['brows', 'eyes', 'face', 'hair', 'oral', 'outfit']);

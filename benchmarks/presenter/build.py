@@ -76,12 +76,15 @@ def construct(
     native_mouth=False,
     native_eyes=False,
     independent_cheeks=False,
+    handheld=False,
 ):
     if delivery not in ("measured", "casual", "candid"):
         raise ValueError("Use measured, casual or candid delivery")
     if performer not in CAST or camera not in CAMERAS:
         raise ValueError("Choose a named performer and camera from cast.py")
     actor, lens = CAST[performer], CAMERAS[camera]
+    if handheld and camera != "phone":
+        raise ValueError("Handheld framing requires --camera phone")
     destination = destination.absolute()
     if destination.exists() or destination.is_symlink():
         raise FileExistsError(f"Use a new destination: {destination}")
@@ -104,10 +107,22 @@ def construct(
         pcm = validate_speech(wav, timing)
         glance = thought_glance(timing) if delivery == "candid" else None
         tracks = cues(
-            timing, pcm=pcm, conversational=delivery != "measured", glance=glance,
+            timing,
+            pcm=pcm,
+            conversational=delivery != "measured",
+            glance=glance,
             independent_cheeks=independent_cheeks,
         )
+        viewpoint = lens.eye
+        if handheld:
+            import handheld as phone
+
+            movement = phone.path(tracks, actor.seed)
+            tracks = phone.follow(tracks, movement)
+            viewpoint = phone.lenses(movement)
         performance = metrics(timing, tracks)
+        if handheld:
+            performance["handheld"] = dict(seed=actor.seed, views=len(movement))
         if delivery == "candid":
             performance["glance"] = glance
         performance.update(performer=performer, camera=camera, delivery=delivery)
@@ -152,8 +167,8 @@ def construct(
             from contact import check_contacts
             from eye_check import check_eyes
 
-            performance.update(check_contacts(head, poses, tracks, kits, camera=lens.eye))
-            performance.update(check_eyes(head, poses, tracks, kits, camera=lens.eye, glance=glance))
+            performance.update(check_contacts(head, poses, tracks, kits, camera=viewpoint))
+            performance.update(check_eyes(head, poses, tracks, kits, camera=viewpoint, glance=glance))
         files = {}
         for key, parts in kits.items():
             model = glb(parts)
@@ -182,6 +197,8 @@ def construct(
         record("speech.json", timing)
         record("performance.json", dict(models=files, **performance))
         studio = (HERE / "studio.rg").read_text(encoding="utf-8")
+        if handheld:
+            studio = phone.stage(studio, movement)
         studio = studio.replace("// CAMERA", lens.source())
         scene = studio.replace("// VOICE", declaration.replace("input source:", "input voice:"))
         (out / "main.rg").write_bytes((direct(tracks, inhale=True) + scene).encode())
@@ -233,8 +250,12 @@ if __name__ == "__main__":
         "--native-eyes", action="store_true", help="bake a soft resting lid shadow on both globes"
     )
     parser.add_argument(
-        "--independent-cheeks", action="store_true",
+        "--independent-cheeks",
+        action="store_true",
         help="keep cheek and lid expression independent of lip closures and rounding",
+    )
+    parser.add_argument(
+        "--handheld", action="store_true", help="move the phone with the recording arm and follow its lens"
     )
     args = parser.parse_args()
     construct(
@@ -250,4 +271,5 @@ if __name__ == "__main__":
         native_mouth=args.native_mouth,
         native_eyes=args.native_eyes,
         independent_cheeks=args.independent_cheeks,
+        handheld=args.handheld,
     )

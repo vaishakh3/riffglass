@@ -45,6 +45,19 @@ export Mira to "mira.mp4" at 24fps
     config: join(site, 'config.json'), file: join(delivery, 'build/native.mp4') };
 }
 
+test('the phone take carries evaluated camera positions through the last scene frame', t => {
+  const { project, site, metadata } = fixture(t);
+  save(metadata, { performer: 'ines', handheld: { seed: 1489, views: 2 } });
+  const script = join(project, 'main.rg');
+  const keys = '[viewKey(0ms, front, "linear"), viewKey(5s, perspective(point3(0.03m, 0m, 4m), origin, 28deg), "linear")]';
+  writeFileSync(script, readFileSync(script, 'utf8').replace('.score(Note)', '.withViews(' + keys + ', "curved").score(Note)'));
+  pack(project, site);
+  const take = deserialize(Uint8Array.from(gunzipSync(readFileSync(join(site, 'take.bin')))).buffer);
+  assert.equal(take.format, 'mira.web/2');
+  assert.equal(take.views.length, 120);
+  for (const i of [0, 46, 119]) assert.ok(Math.abs(take.views[i].eye[0] - .03 * i / 120) < 1e-9);
+});
+
 test('pack keeps live bytes and the renderer fingerprint while labelling both performers and legacy projects', t => {
   const { project, site, film, edit, metadata } = fixture(t);
   const source = film();

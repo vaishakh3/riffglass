@@ -20,7 +20,7 @@ function labels(root) {
   if (performer !== 'mira' && performer !== 'ines') throw Error('Unknown presenter in performance.json.');
   const { line, voice } = JSON.parse(readFileSync(resolve(root, 'speech.json'), 'utf8'));
   if (typeof line !== 'string' || !line.trim()) throw Error('Missing line in speech.json.');
-  return { performer, displayName: performer === 'ines' ? 'Inés' : 'Mira', line,
+  return { ...(performance.handheld && { handheld: true }), performer, displayName: performer === 'ines' ? 'Inés' : 'Mira', line,
     voiceLabel: voice === 'supplied' ? 'Supplied narration' : 'Synthetic voice' };
 }
 
@@ -38,7 +38,7 @@ export function pack(projectDir, outDir) {
       core.asNumber(timeline.duration) !== count / portrait.fps) {
     throw Error('Expected a five-second take at 24 fps.');
   }
-  const take = compileTake(graphics, count, frame => timeline.sample(core.frameTime(frame, plan.fps)));
+  const take = compileTake(graphics, count, frame => timeline.sample(core.frameTime(frame, plan.fps)), info);
   const audio = mixWav(timeline, 48000);
   if (audio.length !== 44 + count * 2000 * 4) throw Error('The soundtrack duration does not match the performance.');
   take.voice = new Int16Array(audio.buffer.slice(audio.byteOffset + 44, audio.byteOffset + audio.byteLength));

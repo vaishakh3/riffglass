@@ -36,7 +36,7 @@ The player fetches each selected MP4 in full, checks its hash against the truste
 
 ## Scope
 
-This demonstration follows one fixed, panel-lit shot. Its live path uses Riffglass’s WebGL2 stage. It carries the six indexed meshes, all authored target channels, joint matrices, camera, materials and stereo mix. Breathing includes both the body lift and the outfit’s signed `inhale` weight, with its position, normal and tangent changes. It samples the timeline at 24 fps. The audio clock advances through the performance even when drawing is slow, so live playback can skip pictures. Seeking remains frame-based.
+This demonstration follows one panel-lit shot. With `--camera phone --handheld`, the player samples the camera position and aim at every frame. Rebuild the player with the take so it can read the moving camera. Its live path uses Riffglass’s WebGL2 stage. It carries the six indexed meshes, all authored target channels, joint matrices, camera, materials and stereo mix. Breathing includes both the body lift and the outfit’s signed `inhale` weight, with its position, normal and tangent changes. It samples the timeline at 24 fps. The audio clock advances through the performance even when drawing is slow, so live playback can skip pictures. Seeking remains frame-based.
 
 **Smile** scales the recorded smile from zero to its authored amount. Edit head sway, gaze, breathing or the spoken line in the project and repack. This player has no source editor. The scene data is specific to this demonstration and its copied runtime. Keep them together. The exporter rejects unsupported shots and materials instead of dropping effects.
 

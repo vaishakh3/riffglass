@@ -2,13 +2,16 @@
 // scenes, never loads .rg source in the browser and never bakes a posed mesh.
 const mapNames = ['texture', 'normalMap', 'surfaceMap', 'glowMap', 'shadeMap'];
 const lanes = 12; // Three vec4s in a joint, morph offset or expression header.
-const format = 'mira.web/1';
+const format = 'mira.web/1', moving = 'mira.web/2';
+const point = p => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite);
+const cameraPose = v => point(v?.eye) && point(v.target);
 const followsSmile = name => name === 'smile' || name === 'cheek';
 function requireValue(condition, message) {
   if (!condition) throw Error(message);
 }
 
-export function compileTake(graphics, count, sample) {
+export function compileTake(graphics, count, sample, { handheld = false } = {}) {
+  const views = [];
   const images = [], textures = new Map(), actors = [], frames = [];
   const rest = [];
   let size = 0, targetCount = 0, view, light, background;
@@ -49,8 +52,14 @@ export function compileTake(graphics, count, sample) {
       !scene.caption && !scene.timedSubtitle && scene.light && !scene.light.spheres &&
       !scene.light.water && !scene.light.image && !scene.light.mist, 'Expected a lit portrait stage.');
     if (!f) ({ view, light, background } = scene);
-    requireValue(scene.background === background && JSON.stringify(scene.view) === JSON.stringify(view) &&
+    // A phone can move and re-aim. Keep the optics and lighting fixed.
+    const fixed = handheld ? { ...scene.view, eye: view.eye, target: view.target } : scene.view;
+    requireValue(scene.background === background && JSON.stringify(fixed) === JSON.stringify(view) &&
       JSON.stringify(scene.light) === JSON.stringify(light), 'This demo needs one camera and lighting setup.');
+    if (handheld) {
+      requireValue(view.mode === 'perspective' && cameraPose(scene.view), 'Expected a phone camera position and target.');
+      views.push({ eye: scene.view.eye, target: scene.view.target });
+    }
     const frame = scene.objects.map((object, index) => {
       const { id, position, yaw, scale, morph, actor } = object;
       requireValue(!object.instance && !object.waved && !actor?.mirror && (morph || actor), 'Unexpected actor ' + id);
@@ -95,7 +104,9 @@ export function compileTake(graphics, count, sample) {
     requireValue(frame.length === actors.length, 'Changing cast in the portrait.');
     frames.push(frame);
   }
-  return { format, actors, images, frames, view, light, background, size, targetCount };
+  const take = { format, actors, images, frames, view, light, background, size, targetCount };
+  // Prevent a player that only knows fixed views from quietly freezing the phone.
+  return handheld ? { ...take, format: moving, views } : take;
 }
 
 // Use a private graphics instance. Its stage still controls culling, palette
@@ -103,7 +114,9 @@ export function compileTake(graphics, count, sample) {
 // Replace only the expensive extraction of target tables from editable meshes.
 export function openTake(graphics, take) {
   const { format: type, actors, images, frames, view, light, background, size, targetCount } = take;
-  requireValue(type === format, 'Unsupported portrait data.');
+  const { views } = take;
+  requireValue(type === moving ? view.mode === 'perspective' && Array.isArray(views) &&
+    views.length === frames.length && views.every(cameraPose) : type === format && !views, 'Unsupported portrait data.');
   const tables = actors.flatMap(({ table }) => table ? [table] : []);
   requireValue(tables.reduce((n, t) => n + t.length, 0) === size * lanes &&
     size <= graphics.targets.limit, 'Invalid target table size.');
@@ -133,7 +146,8 @@ export function openTake(graphics, take) {
       }
       return { id, position, yaw, scale, ...(spin && { spin }), ...(row.header ? { morph: pose } : { actor: { pose } }) };
     });
-    return { kind: 'scene3d', view, light, background, objects };
+    const camera = views ? { ...view, eye: views[index].eye, target: views[index].target } : view;
+    return { kind: 'scene3d', view: camera, light, background, objects };
   };
 }
 

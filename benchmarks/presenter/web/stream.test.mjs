@@ -52,6 +52,26 @@ test('packed mixed playback preserves native GPU bytes across seeks, smile edits
   assert.throws(() => read(3), /Invalid/);
 });
 
+test('a handheld phone preserves perspective and parallax on seeks', () => {
+  function frame(i) {
+    const scene = sample(i);
+    scene.view.eye[0] += i * .003;
+    scene.view.target[1] -= i * .004;
+    return scene;
+  }
+  assert.throws(() => compileTake(createGraphics(), 3, frame), /one camera/);
+  const take = compileTake(createGraphics(), 3, frame, { handheld: true });
+  const packed = deserialize(serialize(take).buffer);
+  const read = openTake(createGraphics(), packed);
+  for (const i of [2, 0, 1, 2]) assert.deepEqual(read(i, 0).view, frame(i).view);
+  assert.throws(() => openTake(createGraphics(), { ...packed, views: [] }), /Unsupported/);
+  assert.throws(() => compileTake(createGraphics(), 2, i => {
+    const scene = frame(i);
+    scene.view.size += i;
+    return scene;
+  }, { handheld: true }), /one camera/);
+});
+
 test('the aggregate table cap and locked stage are enforced before publication', () => {
   const graphics = createGraphics();
   // Lower the publication limit, leaving the native single-mesh checks alone.

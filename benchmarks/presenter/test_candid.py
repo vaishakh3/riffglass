@@ -1,11 +1,13 @@
 """Check the authored glance and the projected eye axes without building a project."""
 
+from pathlib import Path
 import re
 import unittest
 
 import numpy as np
 
-from cast import PHONE
+import handheld
+from cast import CAST, PHONE
 from cues import MOUTH, cues, metrics, sample, thought_glance
 from direct import direct
 from eye_check import check_eyes
@@ -13,6 +15,7 @@ from eyes import _Cornea
 from head import expressions, neutral
 from lid_rings import SEAMS
 from test_cues import OTHER, alignment
+from timing import Shot
 
 
 class CandidTests(unittest.TestCase):
@@ -75,6 +78,37 @@ class CandidTests(unittest.TestCase):
                 for factor in (0, 1.25):
                     self.assertLessEqual(abs(float(value) + (factor - 1) * float(correction)), 1)
 
+    def test_moving_phone_timing(self):
+        studio = Path(__file__).with_name("studio.rg").read_text()
+        seeds = [actor.seed for actor in CAST.values()]
+        normal = Shot(direct(self.tracks, inhale=True) + studio.replace("// CAMERA", PHONE.source()))
+        for seed in seeds:
+            keys = handheld.path(self.tracks, seed)
+            np.testing.assert_array_equal(keys, handheld.path(self.tracks, seed))
+            self.assertFalse(np.array_equal(keys, handheld.path(self.tracks, seed + 1)))
+            np.testing.assert_array_equal(keys[:, 0], np.arange(0, 5001, 125))
+            tracks = handheld.follow(self.tracks, keys)
+            metrics(OTHER, tracks)
+            for name in tracks.keys() - {"look", "up"}:
+                self.assertEqual(tracks[name], self.tracks[name])
+            for name, axis, unit in (("look", "yaw", -8), ("up", "pitch", 6)):
+                for t, value in tracks[name]:
+                    correction = sample(tracks[axis], t) / unit
+                    for factor in (0, 1.25):
+                        self.assertLessEqual(abs(value + (factor - 1) * correction), 1)
+            scene = handheld.stage(studio, keys).replace("// CAMERA", PHONE.source())
+            shot = Shot(direct(tracks, inhale=True) + scene)
+            np.testing.assert_allclose(shot.eye[::3], keys[:-1, 1:4], atol=1e-10)
+            np.testing.assert_allclose(shot.eye, handheld.lenses(keys), atol=1e-10)
+            np.testing.assert_array_equal(shot.R, normal.R)
+            np.testing.assert_array_equal(shot.shift, normal.shift)
+            # Isolate the hand from the actor's movement at 540 × 960.
+            near = shot.project([0, 0.727, 0.124])[0] * [540, 960]
+            far = shot.project([0, 0.727, -1.5])[0] * [540, 960]
+            self.assertGreater(np.ptp(near[:, 0]), 5)
+            self.assertLess(np.linalg.norm(np.diff(near, axis=0), axis=1).max(), 2.5)
+            self.assertGreater(np.ptp((far - near)[:, 0]), 10)
+
     def test_actual_eye_target_and_negative_controls(self):
         # Evaluate just the two moving lid seams and iris centres used by the
         # probe. This avoids allocating the texture atlases or a renderer.
@@ -96,8 +130,8 @@ class CandidTests(unittest.TestCase):
                 dict(name=name, uv=[[0.5, 0.5]], positions=globe.surface(zero, zero), poses=shapes)
             )
 
-        def probe(tracks, plan):
-            return check_eyes(head, poses, tracks, kits, camera=PHONE.eye, glance=plan)["eyeGeometry"]
+        def probe(tracks, plan, camera=PHONE.eye):
+            return check_eyes(head, poses, tracks, kits, camera=camera, glance=plan)["eyeGeometry"]
 
         result = probe(self.tracks, self.plan)
         for key in ("EyeL", "EyeR"):
@@ -110,6 +144,17 @@ class CandidTests(unittest.TestCase):
         forced = [[t, -yaw / 8] for t, yaw in self.tracks["yaw"]]
         with self.assertRaisesRegex(ValueError, "misses the glance target"):
             probe(dict(self.tracks, look=forced), self.plan)
+
+        for actor in CAST.values():
+            path = handheld.path(self.tracks, actor.seed)
+            tracks = handheld.follow(self.tracks, path)
+            camera = handheld.lenses(path)
+            moving = probe(tracks, self.plan, camera)
+            for key in ("EyeL", "EyeR"):
+                self.assertLessEqual(moving[key]["maxGazeErrorDegrees"], 2)
+                self.assertGreater(moving[key]["maxLensOffsetDegrees"], 4)
+            with self.assertRaisesRegex(ValueError, "misses"):
+                probe(tracks, self.plan, camera + [0.06, 0, 0])
 
 
 if __name__ == "__main__":

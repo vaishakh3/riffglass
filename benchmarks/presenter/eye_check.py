@@ -155,13 +155,14 @@ def _report(tag, data, blink, travel):
 
 
 def check_eyes(head, poses, tracks, kits, *, camera=STUDIO.eye, glance=None):
-    """Return JSON-ready measurements. Camera is the lens position in metres."""
+    """Return JSON-ready measurements. Camera gives one lens position in metres or one per frame."""
     time = np.arange(5 * FPS) / FPS
     weights = {name: np.interp(time, *np.asarray(keys).T) for name, keys in tracks.items()}
     # Match direct.py and skeleton.mjs. Bring the camera into head coordinates
     # with the inverse of breathing translation and Rz(roll) Ry(yaw) Rx(pitch).
     pivot = np.array([0.0, 6.9, 0.32])
-    lens = np.tile(10.0 * np.asarray(camera), (len(time), 1))
+    positions = np.broadcast_to(camera, (len(time), 3))
+    lens = 10.0 * positions
     span = np.ptp(np.asarray(tracks["breath"])[:, 1]) or 1.0
     lens[:, 1] -= 0.014 * (weights["breath"] - weights["breath"][0]) / span
     angles = np.column_stack([weights[k] for k in ("pitch", "yaw", "roll")])
@@ -169,12 +170,12 @@ def check_eyes(head, poses, tracks, kits, *, camera=STUDIO.eye, glance=None):
     local = inverse.apply(lens - pivot) + pivot
     aim = travel = None
     if glance:
-        # A fixed point in the lens plane, offset from the camera as seen
+        # A point in the lens plane, offset from the current camera as seen
         # from the nominal 12 cm eye plane. Use the plan, never the eye keys.
         travel = np.interp(1000 * time, glance["timesMs"], [0, 1, 1, 0])
         amount = travel**2 * (3 - 2 * travel)
         direction = np.array([glance["xDegrees"], glance["yDegrees"], 0.0])
-        shift = 10 * (camera[2] - 0.12) * np.tan(np.radians(direction))
+        shift = 10 * (positions[:, 2:] - 0.12) * np.tan(np.radians(direction))
         aim = local + inverse.apply(amount[:, None] * shift)
     parts = {p["name"]: p for key in ("face", "eyes") for p in kits[key]}
     face = parts["Face"]
