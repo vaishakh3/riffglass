@@ -98,7 +98,9 @@ async function checkProfile(ctx, profile, verified = false) {
     }
     // Full verification already reran the frozen scorer, including all previews.
     const score = verified ? rows[index].score : await ctx.score(ctx.book, index, answer);
-    const fields = slot.target ? slot : { index, id, kind, arm };
+    // Only the original field runner journals whole slots. Field choice
+    // also schedules a target but uses the layout runner's indexed rows.
+    const fields = ctx.plan.assets ? slot : { index, id, kind, arm };
     assert.deepEqual(rows[index], { ...fields, answer, evidence, score });
   }
   assert.deepEqual(summary, ctx.summarize(schedule, rows));
@@ -138,7 +140,7 @@ async function cli({ study, engineAt, report }) {
   else process.stdout.write(output);
 }
 
-// Both studies share the literal journal, with their own pinned source, plan,
+// The studies share the literal journal, with their own pinned source, plan,
 // schedule and scorer. Never take a module name from the data being checked.
 export function publication(trial, pins) {
   const api = {
