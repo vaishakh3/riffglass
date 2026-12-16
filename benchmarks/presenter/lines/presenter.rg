@@ -17,5 +17,6 @@ pub record Reading(
     extraPause: Time = 0ms,
     captions: Bool = true,
     attitude: Attitude = Attitude.Presenting(),
-    pitch: List<Pitch> = []
+    pitch: List<Pitch> = [],
+    durationPercent: Int = 100
 )

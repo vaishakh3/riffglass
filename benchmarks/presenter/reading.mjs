@@ -45,6 +45,7 @@ function literal(node) {
     case 'bool':
       return true;
     case 'number':
+      if (!node.unit) return /^\d{2,3}$/.test(node.value);
       return ['s', 'ms'].includes(node.unit) && node.value.length <= 20;
     default:
       return false;
@@ -60,7 +61,7 @@ export function reading(text) {
   }
   const call = shot.value;
   if (call.kind !== 'call' || call.callee.kind !== 'name' || call.callee.name !== 'Reading'
-      || call.args.length > 10 || !call.args.every(arg => literal(arg.value))) {
+      || call.args.length > 11 || !call.args.every(arg => literal(arg.value))) {
     throw Error('Use literal Reading fields and up to 24 Pitch.Accent or Pitch.Turn targets with at most two decimal places.');
   }
   const { declarations } = compile(root, path => {
@@ -76,6 +77,9 @@ export function reading(text) {
   if (scaled % den || scaled < 0n || scaled > 400n * den || !!take.pauseAfter !== !!scaled) {
     throw Error('Pair pauseAfter with extraPause of 1–400 whole milliseconds or omit both.');
   }
+  if (!Number.isInteger(take.durationPercent) || take.durationPercent < 85 || take.durationPercent > 145) {
+    throw Error('Use durationPercent between 85 and 145 for stock speech.');
+  }
   const portrait = take.actor.variant === 'Portrait';
   if (portrait && !/^[a-z][a-z0-9-]{0,31}$/.test(take.actor.values[0])) {
     throw Error('Use a lowercase portrait ID with 1–32 letters, digits or hyphens.');
@@ -83,6 +87,7 @@ export function reading(text) {
   return {
     ...(portrait ? { identity: take.actor.values[0] } : {}),
     ...(take.pitch.length ? { pitch: take.pitch.map(pitchTarget) } : {}),
+    ...(take.durationPercent !== 100 ? { duration_percent: take.durationPercent } : {}),
     performer: take.actor.variant.toLowerCase(), line: take.line,
     camera: take.camera.variant === 'Studio' ? 'studio' : 'phone',
     handheld: take.camera.variant === 'Handheld', delivery: take.delivery.variant.toLowerCase(),

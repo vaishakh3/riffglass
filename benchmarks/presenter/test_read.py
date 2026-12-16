@@ -94,6 +94,21 @@ class ReadingTests(unittest.TestCase):
         args = read.pitch_args(dict(line="Hi Mira. Hi.", pitch=[turn("1"), turn("Mira"), turn("2", 2)]))
         self.assertEqual(args, ["--turn", "1.1=-0.5", "--turn", "2.1=-0.5", "--turn", "2.2=-0.5"])
 
+    def test_synthesis_duration_is_separate_from_narration(self):
+        self.script.write_text(
+            'use "presenter.rg"\nconst Shot = Reading(Presenter.Mira(), "Hi!", durationPercent = 125)',
+            encoding="utf-8",
+        )
+        _, take = read.resolve(self.script)
+        self.assertEqual(take["duration_percent"], 125)
+        with mock.patch.object(read.delivery, "generate") as generate:
+            read.stock_voice(self.root, take)
+            generate.assert_called_once_with(
+                self.root / "voice", "Hi!", emphasis=None, pause_after=None, duration_percent=125
+            )
+        with self.assertRaisesRegex(ValueError, "durationPercent"):
+            read.resolve(self.script, self.root)
+
     def test_stock_pitch_follows_delivery_only_when_requested(self):
         base = dict(line="Hi!", emphasis=None, pause_after=None)
         with mock.patch.object(read.delivery, "generate") as generate, mock.patch.object(

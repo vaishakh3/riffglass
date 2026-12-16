@@ -110,3 +110,21 @@ test('pitch accepts a bounded list of literal constructors only', () => {
     '[' + Array(25).fill('Pitch.Turn("One", 1, 1)').join(',') + ']',
   ]) assert.throws(() => reading(recipe(', pitch = ' + value)), /./, value);
 });
+
+test('state duration is a bounded integer and defaults to the original take', () => {
+  assert.deepEqual(reading(recipe(', durationPercent = 100')), reading(recipe()));
+  for (const [line, percent] of [['reveal', 125], ['finish', 129]]) {
+    const shot = reading(sample('mara-' + line));
+    assert.equal(shot.duration_percent, percent);
+    assert.equal(shot.identity, 'mara');
+    assert.equal(shot.pitch.length, 2);
+  }
+  for (const value of [85, 99, 125, 145]) {
+    assert.deepEqual(reading(recipe(', durationPercent = ' + value)), {
+      ...reading(recipe()), duration_percent: value,
+    });
+  }
+  for (const value of ['84', '146', '100ms', '113.5', '100 + 1', '"125"', 'true', '-80']) {
+    assert.throws(() => reading(recipe(', durationPercent = ' + value)), /./, value);
+  }
+});

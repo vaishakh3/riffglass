@@ -22,7 +22,7 @@ python3 benchmarks/presenter/speech.py ../another-read \
   --line "Be honest. Would you keep this take, or try one more?"
 ```
 
-Use English letters and spaces, with optional comma, period, exclamation mark or question mark. Keep the read short enough for 400 ms of lead and at least 650 ms of tail. The script also bounds input at 120 characters, 24 words and 30 characters per word. It rejects an overlong read before creating output. It keeps the voice at its original speed. Pronunciation and prosody depend on the stock voice. Listen to the result before relying on it.
+Use English letters and spaces, with optional comma, period, exclamation mark or question mark. Keep the read short enough for 400 ms of lead and at least 650 ms of tail. The script also bounds input at 120 characters, 24 words and 30 characters per word. It rejects an overlong read before creating output. The default keeps the original speed. Use [duration control](DELIVERY.md#direct-the-pace) to change the duration of the synthesized states. Pronunciation and prosody depend on the stock voice. Listen to the result before relying on it.
 
 ## Reading the files
 

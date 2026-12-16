@@ -1,4 +1,4 @@
-"""Direct a stock SLT take without stretching any spoken phone."""
+"""Synthesize a timed SLT take, then direct emphasis and punctuation pauses."""
 
 import argparse
 from array import array
@@ -133,7 +133,7 @@ def _pause(sound, data, index, extra):
     )
 
 
-def generate(out, line=LINE, *, emphasis=None, pause_after=None):
+def generate(out, line=LINE, *, emphasis=None, pause_after=None, duration_percent=100):
     """Publish one fresh speech.wav + speech.json pair, leaving stock takes intact."""
     out = Path(out)
     if out.exists() or out.is_symlink():
@@ -144,6 +144,8 @@ def generate(out, line=LINE, *, emphasis=None, pause_after=None):
         # Flite advances its noise generator across utterances in one process.
         # A fresh process gives the same baseline as invoking speech.py directly.
         cmd = [sys.executable, speech.__file__, str(base), "--line", line]
+        if speech.check_duration(duration_percent) != 100:
+            cmd.extend(["--duration-percent", str(duration_percent)])
         result = subprocess.run(cmd, capture_output=True, text=True)
         if result.returncode:
             raise ValueError(result.stderr.strip() or "SLT synthesis failed")
@@ -189,9 +191,10 @@ if __name__ == "__main__":
         metavar="WORD=MS",
         help="add 1–400 ms at existing punctuation after a word or position",
     )
+    parser.add_argument("--duration-percent", type=int, action="append", help="SLT state duration, 85–145")
     args = vars(parser.parse_args())
     options = {}
-    for name in ("line", "emphasis", "pause_after"):
+    for name in ("line", "emphasis", "pause_after", "duration_percent"):
         values = args[name]
         if values is not None:
             if len(values) != 1:

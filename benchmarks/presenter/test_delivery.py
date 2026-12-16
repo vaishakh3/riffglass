@@ -99,6 +99,39 @@ class DeliveryTest(unittest.TestCase):
         self.assertEqual(report["frames"], 120)
         return data, pcm, tracks, report
 
+    def test_duration_is_predicted_before_alignment_and_emphasis(self):
+        line = "Maybe Bob prefers blue."
+
+        def make(name, **kw):
+            path = self.base / ("duration-" + name)
+            delivery.generate(path, line, **kw)
+            return read(path)
+
+        stock, pcm = make("base")
+        self.assertEqual(make("default", duration_percent=100), (stock, pcm))
+        slow, slow_pcm = make("long", duration_percent=135)
+        self.assertEqual(make("repeat", duration_percent=135), (slow, slow_pcm))
+        fast, _ = make("short", duration_percent=85)
+        self.assertLess(fast["words"][-1]["endSample"], stock["words"][-1]["endSample"])
+        self.assertGreater(slow["words"][-1]["endSample"], stock["words"][-1]["endSample"])
+        self.assertNotEqual(slow["procedure"]["nativePcmSha256"], stock["procedure"]["nativePcmSha256"])
+        self.assertEqual(slow["procedure"]["durationPercent"], 135)
+        self.assertEqual(make("longest", duration_percent=145)[0]["procedure"]["durationPercent"], 145)
+        self.assertEqual(slow["words"][0]["startSample"], speech.LEAD)
+        self.assertEqual(slow["phones"][-1]["endSample"], speech.SAMPLES)
+        edited, sound = make("accent", duration_percent=135, emphasis="blue")
+        self.assertEqual(edited["phones"], slow["phones"])
+        self.assertEqual(edited["words"], slow["words"])
+        self.assertNotEqual(sound, slow_pcm)
+        self.assertEqual(edited["procedure"]["delivery"]["sourceSha256"], slow["sha256"])
+        self.assertEqual(metrics(edited, cues(edited, pcm=sound))["bilabialPhones"], 6)
+        for bad in (0, 84, 146, 100.0, False, "110"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                make("bad", duration_percent=bad)
+        with self.assertRaisesRegex(ValueError, "Shorten"):
+            delivery.generate(self.base / "long-take", INES_LINE, duration_percent=145)
+        self.assertFalse((self.base / "long-take").exists())
+
     def test_stock_bytes_and_mira_after_pause(self):
         raw = self.base / "original"
         subprocess.run([sys.executable, speech.__file__, raw], check=True)

@@ -44,7 +44,46 @@ def bind(lib, name, result, *arguments):
     return fn
 
 
-def synthesize(work, line=LINE):
+def check_duration(percent):
+    if type(percent) is not int or not 85 <= percent <= 145:
+        raise ValueError("Use a whole durationPercent from 85 to 145")
+    return percent
+
+
+def _timed_synthesis(flite, voice, text, percent):
+    """Ask SLT to predict new state durations and segment boundaries."""
+    ptr, string = c.c_void_p, c.c_char_p
+    if check_duration(percent) == 100:
+        return bind(flite, "flite_synth_text", ptr, string, ptr)(text, voice)
+
+    # Public cst_utterance layout in Flite 2.2, include/cst_utterance.h.
+    # Use only the first field. Leave the shared voice features alone.
+    class Utterance(c.Structure):
+        _fields_ = [("features", ptr)]
+
+    allocate = bind(flite, "new_utterance", c.POINTER(Utterance))
+    release = bind(flite, "delete_utterance", None, ptr)
+    set_text = bind(flite, "utt_set_input_text", None, ptr, string)
+    set_feature = bind(flite, "flite_feat_set_float", None, ptr, string, c.c_float)
+    try:
+        synth = bind(flite, "flite_do_synth", ptr, ptr, ptr, ptr)
+        method = c.cast(flite.utt_synth, ptr)
+    except AttributeError as error:
+        raise RuntimeError("Non-default duration requires the Flite 2.2 synthesis API") from error
+    utterance = allocate()
+    if not utterance:
+        raise RuntimeError("Cannot allocate a Flite utterance")
+    try:
+        set_text(utterance, text)
+        set_feature(utterance.contents.features, b"duration_stretch", percent / 100)
+    except BaseException:
+        release(utterance)
+        raise
+    # flite_do_synth consumes the input even on failure.
+    return synth(utterance, voice, method)
+
+
+def synthesize(work, line=LINE, *, duration_percent=100):
     """Read audio and Segment end times from the very same Flite utterance."""
     text = line.replace("’", "'")
     names = _words(text)
@@ -60,7 +99,7 @@ def synthesize(work, line=LINE):
         lex = work / "pronunciation.txt"
         lex.write_bytes(ADDENDA.encode("ascii"))
         bind(flite, "flite_voice_add_lex_addenda", None, ptr, string)(voice, os.fsencode(lex))
-        utterance = bind(flite, "flite_synth_text", ptr, string, ptr)(text.encode("ascii"), voice)
+        utterance = _timed_synthesis(flite, voice, text.encode("ascii"), duration_percent)
         if not utterance:
             raise RuntimeError("Flite could not synthesize the line")
         relation = bind(flite, "utt_relation", ptr, ptr, string)
@@ -193,12 +232,12 @@ def resample(raw, offset):
     return result.tobytes()
 
 
-def generate(out, line=LINE):
+def generate(out, line=LINE, *, duration_percent=100):
     _words(line)
     if out.exists() or out.is_symlink():
         raise FileExistsError(f"Use a new destination: {out}")
     with tempfile.TemporaryDirectory(dir=out.parent) as temp:
-        segments, native = synthesize(Path(temp), line)
+        segments, native = synthesize(Path(temp), line, duration_percent=duration_percent)
     offset, phones, words = timeline(segments, len(native) // 2, line)
     pcm = resample(native, offset)
     stream = BytesIO()
@@ -216,6 +255,8 @@ def generate(out, line=LINE):
                                resampling="3x Lanczos-12 at Q20, no time stretch or group delay",
                                fadeInSamples=144, fadeOutSamples=960,
                                tailSamples=SAMPLES - (offset + 3 * (len(native) // 2))))
+    if duration_percent != 100:
+        data["procedure"]["durationPercent"] = duration_percent
     out.mkdir(mode=0o700)
     (out / "speech.wav").write_bytes(audio)
     (out / "speech.json").write_bytes((json.dumps(data, indent=2) + "\n").encode("utf-8"))
@@ -227,10 +268,13 @@ if __name__ == "__main__":
     parser.add_argument("--line", action="append", metavar="TEXT",
                         help="one short English line, typically 6–10 words. "
                              "Try \"Be honest. Would you keep this take, or try one more?\"")
+    parser.add_argument("--duration-percent", type=int, action="append", help="SLT state duration, 85 through 145")
     args = parser.parse_args()
+    if args.duration_percent and len(args.duration_percent) > 1:
+        parser.error("Supply just one --duration-percent")
     if args.line and len(args.line) > 1:
         parser.error("Supply just one --line")
     try:
-        generate(args.out, args.line[0] if args.line else LINE)
+        generate(args.out, args.line[0] if args.line else LINE, duration_percent=(args.duration_percent or [100])[0])
     except (ValueError, RuntimeError, OSError, OverflowError) as error:
         parser.error(str(error))

@@ -58,6 +58,8 @@ def resolve(script, supplied=None):
         if take.get("pitch"):
             pitch_args(take)
     else:
+        if "duration_percent" in take:
+            raise ValueError("Omit durationPercent when supplying aligned speech")
         if take["emphasis"] is not None or take["pause_after"] is not None or take.get("pitch"):
             raise ValueError("Omit emphasis, pause and pitch controls when supplying speech")
         metadata = json.loads(bounded(supplied / "speech.json", 524288))
@@ -71,7 +73,8 @@ def resolve(script, supplied=None):
 
 def stock_voice(work, take):
     stock = work / "voice"
-    delivery.generate(stock, take["line"], emphasis=take["emphasis"], pause_after=take["pause_after"])
+    controls = {name: take[name] for name in ("emphasis", "pause_after", "duration_percent") if name in take}
+    delivery.generate(stock, take["line"], **controls)
     if not take.get("pitch"):
         return stock
     # Release NumPy before building the rig. Only pass resolved numeric positions.
