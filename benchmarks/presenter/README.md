@@ -36,9 +36,17 @@ Both projects use the same recording and the same models. Inspect the middle of 
 | `--camera studio` or `phone` | Change field of view from 23.2° to 36°, move closer and refit each eye to the new lens. The camera stays fixed for the shot. |
 | `--delivery measured`, `casual` or `candid` | Use restrained movements, wider turns or a thought glance during a pause. Candid falls back to casual if there is no suitable gap. |
 | `--speech DIR` | Supply a matched `speech.wav` and `speech.json`. Use [an aligned recording](NARRATION.md), [stock speech](VOICE.md) or [a new reading with emphasis and pauses](DELIVERY.md). Without a directory the builder generates the character’s default line. |
+| `--refine` | Shape the nasal tip and wings and vary the colour and roughness of the lips from the inner lining outwards. The control leaves the eyelid anchors and mouth perimeter in place. |
+| `--native-mouth` and `--native-eyes` | Add [resting shadows](NATIVE-SHADE.md) independently. Inspect closed lips and side glances after moving the camera or changing the light. |
 | `--probe` | Measure the actual eyelids, pupils and visible opening between the lips against the planned direction and speech at every displayed frame. |
 
 The defaults are `mira`, `studio` and `measured`. Both performers use the same stock English SLT voice unless you supply a recording. Changing `--delivery` changes motion. Use `delivery.py` to change the sound.
+
+## Watch and edit
+
+Build a [browser player](web/) to scrub the performance, listen to the take or adjust the smile at a chosen frame. Attach the [native MP4](web/NATIVE.md) to play without drawing each frame on the device. The live controls use the actual rig.
+
+Use the same camera and performance for an [offline studio render](cycles/) in Blender Cycles. That version adds a room, strand hair, eye and skin detail, lens blur and light transport. It keeps the Riffglass timing and stereo mix. The look and rendering cost differ from the browser version. [Check the delivered film](FILMCHECK.md) for timing, repeated frames and local motion reversals.
 
 ## Check a change
 
