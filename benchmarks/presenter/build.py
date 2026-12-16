@@ -73,6 +73,7 @@ def construct(
     refine=False,
     structure=False,
     proportions=False,
+    mandible=False,
     native_mouth=False,
     native_eyes=False,
     independent_cheeks=False,
@@ -133,6 +134,7 @@ def construct(
         if refine:
             performance["refine"] = True
         head = neutral(actor=actor, refine=refine)
+        proportions = proportions or mandible
         if structure or proportions:
             from structure import sculpt
 
@@ -143,6 +145,11 @@ def construct(
 
             head = balance(head, SOURCE, performer)
             performance["proportions"] = True
+        if mandible:
+            from mandible import neck, sculpt as soften_jaw
+
+            head = soften_jaw(head, SOURCE, performer)
+            performance["mandible"] = True
         poses = expressions(head)
         lift = "smile"
         if independent_cheeks:
@@ -163,6 +170,8 @@ def construct(
         )
         if proportions:
             for key in ("face", "outfit"):
+                if mandible:
+                    kits[key] = [neck(part) for part in kits[key]]
                 kits[key] = fit_neck(kits[key], performer)
         if native_mouth or native_eyes:
             kits = native_shade(head, kits, mouth=native_mouth, eyes=native_eyes)
@@ -248,6 +257,11 @@ if __name__ == "__main__":
         help="reshape the cheeks, jaw and chin and refit the neck and collar (implies --structure)",
     )
     parser.add_argument(
+        "--mandible",
+        action="store_true",
+        help="round the lower cheeks and jaw and blend the upper neck (implies --proportions)",
+    )
+    parser.add_argument(
         "--native-mouth", action="store_true", help="bake a soft cavity shadow into oral materials"
     )
     parser.add_argument(
@@ -275,6 +289,7 @@ if __name__ == "__main__":
         refine=args.refine,
         structure=args.structure,
         proportions=args.proportions,
+        mandible=args.mandible,
         native_mouth=args.native_mouth,
         native_eyes=args.native_eyes,
         independent_cheeks=args.independent_cheeks,

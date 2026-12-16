@@ -39,6 +39,7 @@ Both projects use the same recording and the same models. Inspect the middle of 
 | `--jaw-inertia` | Dampen the jaw response to short vowels while keeping the original M, B and P closures. The [timing notes](CUES.md#jaw-motion-between-lip-contacts) explain the tradeoff. |
 | `--independent-cheeks` | Add a separate cheek and lid curve from the phrase gesture. Lip contacts stay on their original keys. The smile control scales both curves in the project and web player. |
 | `--structure` | Change the jaw, cheek pads, chin, nose and upper neck by performer before computing expressions. The lids, oral anchors, scalp fit and neck edge stay pinned. |
+| `--mandible` | Soften the lower ear contour and the transition from cheek to jaw and neck. This also selects `--proportions`. Check the profile and open mouth after a change. |
 | `--proportions` | Shape each cheek and chin, broaden the neck and raise the fitted collar. This includes `--structure`. Both choices appear in `performance.json`. |
 | `--speech DIR` | Supply a matched `speech.wav` and `speech.json`. Use [an aligned recording](NARRATION.md), [stock speech](VOICE.md) or [a new reading with emphasis and pauses](DELIVERY.md). Without a directory the builder generates the character’s default line. |
 | `--refine` | Shape the nasal tip and wings and vary the colour and roughness of the lips from the inner lining outwards. The control leaves the eyelid anchors and mouth perimeter in place. |
