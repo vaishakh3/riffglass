@@ -365,6 +365,16 @@ export interface InspectionOptions {
   eventFraction?: string;
   margin?: number;
 }
+export interface EdgeDistribution {
+  p10: number; median: number; p90: number;
+}
+export interface PartContrast {
+  pixels: number; touchesBorder: boolean; pairs: number; excludedPairs: number;
+  /** Adjacent in-frame OKLab differences across the visible part edge. */
+  deltaE: EdgeDistribution | null; deltaL: EdgeDistribution | null;
+  deltaC: EdgeDistribution | null; deltaAB: EdgeDistribution | null;
+  nearEqualThreshold: number; nearEqualPairs: number; nearEqualFraction: number | null;
+}
 export interface InspectionTile {
   /** Top left of the unlabelled image within the PNG, in pixels. */
   x: number; y: number; kind: string; flags: FramingFlag[];
@@ -376,6 +386,8 @@ export interface InspectionTile {
   pose?: { position: Vector3; yaw: number; scale: number; spin?: number[] };
   /** Film subject or selected mesh part. Mesh coverage above always measures the full model. */
   subject?: FramingSample['subject'] & { blockersTotal?: number };
+  /** Selected part only. No usable boundary means null distributions. */
+  contrast?: PartContrast | { reason: 'requires-single-lit-view' | 'transparent' };
 }
 export type ContactKind = 'crossing' | 'coincident' | 'inside' | 'clearance' | 'gap' | 'touch';
 export interface PartContact {

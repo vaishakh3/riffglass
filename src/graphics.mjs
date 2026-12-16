@@ -2236,6 +2236,10 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     const clear = glass && glass.mesh.find(part => part.mirror?.clear)?.mirror.clear;
     const submerged = clear && drawScene3d(surface, others, glass.position[1], clear, waterLens(glass), lighting.reflected);
     const records = [];
+    // A single, opaque inspection view can reuse the raster's owner buffer.
+    // Record an object range because instances can share the same mesh.
+    const selection = !capture && lighting.selection;
+    let selectedStart = 0, selectedEnd = 0;
     let nearest;
     let owner;
     let varying, basis, paintPixels;
@@ -2296,6 +2300,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     const visible = frustum({ ...scene.view, eye }, width / height, { forward, right, up });
     for (const object of scene.objects) {
       if (!visible(object)) continue;
+      const begin = records.length;
       const sine = Math.sin(object.yaw * Math.PI / 180);
       const cosine = Math.cos(object.yaw * Math.PI / 180);
       const rotate = ([x, y, z]) => [x * cosine + z * sine, y, z * cosine - x * sine];
@@ -2361,6 +2366,10 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         else for (let i = 1; i < projected.length - 1; i++) {
           surface.triangle(projected[0], projected[i], projected[i + 1], color, material);
         }
+      }
+      if (selection && object.id === selection.subject) {
+        selectedStart = begin;
+        selectedEnd = records.length;
       }
     }
     // Objects with see-through parts follow, the farthest first. Of each, only the nearest such surface shows, and
@@ -2727,6 +2736,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     }
     };
     shadeOwned();
+    if (selection && !waiting.length && !clear) selection.read(owner, records, selectedStart, selectedEnd);
     if (!capture && waiting.length && records.some(record => record.surface?.glass)) {
       backdrop = (glare || out).slice();
       if (glare) for (let i = 0; i < cover.length; i++) {
@@ -3704,7 +3714,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     };
   }
 
-  function draw(surface, scene, omitCaption = false) {
+  function draw(surface, scene, omitCaption = false, selection) {
     if (scene.kind === 'layered') {
       draw(surface, scene.base, omitCaption || Boolean(scene.timedSubtitle));
       for (const { scene: overlay, rectangle, opacity, mask } of scene.layers) {
@@ -3737,7 +3747,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
           frame.add(surface.pixels);
         }
         frame.resolve(surface.pixels, scene);
-      } else drawScene3d(surface, scene);
+      } else drawScene3d(surface, scene, undefined, undefined, undefined, { selection });
     }
     else if (scene.kind === 'grid') {
       const scale = Math.min(surface.width / scene.width, surface.height / scene.height);

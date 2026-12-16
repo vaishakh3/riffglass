@@ -35,6 +35,17 @@ Use an exact, case-sensitive key such as `pair/stud`. All pieces with that key c
 
 For a film that orbits a hidden part, [try a different start angle](javascript-api.md#reveal-a-hidden-detail). Check both contact sheets. [Two studs](benchmarks/angle-recovery/) passed the ray test while barely standing out against their backing.
 
+### Check the visible edge
+
+A clear line of sight does not guarantee that a detail stands out. When you select a part, `tiles[].contrast` measures the displayed color change where that part meets another surface or the background. The measure uses each unlabelled preview tile at its native resolution. No extra view, isolation render or color change is involved.
+
+- `pixels` counts the selected object’s visible part pixels after depth testing. Multiple pieces sharing a key count together. `touchesBorder` indicates contact with the frame.
+- `pairs` counts horizontal and vertical neighbors across the visible edge, including occluders. Each side counts once. Offscreen neighbors do not count. `excludedPairs` counts boundaries with a nonopaque endpoint.
+- `deltaE` summarizes the OKLab distance in D65 sRGB. `deltaL` is the absolute lightness change. `deltaC` compares chroma magnitudes. `deltaAB` includes changes in hue at constant chroma. Each reports `p10`, `median` and `p90`. With zero pairs all four summaries and `nearEqualFraction` are `null`.
+- `nearEqualPairs` counts unrounded distances below `nearEqualThreshold` (0.02). Divide by `pairs` for `nearEqualFraction`. This descriptive bin uses the scale in [CSS Color 4](https://www.w3.org/TR/css-color-4/). It cannot establish readability, accessibility or viewer preference.
+
+The edge needs one lit opaque raster view. `contrast.reason` records `transparent` for visible translucent geometry or clear water and `requires-single-lit-view` for unlit, captioned or composited pictures. Film tiles use layout lighting and a pinhole view. Bloom, shadows, framing and resolution can change these measurements. Review the image at delivery size before choosing a finish.
+
 ## Look at an unsaved change
 
 ```sh

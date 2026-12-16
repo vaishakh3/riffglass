@@ -10,6 +10,7 @@ import { focusPart, inspectCamera } from './framing.mjs';
 import { positionRays } from './ray-poses.mjs';
 import { selectFrames } from './inspect-frames.mjs';
 import { partContacts, partLabel } from './part-contact.mjs';
+import { partContrast } from './part-contrast.mjs';
 
 const angles = {
   front: [0, 0], quarter: [40, 21], right: [90, 0], back: [180, 0],
@@ -145,7 +146,7 @@ function sceneFacts(scene, data, rays, options, parts) {
 // Avoid multiplying already large working sets by a multi-frame request.
 // This is an extra limit specific to sheets. Keep full single-frame previews
 // and delivery unaffected.
-function draw(scene, width, height) {
+function draw(scene, width, height, selection) {
   let triangles = 0;
   function measure(layer) {
     if (layer.kind === 'layered') {
@@ -160,7 +161,7 @@ function draw(scene, width, height) {
   }
   measure(scene);
   const tile = graphics.raster(width, height);
-  graphics.draw(tile, scene);
+  graphics.draw(tile, scene, false, selection);
   return tile;
 }
 
@@ -209,6 +210,25 @@ function probePixels(scene, data) {
   return output;
 }
 
+// The owner indices belong to the same sample as the tile. Compare its
+// final colors before sheet captions are added. Never treat unavailable
+// ownership as evidence that the part is hidden.
+function selectPart(scene, data) {
+  if (scene.kind !== 'scene3d' || !scene.light || scene.view.lens || scene.tracing ||
+      scene.caption || scene.timedSubtitle) return;
+  return {
+    subject: data.subject ?? 'model',
+    read(owner, records, start, end) {
+      const mask = new Uint8Array(owner.length);
+      for (let i = 0; i < owner.length; i++) {
+        const face = owner[i];
+        if (face >= start && face < end && records[face].part.key === data.focus.key) mask[i] = 1;
+      }
+      this.mask = mask;
+    },
+  };
+}
+
 function pack(data, entries, sceneFor, options, parts, observeTile) {
   const { width, height } = data.tile;
   const columns = Math.min(entries.length, entries.length <= 4 ? 2 : entries.length <= 6 ? 3 : 4);
@@ -220,9 +240,14 @@ function pack(data, entries, sceneFor, options, parts, observeTile) {
   const tiles = entries.map((entry, i) => {
     const x = i % columns * width, y = Math.floor(i / columns) * (height + band);
     const scene = sceneFor(entry);
-    const tile = draw(scene, width, height);
+    const selection = data.focus && selectPart(scene, data);
+    const tile = draw(scene, width, height, selection);
     observeTile?.(tile.pixels, i);
     const facts = sceneFacts(scene, data, rays, options, parts);
+    if (data.focus) {
+      facts.contrast = selection?.mask ? partContrast(tile.pixels, width, height, selection.mask) :
+        { reason: selection ? 'transparent' : 'requires-single-lit-view' };
+    }
     const digest = hash(tile.pixels);
     frames.add(digest);
     for (let row = 0; row < height; row++) {
