@@ -19,15 +19,46 @@ def _curve(edge, x):
     return np.interp(x, edge[order, 0], edge[order, 1])
 
 
+def _form(t, side, actor, cheek, look):
+    """Millimetre offsets at each bank. t runs from the inner to the outer canthus."""
+    # Positive look is temporal on either eye. The upper arch follows part
+    # of a lateral fixation. Neither anchor follows that motion.
+    lift = _fade((cheek - 0.13) / 0.68)
+    u = t - 0.032 * np.clip(look, -1.0, 1.0)
+    ines = actor == "ines"
+    asymmetry = (0.075 if ines else -0.092) * side
+
+    def bell(peak, width):
+        return np.exp(-np.square((u - peak) / width))
+
+    # Peak the upper curve a little nasal to the pupil, letting the outer
+    # lid cover more of the temporal limbus. Raise the outer rim on a smile.
+    nasal = bell(0.389 if ines else 0.367, 0.170)
+    outer = bell(0.797, 0.218)
+    upper = (0.735 if ines else 0.685) * nasal - (0.58 if ines else 0.78) * outer
+    upper += asymmetry - 0.090 * lift
+
+    # Bias the low point toward the temple. As the cheek lifts,
+    # collect the lid below the outer half of the iris, keeping the duct still.
+    lower = (0.26 if ines else 0.38) * bell(0.393, 0.189)
+    lower -= (0.20 if ines else 0.138) * bell(0.63, 0.126)
+    lower += (0.48 if ines else 0.62) * lift * bell(0.69, 0.235) - 0.51 * asymmetry
+    return np.column_stack((upper, lower))
+
+
 class LidFollow:
     """Build a rest-space falloff for each bank. Re-evaluate on any SDK sample."""
 
-    def __init__(self, source, eyes, detail):
+    def __init__(self, source, eyes, detail, *, fit=None):
         actor = source.actors["face"]
         pupil = source.actors["eyes"].vertices
         self.inverse = actor.inverse[list(actor.joints).index("head")]
         brow = np.isin(detail.canonical, detail.quads[detail.brow_quads])
         self.sides = []
+        if fit not in (None, "mira", "ines"):
+            raise ValueError("Expected a presenter identity")
+        self.fit = fit
+        self.banks = {}
         bind = actor.vertices.astype(float)
         x, y, z = (bind * 1000).T
         for side, row, grid in zip((-1, 1), eyes.seams, eyes.grids):
@@ -47,10 +78,15 @@ class LidFollow:
 
             front = _fade((z - 115.0) / 8.6)
             front[brow] = 0.0
-            upper *= front * envelope(inner + 0.407 * (outer - inner))
-            lower *= front * envelope(inner + 0.578 * (outer - inner))
-            ids = np.flatnonzero((upper + lower) > 0.0)
-            coeff = np.column_stack((upper[ids], -lower[ids]))
+            up = upper * (front * envelope(inner + 0.407 * (outer - inner)))
+            down = lower * (front * envelope(inner + 0.578 * (outer - inner)))
+            ids = np.flatnonzero((up + down) > 0.0)
+            coeff = np.column_stack((up[ids], -down[ids]))
+            if fit is not None:
+                t = (a[ids] - inner) / (outer - inner)
+                gate = _fade((t - 0.125) / 0.219) * _fade((0.962 - t) / 0.131)
+                banks = np.column_stack((upper[ids], lower[ids])) * (front[ids] * gate)[:, None]
+                self.banks[side] = (t, banks)
             # The globe's centre is fixed. Subtract the bind pupil, not the
             # lens, so an inspection camera never steers the expression.
             self.sides.append((ids, coeff, row, grid, side, float(pupil[grid[10, 24], 1])))
@@ -76,6 +112,10 @@ class LidFollow:
             lower = 0.67 - 0.030 * side - 0.39 * (cheek - 0.20) - 0.16 * lift
             scale = (1.0 - blink) * (1.0 - 0.45 * blink)
             change = coeff * [upper, lower] * (0.001 * scale)
+            if self.fit is not None:
+                t, banks = self.banks[side]
+                extra = _form(t, side, self.fit, cheek, side * eye.weights.get("look", 0.0))
+                change += extra * banks * (0.001 * (1.0 - blink) ** 2)
             # Keep the free margin's measured depth over the moving globe.
             x = (face.vertices[ids] - shift) @ rotation[:, 0]
             dz = np.zeros(len(ids))

@@ -59,6 +59,7 @@ The [encoder](ENCODING.md) checks the render record, frame receipts, decoded vid
 | `--compare` | Also keep the guide-filtered image with suffix `.png.rg.png`. Requires a nonzero filter and the optional denoiser. |
 | `--detail` | Attach regional pore relief and oil to the moving face, shape orbital tissue, reflect the window through the cornea and add fine hair at the roots. A positive hair density enables the fibre pass. |
 | `--lid-follow` | Move the upper and lower eyelids over each eye as fixation changes. Full blinks keep their original vertices. The animated GLB is untouched. |
+| `--lid-fit` | Include `--lid-follow` and shape each arch for the performer. A lateral glance carries the arch partway across. A smile draws the outer rims together. |
 | `--fabric` | Ease the neckline and shoulder folds with each breath. Use a paler reverse weave on the denim collar. This changes the display geometry, leaving the captured rig and its timing intact. |
 | `--perfusion` | Anchor a fine branching vascular pattern to each face. Compression gently lightens skin and reduces the contrast of the surface vessels. This is a shading approximation. Check the nose, temples and cheeks for conspicuous lines or flashing color during speech. |
 | `--lip-film` | Let the wet band move as the lips part. Lip creases respond to local stretch. Keep checking the lower lip for flashes in oblique views. |
@@ -90,6 +91,8 @@ render_opening() {
 render_opening "$out/relaxed" 104 59 --lid-follow
 render_opening "$out/original" 104 59
 python3 -B "$c/check_lid_follow.py" "$out/fitted.bin"
+render_opening "$out/fitted-lids" 104 59 --lid-fit
+python3 -B "$c/check_lid_follow.py" "$out/fitted.bin" --fit ines
 python3 -B "$c/check_fabric.py" "$out/fitted.bin"
 python3 -B "$c/check_hair_contact.py" "$out/fitted.bin" "$out/fitted" --density .58
 ```

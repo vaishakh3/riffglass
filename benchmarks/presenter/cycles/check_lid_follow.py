@@ -31,7 +31,7 @@ def _cross(p, faces):
     return np.cross(b - a, c - a)
 
 
-def check(path, quick=False):
+def check(path, quick=False, *, fit=None):
     src = Source(path.read_bytes())
     model, eyes = src.actors["face"], src.actors["eyes"]
     detail = FaceSubdivision(model, HERE.parent / "source/portrait.json.gz", brows=src.actors["brows"])
@@ -40,7 +40,7 @@ def check(path, quick=False):
     grids = [
         film._grid(eyes, next(p.faces for p in eyes.parts if p.name == name)) for name in ("EyeR", "EyeL")
     ]
-    follow = LidFollow(src, SimpleNamespace(seams=seams, grids=grids), detail)
+    follow = LidFollow(src, SimpleNamespace(seams=seams, grids=grids), detail, fit=fit)
     active = np.concatenate([side[0] for side in follow.sides])
     changed = detail.canonical[active]
     pinned = np.r_[detail.neck, detail.quads[detail.brow_quads].ravel(), detail.rings["mouth"].ravel()]
@@ -84,6 +84,8 @@ def check(path, quick=False):
             moved, zz = _measure((after[rim] - shift) @ turn, grid, camera)
             max_error = max(max_error, np.max(abs(z - zz)))
             if not blink:
+                if fit and not 6.0 <= moved <= 12.0:
+                    raise ValueError(f"Unusual pupil-axis opening at frame {i}")
                 openings.append((gap, moved))
     if not openings or not closed or max_error > 1e-5:
         raise ValueError(f"Missing open or closed eyes, or altered landmark clearance {max_error} mm")
@@ -96,5 +98,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture", type=Path)
     parser.add_argument("--quick", action="store_true", help="sample all blinks and every fifteenth frame")
+    parser.add_argument("--fit", choices=("mira", "ines"), help="test --lid-fit for this presenter")
     args = parser.parse_args()
-    check(args.capture, args.quick)
+    check(args.capture, args.quick, fit=args.fit)

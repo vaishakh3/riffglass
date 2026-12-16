@@ -304,10 +304,11 @@ def shoot(cfg):
     flex = WaveMotion(rig, fibre) if fibre and bob else None
 
     adjust = None
-    if cfg.lid_follow:
+    if cfg.lid_follow or cfg.lid_fit:
         from lid_follow import LidFollow
 
-        adjust = LidFollow(src, eyes, rig.face_subdivision)
+        fit = take["performer"] if cfg.lid_fit else None
+        adjust = LidFollow(src, eyes, rig.face_subdivision, fit=fit)
 
     def pose(index):
         snapshot = rig.apply(index, adjust=adjust)
@@ -398,6 +399,11 @@ if __name__ == "__main__":
         "--parting",
         action="store_true",
         help="re-comb rooted banks over the fitted scalp and gather loose lengths",
+    )
+    parser.add_argument(
+        "--lid-fit",
+        action="store_true",
+        help="include lid follow and fit the upper arch and lower rim to the actor, glance and smile",
     )
     parser.add_argument(
         "--lid-follow",
