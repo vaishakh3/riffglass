@@ -70,31 +70,63 @@ def _samples(rgb, contours):
     return values
 
 
-def _dyes(rgb, contours, anchor):
-    """Undo part of the observed studio response, with conservative limits."""
+def _roll_target(sample, upper, exposure):
+    """Front-light response, in display code values. Exposure acts in linear light."""
+    # The key illuminates the lower roll directly. The upper roll is shaded.
+    # A dark base loses more colour there. Bound both extrapolations.
+    low = 1 - _smooth(sample[0], 106 if upper else 143, 154 if upper else 184)
+    if upper:
+        response = [0.96 + 0.17 * low, 1.13 + 0.10 * low, 1.25 + 0.09 * low]
+    else:
+        response = [0.743 + 0.02 * low, 0.69 + 0.15 * low, 0.72 + 0.13 * low]
+    target = np.clip(sample * response, 0, 255)
+    if exposure:
+        return _encode(np.interp(target, np.arange(256), _LINEAR) * (2**exposure))
+    return target.round(3)
+
+
+def _dyes(rgb, contours, anchor, *, exposure=0):
+    """Limit the tissue correction to a valid, paired skin measurement."""
     samples = _samples(rgb, contours)
-    # Relative luminance and chroma of the existing procedural tissue with
-    # the front softbox. Preserve detail in the transfer and in the ridges.
-    basis = {
-        "upper": [0.78, 0.47, 0.40],
-        "lower": [0.98, 0.83, 0.87],
-        "lid0": [0.98, 0.96, 1.0],
-        "lid1": [0.98, 0.96, 1.0],
-    }
     result, notes = [], {}
-    for key, prior in basis.items():
+    for key in ("upper", "lower", "lid0", "lid1"):
         gain = np.ones(3)
-        if key in samples and anchor is not None:
-            relative = samples[key] / np.maximum(8, np.asarray(anchor) * prior)
-            if key.startswith("lid"):
-                gain = np.clip(relative**2.12, 0.50, 1.08)
-            else:
-                gain = np.clip(relative**1.72, 0.54, 1.95)
-        result.append(gain)
-        notes[key] = dict(gain=gain.round(5).tolist())
+        patch = {}
         if key in samples:
-            notes[key]["medianSrgb"] = samples[key].tolist()
+            sample = samples[key]
+            patch["medianSrgb"] = sample.tolist()
+            if anchor is not None:
+                if key.startswith("lid"):
+                    relative = sample / np.maximum(8, np.asarray(anchor) * [0.98, 0.96, 1.0])
+                    gain = np.clip(relative**2.12, 0.50, 1.08)
+                else:
+                    patch["targetSrgb"] = _roll_target(sample, key == "upper", exposure).tolist()
+        result.append(gain)
+        notes[key] = dict(patch, gain=gain.round(5).tolist())
     return np.asarray(result, np.float32), notes
+
+
+def _lip_balance(albedo, x, sides, gains, notes):
+    """Match each dry roll to a guarded swatch of the *transferred* texture.
+
+    A skin-relative correction alone can double the tint in projected
+    texels. The dry upper lip faces away from the key, while the lower
+    roll catches both diffuse and specular light. Estimate a separate
+    diffuse target in the calibration setup for each, retain the existing
+    spatial detail and limit amplification in the lower tail.
+    """
+    for index, (key, field) in enumerate(zip(("upper", "lower"), sides)):
+        if "targetSrgb" not in notes[key]:
+            continue
+        core = (field > 0.82) & (abs(x) < 14)
+        if np.count_nonzero(core) < 16:
+            continue
+        measured = np.median(albedo[core, :3], axis=0)
+        target = np.asarray(notes[key]["targetSrgb"])
+        old, new = (np.interp(v, np.arange(256), _LINEAR) for v in (measured, target))
+        ratio = np.clip(new / np.maximum(old, 0.008), 0.48, 2.4)
+        gains[index] = ratio
+        notes[key].update(baseSrgb=measured.tolist(), gain=ratio.round(5).tolist())
 
 
 def _regions(ids, points):
@@ -170,15 +202,16 @@ def _relief(albedo, coverage, xyz):
     return height, np.clip(blend * u, -0.14, 0.14), np.clip(blend * v, -0.14, 0.14)
 
 
-def finish(face, coverage, rgb, contours, anchor):
+def finish(face, coverage, rgb, contours, anchor, *, exposure=0):
     """Bake the regional finish once. Return provenance without changing coverage."""
-    gains, notes = _dyes(rgb, contours, anchor)
+    gains, notes = _dyes(rgb, contours, anchor, exposure=exposure)
     x, y, z, top, bottom, left, right, brow, rim = _chart(face, coverage)
     # The shadow hint in the legacy lid margin is already dark. Taper
     # the correction there. The blink remains the original lining.
     lid = (left + right).clip(0, 1)
     roll = top + bottom
     albedo = face["texture"]
+    _lip_balance(albedo, x, (top, bottom), gains, notes)
     height, u, v = _relief(albedo, coverage, (x, y, z))
     normal = face["normalMap"]
     edit = (u != 0) | (v != 0)
@@ -193,7 +226,7 @@ def finish(face, coverage, rgb, contours, anchor):
     light = np.clip(1 - 0.62 * rim, 0, 1)
     # Broad lower-lid tissue and the wet margin should not reflect like
     # a single clear strip. Break the film at the fine observed valleys.
-    diff = 20 * lid * light + 10 * brow + 14 * bottom + 4 * top
+    diff = 20 * lid * light + 10 * brow + 24 * bottom + 4 * top
     diff += -np.clip(300 * height, -5, 5)
     active = region | (height != 0)
     wet[active] = np.rint((wet[active] + diff[active]).clip(73, 181))
@@ -207,7 +240,7 @@ def finish(face, coverage, rgb, contours, anchor):
     pigment *= 1 - rim[region, None] * np.array([0.16, 0.18, 0.12], np.float32)
     albedo[region, :3] = _encode(pigment)
     return dict(
-        method="regional-film/v1",
+        method="regional-film/v2",
         patches=notes,
         normalTexels=int(edit.sum()),
         maxHeightMicrons=round(1000 * float(abs(height).max()), 2),

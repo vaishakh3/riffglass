@@ -66,7 +66,8 @@ class Appearance:
         )
         if self.regional:
             self.report["tissue"] = surface.finish(
-                face, self.coverage, self.rgb, self.ann["contours"], self.skin.get("medianSrgb")
+                face, self.coverage, self.rgb, self.ann["contours"], self.skin.get("medianSrgb"),
+                exposure=self.skin.get("exposureEV", 0),
             )
         self.report.update(skin=self.skin, iris=self.iris)
         self.report["distortion"] = distortion(xy, depth, uv, tri, self.coverage)
@@ -212,7 +213,7 @@ def bake(
                 assets=atlas,
                 hair=ann["groom"],
                 brows="projected-guides/v1",
-                pigment="local-absorption/v1" if stock_pigment else "regional-film/v1",
+                pigment="local-absorption/v1" if stock_pigment else portrait.report["tissue"]["method"],
                 appearance=asdict(portrait.actor),
                 sweater=portrait.sweater,
                 palette=dict(
