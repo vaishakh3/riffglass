@@ -318,6 +318,12 @@ const kinds = ['crossing', 'coincident', 'inside', 'clearance', 'gap', 'touch'];
 const limits = { triangles: 65_536, nodes: 100_000, tests: 120_000, angles: 120_000 };
 
 export function partContacts(mesh, request) {
+  return measurePartContacts(mesh, request).report;
+}
+
+// Placement checks need every measured pair, including those omitted
+// from the compact, byte-limited inspection report.
+export function measurePartContacts(mesh, request) {
   const { names, pairs, total } = selection(mesh, request);
   const rows = [], limited = new Set(), budget = { ...limits };
   // A positive distance between world boxes proves separation beyond
@@ -360,5 +366,5 @@ export function partContacts(mesh, request) {
     if (bytes > 4800) break;
     report.shown.push(row);
   }
-  return report;
+  return { report, rows };
 }
