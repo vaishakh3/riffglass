@@ -244,8 +244,8 @@ def validate(ann, im):
         raise ValueError("Choose a mulberry, forest, slate or teal sweater")
     crew_fit(ann)
     ann.setdefault("groom", "knot")
-    if ann["groom"] not in ("knot", "coil", "textured", "ponytail"):
-        raise ValueError("Choose a knot, coil, textured or ponytail groom")
+    if ann["groom"] not in ("knot", "coil", "textured", "ponytail", "loose-knot"):
+        raise ValueError("Choose a knot, coil, textured, ponytail or loose-knot groom")
     return ann
 
 

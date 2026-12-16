@@ -44,7 +44,9 @@ def write_guides(path, primitives):
         raise ValueError("Unassigned wisp vertices")
     # The two stock grooms predate explicit comb metadata.
     groom = body.get("groom")
-    extra = {"groom": np.array(groom)} if groom in ("mara", "textured", "ponytail") else {}
+    extra = {"groom": np.array(groom)} if groom in ("mara", "textured", "ponytail", "loose-knot") else {}
+    if body.get("closedBrush"):
+        extra["closedBrush"] = np.array(True)
     np.savez(
         path,
         grids=np.array(layout, dtype="<i4"),

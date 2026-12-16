@@ -1095,7 +1095,7 @@ def _skin_triangles(rig):
     return triangles[triangles[:, :, 2].max(1) > 0.658]
 
 
-def _root_coverage(actor):
+def _root_coverage(actor, *, closed=False):
     # V starts at the roots. Keep the coil, the long temple curls and all
     # interior coverage untouched. Interpolation takes place in bind space.
     x, z, y = actor.vertices.T
@@ -1115,7 +1115,8 @@ def _root_coverage(actor):
         raise ValueError("Expected the Mira HairSections topology")
     # The two 28x30 rows meet along the off-centre part. Fade only the
     # inner lip for the first few centimetres, exposing the actual scalp.
-    for offset in (0, first // 2):
+    parted = () if closed else (0, first // 2)
+    for offset in parted:
         row = np.unique(faces[offset : offset + 2 * 27 * 29])
         u = actor.uvs[row, 0]
         aperture = 0.089 + 0.016 * np.sin(32 * v[row] + 0.34) + 0.011 * np.cos(96 * v[row])
@@ -1138,7 +1139,7 @@ def _root_coverage(actor):
     return coverage
 
 
-def _feather(rig):
+def _feather(rig, *, closed=False):
     """Fade the dark sheet only at emergence. Real strands still cast shadows."""
     hair = rig.source.actors["hair"]
     mesh = rig.objects["hair"].data
@@ -1168,7 +1169,7 @@ def _feather(rig):
         tree.links.new(source, tint.inputs[1])
         tree.links.new(tint.outputs[0], albedo)
     attr = mesh.attributes.new(name="MiraRootCoverage", type="FLOAT", domain="POINT")
-    attr.data.foreach_set("value", _root_coverage(hair))
+    attr.data.foreach_set("value", _root_coverage(hair, closed=closed))
     opacity = tree.nodes.new("ShaderNodeAttribute")
     opacity.attribute_name = attr.name
     tree.links.new(opacity.outputs["Fac"], bs.inputs["Alpha"])
@@ -1232,6 +1233,58 @@ def _coiled_strands(batches, density, seed):
         yield path[keep].astype("f"), r[keep].astype("f"), pigment[keep]
 
 
+def _brush_edge(batches):
+    """Distribute narrow turns by physical root spacing around a continuous edge."""
+    turns = {}
+    for index, count in ((0, 37), (1, 19), (3, 37), (4, 19)):
+        edge = batches[index][0][:, 0, :3].astype(float)
+        arc = np.r_[0, np.linalg.norm(np.diff(edge, axis=0), axis=1).cumsum()]
+        paths = []
+        for j in range(count):
+            phase = 1.57 * index + 2.39 * j
+            start = (j + 0.5 + 0.23 * np.sin(2.1 * phase)) * arc[-1] / count
+            drift = np.sin(phase + np.array([0, 0.72, 1.85, 4.4, 7.5]))
+            drift *= [0, 0.0036, 0.0077, 0.0061, 0.0038]
+            lanes = np.interp(start + drift, arc, np.arange(len(arc)))
+            stations = np.array([0, 3.3, 7.1, 14, 21]) * (0.94 + 0.15 * np.cos(phase))
+            lift = [1.45, 1.84, 3.45 + 1.26 * np.cos(phase), 2.53, -1.9]
+            paths.append(np.column_stack((lanes, stations, lift)))
+        turns[index] = paths
+    return turns
+
+
+def _crimp(paths, width, tone, rng):
+    """Put short, rolling kinks into the tuft, retaining both anchored ends."""
+    n, m, _ = paths.shape
+    t = np.linspace(0, 1, 73)[None, :]
+    idx, wt = _cubic(t[0] * (m - 1), m)
+    p = np.einsum("ntij,ti->ntj", paths[:, idx], wt)
+    r = np.einsum("nti,ti->nt", width[:, idx], wt)
+    # Build a frame that follows the fitted scalp. Bring the high, straight
+    # crests into the interlocking mass, leaving a few exposed tips.
+    tangent = _unit(np.gradient(p, axis=1))
+    radial = _unit((p - [0, -0.05, 0.746]) / np.square([0.07, 0.092, 0.09]))
+    across = _unit(np.cross(tangent, radial))
+    normal = _unit(np.cross(across, tangent))
+    arc = np.column_stack((np.zeros(n), np.linalg.norm(np.diff(p, axis=1), axis=2).cumsum(1)))
+    disturb = np.sin(np.pi * t) ** 0.7
+    envelope = _ramp(arc / 0.012) * (1 - _ramp((t - 0.73) / 0.27))
+    phase = rng.uniform(-np.pi, np.pi, (n, 1))
+    freq = np.minimum(10.8, arc[:, -1:] / rng.uniform(0.009, 0.017, (n, 1)))
+    bend = freq * _TAU * t + phase + 0.43 * np.sin(17.5 * t + phase)
+    radius = rng.uniform(0.00091, 0.00193, (n, 1)) * (0.85 + 0.32 * np.cos(13 * t + phase))
+    outward = envelope * (radius * np.cos(bend) - rng.uniform(0.00013, 0.0014, (n, 1)))
+    outward -= 0.00114 * disturb * _ramp((p[:, :, 2] - 0.811) / 0.019)
+    side = envelope * radius * np.sin(bend) * rng.choice([-1, 1], (n, 1))
+    q = p + normal * outward[..., None] + across * side[..., None]
+    q[:, (0, -1)] = paths[:, (0, -1)]
+    tangent = _unit(np.diff(q, axis=1))
+    keep = ((tangent[:, 1:] * tangent[:, :-1]).sum(-1) > 0.12).all(1)
+    grey = rng.random(n) < 0.017
+    shade = np.where(grey, rng.uniform(0.21, 0.39, n), 0.83 + (tone - 0.65) * 0.36)
+    return q[keep].astype("f"), 0.92 * r[keep].clip(1.2e-6, 60e-6).astype("f"), shade[keep]
+
+
 def strand_data(path, *, density=1.0, seed=461017, skin=None, pigment=None):
     """Flat XYZ points, radius per point and point count per spline, in metres."""
     if not np.isfinite(density) or density <= 0:
@@ -1241,7 +1294,8 @@ def strand_data(path, *, density=1.0, seed=461017, skin=None, pigment=None):
         layout = data["grids"]
         fibres, counts = data["fibres"], data["counts"]
         style = str(data.get("groom", ""))
-        brushed = style in ("mara", "textured", "ponytail")
+        closed = bool(data.get("closedBrush", False))
+        brushed = style in ("mara", "textured", "ponytail", "loose-knot")
     batches, weights = [], np.zeros(len(_TARGET))
     start = 0
     for kind, m, k in layout:
@@ -1300,8 +1354,22 @@ def strand_data(path, *, density=1.0, seed=461017, skin=None, pigment=None):
             rng = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=(743,)))
             pack(*_closing_hairs(batches, rng, density))
         rng = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=(751,)))
-        turns = _brushed_turns(batches) if brushed else _TURNS
-        for p, r, shade in _interlace(batches, skin, rng, density, turns):
+        if closed:
+            turns = _brush_edge(batches)
+            # More, narrower turns share the coverage budget of the original banks.
+            amount = 0.41 * density
+            crimp = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=(787,)))
+        else:
+            turns = _brushed_turns(batches) if brushed else _TURNS
+            amount = density
+        for p, r, shade in _interlace(batches, skin, rng, amount, turns):
+            if closed and style == "textured":
+                # Keep a thin, taut core under each twist and a separately
+                # sampled set of finer shafts that wrap back around it.
+                selected = np.arange(len(p)) % 4 != 0
+                if selected.any():
+                    pack(*_crimp(p[selected], r[selected], shade[selected], crimp), finished=True)
+                p, r, shade = p[~selected], r[~selected] * 0.66, shade[~selected]
             pack(p, r, shade)
         rng = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=(757,)))
         for p, r, shade in _hairline_turns(batches, skin, rng, density, brushed=brushed):
@@ -1391,7 +1459,8 @@ def build_hair(
     tones = []
     xyz, radius, sizes = strand_data(path, density=density, seed=seed, skin=skin, pigment=tones)
     if rig is not None:
-        _feather(rig)
+        with np.load(path, allow_pickle=False) as guides:
+            _feather(rig, closed=bool(guides.get("closedBrush", False)))
     data = bpy.data.hair_curves.new(name)
     data.add_curves(sizes.tolist())
     if hasattr(data, "set_types"):

@@ -43,7 +43,7 @@ class Appearance:
         self.report = None
 
     def hair(self, head):
-        if self.ann["groom"] in ("textured", "ponytail"):
+        if self.ann["groom"] in ("textured", "ponytail", "loose-knot"):
             from portrait.groom import hair
 
             return hair(head, self.cam, self.ann["contours"]["hairline"], self.ann["groom"])

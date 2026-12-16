@@ -18,6 +18,8 @@ def _angle(p):
 
 def _seam(path, skin):
     with np.load(path, allow_pickle=False) as data:
+        if data.get("closedBrush", False):
+            return None
         lip = data["xyz"][:15].astype(float)
     normal = _radial(lip)
     height = _in_skin(lip, normal, skin)
@@ -124,6 +126,8 @@ def _seat(p, q, skin):
 
 def arrange(xyz, counts, path, skin, *, bob, seed=73552, strength=1.0):
     chart = _seam(path, skin)
+    if chart is None:
+        return
     x, y, z = xyz.T
     mask = (x > -0.016) & (x < 0.057) & (y < -0.080) & (z > 0.779) & (z < 0.863)
     offsets = np.r_[0, np.cumsum(counts[:-1])]

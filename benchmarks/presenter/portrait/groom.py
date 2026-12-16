@@ -1,6 +1,6 @@
-"""Pull the traced fringe back into a textured low knot or a high ponytail.
+"""Pull the traced fringe back into a loose knot, textured knot or high ponytail.
 
-Coordinates are native decimetres. Both styles reuse the two presenter hair
+Coordinates are native decimetres. The styles reuse the two presenter hair
 primitives and the 62 guide grids. Only the visible hairline is observed.
 The fall of the hair behind the ears is an authored shape prior.
 """
@@ -10,7 +10,7 @@ from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import gaussian_filter1d
 
 from hair import PI, X, Y, Z, _Coil, _Mesh, _comb, _ease, _gauss, _strand_maps, _unit
-from mara_hair import _Brush
+from mara_hair import _Brush, _Knot
 from .fit import project
 
 
@@ -86,10 +86,10 @@ class _Collected(_Brush):
             height += 0.017 * np.cos(10 * v + 4 * s) + 0.008 * np.sin(16 * s - 5 * v)
         height = height + (0.047 - height) * _ease((v - 0.52) / 0.46)
         height = height + (0.055 - height) * _ease((abs(s) - 1.7) / 0.65)
-        # Keep both central lips on the skin for the optional seam pass.
-        seam = 0 if crossing else np.exp(-abs(d) / 0.013) * (1 - _ease((v - 0.46) / 0.25))
+        # The high ponytail alone retains a defined part.
+        seam = 0 if self.textured or crossing else np.exp(-abs(d) / 0.013) * (1 - _ease((v - 0.46) / 0.25))
         lift = height * (1 - seam) * (1 - np.exp(-13 * v))
-        lift -= 0.016 * np.exp(-43 * v) + 0.007 * seam
+        lift -= (0.003 if self.textured else 0.016) * np.exp(-43 * v) + 0.007 * seam
         return p + n * (lift * coverage + offset)[..., None], n
 
     def temple(self, sections):
@@ -174,7 +174,23 @@ class _Tail:
 class _Wisps(_Mesh):
     """Omit an entire fine ribbon if the projection bias twists it edge-on."""
 
+    _stop = None
+
+    def rootlets(self, scalp, rng):
+        # Native export replaces up to 272 seven-station roots. On a steep
+        # temple the orientation test may discard a few. Finish that budget
+        # from an independent draw without perturbing the rest of the groom.
+        self._stop = self.count + 272 * 2 * 7
+        scalp.rootlets(self, rng)
+        if self.count < self._stop:
+            scalp.rootlets(self, np.random.default_rng(358590))
+        if self.count < self._stop:
+            raise ValueError("Could not fit the portrait hairline without folding its ribbons")
+        self._stop = None
+
     def filament(self, path, facing, width, tint):
+        if self.count == self._stop:
+            return
         tangent = _unit(np.gradient(_comb(path, 0.71), axis=0))
         across = _unit(np.cross(tangent, facing))
         if np.min(np.sum(across[1:] * across[:-1], axis=1)) > 0.35:
@@ -219,10 +235,95 @@ def _coils(scalp, fibres, rng):
         fibres.filament(a, _unit(b + 0.42 * Z), width, tint)
 
 
+class _LooseKnot(_Brush):
+    """A wavy, swept-back crown without the deep central valley."""
+
+    def __init__(self, head, camera, hairline):
+        super().__init__(head)
+        # Fit both the centre and the temples against the visible trace.
+        self.arc = None
+        self.arc = _trace(self, camera, hairline)
+
+    @staticmethod
+    def _sweep(s, v):
+        # A gradual turn into the temples, with one crossing the centre first.
+        drift = 0.253 * np.tanh((s - 0.17) / 0.44) * _gauss(s / 1.31)
+        bend = 0.128 * _gauss((s + 0.04) / 0.51) * np.sin(14.9 * v + 0.12)
+        wave = 0.047 * np.sin(5.1 * s - 14 * v + 0.52 * np.cos(8.2 * s))
+        envelope = _ease(v / 0.174) * (1 - _ease((v - 0.384) / 0.31))
+        return (drift + bend + wave) * envelope * (1 - _ease((abs(s) - 0.81) / 0.69))
+
+    @staticmethod
+    def _compression(s, v):
+        # Ease the polished shoulder over the outer ear. Retain more low wisps.
+        crest = 0.029 * _gauss((s - 0.09) / 0.252) + 0.006 * _gauss(s / 0.91)
+        temple = 0.041 * _gauss((abs(s) - 1.44) / 0.42)
+        grain = 0.009 * np.cos(19 * s - 14 * v + np.sin(5 * s + 11 * v))
+        return (crest + temple + grain) * _ease(v / 0.135) * (1 - _ease((v - 0.42) / 0.39))
+
+    def sample(self, d, v, offset=0, root_delta=0, coverage=1, *, crossing=False):
+        d, v, root_delta = np.broadcast_arrays(d, v, root_delta)
+        s = (self.part + d + PI) % (2 * PI) - PI
+        # A rounded sideburn above the notch, on the same head surface.
+        side = _gauss((abs(s) - 1.397) / 0.068)
+        delta = -0.031 * side
+        if self.arc is not None:
+            delta += self.arc(s)
+        delta = root_delta + delta * (1 - _ease(v / 0.355))
+        # Let the sheet emerge within a fraction of a millimetre of the
+        # trace. Cycles plants the individual roots on the actual skin.
+        offset = offset + 0.012 * np.exp(-43 * v) * coverage
+        return super().sample(d, v, offset, delta, coverage, crossing=True)
+
+    def wisps(self, fibres, rng):
+        """Small groups of escaped arcs near the temples and over the ear."""
+        t = np.linspace(0, 1, 22)
+        arc = np.sin(PI * t)
+        for side in (-1, 1):
+            for _ in range(13):
+                s = side * rng.uniform(1.23, 1.73) - self.part
+                start = rng.uniform(0.014, 0.19)
+                span = rng.uniform(0.15, 0.38)
+                phase = rng.uniform(-PI, PI)
+                height = rng.uniform(0.064, 0.151) + 0.041 * (side > 0)
+                for _ in range(rng.integers(3, 7)):
+                    wave = np.sin(7 * t + phase + rng.uniform(-0.26, 0.26))
+                    v = start + span * t + rng.uniform(-0.007, 0.007)
+                    d = s + arc * (0.097 * wave + rng.uniform(-0.049, 0.049))
+                    h = -0.023 + arc * height * (1 + 0.21 * wave + rng.uniform(-0.147, 0.165))
+                    p, n = self.sample(d, v, h)
+                    facing = _unit(n + 1.21 * Z)
+                    width = rng.uniform(0.0014, 0.0032) * (0.24 + 0.76 * arc)
+                    tint = rng.uniform(0.68, 1.37) * np.array([46, 30, 21])
+                    fibres.filament(p, facing, width, tint)
+
+
+def _loose_knot(head, camera, hairline):
+    scalp = _LooseKnot(head, camera, hairline)
+    rng = np.random.default_rng(120731)
+    sections, fibres = _Mesh(), _Wisps()
+    scalp.foundation(sections)
+    scalp.locks(sections, rng)
+    scalp.details(fibres, rng)
+    scalp.tendrils(sections, fibres, rng)
+    _Knot(scalp).add(sections, fibres, rng)
+    scalp.leading_locks(sections, fibres, rng)
+    fibres.rootlets(scalp, rng)
+    scalp.tracery(fibres, rng)
+    scalp.halo(fibres, rng)
+    scalp.wisps(fibres, rng)
+    albedo, normal = _strand_maps(seed=16471)
+    body = sections.finish("HairSections", 0.677, albedo)
+    body.update(normalMap=normal, normalScale=0.33, groom="loose-knot", closedBrush=True)
+    return [body, fibres.finish("HairWisps", 0.72)]
+
+
 def hair(head, camera, hairline, style):
     """Use a calibrated source camera and a left-to-right hairline trace."""
+    if style == "loose-knot":
+        return _loose_knot(head, camera, hairline)
     if style not in ("textured", "ponytail"):
-        raise ValueError("Choose textured or ponytail")
+        raise ValueError("Choose textured, loose-knot or ponytail")
     textured = style == "textured"
     rng = np.random.default_rng(730201 if textured else 841452)
     sections, fibres = _Mesh(), _Wisps()
@@ -234,7 +335,7 @@ def hair(head, camera, hairline, style):
     back = _LowKnot(scalp) if textured else _Tail(scalp)
     back.add(sections, fibres, rng)
     scalp.leading_locks(sections, fibres, rng)
-    scalp.rootlets(fibres, rng)
+    fibres.rootlets(scalp, rng)
     scalp.tracery(fibres, rng)
     if textured:
         _coils(scalp, fibres, rng)
@@ -244,6 +345,8 @@ def hair(head, camera, hairline, style):
     albedo, normal = _material(textured)
     body = sections.finish("HairSections", 0.77 if textured else 0.623, albedo)
     body.update(normalMap=normal, normalScale=0.37, groom=style)
+    if textured:
+        body["closedBrush"] = True
     fly = fibres.finish("HairWisps", 0.72)
     fly["colors"] = np.rint(fly["colors"] * [0.74, 0.89, 1.03]).clip(0, 255).astype("u1")
     return [body, fly]

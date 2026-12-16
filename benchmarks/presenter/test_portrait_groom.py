@@ -30,7 +30,8 @@ class CollectedHairTests(unittest.TestCase):
         trace = project(100 * q, cls.camera)[0]
         cls.trace = np.insert(trace, 8, trace[8], axis=0)
         cls.kits = {
-            style: hair(cls.head, cls.camera, cls.trace, style) for style in ("textured", "ponytail")
+            style: hair(cls.head, cls.camera, cls.trace, style)
+            for style in ("textured", "ponytail", "loose-knot")
         }
 
     def test_trace_and_profiles(self):
@@ -53,6 +54,9 @@ class CollectedHairTests(unittest.TestCase):
                 self.assertLess(end[:, 0].mean(), -0.20)
                 self.assertLess(end[:, 1].max(), 7.61)
                 self.assertGreater(end[:, 1].min(), 6.32)
+            elif style == "loose-knot":
+                self.assertLess(end[:, 1].max(), 8.54)
+                self.assertGreater(end[:, 1].min(), 7.4)
             else:
                 self.assertGreater(end[:, 1].max(), 8.54)
                 self.assertLess(end[:, 1].min(), 5.6)
@@ -71,6 +75,7 @@ class CollectedHairTests(unittest.TestCase):
                 self.assertTrue((facing > 0).all(), style)
             with np.load(BytesIO(before), allow_pickle=False) as data:
                 self.assertEqual(data["groom"].item(), style)
+                self.assertEqual(bool(data.get("closedBrush", False)), style != "ponytail")
                 self.assertEqual(data["grids"].shape, (62, 3))
                 self.assertEqual(data["counts"].sum(), len(data["fibres"]))
                 self.assertEqual((data["counts"] == 7).sum(), 272)
@@ -97,14 +102,21 @@ class CollectedHairTests(unittest.TestCase):
             self.assertEqual(k.sum(), len(p))
             self.assertEqual(len(r), len(p))
             self.assertEqual(len(k), len(pigment))
-            self.assertGreater(np.median(pigment), 0.8)
+            if style != "loose-knot":
+                self.assertGreater(np.median(pigment), 0.8)
             self.assertTrue((r > 0).all())
             for a, b in zip(first, sample(blob)):
                 self.assertTrue(np.isfinite(a).all())
                 np.testing.assert_array_equal(a, b)
             starts = k.cumsum() - k
-            self._planted(p[starts[k == 25]])
+            self._planted(p[starts[(k == 25) | (k == 73)]])
             if style == "textured":
+                self.assertGreater((k == 73).sum(), 200)
+                shafts = p[starts[k == 73, None] + np.arange(73)]
+                tangent = _unit(np.diff(shafts, axis=1))
+                turn = (tangent[:, 1:] * tangent[:, :-1]).sum(2)
+                self.assertGreater(np.min(turn), 0.11)
+                self.assertLess(np.median(turn), 0.99)
                 coils = p[starts[k == 35, None] + np.arange(35)]
                 self.assertGreater(len(coils), 100)
                 tangent = _unit(np.diff(coils, axis=1))
@@ -113,6 +125,7 @@ class CollectedHairTests(unittest.TestCase):
                 self.assertLess(np.median(turn), 0.98)
             else:
                 self.assertFalse((k == 35).any())
+                self.assertFalse((k == 73).any())
 
     def test_invalid_inputs(self):
         with self.assertRaisesRegex(ValueError, "textured"):

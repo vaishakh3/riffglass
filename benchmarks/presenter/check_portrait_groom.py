@@ -90,7 +90,7 @@ def check(photo, landmarks, density=0.68, style=None):
         raise ValueError("Choose hair density in (0, 1]")
     _, im, ann = source.load(photo, landmarks)
     style = style or ann["groom"]
-    if style not in ("textured", "ponytail"):
+    if style not in ("textured", "ponytail", "loose-knot"):
         raise ValueError("Select a fitted groom via --style or the portrait annotation")
     line = np.asarray(ann["contours"]["hairline"], float)
     head, poses = template(
@@ -161,7 +161,7 @@ def check(photo, landmarks, density=0.68, style=None):
             strands=len(k),
             controls=len(p),
             strandCpuSeconds=process_time() - stamp,
-            outerRoots=_roots(p[(k.cumsum() - k)[k == 25]], skin),
+            outerRoots=_roots(p[(k.cumsum() - k)[(k == 25) | (k == 73)]], skin),
         )
     return report
 
@@ -170,7 +170,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("photo", type=Path)
     parser.add_argument("landmarks", type=Path)
-    parser.add_argument("--style", choices=("textured", "ponytail"))
+    parser.add_argument("--style", choices=("textured", "ponytail", "loose-knot"))
     parser.add_argument("--density", type=float, default=0.68)
     try:
         print(json.dumps(check(**vars(parser.parse_args())), indent=2, allow_nan=False))

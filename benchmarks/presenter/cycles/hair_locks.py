@@ -39,6 +39,8 @@ def _part(p, chart, rng, bob):
 
 
 def loosen(xyz, counts, chart, *, bob, radius, seed=554031):
+    if chart is None:
+        return
     offsets = np.r_[0, counts.cumsum()[:-1]]
     x, y, z = xyz.T
     front = (x > -0.004) & (x < 0.042) & (y < -0.088) & (z > 0.783) & (z < 0.846)
