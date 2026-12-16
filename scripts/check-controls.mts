@@ -1,6 +1,6 @@
 // Type-check the public package entry and its discriminated unions without emitting JavaScript.
 import { composeModel, draftLayout, layoutModel, openProject } from 'riffglass';
-import type { ControlPreview, ControlProposal, Project, ProjectControl } from 'riffglass';
+import type { ControlPreview, ControlProposal, PartRequirement, PartSelection, Project, ProjectControl } from 'riffglass';
 
 export function preserveMotion(project: Project) {
   const film = project.film('Mira');
@@ -141,4 +141,26 @@ export function movePart(project: Project): ControlProposal {
   // @ts-expect-error A measurement must include its unit.
   project.proposeControl('Model', { sheetRevision, part: ['knob', 'radius', 0.06] });
   return project.proposeControl('Model', { sheetRevision, part: ['knob', 'z', 'by', '-9cm'] });
+}
+
+export function guardPart(project: Project) {
+  const sheetRevision = project.partSheet('Model').sheetRevision;
+  const requirePart = { shape: 'cylinder', paint: '#FFF1CB', extreme: 'rightmost' } as const satisfies PartRequirement;
+  const part = ['dialRight', 'diameter', 'by', '+20mm'] as const;
+  const request = { sheetRevision, part, requirePart } as const satisfies PartSelection;
+  project.proposeControl('Model', request);
+  project.previewControl('Model', request);
+  project.proposeControl('Model', { sheetRevision, part, requirePart: { paint: null } });
+  project.proposeControl('Model', { sheetRevision, part, requirePart: { extreme: 'lowest' } });
+  project.proposeControl('Model', { sheetRevision, part, requirePart: { shape: 'roundedBox' } });
+  // @ts-expect-error A requirement needs at least one criterion.
+  project.proposeControl('Model', { sheetRevision, part, requirePart: {} });
+  // @ts-expect-error Use a supported local-axis extreme.
+  project.proposeControl('Model', { sheetRevision, part, requirePart: { extreme: 'nearest' } });
+  // @ts-expect-error Unsupported primitive.
+  project.proposeControl('Model', { sheetRevision, part, requirePart: { shape: 'torus' } });
+  // @ts-expect-error Criteria cannot be attached to ID selections.
+  project.proposeControl('Model', { sheetRevision, selection: ['main.rg#a', 0.1], requirePart });
+  // @ts-expect-error Unknown nested fields.
+  project.previewControl('Model', { sheetRevision, part, requirePart: { shape: 'box', key: 'left' } });
 }

@@ -522,6 +522,7 @@ export interface ControlSheet {
 export interface ControlSelection {
   readonly sheetRevision: string;
   readonly selection: readonly [id: string, value: ProjectControl['value']] | null;
+  readonly requirePart?: never;
   readonly preserveTargets?: readonly string[];
 }
 
@@ -559,7 +560,20 @@ export interface PartSheet {
   )[];
 }
 
+type PartCriteria = {
+  readonly shape: PartSpaceRow[1];
+  /** Current #RRGGBB, or null for no explicit paint. */
+  readonly paint: string | null;
+  /** Compare saved local origins after filtering by shape and paint. Requires at least two matches. */
+  readonly extreme: 'leftmost' | 'rightmost' | 'lowest' | 'highest' | 'backmost' | 'frontmost';
+};
+export type PartRequirement = {
+  [K in keyof PartCriteria]: Pick<PartCriteria, K> & Partial<PartCriteria>
+}[keyof PartCriteria];
+
 export interface PartSelection {
+  /** Independent host constraint. Decline unless the selected key is the unique match. */
+  readonly requirePart?: PartRequirement;
   readonly sheetRevision: string;
   /** A measured length, a signed change in m, cm or mm, a hex6 color, or a refusal. */
   readonly part: readonly [part: string, field: PartLengthField | 'diameter' | 'color', value: string]

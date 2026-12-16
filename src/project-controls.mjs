@@ -137,10 +137,8 @@ export function partSheet(project, sources, target, budget = Infinity, { spatial
 
 const decline = (reason, candidates = []) => ({ reason, candidates });
 
-function partChoice(program, target, controls, selection, invalid) {
-  if (![3, 4].includes(selection.length) || selection.some(v => typeof v !== 'string')) invalid();
+function partChoice(program, target, controls, selection) {
   const [part, field] = selection, by = selection.length === 4;
-  if (by && selection[2] !== 'by') invalid();
   const diameter = field === 'diameter';
   const binding = partFields(program, target).find(row =>
     row.part === part && row.field === (diameter ? 'radius' : field));
@@ -163,16 +161,68 @@ function partChoice(program, target, controls, selection, invalid) {
 
 // Require plain data. Reject sparse or extended tuples, inherited properties,
 // getters and proxies before accessing any proposed control or literal.
-function plain(object, array) {
+function plain(object, array, fields = ['sheetRevision', 'selection', 'part', 'preserveTargets', 'requirePart']) {
   if (!object || typeof object !== 'object' || types.isProxy(object) || Array.isArray(object) !== array ||
       Object.getPrototypeOf(object) !== (array ? Array.prototype : Object.prototype)) return false;
   const keys = Reflect.ownKeys(object);
   if (array && keys.length !== object.length + 1) return false;
   return keys.every((key, i) => {
     if (array && key !== (i === object.length ? 'length' : String(i))) return false;
-    if (!array && !['sheetRevision', 'selection', 'part', 'preserveTargets'].includes(key)) return false;
+    if (!array && !fields.includes(key)) return false;
     return Object.hasOwn(Object.getOwnPropertyDescriptor(object, key), 'value');
   });
+}
+
+const extremes = new Map([
+  ['leftmost', [0, -1]], ['rightmost', [0, 1]], ['lowest', [1, -1]],
+  ['highest', [1, 1]], ['backmost', [2, -1]], ['frontmost', [2, 1]],
+]);
+
+function partRequirement(input, byPart) {
+  if (!Object.hasOwn(input, 'requirePart')) return;
+  const rule = input.requirePart;
+  const invalid = () => {
+    throw new Diagnostic('RG429', 'Use requirePart with a part tuple. Give a primitive shape, current #RRGGBB or null paint, or a named extreme.');
+  };
+  if (!byPart || !plain(rule, false, ['shape', 'paint', 'extreme'])) invalid();
+  const keys = Object.keys(rule);
+  if (!keys.length || keys.length !== Reflect.ownKeys(rule).length) invalid();
+  const result = Object.create(null);
+  for (const key of keys) {
+    const value = rule[key];
+    if (key === 'shape' && !['box', 'roundedBox', 'cylinder', 'sphere', 'cone'].includes(value)) invalid();
+    if (key === 'paint' && value !== null && !isHex6(value)) invalid();
+    if (key === 'extreme' && !extremes.has(value)) invalid();
+    result[key] = key === 'paint' && value !== null ? value.toLowerCase() : value;
+  }
+  return result;
+}
+
+// Check the caller's independent constraint against all authored origins,
+// including fixed pieces. Never replace the proposed key with another one.
+function checkPart(project, sources, target, key, { shape, paint, extreme }) {
+  const space = partSpace(project, sources, target);
+  if (!space.rows) return decline('Cannot check requirePart. ' + space.reason);
+  const matches = space.rows.filter(row =>
+    (shape === undefined || row[1] === shape) && (paint === undefined || row[4] === paint));
+  const chosen = matches.find(row => row[0] === key);
+  if (!chosen) return decline('The selected part does not match the required shape or current paint.');
+  if (extreme === undefined) {
+    if (matches.length !== 1) return decline('More than one part matches. Choose a more specific requirement.');
+    return;
+  }
+  if (matches.length < 2) return decline('An extreme requires at least two matching parts.');
+  const [axis, sign] = extremes.get(extreme);
+  const origin = chosen[2][axis];
+  for (const row of matches) {
+    if (row === chosen) continue;
+    const other = row[2][axis];
+    // Allow for roundoff at the one-nanometre tie boundary.
+    const tolerance = 1e-9 + 4 * Number.EPSILON * Math.max(1, Math.abs(origin), Math.abs(other));
+    if (sign * (origin - other) <= tolerance) {
+      return decline('The selected part is not uniquely ' + extreme + ' among the matching origins.');
+    }
+  }
 }
 
 function selectControl(project, sources, target, controls, input) {
@@ -182,6 +232,7 @@ function selectControl(project, sources, target, controls, input) {
   if (!plain(input, false) || !Object.hasOwn(input, 'sheetRevision')) invalid();
   const byPart = Object.hasOwn(input, 'part');
   if (byPart === Object.hasOwn(input, 'selection')) invalid();
+  const requirement = partRequirement(input, byPart);
   const revision = input.sheetRevision;
   const preserve = Object.hasOwn(input, 'preserveTargets') ? input.preserveTargets : [];
   if (typeof revision !== 'string' || !/^[0-9a-f]{64}$/.test(revision) || !plain(preserve, true) ||
@@ -194,7 +245,13 @@ function selectControl(project, sources, target, controls, input) {
   if (!plain(selection, true)) invalid();
   let control, value;
   if (byPart) {
-    const result = partChoice(project.program, target, controls, selection, invalid);
+    if (![3, 4].includes(selection.length) || selection.some(v => typeof v !== 'string') ||
+        (selection.length === 4 && selection[2] !== 'by')) invalid();
+    if (requirement) {
+      const refusal = checkPart(project, sources, target, selection[0], requirement);
+      if (refusal) return refusal;
+    }
+    const result = partChoice(project.program, target, controls, selection);
     if (!result.control) return result;
     ({ control, value } = result);
   } else {

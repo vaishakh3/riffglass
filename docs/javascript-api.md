@@ -290,6 +290,23 @@ Run `riffglass check Model --project synth --sheet spatial --json` for the same 
 
 Use only the outer `rows` to edit. They have the same `sheetRevision` as `--sheet parts`. If a construction cannot be described in full, `spatial.reason` explains why. The sheet skips spatial rows for that assembly and keeps any available fields.
 
+### Check a part selection
+
+If a user picked the rightmost ivory cylinder, keep that choice separate from the proposed tuple. Supply `requirePart` from a trusted UI or an explicit user selection. A model that supplies both could repeat its own mistake.
+
+```js
+const request = {
+  sheetRevision: detail.sheetRevision,
+  part: ['dial_left', 'diameter', '120mm'],
+  requirePart: { shape: 'cylinder', paint: '#FFF1CB', extreme: 'rightmost' },
+};
+project.proposeControl('Model', request).status; // 'declined'
+```
+
+The SDK checks all saved parts, including fixed ones, and never substitutes another key. Filter by exact `shape`, current `paint` or both. Paint is case-insensitive hex6, or `null` for no explicit paint. Without `extreme`, exactly one part must match. An extreme needs at least two matches and can also be used alone. Compare local origins using `leftmost` / `rightmost` (−X / +X), `lowest` / `highest` (−Y / +Y) or `backmost` / `frontmost` (−Z / +Z). The SDK declines ties within a nanometre plus rounding error and assemblies with incomplete spatial rows. Empty or malformed requirements raise `RG429`.
+
+This checks the selected key before the edit. It cannot verify the intended amount, screen position or visibility. Pass the same request to `previewControl` or save it as `synth/request.json` and run `riffglass propose Model --project synth --input request.json --json`.
+
 ### Use sheets in the CLI
 
 The CLI prints the SDK result, indented by default or one line with `--json`. For English requests use a project-relative UTF-8 `.txt` file or stdin up to 2,048 bytes. For a control or part sheet use `riffglass check <target> --sheet controls` or `--sheet parts`, then pass a project-relative `.json` request to `propose` or `inspect` with `--input`. Both `declined` and `proposed` exit successfully. Inspect `status`. A malformed request or project exits with code 1, an invalid invocation with code 2. To inspect it, add `--input` to [`inspect`](inspection.md#look-at-an-unsaved-change). For a checked write, use [MCP](mcp.md#preview-a-direction).
