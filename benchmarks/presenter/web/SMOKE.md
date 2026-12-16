@@ -4,6 +4,8 @@
 
 ## Run
 
+This check isolates native playback and live editing, even on a site that also offers a studio movie. It omits the studio entry from its local copy of the configuration. Use the [separate comparison checks](COMPARE.md) for switching between movies.
+
 Run commands separately to limit memory use. The first command uses neither Chromium nor Playwright. Use distinct output directory names for repeated checks.
 
 ```sh
@@ -33,7 +35,7 @@ A completed run should exit zero with `qa.json` containing `complete: true`, `pa
 | Media | 432×768, 120 frames, 24 fps, five seconds. A real Mute and Unmute interaction changes both the button and media properties. Playback starts unmuted, reaches Replay at 5.00 s, restarts and pauses. Audio byte counts and frame presentation timestamps are recorded when provided by Chromium. |
 | Navigation | Native touch range and frame-step buttons work. Desktop checks the range endpoints, arrows and document keyboard shortcuts. Frame number, accessible range text, button availability and paused video time remain consistent. Repeated nonsequential seeks to frame 17 and the smile marker give identical decoded RGBA hashes. |
 | Layout | Nineteen desktop and mobile sizes cover desktop, narrow portrait, shallow landscape and CSS breakpoint edges. Buttons and sliders have reachable centres and at least 24×24 CSS px. Controls, labels and the portrait stay in the viewport. No unexpected scrolling or overlap. Inspect the generated PNGs for font wrapping and contrast. |
-| Live | Proxy playback does not fetch the live data. First entry into WebGL keeps the same frame. All three smile channels must agree. The authored and zero-smile screenshots differ at a strong smile. At a documented closed-lip frame with zero smile they match exactly. Returning to the smile frame restores the earlier pixels. Reset returns to the previous decoded video hash and does not fetch a second take. |
+| Live | Proxy playback does not fetch the live data. First entry into WebGL keeps the same frame. The face and oral smile channels must agree. The eyes follow the independent cheek channel if present, otherwise the smile. The authored and zero-smile screenshots differ at a strong smile. At a documented closed-lip frame with zero smile and zero cheek weight they match exactly. Returning to the smile frame restores the earlier pixels. Reset returns to the previous decoded video hash and does not fetch a second take. |
 | Integrity | The packed data and MP4 match the site checksums. The original transcript, performer, audio metadata, frame count and rate agree. The compressed take header contains all six actors, stereo PCM metadata and a varying inhale weight. The harness does not load the full SDK or recompute the SDK project fingerprint. Keep the native manifest verification in the delivery workflow. |
 
 The proxy test uses an actual media element. The browser process is silenced at the OS output. A successful check demonstrates unmuted application playback and decoding. Audible quality still needs a listening test. Touch is Chromium emulation at device scale factor one. Software WebGL and hardware GPU timing may differ. Frame presentation counts are diagnostic because a slow host can drop displayed frames. Exact WebGL comparisons are within one renderer and viewport, never between the MP4 and live lighting.

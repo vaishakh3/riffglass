@@ -37,7 +37,14 @@
     </fieldset>
     <footer>
       <span id="path">Portrait preview</span> · <span id="voice">{{voiceLabel}}</span>
-      <button id="mode" hidden>Open live 3D</button>
+      <div class="views">
+        <select id="edition" aria-label="Rendered version" hidden>
+          <option value="studio">Studio</option>
+          <option value="native">Native</option>
+        </select>
+        <button id="mode" hidden>Open live 3D</button>
+      </div>
+      <p id="warning" role="status" hidden></p>
     </footer>
   </section>
 </main>

@@ -9,9 +9,9 @@ python3 -m http.server --directory ../mira-site --bind 127.0.0.1 8071
 
 For Inés, use the Inés project's directory and a fresh site directory in the same commands. The packer reads `performance.json` and uses **Mira** or **Inés** in the page title, heading and accessible labels. Earlier projects without that file or its `performer` field default to Mira. Both use the Riffglass target `Mira`. The footer identifies a supplied recording when `speech.json` specifies `"voice": "supplied"`.
 
-Open [the player](http://127.0.0.1:8071). Choose **Play** for the five-second performance, drag the timeline to seek, or use the two arrow buttons to move one frame at a time. On frame 104, move **Smile** between 0% and 100%. The face, eyes and mouth use the same adjustment. At a closed M, the smile weight stays zero.
+Open [the player](http://127.0.0.1:8071). Choose **Play** for the five-second performance, drag the timeline to seek, or use the two arrow buttons to move one frame at a time. On frame 104, move **Smile** between 0% and 100%. The face, eyes and mouth use the same adjustment. At a closed M, the lip smile stays zero. With `--independent-cheeks` the cheeks and lids can still respond.
 
-The player needs a current browser with WebGL2, Web Audio and gzip decompression. The hosted directory contains the scene, sound and runtime. It needs no external scripts, services or asset downloads. Serve it over HTTP. Opening the HTML directly from disk blocks module and data requests in many browsers.
+The player needs a current browser with WebGL2, Web Audio and gzip decompression. The hosted directory contains the scene, sound and runtime. It needs no external scripts, services or asset downloads. Serve it over HTTPS or on localhost to verify SHA-256 in the browser. Opening the HTML directly from disk blocks module and data requests in many browsers.
 
 ## Play the rendered movie on slower devices
 
@@ -25,6 +25,12 @@ node benchmarks/presenter/web/proxy.mjs ../mira-site ../mira-proxy/build/native.
 Keep the complete [native delivery](NATIVE.md) together through attachment, including its manifest, WAV master and any selected posters. The command checks the site data, compares the renderer’s project fingerprint and audio checksum with the packer’s, then verifies the delivery and decodes all 120 frames and the soundtrack. A changed pose fails even when the transcript, duration and audio match. Repack older sites that lack these checksums. The command copies the verified MP4 byte for byte, checks its SHA-256 and refuses to replace an existing movie. Only the generated site directory needs to be served.
 
 With that file present, the player starts in **Rendered video** mode. The 3D scene loads on demand. Choose **Open live 3D** or change **Smile** to pause and open the same frame in WebGL2. **Reset smile and use rendered video** restores the authored expression explicitly. Browsers without WebGL2 can still play the supplied video. The video and WebGL images can differ in lighting, edge treatment and texture filtering.
+
+## Compare the same frame under two renderers
+
+[Attach a Cycles movie](STUDIO.md) to the same site. With both movies installed the player opens in **Studio**. Scrub to a frame, choose **Native**, and switch back to inspect the same expression. The switch pauses playback and retains the frame and mute setting. Opening live 3D preserves that selection for the return to the rendered version. Both videos play the same take. The studio adds physical lighting, strand hair, lens blur and a room.
+
+The player fetches each selected MP4 in full, checks its hash against the trusted configuration, decodes it and checks its duration and dimensions. A failed check shows a warning and tries the remaining movie, then live WebGL2. A single valid edition needs no selector. Older native-only sites with no digest keep their original unverified playback path. For those sites, repack and attach the verified movie before sharing.
 
 ## Scope
 
@@ -41,4 +47,4 @@ RIFFGLASS_MEDIA_TEST=1 node --test benchmarks/presenter/web/pack.test.mjs
 
 The first command exercises a synthetic six-actor stage, a tiny jointed-box project, both names, stale takes and damaged files. It compares the GPU palette, signed breath and gaze, texture maps, indexed geometry and synchronized smile weights after seeks. The second adds a full-length synthetic proxy attachment using FFmpeg and FFprobe. One constant PNG supplies all frame packets, so it requires no portrait assets.
 
-See [browser playback checks](SMOKE.md) for seek, caption, layout and fallback tests on a generated site.
+See [browser playback checks](SMOKE.md) for seek, caption, layout and fallback tests on a generated site. The [comparison test](COMPARE.md) checks decoded frame numbers and both movies using a synthetic animation.

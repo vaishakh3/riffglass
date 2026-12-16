@@ -49,6 +49,27 @@ function mock(t, performer = 'ines') {
   return {site, project, cfg, take, write};
 }
 
+test('an independent cheek track follows the eyes during lip closure', async t => {
+  const { site, project, take, write } = mock(t);
+  writeFileSync(join(project, 'performance.json'), JSON.stringify({
+    performer: 'ines', frames: 120, fps: 24, closedLipFrames: [10], independentCheeks: true,
+  }));
+  take.actors[2].names.push('cheek');
+  take.actors[4].names = ['cheek'];
+  for (const frame of take.frames) {
+    frame[2].header.push(.17);
+    frame[4].header = [.17];
+  }
+  write();
+  assert.equal((await preflight(site, project)).closed, null);
+  take.frames[10][4].header[0] = 0;
+  write();
+  await assert.rejects(preflight(site, project), assert.AssertionError);
+  take.frames[10][2].header[2] = 0;
+  write();
+  assert.equal((await preflight(site, project)).closed, 10);
+});
+
 test('single-range requests support open ends and reject invalid or multiple ranges', () => {
   assert.deepEqual(byteRange(undefined, 12), [0,11]);
   assert.deepEqual(byteRange('bytes=2-4', 12), [2,4]);

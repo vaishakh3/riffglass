@@ -103,12 +103,15 @@ export async function preflight(site, project, directOnly) {
     return values;
   }
   const smile = track('face', 'smile');
-  assert.deepEqual(track('eyes', 'smile'), smile);
+  const lift = perf.independentCheeks ? 'cheek' : 'smile';
+  assert.equal(channels.face.includes('cheek'), lift === 'cheek');
+  const cheek = track('face', lift);
+  assert.deepEqual(track('eyes', lift), cheek);
   assert.deepEqual(track('oral', 'smile'), smile);
   const inhale = track('outfit', 'inhale'), blinkTrack = track('face', 'blink');
   const minimum = Math.min(...inhale), maximum = Math.max(...inhale);
   const marker = smile[104] > .1 ? 104 : smile.indexOf(Math.max(...smile));
-  const closed = (perf.closedLipFrames ?? []).find(i => smile[i] === 0) ?? null;
+  const closed = (perf.closedLipFrames ?? []).find(i => smile[i] === 0 && cheek[i] === 0) ?? null;
   const blink = perf.fullBlinkFrames?.[0] ?? blinkTrack.indexOf(Math.max(...blinkTrack));
   assert.ok(smile[marker] > 0 && minimum < maximum && Number.isInteger(blink) && blink >= 0 && blink < 120);
   return { cfg, legacy, performer, name, voiceLabel, takeHash, channels, inhale: [minimum, maximum],
@@ -130,6 +133,9 @@ const origin = 'http://127.0.0.1:18873';
 const prefix = '/local/presenter/';
 export async function serve(context, site, info, mode, record) {
   const cfg = { ...info.cfg };
+  // Exercise native vs live in isolation even on a site that also has a studio movie.
+  // compare-smoke.mjs tests the actual two-movie switch and failures.
+  delete cfg.studio;
   if (mode === 'direct') delete cfg.proxy;
   if (mode === 'id' || mode === 'legacy') delete cfg.displayName;
   if (mode === 'legacy') delete cfg.performer;
