@@ -405,8 +405,8 @@ The option also works with the moving film camera apart from `--source-view`.
 
 For fitted heads try `--portrait-surface` on `look.py`. This enables detail,
 lip film and eye glints with portrait-specific settings. Compare the same
-capture with `--detail --lip-film --eye-glint` to isolate changes to the
-material response. The optional finish does not modify the cached meshes.
+capture with `--detail --lip-film --eye-glint` to see the combined changes
+to the materials, brows and lashes. The optional finish does not modify the cached meshes.
 
 The [portrait brow pass](cycles/portrait_strands.py) reads the shaft widths
 and linear colours from the fitted brow mesh. It gives neighbouring hairs
@@ -415,6 +415,28 @@ place. Hair colour is an estimate for dark brows under the studio light.
 Explicit `--brow-fibres` selects the stock comb instead. To sample the fitted
 roots and free shafts against the animated forehead, run
 `python3 -B "$c/check_brow_fibres.py" "$m/a540.bin" "$m/a/project" --portrait-surface`.
+
+The [portrait lashes](cycles/lashes.py) vary length, taper and curl by tuft.
+Every follicle stays on its original triangle. The outer hairs fan towards
+the temple. The two lower layers leave the skin at different angles to
+clear the upper lid as it closes.
+
+[Check both readings](cycles/check_lashes.py) without Blender. This samples
+the film geometry for `--portrait-surface --lash-fan --lid-fit`.
+
+```sh
+for take in a b; do
+  python3 -B "$c/check_lashes.py" "$m/${take}540.bin" "$m/$take/project" --keys --taps 3
+done
+```
+
+The default checks displayed frames. `--keys` adds the other SDK poses.
+Match `--taps` to the shutter setting on `look.py` to include its exposure
+times. Each lash centre line must leave the skin once in the first span,
+then stay clear of the moving skin and eyeballs. The check approximates
+each curved span with three straight segments. It can miss contact between
+samples and ignores fibre thickness. Inspect open eyes and blinks in the
+render as well.
 
 On fitted identities `--lid-fit` uses a smaller correction to the fitted
 aperture. Stock Mira and Inés keep their own corrections. Use
