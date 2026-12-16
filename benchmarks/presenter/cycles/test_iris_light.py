@@ -38,6 +38,38 @@ def _window():
 
 
 class IrisLightTest(unittest.TestCase):
+    def test_portrait_pupil_and_projected_aperture(self):
+        plate, grid, normals, pivot, lids = _globe()
+        physical, uv, faces = film._disc(portrait=True)
+        np.testing.assert_array_equal(film._UV, uv)
+        self.assertEqual(film._TRIANGLES, faces)
+        radius = np.linalg.norm(plate[:, :2], axis=1)
+        pupil = (radius > 0) & (radius <= 0.00194)
+        np.testing.assert_allclose(physical[pupil, :2], plate[pupil, :2] * 0.835)
+        np.testing.assert_array_equal(physical[radius >= 0.00476], plate[radius >= 0.00476])
+        # Every ring retains positive area and a distinct depth behind the globe.
+        iris = film._iris(grid, pivot, physical)
+        self.assertTrue(np.all(iris[:, 2] < film._front(grid, *iris[:, :2].T)))
+        for k in (3, 4):
+            indices = np.asarray([face for face in faces if len(face) == k])
+            p = iris[indices, :2]
+            q = np.roll(p, -1, axis=1)
+            area = (p[..., 0] * q[..., 1] - p[..., 1] * q[..., 0]).sum(axis=1)
+            self.assertTrue((area > 0).all())
+        # Integral of the cubic aperture over the annulus, projected onto XY.
+        a, b = film.aperture(True)
+        target = np.pi * 0.0061**2 * (((a + b) / 2) ** 2 + (b - a) ** 2 / 20)
+        _, n, area = light._surface(grid, normals, portrait=True)
+        self.assertAlmostEqual((area * n[:, 2]).sum() / target, 1, delta=0.002)
+        rays = np.array([[0.04, 0.35, 0.9359]])
+        gain = light.gain(iris, grid, normals, pivot, lids, rays, np.ones(1), portrait=True)
+        self.assertGreater(np.ptp(gain), 0.05)
+        np.testing.assert_array_equal(gain[pupil], 1)
+        for side in (-1, 1):
+            pigment = film._stroma(side, portrait=True)
+            self.assertTrue(np.isfinite(pigment).all() and np.min(pigment) > 0)
+            np.testing.assert_array_equal(pigment, film._stroma(side, portrait=True))
+
     def test_snell_and_fresnel(self):
         angle = np.deg2rad([0, 30, 60, 80, 90])
         toward = np.stack((np.sin(angle), angle * 0, np.cos(angle)), 1)

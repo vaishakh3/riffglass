@@ -22,8 +22,8 @@ def _solid_angle(card, eye):
 def diffuser(windows, spot, eye, *, opening=None, portrait=False):
     """Resolve the eye card in the camera lobe without adding a new light.
 
-    Broaden the tiny isolated emitter. The portrait setting concentrates the
-    same target flux into a smaller highlight on dark irides. Transfer a
+    Broaden the tiny isolated emitter. The portrait setting aims for
+    a brighter divided catchlight over the dark iris. Transfer a
     limited share of the key's uniform reflection into it. Conserve the
     projected RGB radiance budget of both cards at the binocular midpoint.
     Positions and directions here use Blender axes.
@@ -47,7 +47,7 @@ def diffuser(windows, spot, eye, *, opening=None, portrait=False):
         return windows, spot, None
     key = windows[index]
     key_area = _solid_angle(key, eye)
-    shape = np.array([1.21, 1.28] if portrait else [1.81, 2.03])
+    shape = np.array([1.79, 1.88] if portrait else [1.81, 2.03])
     if opening is not None:
         # The apartment's frosted pane is aligned to Blender Y and Z.
         # Restrict the diffuser symmetrically about the source centre.
@@ -56,7 +56,7 @@ def diffuser(windows, spot, eye, *, opening=None, portrait=False):
         limit = np.array([min(y - near, far - y), min(z - low, high - z)])
         shape = np.clip(limit / half, 1.0, shape)
     scale = np.prod(shape)
-    factor = 0.83 * (1.81 * 2.03) / (1.21 * 1.28) if portrait else 0.83
+    factor = 1.925 if portrait else 0.83
     extra = radiance * area * max(0.0, factor * scale - 1.0)
     take = np.minimum(extra, 0.16 * key[2] * key_area)
     adjusted = list(windows)

@@ -7,7 +7,12 @@ on a separate recessed surface. All distances in this file are metres.
 import numpy as np
 
 
-def _specular(tree, broad):
+def aperture(portrait):
+    """Inner and outer clear-chamber transition radii, relative to 6.1 mm."""
+    return (0.840, 0.990) if portrait else (0.885, 0.962)
+
+
+def _specular(tree, broad, *, portrait=False):
     """Resolve the small area light per shading point.
 
     Its image is narrower than a cornea triangle. Interpolate the signed
@@ -20,16 +25,15 @@ def _specular(tree, broad):
     hit = node("ShaderNodeSeparateXYZ")
     link(footprint.outputs["Vector"], hit.inputs[0])
 
-    def profile(axis, blur):
+    def profile(axis, blur, *, center=1.0, limits=(1.0, 0.0)):
         absolute = node("ShaderNodeMath")
         absolute.operation = "ABSOLUTE"
         link(hit.outputs[axis], absolute.inputs[0])
         n = node("ShaderNodeMapRange")
         n.interpolation_type = "SMOOTHSTEP"
-        n.inputs["From Min"].default_value = 1.0 - blur
-        n.inputs["From Max"].default_value = 1.0 + blur
-        n.inputs["To Min"].default_value = 1.0
-        n.inputs["To Max"].default_value = 0.0
+        n.inputs["From Min"].default_value = center - blur
+        n.inputs["From Max"].default_value = center + blur
+        n.inputs["To Min"].default_value, n.inputs["To Max"].default_value = limits
         link(absolute.outputs[0], n.inputs["Value"])
         return n.outputs["Result"]
 
@@ -40,7 +44,22 @@ def _specular(tree, broad):
         link(b, n.inputs[1])
         return n.outputs[0]
 
-    area = product(profile("X", 0.46), profile("Y", 0.68))
+    if portrait:
+        # Approximate the braces of a divided diffuser in the reflected ray's
+        # light-plane coordinates. Keep the integrated weight of each axis.
+        # The brace lies inside the flat part of the finite emitter's profile.
+        def pane(axis, blur, width):
+            edge = profile(axis, blur)
+            # A cubic fade from 8% to 100% of the half width has its
+            # mean at 54%. Absorb 54% at the centre of the support.
+            covered = 0.54 * width
+            clear = (1.0 - 0.14 * covered) / (1.0 - covered)
+            grid = profile(axis, width * 0.46, center=covered, limits=(0.14, clear))
+            return product(edge, grid)
+
+        area = product(pane("X", 0.399, 0.485), pane("Y", 0.49, 0.315))
+    else:
+        area = product(profile("X", 0.46), profile("Y", 0.68))
     light = node("ShaderNodeAttribute")
     light.attribute_name = "corneal_radiance"
     energy = node("ShaderNodeVectorMath")
@@ -54,7 +73,7 @@ def _specular(tree, broad):
     return combined.outputs[0]
 
 
-def _link_glass(tree, base, mask, analytic):
+def _link_glass(tree, base, mask, analytic, *, portrait=False):
     # Trace camera rays through the front of the chamber. Approximate
     # illumination through it by direct transmission on shadow rays.
     link, node = tree.links.new, tree.nodes.new
@@ -67,7 +86,7 @@ def _link_glass(tree, base, mask, analytic):
         reflection = node("ShaderNodeAttribute")
         reflection.attribute_name = "studio_reflection"
         visible = node("ShaderNodeEmission")
-        link(_specular(tree, reflection.outputs["Color"]), visible.inputs["Color"])
+        link(_specular(tree, reflection.outputs["Color"], portrait=portrait), visible.inputs["Color"])
         link(node("ShaderNodeLightPath").outputs["Is Camera Ray"], visible.inputs["Strength"])
         sum_shader = node("ShaderNodeAddShader")
         link(cap, sum_shader.inputs[0])
@@ -114,7 +133,7 @@ def shade(tree, bs, tone, *, analytic=True, portrait=False):
 
     # Preserve the dark limbal border on the front surface. The central
     # cap has no diffuse lobe or painted light source.
-    _link_glass(tree, bs, ramp(0.885, 0.962, 1.0, 0.0), analytic)
+    _link_glass(tree, bs, ramp(*aperture(portrait), 1.0, 0.0), analytic, portrait=portrait)
     shade = node("ShaderNodeAttribute")
     shade.attribute_name = "lid_shadow"
     occlusion = node("ShaderNodeMath")
@@ -129,7 +148,7 @@ def shade(tree, bs, tone, *, analytic=True, portrait=False):
     link(shade.outputs["Fac"], tissue.inputs[0])
     # A warmer, less chalky sclera in the reference setup. Keep the local
     # variation, hydrated cornea and reflection independent of the tint.
-    gain = np.array([0.575, 0.54, 0.535]) if portrait else np.ones(3)
+    gain = np.array([0.674, 0.62, 0.618]) if portrait else np.ones(3)
     tissue.inputs[1].default_value = (*(gain * [0.641, 0.612, 0.599]), 1.0)
     tissue.inputs[2].default_value = (*(gain * [0.682, 0.506, 0.465]), 1.0)
     tint = node("ShaderNodeVectorMath")
@@ -140,8 +159,11 @@ def shade(tree, bs, tone, *, analytic=True, portrait=False):
     # limbus feathers the dark ciliary border without changing its diameter.
     band = node("ShaderNodeMath")
     band.operation = "MULTIPLY"
-    link(ramp(0.862, 0.947), band.inputs[0])
-    link(ramp(0.972, 1.116, 0.085, 0.0), band.inputs[1])
+    inside, outside = (
+        ((0.774, 0.891), (0.94, 1.107, 0.241)) if portrait else ((0.862, 0.947), (0.972, 1.116, 0.085))
+    )
+    link(ramp(*inside), band.inputs[0])
+    link(ramp(*outside, 0.0), band.inputs[1])
     veil = node("ShaderNodeMixRGB")
     link(band.outputs[0], veil.inputs[0])
     link(tint.outputs[0], veil.inputs[1])
@@ -317,7 +339,7 @@ def _depth(triangles, xy):
     return z
 
 
-def _strip(rows, globe, grid=None):
+def _strip(rows, globe, grid=None, *, portrait=False):
     """Roll the lower palpebral margin into a concave tear meniscus."""
     upper, lower = rows
     samples = np.linspace(1.0, 12.0, 67)
@@ -330,12 +352,19 @@ def _strip(rows, globe, grid=None):
     # The free meniscus thins along the margin and collects near the
     # punctum. Vary its profile smoothly in the own coordinates of each eye.
     side = np.sign(lower[6, 0])
-    width = 0.00079 * (0.035 + 0.965 * taper) * (0.055 + 0.945 * opening)
+    width = (0.00106 if portrait else 0.00079) * (0.035 + 0.965 * taper) * (0.055 + 0.945 * opening)
     width *= 1.08 - 0.020 * samples + 0.115 * np.sin(2.13 * samples + side)
     width *= 1.0 + 0.082 * np.sin(4.03 * samples - 0.69 * side)
-    edge[:, 2] -= 0.00034 * (1 - opening * taper)
+    edge[:, 2] -= (0.00030 if portrait else 0.00034) * (1 - opening * taper)
     y = edge[:, 1, None] + width[:, None] * np.array([-0.17, -0.115, -0.024, 0.091, 0.209, 0.316, 0.413])
-    z = edge[:, 2, None] + width[:, None] * np.array([-0.115, 0.036, 0.106, 0.083, 0.054, 0.012, -0.014])
+    # A flatter exposed crest on the wider margin leaves room for the
+    # concave return from the rim to the moving globe.
+    section = (
+        [-0.104, 0.029, 0.097, 0.078, 0.068, 0.012, -0.019]
+        if portrait
+        else [-0.115, 0.036, 0.106, 0.083, 0.054, 0.012, -0.014]
+    )
+    z = edge[:, 2, None] + width[:, None] * section
     x = np.broadcast_to(edge[:, 0, None], y.shape)
     # Anchor the last three samples to the actual moving globe. Sink the
     # last edge gently into the tear surface to eliminate visible gaps.
@@ -343,7 +372,8 @@ def _strip(rows, globe, grid=None):
         water = _depth(globe, np.stack((x[:, -3:], y[:, -3:]), -1).reshape(-1, 2)).reshape(-1, 3)
     else:
         water = _front(grid, x[:, -3:], y[:, -3:])
-    z[:, -3] = np.maximum(water[:, 0] + width * 0.065, 0.53 * z[:, -3] + 0.47 * water[:, 0])
+    anterior, posterior = (0.82, 0.18) if portrait else (0.53, 0.47)
+    z[:, -3] = np.maximum(water[:, 0] + width * 0.065, anterior * z[:, -3] + posterior * water[:, 0])
     z[:, -2] = water[:, 1] + width * 0.052
     z[:, -1] = water[:, 2] - 0.000031
     return np.stack((x, y, z), axis=-1), bool(gap[len(gap) // 2] > 0.00015)
@@ -389,7 +419,7 @@ def _pivot(rows, pivot_mm=0.0):
     return np.array([x, ys[1] + 0.52 * (ys[0] - ys[1]) + pivot_mm / 1000, 0.5 * sum(zs) - 0.0123])
 
 
-def _disc(n=96):
+def _disc(n=96, *, portrait=False):
     # The stroma starts at a narrow annulus over a recessed, dark pupil.
     # Continue past the limbus so oblique transmitted rays still find pigment.
     radial = np.array(
@@ -429,6 +459,11 @@ def _disc(n=96):
     # The source image includes a little sclera beyond its 6.1 mm limbus.
     paint = np.minimum(1.0, 5.66 / np.maximum(r, 1.0))
     uv = 0.5 + xy * paint[:, None] / [32.4, 19.0]
+    if portrait:
+        # A brighter key in the portrait setup. Constrict the pupil in
+        # physical space, spreading the same pigment out to the fixed limbus.
+        # Keep the UVs and depth attached to each moving ring.
+        xy *= (1.0 - 0.165 * _ease((4.76 - r) / 2.52))[:, None]
     v = 1 + np.arange(n)
     start = np.stack((np.zeros(n, int), v, np.roll(v, -1)), axis=1)
     a = np.arange(1, 1 + (len(radial) - 1) * n).reshape(-1, n)
@@ -438,9 +473,10 @@ def _disc(n=96):
 
 
 _PLATE, _UV, _TRIANGLES = _disc()
+_CONSTRICTED = _disc(portrait=True)[0]
 
 
-def _stroma(side):
+def _stroma(side, *, portrait=False):
     """Bias broad fibre bundles and broken pigment lacunae in local iris space."""
     x, y = 1000.0 * _PLATE[:, :2].T
     r = np.hypot(x, y)
@@ -459,26 +495,31 @@ def _stroma(side):
     gate = _ease((r - 2.01) / 0.47) * _ease((5.26 - r) / 0.67)
     # Ambient scatter near the rear side of the dark ciliary border.
     edge = _ease((r - 4.62) / 0.80)
-    return 1.0 + np.clip(pigment, -0.37, 0.52) * gate + 0.18 * edge
+    if portrait:
+        pigment = np.clip(1.26 * pigment, -0.45, 0.56)
+    else:
+        pigment = np.clip(pigment, -0.37, 0.52)
+    return 1.0 + pigment * gate + 0.18 * edge
 
 
-def _iris(grid, pivot):
+def _iris(grid, pivot, plate=_PLATE):
     center = grid[10, 24]
     front = center - pivot
     front /= np.linalg.norm(front)
     right = np.cross([0.0, 1.0, 0.0], front)
     right /= np.linalg.norm(right)
     basis = np.stack((right, np.cross(front, right), front))
-    p = center + _PLATE @ basis
+    p = center + plate @ basis
     p[:, 2] = np.minimum(p[:, 2], _front(grid, p[:, 0], p[:, 1]) - 0.00020)
     return p
 
 
-def _duct(rows, grid, side):
+def _duct(rows, grid, side, *, portrait=False):
     """A low, wet caruncle at the nasal corner, between the moving lid rims."""
     u = np.linspace(0.0, 1.0, 23)[:, None]
     v = np.linspace(-1.0, 1.0, 13)[None, :]
-    x = rows[0, 0, 0] + (1 if side else -1) * (0.00022 + 0.00394 * u)
+    start, length = (0.000065, 0.00460) if portrait else (0.00022, 0.00394)
+    x = rows[0, 0, 0] + (1 if side else -1) * (start + length * u)
 
     def edge(line):
         ordered = line[line[:, 0].argsort()]
@@ -487,19 +528,32 @@ def _duct(rows, grid, side):
     (hi, zu), (lo, zl) = map(edge, rows)
     gap = np.maximum(hi - lo, 0.00003)
     gate = _ease((gap - 0.00007) / 0.0011)
-    extent = np.sin(np.pi * u) ** 0.60
-    edge_weight = 0.43 - 0.07 * u + v * (0.08 + 0.27 * extent)
+    if portrait:
+        # Tuck the lower edge under the lid and narrow towards the sclera.
+        extent = _ease((1.0 - u) / 0.91)
+        height = 0.87 * extent + 0.29 * np.exp(-(((u - 0.59) / 0.26) ** 2)) + 0.068
+        edge_weight = (0.35 + 0.65 * v) * height + 0.10 * extent
+    else:
+        extent = np.sin(np.pi * u) ** 0.60
+        edge_weight = 0.43 - 0.07 * u + v * (0.08 + 0.27 * extent)
     y = lo + gap * edge_weight
     x = np.broadcast_to(x, y.shape)
     floor = _front(grid, x, y)
     ceiling = zl + (zu - zl) * edge_weight
-    lobe = (1.0 - v * v) * extent * gate
-    lobe *= 0.93 - 0.36 * np.exp(-(((u - 0.67 - 0.095 * v) / 0.080) ** 2))
-    z = floor - 0.000065 + np.clip(ceiling - floor - 0.00008, 0.00026, 0.00095) * lobe
+    if portrait:
+        # Vary the lobe thickness with the local lid/globe separation.
+        envelope = (1.0 - v**4) * _ease(u / 0.13) * _ease((1.0 - u) / 0.31) * gate
+        crease = np.exp(-np.square((u - 0.60 - 0.112 * v) / 0.132))
+        thickness = np.clip(ceiling - floor + 0.00011, 0.00021, 0.00091)
+        z = floor - 0.000052 + thickness * envelope * (1.0 - 0.45 * crease)
+    else:
+        lobe = (1.0 - v * v) * extent * gate
+        lobe *= 0.93 - 0.36 * np.exp(-(((u - 0.67 - 0.095 * v) / 0.080) ** 2))
+        z = floor - 0.000065 + np.clip(ceiling - floor - 0.00008, 0.00026, 0.00095) * lobe
     return np.stack((x, y, z), axis=-1)
 
 
-def _material(duct=False):
+def _material(duct=False, *, portrait=False):
     import bpy
 
     mat = bpy.data.materials.new("Mira.Caruncle" if duct else "Mira.LowerLid")
@@ -513,6 +567,9 @@ def _material(duct=False):
     link(wet.outputs["Fac"], pigment.inputs[0])
     pigment.inputs[1].default_value = (0.184, 0.046, 0.039, 1.0) if duct else (0.206, 0.065, 0.052, 1.0)
     pigment.inputs[2].default_value = (0.320, 0.102, 0.088, 1.0) if duct else (0.321, 0.135, 0.115, 1.0)
+    if portrait:
+        pigment.inputs[1].default_value = (0.105, 0.036, 0.024, 1.0) if duct else (0.145, 0.059, 0.043, 1.0)
+        pigment.inputs[2].default_value = (0.169, 0.051, 0.039, 1.0) if duct else (0.212, 0.081, 0.078, 1.0)
     link(pigment.outputs[0], bs.inputs["Base Color"])
     bs.subsurface_method = "BURLEY"
     for key, value in (
@@ -526,6 +583,8 @@ def _material(duct=False):
         ("Coat Roughness", 0.131 if duct else 0.17),
     ):
         bs.inputs[key].default_value = value
+    if portrait and duct:
+        bs.inputs["Coat Roughness"].default_value = 0.072
     if not duct:
         # Keep the dry root matte and let the thin fluid edge catch light.
         link(wet.outputs["Fac"], bs.inputs["Coat Weight"])
@@ -536,7 +595,7 @@ def _material(duct=False):
         link(gloss.outputs["Result"], bs.inputs["Coat Roughness"])
         dry = node("ShaderNodeMath")
         dry.operation = "MULTIPLY"
-        dry.inputs[1].default_value = 0.65
+        dry.inputs[1].default_value = 0.73 if portrait else 0.65
         link(wet.outputs["Fac"], dry.inputs[0])
         blend = node("ShaderNodeMixShader")
         link(dry.outputs[0], blend.inputs[0])
@@ -546,7 +605,7 @@ def _material(duct=False):
     return mat
 
 
-def _pigment(image, tag):
+def _pigment(image, tag, portrait=False):
     import bpy
 
     mat = bpy.data.materials.new("Mira.Iris." + tag)
@@ -560,7 +619,23 @@ def _pigment(image, tag):
     shadow.attribute_name = "iris_shade"
     scale = node("ShaderNodeVectorMath")
     scale.operation = "SCALE"
-    link(tex.outputs["Color"], scale.inputs[0])
+    pigment = tex.outputs["Color"]
+    if portrait:
+        saturation = node("ShaderNodeHueSaturation")
+        saturation.inputs["Saturation"].default_value = 0.857
+        value = node("ShaderNodeRGBToBW")
+        link(pigment, value.inputs[0])
+        shoulder = node("ShaderNodeMapRange")
+        shoulder.interpolation_type = "SMOOTHSTEP"
+        shoulder.inputs["From Min"].default_value = 0.022
+        shoulder.inputs["From Max"].default_value = 0.096
+        shoulder.inputs["To Min"].default_value = 1.038
+        shoulder.inputs["To Max"].default_value = 0.73
+        link(value.outputs[0], shoulder.inputs["Value"])
+        link(shoulder.outputs[0], saturation.inputs["Value"])
+        link(pigment, saturation.inputs["Color"])
+        pigment = saturation.outputs["Color"]
+    link(pigment, scale.inputs[0])
     link(shadow.outputs["Fac"], scale.inputs["Scale"])
     diffuse = node("ShaderNodeBsdfDiffuse")
     diffuse.inputs["Roughness"].default_value = 0.23
@@ -569,7 +644,7 @@ def _pigment(image, tag):
     return mat
 
 
-def _part(rig, name, count, faces, material, uv=None):
+def _part(rig, name, count, faces, material, uv=None, *, portrait=False):
     import bpy
 
     mesh = bpy.data.meshes.new(name)
@@ -589,7 +664,11 @@ def _part(rig, name, count, faces, material, uv=None):
         else:
             wave = np.arange(67)[:, None]
             phase = 0.53 if name.endswith("R") else 2.31
-            wet = np.array([0.03, 0.078, 0.17, 0.39, 0.74, 0.95, 0.99])
+            wet = np.array(
+                [0.03, 0.092, 0.285, 0.55, 0.9, 0.95, 0.99]
+                if portrait
+                else [0.03, 0.078, 0.17, 0.39, 0.74, 0.95, 0.99]
+            )
             wet = wet * (0.85 + 0.105 * np.sin(0.41 * wave + phase) + 0.042 * np.cos(1.17 * wave))
         flow = mesh.attributes.new("tear_fluid", "FLOAT", "POINT")
         flow.data.foreach_set("value", wet.astype(np.float32).ravel())
@@ -612,8 +691,17 @@ class Eyes:
     """Install once, then update from the current Bridge snapshot after rig.apply."""
 
     def __init__(
-        self, rig, lamp, power=1.72, *, bounce_fraction=0.38, focus=False, iris_light=False, opening=None,
-        pivots=(0, 0), portrait=False,
+        self,
+        rig,
+        lamp,
+        power=1.72,
+        *,
+        bounce_fraction=0.38,
+        focus=False,
+        iris_light=False,
+        opening=None,
+        pivots=(0, 0),
+        portrait=False,
     ):
         self.portrait = portrait
         self.iris_light = iris_light
@@ -633,9 +721,11 @@ class Eyes:
             for row, mm in zip(self.seams, pivots, strict=True)
         ]
         self.globe, self.grids = [], []
-        self.stroma = [_stroma(side) for side in (-1, 1)]
+        self.plate = _CONSTRICTED if portrait else _PLATE
+        self.stroma = [_stroma(side, portrait=portrait) for side in (-1, 1)]
+        self.broad_gain = 0.372 if portrait else 1.0
         self.iris, self.duct, self.parts = [], [], []
-        rim_mat, duct_mat = _material(), _material(True)
+        rim_mat, duct_mat = _material(portrait=portrait), _material(True, portrait=portrait)
         for i, tag in enumerate(("R", "L")):
             slot = next(j for j, part in enumerate(model.parts) if part.name == "Eye" + tag)
             faces = model.parts[slot].faces
@@ -644,13 +734,20 @@ class Eyes:
             mat = rig.objects["eyes"].data.materials[slot]
             image = next(n.image for n in mat.node_tree.nodes if n.type == "TEX_IMAGE")
             self.iris.append(
-                _part(rig, "Mira.Iris." + tag, len(_UV), _TRIANGLES, _pigment(image, tag), _UV)
+                _part(rig, "Mira.Iris." + tag, len(_UV), _TRIANGLES, _pigment(image, tag, portrait), _UV)
             )
             self.duct.append(
                 _part(rig, "Mira.Caruncle." + tag, 23 * 13, _faces((23, 13), i).tolist(), duct_mat)
             )
             self.parts.append(
-                _part(rig, "Mira.Waterline." + tag, 67 * 7, _faces((67, 7), i).tolist(), rim_mat)
+                _part(
+                    rig,
+                    "Mira.Waterline." + tag,
+                    67 * 7,
+                    _faces((67, 7), i).tolist(),
+                    rim_mat,
+                    portrait=portrait,
+                )
             )
         self.lamp = lamp("Eye light", _LIGHT, (0.0, -0.13, 0.73), _SIZE, power, (1.0, 0.976, 0.946))
         import bpy
@@ -663,7 +760,9 @@ class Eyes:
         eyes, face = frame.poses["eyes"], frame.poses["face"]
         rotation = (eyes.joints["head"] @ self.bind)[:3, :3]
         for row, globe in zip(self.seams, self.globe):
-            strip, visible = _strip(face.vertices[row] @ rotation, eyes.vertices[globe] @ rotation)
+            strip, visible = _strip(
+                face.vertices[row] @ rotation, eyes.vertices[globe] @ rotation, portrait=self.portrait
+            )
             # Rotate back from head axes and convert native metres to Blender.
             world = strip.reshape(-1, 3) @ rotation.T
             yield world[:, [0, 2, 1]] * [1, -1, 1], visible, strip.shape[:2]
@@ -703,7 +802,9 @@ class Eyes:
             broad, hit, small = _reflect(
                 points, normals, camera, lids, rotation, shift, windows, spot=spot, apex=apex
             )
-            reflected[indices, :3] = broad
+            # Reduce the broad camera return under the split diffuser. This
+            # is a display calibration, separate from the transmitted rays.
+            reflected[indices, :3] = broad * self.broad_gain
             footprint[indices] = hit
             radiance[indices, :3] = small
         mesh = self.rig.objects["eyes"].data
@@ -731,23 +832,27 @@ class Eyes:
         for i, row in enumerate(self.seams):
             rows = (face.vertices[row] - shift) @ rotation
             grid = (eyes.vertices[self.grids[i]] - shift) @ rotation
-            iris = _iris(grid, self.pivot[i])
+            iris = _iris(grid, self.pivot[i], self.plate)
             # Direct rays already see lid occlusion. Retain a weaker margin
             # falloff on the underlying pigment than on the sclera.
             shadow = _shadow(rows, iris, chamber=True)
             pigment = self.stroma[i] * (1.046 - 0.43 * shadow)
             if self.portrait:
-                pigment *= 0.54 - 0.14 * shadow
+                pigment *= (0.586 - 0.19 * shadow) * (
+                    1.0 - 0.62 * _ease((self.plate[:, 1] + 0.00135) / 0.00268)
+                )
             if self.iris_light:
                 import iris_light
 
                 normals = _unit(eyes.normals[self.grids[i]] @ rotation)
                 lamps = iris_light.windows(self.rig.scene, grid[10, 24], rotation, shift)
-                pigment *= iris_light.gain(iris, grid, normals, self.pivot[i], rows, *lamps)
+                pigment *= iris_light.gain(
+                    iris, grid, normals, self.pivot[i], rows, *lamps, portrait=self.portrait
+                )
             elif self.window is not None:
                 pigment *= self.focus.chamber(iris, grid[10, 24], self.pivot[i], self.window)
             self.iris[i].data.attributes["iris_shade"].data.foreach_set("value", pigment.astype(np.float32))
             _place(self.iris[i], iris, rotation, shift)
-            strip, visible = _strip(rows, None, grid)
+            strip, visible = _strip(rows, None, grid, portrait=self.portrait)
             _place(self.parts[i], strip, rotation, shift, visible)
-            _place(self.duct[i], _duct(rows, grid, i), rotation, shift, visible)
+            _place(self.duct[i], _duct(rows, grid, i, portrait=self.portrait), rotation, shift, visible)

@@ -8,7 +8,7 @@ reflections, the pupil and opaque limbus stay on their existing paths.
 
 import numpy as np
 
-from tearfilm_soft import _ease, _unit
+from tearfilm_soft import _ease, _unit, aperture
 
 
 _IOR = 1.336
@@ -16,12 +16,13 @@ _CELL = 0.00050  # metres in the iris plane
 _SIZE = 33
 
 
-def _aperture():
+def _aperture(*, portrait=False):
     # Four samples on each original globe cell. Follow its two triangles,
     # including the original UV aperture profile from tearfilm_soft.shade.
     v, u = np.mgrid[0.25:20:0.5, 0.25:48:0.5]
     r = np.hypot((u - 24) * 32.4 / 48, (v - 10) * 19 / 20) / 6.1
-    mask = _ease((0.962 - r) / (0.962 - 0.885))
+    inner, outer = aperture(portrait)
+    mask = _ease((outer - r) / (outer - inner))
     v, u = v[mask > 0], u[mask > 0]
     i, j = u.astype(int), v.astype(int)
     a, b = u - i, v - j
@@ -33,18 +34,21 @@ def _aperture():
     return ids, weights, smooth, 0.25 * mask[mask > 0]
 
 
-_IDS, _WEIGHTS, _SMOOTH, _OPEN = _aperture()
+_DEFAULT = _aperture()
+_PORTRAIT = _aperture(portrait=True)
 
 
-def _surface(grid, normals):
+def _surface(grid, normals, *, portrait=False):
+    ids, barycentric, smooth, coverage = _PORTRAIT if portrait else _DEFAULT
+
     def sample(field, weights):
-        return (weights[:, :, None] * field.reshape(-1, 3)[_IDS]).sum(1)
+        return (weights[:, :, None] * field.reshape(-1, 3)[ids]).sum(1)
 
     # The fitted patch is separable in x and y, including during a glance.
-    dx, dy = (grid.reshape(-1, 3)[_IDS[:, 3]] - grid.reshape(-1, 3)[_IDS[:, 0]])[:, :2].T
-    n = _unit(sample(normals, _SMOOTH))
-    area = _OPEN * dx * dy / np.maximum(0.1, n[:, 2])
-    return sample(grid, _WEIGHTS), n, area
+    dx, dy = (grid.reshape(-1, 3)[ids[:, 3]] - grid.reshape(-1, 3)[ids[:, 0]])[:, :2].T
+    n = _unit(sample(normals, smooth))
+    area = coverage * dx * dy / np.maximum(0.1, n[:, 2])
+    return sample(grid, barycentric), n, area
 
 
 def windows(scene, apex, rotation, shift):
@@ -130,7 +134,7 @@ def _flux(points, directions, energy):
     return field.ravel() / _CELL**2
 
 
-def gain(iris, grid, normals, pivot, lids, rays, weights):
+def gain(iris, grid, normals, pivot, lids, rays, weights, *, portrait=False):
     """Bound the ratio in deep shade, where a multiplicative correction is uncertain."""
     apex = grid[10, 24]
     front = _unit(apex - pivot)
@@ -141,7 +145,7 @@ def gain(iris, grid, normals, pivot, lids, rays, weights):
     direct = np.maximum(incoming[:, 2], 0.0) @ weights
     if direct <= 0:
         return np.ones(len(iris))
-    points, normal, area = _surface(grid, normals)
+    points, normal, area = _surface(grid, normals, portrait=portrait)
     cosine = np.maximum(normal @ rays.T, 0.0)
     beam = _visibility(points, lids, rays) * cosine * area[:, None] * weights
     bent, transmitted = _snell(incoming, (normal @ basis)[:, None], cosine)

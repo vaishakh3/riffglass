@@ -20,7 +20,7 @@ def _lamp(x, y, z, size, power):
     return film._window(matrix, size, power, [1.0, 0.95, 0.88])
 
 
-def _opening(blink):
+def _opening(blink, *, with_grid=False):
     x, y = np.meshgrid(np.linspace(-0.0162, 0.0162, 49), np.linspace(-0.0095, 0.0095, 21))
 
     def globe(u, v):
@@ -32,6 +32,8 @@ def _opening(blink):
     lids = np.array(
         [np.stack((u, v, globe(u, v) + 0.00058), -1) for v in (height * (1 - 2 * blink), -height)]
     )
+    if with_grid:
+        return lids, grid
     strip, _ = film._strip(lids, None, grid)
     return strip, lids
 
@@ -69,6 +71,34 @@ class GlintTest(unittest.TestCase):
         np.testing.assert_allclose(reverse[::-1], self.light(0.2), atol=1e-12)
         for a, b in zip(before, (strip, lids, self.camera)):
             np.testing.assert_array_equal(a, b)
+
+    def test_portrait_wet_margin(self):
+        def evaluate(blink, side, cards):
+            lids, grid = _opening(blink, with_grid=True)
+            if not side:
+                lids = lids[:, ::-1]
+            rim, _ = film._strip(lids, None, grid, portrait=True)
+            corner = film._duct(lids, grid, side, portrait=True)
+            end = rim[:, -1]
+            np.testing.assert_allclose(end[:, 2], film._front(grid, end[:, 0], end[:, 1]) - 0.000031)
+            self.assertEqual(corner.shape, (23, 13, 3))
+            self.assertTrue(np.isfinite(corner).all())
+            tail = corner[:, (0, -1)]
+            self.assertTrue((tail[..., 2] < film._front(grid, tail[..., 0], tail[..., 1])).all())
+            args = lids, self.camera, np.eye(3), np.zeros(3), cards
+            return glint._meniscus(rim, *args, portrait=True), glint._corner_return(corner, *args)
+
+        for side in (0, 1):
+            lit = evaluate(0, side, self.cards)
+            dark = evaluate(0, side, [])
+            closed = evaluate(1, side, self.cards)
+            again = evaluate(0, side, self.cards)
+            for a, b, c, d in zip(lit, dark, closed, again):
+                self.assertTrue(np.isfinite(a).all() and a.min() >= 0)
+                self.assertGreater(a.max(), 0.0)
+                np.testing.assert_array_equal(b, 0)
+                np.testing.assert_array_equal(c, 0)
+                np.testing.assert_array_equal(d, a)
 
     def test_smooth_camera_motion(self):
         a = self.light(0.1)
@@ -117,12 +147,17 @@ class GlintTest(unittest.TestCase):
             import bpy
         except ImportError:
             self.skipTest("requires Blender")
-        mat = film._material()
+        for portrait, duct in ((False, False), (True, False), (True, True)):
+            with self.subTest(portrait=portrait, duct=duct):
+                self.check_water(bpy, portrait, duct)
+
+    def check_water(self, bpy, portrait, duct):
+        mat = film._material(duct, portrait=portrait)
         try:
             tree = mat.node_tree
             surface = tree.nodes.get("Material Output").inputs["Surface"]
             original = surface.links[0].from_socket
-            glint._water_shader(tree)
+            glint._water_shader(tree, portrait=portrait, duct=duct)
             added = surface.links[0].from_node
             self.assertEqual(added.type, "ADD_SHADER")
             self.assertEqual(added.inputs[0].links[0].from_socket, original)

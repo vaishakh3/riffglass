@@ -22,7 +22,7 @@ def _skylight(points, normals, camera, rotation):
     return 0.45 + 0.55 * film._ease((elevation + 0.12) / 0.70)
 
 
-def _meniscus(strip, lids, camera, rotation, shift, cards):
+def _meniscus(strip, lids, camera, rotation, shift, cards, *, portrait=False):
     """Integrate rectangular emitters over the curved, subpixel tear surface."""
     # Orient both eyes toward local +Z. Average unit tangents so the long
     # return down to the globe cannot dominate the small crest of the lip.
@@ -49,14 +49,49 @@ def _meniscus(strip, lids, camera, rotation, shift, cards):
     upper = lids[0][lids[0, :, 0].argsort()]
     gap = np.interp(strip[:, 0, 0], upper[:, 0], upper[:, 1]) - strip[:, 0, 1]
     opening = film._ease((gap - 0.00022) / 0.00125)
-    return 0.5 * (light[:, 1:] + light[:, :-1]) * opening[:, None, None]
+    pieces = 0.5 * (light[:, 1:] + light[:, :-1])
+    if portrait:
+        # An artistic return on the wet crest. Spread only across the
+        # subpixel ridge, never along the lid or across a shut aperture.
+        crest = light.max(axis=1, keepdims=True)
+        ridge = np.array([0, 0.24, 0.87, 0.78, 0.29, 0.06, 0])[None, :, None]
+        pieces += 2.04 * crest * ridge
+    return pieces * opening[:, None, None]
 
 
-def _water_shader(tree):
+def _corner_return(points, lids, camera, rotation, shift, cards):
+    """Soften the glint over the small fold at the inner corner."""
+    du, dv = np.gradient(points, axis=(0, 1))
+    normal = film._unit(np.cross(du, dv))
+    normal *= np.sign(normal[..., 2, None])
+    light = film._reflect(
+        points.reshape(-1, 3), normal.reshape(-1, 3), camera, lids, rotation, shift, cards
+    )
+    hi, lo = [line[line[:, 0].argsort()] for line in lids]
+    x = points[:, :, 0]
+    gap = np.interp(x, hi[:, 0], hi[:, 1]) - np.interp(x, lo[:, 0], lo[:, 1])
+    v = np.linspace(-1, 1, points.shape[1])[None, :]
+    wet = (1 - v * v) * film._ease((gap - 0.00033) / 0.0011)
+    return 1.84 * light.reshape(points.shape) * wet[..., None]
+
+
+def _write(obj, colors):
+    rgba = np.ones((len(obj.data.vertices), 4), dtype=np.float32)
+    rgba[:, :3] = colors.reshape(-1, 3)
+    obj.data.color_attributes["tear_reflection"].data.foreach_set("color", rgba.ravel())
+    obj.data.update()
+
+
+def _water_shader(tree, *, portrait=False, duct=False):
     """Replace just the camera-visible coat with the integrated reflection."""
     node, link = tree.nodes.new, tree.links.new
     coat = tree.nodes.get("Principled BSDF").inputs["Coat Weight"]
-    fluid = coat.links[0].from_socket
+    if duct:
+        wet = node("ShaderNodeAttribute")
+        wet.attribute_name = "tear_fluid"
+        fluid = wet.outputs["Fac"]
+    else:
+        fluid = coat.links[0].from_socket
     camera = node("ShaderNodeLightPath").outputs["Is Camera Ray"]
     reflected = node("ShaderNodeMath")
     reflected.operation = "MULTIPLY"
@@ -64,8 +99,14 @@ def _water_shader(tree):
     link(fluid, reflected.inputs[1])
     remaining = node("ShaderNodeMath")
     remaining.operation = "SUBTRACT"
-    link(fluid, remaining.inputs[0])
-    link(reflected.outputs[0], remaining.inputs[1])
+    if duct:
+        # This coat is uniform on secondary rays. A camera ray removes it.
+        remaining.inputs[0].default_value = coat.default_value
+        remaining.use_clamp = True
+        link(camera, remaining.inputs[1])
+    else:
+        link(fluid, remaining.inputs[0])
+        link(reflected.outputs[0], remaining.inputs[1])
     link(remaining.outputs[0], coat)
 
     # Keep the reflection on the front of the fluid, above the partly
@@ -78,8 +119,8 @@ def _water_shader(tree):
     # becomes transparent. Keep the dry root free from the camera return.
     coated = node("ShaderNodeMapRange")
     coated.interpolation_type = "SMOOTHSTEP"
-    coated.inputs["From Min"].default_value = 0.046
-    coated.inputs["From Max"].default_value = 0.237
+    coated.inputs["From Min"].default_value = 0.022 if portrait else 0.046
+    coated.inputs["From Max"].default_value = 0.176 if portrait else 0.237
     link(reflected.outputs[0], coated.inputs["Value"])
     link(coated.outputs["Result"], visible.inputs["Strength"])
     surface = tree.nodes.get("Material Output").inputs["Surface"]
@@ -112,14 +153,16 @@ class Eyes(film.Eyes):
     def _install(self):
         # The two rims share one material. Only broaden transport on the
         # opaque sclera, where the thin tissue scatters across the limbus.
-        _water_shader(self.parts[0].data.materials[0].node_tree)
+        _water_shader(self.parts[0].data.materials[0].node_tree, portrait=self.portrait)
         for i, part in enumerate(self.rig.source.actors["eyes"].parts):
             if part.name in ("EyeR", "EyeL"):
                 tree = self.rig.objects["eyes"].data.materials[i].node_tree
                 bs = tree.nodes.get("Principled BSDF")
                 bs.inputs["Subsurface Weight"].default_value = 0.36
                 bs.inputs["Subsurface Scale"].default_value = 0.00083
-        for rim in self.parts:
+        if self.portrait:
+            _water_shader(self.duct[0].data.materials[0].node_tree, portrait=True, duct=True)
+        for rim in self.parts + (self.duct if self.portrait else []):
             rim.data.color_attributes.new(name="tear_reflection", type="FLOAT_COLOR", domain="POINT")
         self._installed = True
 
@@ -141,7 +184,7 @@ class Eyes(film.Eyes):
         broad = mesh.color_attributes["studio_reflection"].data
         color = np.empty((len(broad), 4), dtype=np.float32)
         broad.foreach_get("color", color.ravel())
-        for row, grid, rim in zip(self.seams, self.grids, self.parts):
+        for i, (row, grid, rim) in enumerate(zip(self.seams, self.grids, self.parts)):
             ids = grid.ravel()
             points = (eyes.vertices[ids] - shift) @ rotation
             normals = film._unit(eyes.normals[ids] @ rotation)
@@ -152,13 +195,13 @@ class Eyes(film.Eyes):
                 # The indoor reflector has no outside horizon. Restore only
                 # the share removed by the sky gradient on the broad cards.
                 bounce = film._reflect(points, normals, camera, lids, rotation, shift, room)
-                color[ids, :3] += (1.0 - sky) * bounce
+                color[ids, :3] += (1.0 - sky) * bounce * self.broad_gain
 
-            strip, _ = film._strip(lids, None, points.reshape(*grid.shape, 3))
-            light = _meniscus(strip, lids, camera, rotation, shift, cards)
-            rgba = np.ones((len(rim.data.vertices), 4), dtype=np.float32)
-            rgba[:, :3] = light.reshape(-1, 3)
-            rim.data.color_attributes["tear_reflection"].data.foreach_set("color", rgba.ravel())
-            rim.data.update()
+            surface = points.reshape(*grid.shape, 3)
+            strip, _ = film._strip(lids, None, surface, portrait=self.portrait)
+            _write(rim, _meniscus(strip, lids, camera, rotation, shift, cards, portrait=self.portrait))
+            if self.portrait:
+                corner = film._duct(lids, surface, i, portrait=True)
+                _write(self.duct[i], _corner_return(corner, lids, camera, rotation, shift, cards))
         broad.foreach_set("color", color.ravel())
         mesh.update()
