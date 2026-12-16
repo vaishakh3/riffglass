@@ -1,0 +1,727 @@
+{
+  "schema": "presenter.lip-matrix-study/1",
+  "fps": 24,
+  "samplingGrid": [
+    1080,
+    1920
+  ],
+  "builds": {
+    "stock": "44d40062afb4ead02840d542693fac578d692fbe",
+    "shortStockBase": "9e2d67be1d8299534dc3eeb37d3b0923c819898b",
+    "portraitBase": "1fc8468903db4d98020bcbf8f1007d314290b7dd",
+    "shortVowels": "9d664902e658917f4ab3d1c9fb5f66a8f2e26bcc"
+  },
+  "leadMs": {
+    "round": 18,
+    "wide": 8
+  },
+  "leadOnlySummary": {
+    "takes": 24,
+    "frames": 2880,
+    "fullSealFrames": 128,
+    "bilabials": 72,
+    "blinkFrames": 48,
+    "maxKeys": 128,
+    "maxTargetErrorDeg": 1.251,
+    "maxOrdinaryGazeDeg": 1.25083794,
+    "minBlinkReductionPct": 99.859,
+    "seekEvaluations": 472,
+    "maxSdkAxisErrorMm": 2.039e-05,
+    "maxWeightError": 3e-08
+  },
+  "stockNeutralSha256": {
+    "ines": "616708109eea296edb9b5f3e83430d439504258a52e2eff1f3f0400a41ac08b8",
+    "mira": "9052ae9b70b0271eb04c1b5d5da7ab7ac5f869499a2e9639f4c0ec6623635f95"
+  },
+  "lines": {
+    "bilabials": {
+      "line": "Maybe Bob prefers blue.",
+      "wavSha256": "334c3347a6003777b9605956b96182269f560229911081ff5d98ccc9c6c9e770",
+      "alignmentSha256": "1c10eeb9e8feb3880581a97f8d9629b1d1001e2d620689e2cd455274e1e83d06",
+      "stereoPcmSha256": "38c3d38a78b71b281137b8ccb7e4ddf8ee389558f141691b8c20541f9afad34f",
+      "seals": [
+        10,
+        14,
+        15,
+        18,
+        24,
+        25,
+        26,
+        35,
+        36
+      ],
+      "bilabials": 6,
+      "blinks": [
+        5,
+        54
+      ]
+    },
+    "glides": {
+      "line": "We were really early.",
+      "wavSha256": "f0bc69072161447d4dd75f2a4ddaea6faa8e5fbc2a91e639411f5a063d17102b",
+      "alignmentSha256": "e908f36159ef7db2084ebb6c303c05afa61d7a02295d0f2562a4e44e13d1ab0d",
+      "stereoPcmSha256": "923638adf4af883016d72267ec7fcde638220b54b9bf69158e4e09787a957719",
+      "seals": [],
+      "bilabials": 0,
+      "blinks": [
+        5,
+        43
+      ]
+    },
+    "pause": {
+      "line": "Be honest. Would you keep this take, or try one more?",
+      "wavSha256": "cf6340a9ea9ebf5a2d3ddfb63837f653f5a7afe1d008777b9a02b5e5f9bb4e8e",
+      "alignmentSha256": "721c1dcd1aebc220e380b89663348e7b59c9d41cbe8622cf655bfbd2e58a06cd",
+      "stereoPcmSha256": "756f26ffd6e0a9716c4ed927c22810cf929d0c2738b2fcf49874e607b360146e",
+      "seals": [
+        10,
+        39,
+        40,
+        41,
+        79,
+        80,
+        81
+      ],
+      "bilabials": 3,
+      "blinks": [
+        5,
+        100
+      ]
+    }
+  },
+  "vowelFrames": [
+    16,
+    17
+  ],
+  "stockPairs": [
+    {
+      "id": "ines-phone-bilabials",
+      "original": {
+        "take": "2abb4103ecc400d07487e94ee478210ef68e59758d0b2d0e1530124ed711679d",
+        "sdkSha256": "a1dd05d0d423aa77e2b5809c2b8c028d35244fb04dba0e949b8e20589e41ba15",
+        "peakKeys": 101,
+        "singleExposure": [
+          16
+        ],
+        "crownsPx": [
+          746,
+          0
+        ],
+        "gapMm": [
+          2.26496,
+          -0.30701
+        ],
+        "minContactOverlapMs": 22.35228
+      },
+      "trial": {
+        "take": "f003b8a1113df4e71b12dc93ad8c8fa12c8818e4d8c119ae0eabfedc712d8ab0",
+        "sdkSha256": "38a36d9838ff2940f0ba8384456c389fd3141ae0a4bb05b5f69a5358309918f6",
+        "peakKeys": 101,
+        "singleExposure": [
+          16
+        ]
+      },
+      "peakDelta": {
+        "round": {
+          "frame": 37,
+          "change": 0.06176666
+        },
+        "wide": {
+          "frame": 32,
+          "change": 0.005375
+        },
+        "gapMm": {
+          "frame": 37,
+          "change": 0.12050079
+        },
+        "widthMm": {
+          "frame": 37,
+          "change": -0.60795931
+        },
+        "crownsPx": {
+          "frame": 37,
+          "change": 16.0
+        }
+      },
+      "shortTrial": {
+        "take": "b26d636b88510e97b17afab90d9dd4caf108fb3d6ac639b1eaab64f5ecf9cbf2",
+        "sdkSha256": "dc08729ff7579f1b36082105bd65175fece08e26b06f8a6f2846f57555ef208b",
+        "peakKeys": 101,
+        "singleExposure": [],
+        "crownsPx": [
+          207,
+          197
+        ],
+        "gapMm": [
+          1.22533,
+          1.22221
+        ],
+        "minContactOverlapMs": 17.30781
+      }
+    },
+    {
+      "id": "ines-phone-glides",
+      "original": {
+        "take": "74295d0e2168e73bc4b79fe058dacbd59450e8a3340d3dbcaf7aeb57d1dded15",
+        "sdkSha256": "a51721a2dd4a780e46528434c24f2ea76615ae8934692617f7476da55e6f6b97",
+        "peakKeys": 94,
+        "singleExposure": []
+      },
+      "trial": {
+        "take": "503421197ffdcdf645fc2d64f491c2c75650f3d6c7b751fce4a427aed7617a61",
+        "sdkSha256": "de5f2479fde4093bb52a9b8cc886f7f17bd2a61d0c587bd8641cfa7d71d2fec9",
+        "peakKeys": 94,
+        "singleExposure": []
+      },
+      "peakDelta": {
+        "round": {
+          "frame": 11,
+          "change": 0.07181111
+        },
+        "wide": {
+          "frame": 10,
+          "change": 0.03433749
+        },
+        "gapMm": {
+          "frame": 11,
+          "change": 0.14054381
+        },
+        "widthMm": {
+          "frame": 11,
+          "change": -0.70498147
+        },
+        "crownsPx": {
+          "frame": 29,
+          "change": 43.0
+        }
+      }
+    },
+    {
+      "id": "ines-phone-pause",
+      "original": {
+        "take": "78c99199e5887c7f25bc575aee8f634dd6bdd2c52c9924e7ef518099d60ca868",
+        "sdkSha256": "c0965062902cb675203fc3a068a72263d3e40dd549c75a3558113801aa799063",
+        "peakKeys": 128,
+        "singleExposure": []
+      },
+      "trial": {
+        "take": "ee3a5c80b64dc4d77dd0991ddccca75227f6dac5c0193f4c282ac66f6d5b8ff2",
+        "sdkSha256": "a75e88de0ff4cb292a0c4cf23dd2783e6014ceeef38d846319fada6945298d4f",
+        "peakKeys": 128,
+        "singleExposure": []
+      },
+      "peakDelta": {
+        "round": {
+          "frame": 26,
+          "change": 0.16594462
+        },
+        "wide": {
+          "frame": 36,
+          "change": 0.02469999
+        },
+        "gapMm": {
+          "frame": 26,
+          "change": 0.32374367
+        },
+        "widthMm": {
+          "frame": 26,
+          "change": -1.63317636
+        },
+        "crownsPx": {
+          "frame": 26,
+          "change": 64.0
+        }
+      }
+    },
+    {
+      "id": "ines-studio-bilabials",
+      "original": {
+        "take": "64b7a07772eb0f27e51bcc263e937aed09de158d697da02ed8e71824d4cf13eb",
+        "sdkSha256": "c77e2c64f70b3455c25cc371caa71765e21bfc0b8cc1cbec01a444884c5e1dba",
+        "peakKeys": 79,
+        "singleExposure": [
+          16
+        ],
+        "crownsPx": [
+          633,
+          0
+        ],
+        "gapMm": [
+          2.21406,
+          -0.43369
+        ],
+        "minContactOverlapMs": 23.16792
+      },
+      "trial": {
+        "take": "9cb307c1cd94760ea3b984ea43df560d954a3fad197721b1bc6cd8aaaf186209",
+        "sdkSha256": "4e94b91539bde636a3b88649f10bc3d7a1be8ffc19f574981d997509efcacd5b",
+        "peakKeys": 79,
+        "singleExposure": [
+          16
+        ]
+      },
+      "peakDelta": {
+        "round": {
+          "frame": 37,
+          "change": 0.06176666
+        },
+        "wide": {
+          "frame": 32,
+          "change": 0.005375
+        },
+        "gapMm": {
+          "frame": 37,
+          "change": 0.11878684
+        },
+        "widthMm": {
+          "frame": 37,
+          "change": -0.60795931
+        },
+        "crownsPx": {
+          "frame": 37,
+          "change": 29.0
+        }
+      },
+      "shortTrial": {
+        "take": "1c366313baf991575aa3f4fe665ef9b946e0154fc10446937b779cedbbdd1482",
+        "sdkSha256": "08eb0eec15cd64ee21ce44ff48cf9031e8484052f77d236ec2c2cf4ed70596d3",
+        "peakKeys": 74,
+        "singleExposure": [],
+        "crownsPx": [
+          149,
+          143
+        ],
+        "gapMm": [
+          1.1453,
+          1.14262
+        ],
+        "minContactOverlapMs": 20.65211
+      }
+    },
+    {
+      "id": "ines-studio-glides",
+      "original": {
+        "take": "1a9a5108f92a6b4d373c41a58f2d49020fc7bf6be90f5b5c7973ee604476c5c2",
+        "sdkSha256": "595df559101c4a4b79ebc2ce0f6bb6b1e1b9982cbbead2c4179463ee50aa6b46",
+        "peakKeys": 50,
+        "singleExposure": []
+      },
+      "trial": {
+        "take": "b23de128fda9d4c4f896fa54f9e5f6b473da2477e13e1980b0041e91f302167d",
+        "sdkSha256": "5a832db9bd128d1c1ddd78bf147dbca2cf81281413346a48f18e17c15b15afe3",
+        "peakKeys": 50,
+        "singleExposure": []
+      },
+      "peakDelta": {
+        "round": {
+          "frame": 11,
+          "change": 0.07181111
+        },
+        "wide": {
+          "frame": 10,
+          "change": 0.03433749
+        },
+        "gapMm": {
+          "frame": 11,
+          "change": 0.1384563
+        },
+        "widthMm": {
+          "frame": 11,
+          "change": -0.70498147
+        },
+        "crownsPx": {
+          "frame": 10,
+          "change": 34.0
+        }
+      }
+    },
+    {
+      "id": "ines-studio-pause",
+      "original": {
+        "take": "502ca9bc48ba43283a77cca837d723258add5e0befa23c676bed2f48bf654379",
+        "sdkSha256": "003c06c9c838fe9a0b914b76fdd190460c8bb07506d3f9122fb314c64f514188",
+        "peakKeys": 84,
+        "singleExposure": []
+      },
+      "trial": {
+        "take": "02b69e4b68607a2f268fc1361c71f97926e29d475cf85b178c234f9710ee7deb",
+        "sdkSha256": "2ce69f7696a4aa637997f05c88a8ae00009b27eca1dde97aa10fc95b684ec77c",
+        "peakKeys": 82,
+        "singleExposure": []
+      },
+      "peakDelta": {
+        "round": {
+          "frame": 26,
+          "change": 0.16594462
+        },
+        "wide": {
+          "frame": 36,
+          "change": 0.02469999
+        },
+        "gapMm": {
+          "frame": 26,
+          "change": 0.31909185
+        },
+        "widthMm": {
+          "frame": 26,
+          "change": -1.63317636
+        },
+        "crownsPx": {
+          "frame": 26,
+          "change": 58.0
+        }
+      }
+    },
+    {
+      "id": "mira-phone-bilabials",
+      "original": {
+        "take": "585c32e2394052c244dd2f71f3628833f71c75be8f7c126f4f1ae7dbe32b46d2",
+        "sdkSha256": "c06edfab4f70a8859a23302fe88cacada484f8a6ba885c8a795f80f38da067f8",
+        "peakKeys": 102,
+        "singleExposure": [
+          16
+        ],
+        "crownsPx": [
+          680,
+          0
+        ],
+        "gapMm": [
+          2.23041,
+          -0.35309
+        ],
+        "minContactOverlapMs": 22.67037
+      },
+      "trial": {
+        "take": "8bbae5f3cc1266e6b014cda56f92e54352c66351a16ccb85f1b47746289c8b84",
+        "sdkSha256": "ed70f6614142e684aaef8fff5bee0b423fbbd7e3c7ad1cfe7013c9830568796d",
+        "peakKeys": 102,
+        "singleExposure": [
+          16
+        ]
+      },
+      "peakDelta": {
+        "round": {
+          "frame": 37,
+          "change": 0.06176666
+        },
+        "wide": {
+          "frame": 32,
+          "change": 0.005375
+        },
+        "gapMm": {
+          "frame": 37,
+          "change": 0.12044536
+        },
+        "widthMm": {
+          "frame": 37,
+          "change": -0.60823433
+        },
+        "crownsPx": {
+          "frame": 37,
+          "change": 22.0
+        }
+      },
+      "shortTrial": {
+        "take": "2e54fbef5946c22715c5e72ff2206410cd97827b64e66abf33e3cac866588cb2",
+        "sdkSha256": "f634eb1e0402d79014a5baaac4cba2df8ec6e2504fd691a5adcb180204f55ac8",
+        "peakKeys": 102,
+        "singleExposure": [],
+        "crownsPx": [
+          171,
+          178
+        ],
+        "gapMm": [
+          1.18567,
+          1.1837
+        ],
+        "minContactOverlapMs": 18.61907
+      }
+    },
+    {
+      "id": "mira-phone-glides",
+      "original": {
+        "take": "0291c92d2c98858e20716c550d3195ba3a04620759003926a69a26298ca24bac",
+        "sdkSha256": "a315d5707b66414365d6e2c09a4a47a06732e9e75582e451650de97489d8ed02",
+        "peakKeys": 93,
+        "singleExposure": []
+      },
+      "trial": {
+        "take": "87a44b240b7f034fd679458d3b79ffaddb8c3d5de2607992bb72d2ab97ccd6b3",
+        "sdkSha256": "1091aa9eb7816c64381efd7f43eb84839eb332cccf0b73b09d1beeff817630c3",
+        "peakKeys": 93,
+        "singleExposure": []
+      },
+      "peakDelta": {
+        "round": {
+          "frame": 11,
+          "change": 0.07181111
+        },
+        "wide": {
+          "frame": 10,
+          "change": 0.03433749
+        },
+        "gapMm": {
+          "frame": 11,
+          "change": 0.14033453
+        },
+        "widthMm": {
+          "frame": 11,
+          "change": -0.70508511
+        },
+        "crownsPx": {
+          "frame": 29,
+          "change": 39.0
+        }
+      }
+    },
+    {
+      "id": "mira-phone-pause",
+      "original": {
+        "take": "9e303ce2575b71e7d87a01ed2e7f2f25ba4fd249f59ee826852b2e890e10926a",
+        "sdkSha256": "87e91df14f11d946fb89f51b0978bc1e0a0c08dd72921af4e8a0c385b7b8b3a0",
+        "peakKeys": 128,
+        "singleExposure": []
+      },
+      "trial": {
+        "take": "9a5723e9dc78dcec6c90f3dac6ab21b7d3656ca6761c5ec6bffe2db1a7fcd86d",
+        "sdkSha256": "8684db1636b8b61ef178b72e8319b59e7b3acc5734d5c17ecfbb7ab25fa4e01d",
+        "peakKeys": 128,
+        "singleExposure": []
+      },
+      "peakDelta": {
+        "round": {
+          "frame": 26,
+          "change": 0.16594462
+        },
+        "wide": {
+          "frame": 36,
+          "change": 0.02469999
+        },
+        "gapMm": {
+          "frame": 26,
+          "change": 0.32365934
+        },
+        "widthMm": {
+          "frame": 26,
+          "change": -1.63395977
+        },
+        "crownsPx": {
+          "frame": 26,
+          "change": 60.0
+        }
+      }
+    },
+    {
+      "id": "mira-studio-bilabials",
+      "original": {
+        "take": "4822e6c87dfb0df33b4997548e6352f0157543ec773b13358c171a78e7a21b4b",
+        "sdkSha256": "7b4479f0f0e35668ef05cdd5c0d8beb5f9d0039e0004ac97b16f7fbe66722ad8",
+        "peakKeys": 79,
+        "singleExposure": [
+          16
+        ],
+        "crownsPx": [
+          577,
+          0
+        ],
+        "gapMm": [
+          2.19907,
+          -0.45226
+        ],
+        "minContactOverlapMs": 23.24815
+      },
+      "trial": {
+        "take": "42fe0af9e5155eeedf3c1b6a0ae4dc97458758a8679b52f94808e94121cb12ee",
+        "sdkSha256": "9e1579f66b2437d30f6279707f11f352a0df0e572a67c7b0325365a585f03794",
+        "peakKeys": 79,
+        "singleExposure": [
+          16
+        ]
+      },
+      "peakDelta": {
+        "round": {
+          "frame": 37,
+          "change": 0.06176666
+        },
+        "wide": {
+          "frame": 32,
+          "change": 0.005375
+        },
+        "gapMm": {
+          "frame": 37,
+          "change": 0.11877857
+        },
+        "widthMm": {
+          "frame": 37,
+          "change": -0.60823433
+        },
+        "crownsPx": {
+          "frame": 37,
+          "change": 22.0
+        }
+      },
+      "shortTrial": {
+        "take": "8739d1ad7393aa56b829e2cd2a5f529c90fa2b7b7e873f63d894f75ab75a9d24",
+        "sdkSha256": "2e3754da0e170b7394b63e11515267d99f857ff56dd2e892373e67450a6b30e0",
+        "peakKeys": 74,
+        "singleExposure": [],
+        "crownsPx": [
+          128,
+          123
+        ],
+        "gapMm": [
+          1.12857,
+          1.12653
+        ],
+        "minContactOverlapMs": 21.16255
+      }
+    },
+    {
+      "id": "mira-studio-glides",
+      "original": {
+        "take": "00640ac97f3383d7d254411f7d2fb0e6dfc057fd62374bdff10ef85699e91296",
+        "sdkSha256": "9f1613af23d2444b8bbfa0013db73dde1e5a549f6d22fc382c2522d3f587785b",
+        "peakKeys": 50,
+        "singleExposure": []
+      },
+      "trial": {
+        "take": "aa219d54baad7b45eaf89a03e21acb0c89ebe5dec20b528845986ef9d130a280",
+        "sdkSha256": "56ae1912d72ec025cc1d1efeb11bbfdb6692ed8b6265d276ed938c4ce8d63927",
+        "peakKeys": 50,
+        "singleExposure": []
+      },
+      "peakDelta": {
+        "round": {
+          "frame": 11,
+          "change": 0.07181111
+        },
+        "wide": {
+          "frame": 10,
+          "change": 0.03433749
+        },
+        "gapMm": {
+          "frame": 11,
+          "change": 0.13844715
+        },
+        "widthMm": {
+          "frame": 11,
+          "change": -0.70508511
+        },
+        "crownsPx": {
+          "frame": 29,
+          "change": 38.0
+        }
+      }
+    },
+    {
+      "id": "mira-studio-pause",
+      "original": {
+        "take": "c05f699194424802cfe396a2b1599dc85e4d69b2d2ba85a59c4d40b14738fde4",
+        "sdkSha256": "e7ccc77fbead7e21d0e7b420332417e895a919f3b2dfcda21810d131317314cb",
+        "peakKeys": 84,
+        "singleExposure": []
+      },
+      "trial": {
+        "take": "c67f9d0c5a06dc894b54a463c6d3552e629be7b126ecffbadd996172d87182f4",
+        "sdkSha256": "667318cf52f0527f7857e98090f8c341418cb4efd745ab9c8905dbabe9e946ff",
+        "peakKeys": 82,
+        "singleExposure": []
+      },
+      "peakDelta": {
+        "round": {
+          "frame": 26,
+          "change": 0.16594462
+        },
+        "wide": {
+          "frame": 36,
+          "change": 0.02469999
+        },
+        "gapMm": {
+          "frame": 26,
+          "change": 0.31906967
+        },
+        "widthMm": {
+          "frame": 26,
+          "change": -1.63395977
+        },
+        "crownsPx": {
+          "frame": 26,
+          "change": 39.0
+        }
+      }
+    }
+  ],
+  "portrait": {
+    "id": "mara",
+    "cacheSha256": "cbc74fc16e00ecd54a075b3183ac55d124d12e3ed12fcbd361178e64b5723125",
+    "neutralSha256": "d3a16296ab571abd55d10bdf9852bf97f886f491f0f5963894be7ba9e8690229",
+    "line": "bilabials",
+    "camera": "phone",
+    "original": {
+      "take": "afb11b15f6a14e0935462e8cd852a08be8b1ab02984d8e31464d13c49860b9b4",
+      "sdkSha256": "cf31e58880b0e2b893077cbd52589a4fcb6eecb707953b40c9a0820c924c44ff",
+      "peakKeys": 109,
+      "singleExposure": [
+        16
+      ],
+      "crownsPx": [
+        710,
+        0
+      ],
+      "gapMm": [
+        2.25283,
+        -0.35712
+      ],
+      "minContactOverlapMs": 22.66879,
+      "nativePngSha256": [
+        "8c52a648c92115afe8154768854fa0fccca608ab80fc56a4627fc7f4d549d605",
+        "a0c488b12cb36e0229820ec4e8b66579a5357305c4dc8151e55c7235e349505a"
+      ],
+      "meanAbsCropRgbChange": 9.773704,
+      "nativePairCpuMs": 28060,
+      "nativePairPeakRssMiB": 1101
+    },
+    "shortTrial": {
+      "take": "c62ffb5f8604c3a7ecea880e7af4b61ad167b628e3a9227e1af06286d20eeff3",
+      "sdkSha256": "419d9cd0fc2943b1b1644726fecd60819aec4820f9572904ababe5c2a5cb0dee",
+      "peakKeys": 109,
+      "singleExposure": [],
+      "crownsPx": [
+        199,
+        182
+      ],
+      "gapMm": [
+        1.19738,
+        1.19543
+      ],
+      "minContactOverlapMs": 18.629,
+      "nativePngSha256": [
+        "d16832192b355ddeaedd48ebe7c88f0fcc573cb2ad4a110477e3485f1cbd4276",
+        "dbdccbb8805b60070075a423a166dd4412812270dfca406215dcd5fb20f1be8f"
+      ],
+      "meanAbsCropRgbChange": 5.717384,
+      "nativePairCpuMs": 30261,
+      "nativePairPeakRssMiB": 1335
+    },
+    "labiodentalFrames": [
+      28,
+      29,
+      30
+    ],
+    "minLipToArchMm": [
+      0.4179,
+      0.2577,
+      0.4884
+    ],
+    "nativeRgbSize": [
+      540,
+      960
+    ],
+    "cropXYWH": [
+      208,
+      490,
+      160,
+      90
+    ]
+  }
+}

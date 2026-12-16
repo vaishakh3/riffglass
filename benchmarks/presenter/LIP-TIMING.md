@@ -21,3 +21,5 @@ The experiment recomputes the rising influence of strongly rounded or spread tar
 Run `python3 -m unittest test_lip_timing test_cues test_jaw test_prosody test_candid`. On matching renders inspect whether /uw/ begins too early, /w/ blends naturally into /iy/, teeth appear at the wrong time, or spreading suggests a smile. Review the full contact intervals as well as the nearest pictures. A smoother coefficient curve alone is insufficient to judge the performance.
 
 [OpenFaceFX dominance functions](https://github.com/OpenFaceFX/OpenFaceFX/blob/7333dc2ffa844e8b3efdecdcfdc813162aea673a/src/openfacefx/coarticulation.py#L1-L15) and [lip timing](https://github.com/OpenFaceFX/OpenFaceFX/blob/7333dc2ffa844e8b3efdecdcfdc813162aea673a/src/openfacefx/coart_jali.py#L118-L153) motivated the comparison. The experiment uses the existing presenter targets and timing functions, with no new runtime dependency.
+
+The [24-take matrix](LIP-MATRIX.md) checks this change on decoded SDK geometry. A separate comparison follows one brief vowel through to the shaded portrait.
