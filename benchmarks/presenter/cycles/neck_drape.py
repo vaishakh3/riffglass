@@ -142,21 +142,59 @@ def tailor(source):
     return shot
 
 
-def _pigment(mm):
+def _field(mm):
     x, y, z = mm.T
-    # Taper to unity before crossing the mandible. The cylindrical
-    # albedo includes a strong red cast under the submandibular fold.
-    tissue = _ease((629 + 0.0024 * x**2 - y) / 8) * _ease((z - 10) / 35)
-    upper = _ease((y - 602) / 23)
-    side = _ease((abs(x) - 10) / 25) * upper
-    return 1 + tissue[:, None] * np.column_stack((
-        -0.035 - 0.12 * upper + 0.47 * side,
-        -0.038 + 0.06 * upper + 0.43 * side,
-        -0.14 + 0.21 * upper + 0.41 * side,
+    # Taper into the jaw. The boundary rises along the sides.
+    flank = _ease((abs(x) - 19) / 26)
+    return _ease((629 + 17 * flank - y) / 16) * _ease((z - 6) / 34)
+
+
+def _pigment(mm, shadow=0):
+    x, y, _ = mm.T
+    upper = _ease((y - 595) / 28)
+    side = _ease((abs(x) - 15) / 22) * upper
+    # Preserve the crest above the collar. Compensate more for the
+    # undershading on deeper swatches where the neck meets the jaw.
+    lift = 0.5 * shadow * (_ease((y - 570) / 25) + _ease((y - 602) / 16))
+    return 1 + _field(mm)[:, None] * np.column_stack((
+        -0.06 - 0.12 * upper + 0.26 * side + (0.24 + 0.14 * side) * lift,
+        -0.08 + 0.05 * upper + 0.32 * side + (0.16 + 0.04 * side) * lift,
+        -0.16 + 0.15 * upper + 0.27 * side + 0.23 * lift,
     ))
 
 
-def _finish(tree):
+def _flank(mm, rise):
+    # The 46-segment join turns abruptly from below the jaw onto the
+    # clavicle. Round the shading direction on both sides with a radial
+    # bias in Blender axes (+X, -Z, +Y) about throat._AXIS, here in mm.
+    x, y, z = mm.T
+    a = np.arctan2(x, z - 27.7)
+    w = _bell(abs(x) - 46, 14) * _bell(y - 604, 12) * _ease((z - 20) / 16)
+    w *= _ease((626 - y) / 10)
+    # Follow the rise of the turned rib near the sternomastoid.
+    # The lower chart includes some steep, nearly edge-on triangles.
+    up = 0.34 * rise * _bell(z - 58, 7) * _ease((abs(x) - 30) / 11)
+    return 1.65 * w[:, None] * np.column_stack((np.sin(a), -np.cos(a), up))
+
+
+def _swatch(rig, part):
+    index = part.info["pbrMetallicRoughness"]["baseColorTexture"]["index"]
+    texture = rig.source.gltf["textures"][index]["source"]
+    image = rig.images[texture, "sRGB"]
+    # One sample for both charts. In throat._maps the front 40% at
+    # 604–613 mm excludes both the collar and the upper jaw blend.
+    width, height = image.size
+    if (width, height) != (384, 128):
+        raise ValueError("Expected a 384 by 128 cylindrical neck texture")
+    pixels = np.empty(width * height * 4, dtype="f")
+    image.pixels.foreach_get(pixels)
+    # Blender reads this packed 8-bit PNG bottom up in sRGB.
+    chart = pixels.reshape(height, width, 4)[::-1]
+    swatch = np.median(chart[60:69, 115:269, :3], axis=(0, 1))
+    return np.where(swatch <= 0.04045, swatch / 12.92, ((swatch + 0.055) / 1.055) ** 2.4)
+
+
+def _finish(tree, tint, shadow):
     create, link = tree.nodes.new, tree.links.new
     bs = tree.nodes["Principled BSDF"]
 
@@ -180,16 +218,30 @@ def _finish(tree):
     link(attr("ThroatMM"), grain.inputs["Vector"])
     film = create("ShaderNodeMath")
     film.operation = "MULTIPLY_ADD"
-    film.inputs[1].default_value = 0.56
-    film.inputs[2].default_value = 0.72
+    grain_gain = 0.60 + 0.17 * shadow
+    film.inputs[1].default_value = grain_gain
+    film.inputs[2].default_value = 1 - 0.5 * grain_gain
     link(grain.outputs["Fac"], film.inputs[0])
     base = bs.inputs["Base Color"]
-    link(mult(base.links[0].from_socket, mult(attr("ThroatPigment"), film.outputs[0])), base)
+    matte = create("ShaderNodeAttribute")
+    matte.attribute_name = "ThroatDiffuse"
+    colour = create("ShaderNodeMixRGB")
+    link(matte.outputs["Fac"], colour.inputs[0])
+    link(base.links[0].from_socket, colour.inputs[1])
+    colour.inputs[2].default_value = (*tint, 1)
+    link(mult(colour.outputs[0], mult(attr("ThroatPigment"), film.outputs[0])), base)
     bump = create("ShaderNodeBump")
     bump.inputs["Distance"].default_value = 0.000135
     bump.inputs["Strength"].default_value = 0.72
     normal = bs.inputs["Normal"]
-    link(normal.links[0].from_socket, bump.inputs["Normal"])
+    relief = create("ShaderNodeVectorMath")
+    relief.operation = "ADD"
+    link(normal.links[0].from_socket, relief.inputs[0])
+    link(attr("ThroatFlank"), relief.inputs[1])
+    smooth = create("ShaderNodeVectorMath")
+    smooth.operation = "NORMALIZE"
+    link(relief.outputs[0], smooth.inputs[0])
+    link(smooth.outputs[0], bump.inputs["Normal"])
     link(grain.outputs["Fac"], bump.inputs["Height"])
     link(bump.outputs["Normal"], normal)
     link(bump.outputs["Normal"], bs.inputs["Coat Normal"])
@@ -197,17 +249,43 @@ def _finish(tree):
     bs.inputs["Coat Weight"].default_value = 0.022
 
 
+def _pin(data, subdivision):
+    # Evaluate nonlinear fields once on the original 46 cut points. The
+    # upper mesh has additional midpoints where the lower is still linear.
+    if subdivision is not None:
+        border = subdivision.cut[len(subdivision.neck):]
+        data[border] = data[subdivision.pair[~subdivision.inside]].mean(axis=1)
+    return np.ascontiguousarray(data, dtype="f").ravel()
+
+
 def bind(rig):
+    upper = next(part for part in rig.source.actors["face"].parts if part.name == "Neck")
+    tint = _swatch(rig, upper)
+    shadow = 1 - _ease((tint[0] - 0.23) / 0.22)
+    # A low collar has gentler slopes. Measure the fitted rim once for
+    # both charts to preserve the shared direction across the cut.
+    outfit = rig.source.actors["outfit"]
+    roll = next(part.faces for part in outfit.parts if part.name == "OutfitRoll")
+    rim = outfit.vertices[_panel(roll, 29)[0]]
+    rise = _ease((1000 * rim[:, 1].max() - 605) / 7)
     for name, part in (("face", "Neck"), ("outfit", "OutfitNeck")):
         actor = rig.source.actors[name]
         slot = next(i for i, p in enumerate(actor.parts) if p.name == part)
         mesh = rig.objects[name].data
-        points = rig.face_subdivision.evaluate(actor.vertices) if name == "face" else actor.vertices
+        subdivision = rig.face_subdivision if name == "face" else None
+        points = subdivision.evaluate(actor.vertices) if subdivision is not None else actor.vertices
         mm = 1000 * points.astype(float)
         if len(mesh.vertices) != len(mm) or mesh.attributes.get("ThroatMM"):
             raise ValueError("Expected a fresh throat surface")
-        for key, data in (("ThroatMM", mm), ("ThroatPigment", _pigment(mm))):
+        for key, data in (
+            ("ThroatMM", mm),
+            ("ThroatPigment", _pigment(mm, shadow)),
+            ("ThroatFlank", _flank(mm, rise)),
+        ):
             attr = mesh.attributes.new(key, "FLOAT_VECTOR", "POINT")
-            attr.data.foreach_set("vector", np.ascontiguousarray(data, dtype="f").ravel())
-        _finish(mesh.materials[slot].node_tree)
+            attr.data.foreach_set("vector", _pin(data, subdivision))
+        amount = (0.47 - 0.13 * shadow) * _field(mm) * _ease((mm[:, 1] - 577) / 17)
+        attr = mesh.attributes.new("ThroatDiffuse", "FLOAT", "POINT")
+        attr.data.foreach_set("value", _pin(amount, subdivision))
+        _finish(mesh.materials[slot].node_tree, tint, shadow)
         mesh.update()
