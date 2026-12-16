@@ -239,7 +239,8 @@ function groupId(part, path, names) {
   return id;
 }
 
-const layoutFields = ['id', 'shape', 'color', 'proportion', 'count', 'on', 'side', 'axis'];
+const inventoryFields = ['id', 'shape', 'color', 'proportion', 'count'];
+const layoutFields = [...inventoryFields, 'on', 'side', 'axis'];
 
 // Keep the compact layout only if the SDK reconstructs the same editable
 // program, including row spacing, alignment and the named controls.
@@ -269,14 +270,66 @@ export function layoutModel(layout) {
   return resolveLayout(layout, false);
 }
 
+function invalidLayout(error) {
+  if (!(error instanceof Diagnostic) || !['RG446', 'RG448'].includes(error.code)) throw error;
+  return { status: 'invalid', diagnostic: error.toJSON() };
+}
+
 // Return the same validation diagnostic without asking a tool caller to
 // parse an exception. Never reinterpret a request or choose a repair.
 export function preflightLayout(layout) {
   try {
-    return resolveLayout(layout, true);
+    return resolveLayout(layout, true).check;
   } catch (error) {
-    if (!(error instanceof Diagnostic) || !['RG446', 'RG448'].includes(error.code)) throw error;
-    return { status: 'invalid', diagnostic: error.toJSON() };
+    return invalidLayout(error);
+  }
+}
+
+// Keep the reviewed inventory in its original order. The reply can supply
+// only links, never new pieces or changes to shape, count, scale or finish.
+function readLinks(inventory, links) {
+  record(inventory, 'inventory', ['height', 'parts']);
+  const parts = new Map();
+  for (const [i, item] of groups(inventory).entries()) {
+    const path = `parts[${i}]`;
+    record(item, path, inventoryFields);
+    parts.set(groupId(item, path, parts), { ...item });
+  }
+  if (typeof links !== 'string' || links.length > 4096 || Buffer.byteLength(links) > 4096) {
+    issue('links', 'needs attachment lines of at most 4096 UTF-8 bytes in total.');
+  }
+  const pending = new Set(parts.keys());
+  for (const [i, line] of links.split(/\r?\n/).entries()) {
+    // Split only on spaces and tabs. Every other character must be part
+    // of a checked ID, face or axis. Blank lines are allowed.
+    const words = line.match(/[^ \t]+/g);
+    if (!words) continue;
+    const [id, side, on, axis] = words;
+    const at = { line: String(i + 1) };
+    if (!parts.has(id)) issue('links', `line ${at.line} must start with an inventory ID.`, at);
+    at.part = id;
+    if (!pending.delete(id)) issue('links', `line ${at.line} repeats ${id}.`, at);
+    if (side === 'root' && words.length === 2) continue;
+    if (side === 'root' || words.length < 3 || words.length > 4) {
+      issue('links', `line ${at.line} needs "id root" or "id face support [axis]".`, at);
+    }
+    if (!parts.has(on)) issue('links', `line ${at.line} must name a support in the inventory.`, at);
+    Object.assign(parts.get(id), { on, side, ...(axis && { axis }) });
+  }
+  if (pending.size) {
+    const [part] = pending;
+    issue('links', `needs a line for ${part}.`, { part });
+  }
+  return { ...inventory, parts: [...parts.values()] };
+}
+
+export function linkLayout(inventory, links) {
+  try {
+    const layout = readLinks(inventory, links);
+    const { check, plan } = resolveLayout(layout, true);
+    return { ...check, layout, plan };
+  } catch (error) {
+    return invalidLayout(error);
   }
 }
 
@@ -360,7 +413,9 @@ function resolveLayout(layout, inspect) {
     issue('height', `is outside the usable range for these proportions. ${error.message}`);
   }
   // Film already evaluated Model. Reuse its cached fitted geometry.
-  return inspect ? auditLayout(evaluator.evaluate(program.exports.get('Model').id), plan) : plan;
+  if (!inspect) return plan;
+  const check = auditLayout(evaluator.evaluate(program.exports.get('Model').id), plan);
+  return { check, plan };
 }
 
 export function composeModel(plan) {

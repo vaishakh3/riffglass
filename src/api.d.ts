@@ -934,6 +934,22 @@ export type LayoutPreflight = { status: 'invalid'; diagnostic: DiagnosticJSON } 
 /** Check a parsed ModelLayout in memory. Never edits the input or infers the author's intent. */
 export declare function preflightLayout(layout: unknown): LayoutPreflight;
 
+export interface LayoutInventory {
+  /** Overall height in metres. Defaults to 1. */
+  height?: number;
+  /** Reviewed groups without any placement fields. */
+  parts: readonly (Pick<ModelLayoutPart, 'id' | 'shape' | 'color' | 'proportion' | 'count'> &
+    { on?: never; side?: never; axis?: never })[];
+}
+export type LinkedLayout = Extract<LayoutPreflight, { status: 'invalid' }> |
+  (Exclude<LayoutPreflight, { status: 'invalid' }> & {
+    layout: ModelLayout & { parts: ModelLayoutPart[] };
+    plan: ReturnType<typeof layoutModel>;
+  });
+/** Link a reviewed inventory with one "id root" or "id face support [axis]" line per group.
+ * Check status, otherTouches and agreement with the brief before using the plan. */
+export declare function linkLayout(inventory: LayoutInventory, links: string): LinkedLayout;
+
 export interface ModelDraft {
   /** Offsets are zero-based UTF-16 code units, as in brief.slice(start, end).
    * swatch points to the #, including when a name reuses an earlier color. */

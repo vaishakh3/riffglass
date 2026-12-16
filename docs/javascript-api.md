@@ -463,6 +463,43 @@ Placement aligns bounding boxes. A sphere can float over the hole of a ring, and
 
 At the command line, save the layout as JSON and pipe `riffglass layout parts.json | riffglass compose -`. See [eight pictured assemblies](https://github.com/vaishakh3/riffglass/tree/main/docs/release/agent-proof/layout) and [draft review over MCP](mcp.md).
 
+### Link a reviewed parts list
+
+When the parts list is settled, ask a person or a model for just the attachments. Keep the overall height, IDs, shapes, proportions, colors and counts in a separate `inventory`. For example, a designer wants five keys across the front of a panel, a mast on top of the panel and a knob on top of the mast.
+
+```js
+import { linkLayout, composeModel } from 'riffglass';
+
+const inventory = {
+  height: 0.32,
+  parts: [
+    { id: 'keys', shape: 'box', proportion: 'tiny', color: '#E87A66', count: 5 },
+    { id: 'knob', shape: 'cylinder', proportion: 'small', color: '#876943' },
+    { id: 'mast', shape: 'box', proportion: 'narrow', color: '#2c5435' },
+    { id: 'panel', shape: 'box', proportion: 'broad', color: '#233041' }
+  ]
+};
+const links = `keys front panel x
+knob above mast
+panel root
+mast above panel`;
+
+const result = linkLayout(inventory, links);
+if (result.status === 'invalid') console.warn(result.diagnostic);
+else if (result.status !== 'clear' || result.otherTouches) console.warn(result);
+else console.log(composeModel(result.plan));
+```
+
+Give one line per inventory ID in any order. Use `id root` for one single piece and `id face support` for each other single piece. For a row append its axis as in `keys front panel x`. Use the [same faces and row rules](#arrange-parts-by-name) as `layoutModel`. Use spaces or tabs between words and LF or CRLF between lines. Blank lines are fine. The entire reply can use up to 4,096 UTF-8 bytes. Extra text, comments, duplicate or missing groups and placement fields in the inventory are errors.
+
+The example reply uses 62 UTF-8 bytes. The complete `JSON.stringify(result.layout)` uses 403. The separate `JSON.stringify(inventory)` uses 309. These are byte counts for this example only.
+
+Invalid input returns a diagnostic without a partial layout. For a malformed line, `context.line` gives its one-based number as a string. Layout errors retain the [usual diagnostics](#check-a-layout-before-generating-source), including legal row axes and cycles.
+
+Otherwise you get the contact report, a fresh `layout` in inventory order and its evaluated `plan` with supports first. All seven mounts in this example are verified. Check `otherTouches` if every other pair must stay apart. Run `preflightLayout` again after editing the layout.
+
+Compare the links with the request even when the report is clear. This function reads no prose. If you start from a [draft](#sketch-a-prop-from-words), review its groups and assumptions first. Keep a [numeric plan](#start-from-a-model-plan) if the design needs offsets, specific gaps or other details these links cannot express.
+
 ### Check a layout before generating source
 
 Use `preflightLayout` on the parsed layout to get a short list of joints to inspect. It runs in memory and leaves the input unchanged. Two controls can have different names and colors yet occupy the same space.

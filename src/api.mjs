@@ -18,7 +18,7 @@ import { build as buildTarget, deliverWith, estimateRender, prepareRender, prepa
 import { core, language, version } from './project.mjs';
 
 export { Diagnostic, language, version };
-export { composeModel, draftLayout, layoutModel, preflightLayout } from './model-plan.mjs';
+export { composeModel, draftLayout, layoutModel, linkLayout, preflightLayout } from './model-plan.mjs';
 export { draftModel } from './brief.mjs';
 export { repaintModel } from './repaint.mjs';
 export { verifyFilm } from './verify-film.mjs';

@@ -1,6 +1,6 @@
 // Type-check the public package entry and its discriminated unions without emitting JavaScript.
-import { composeModel, draftLayout, layoutModel, openProject } from 'riffglass';
-import type { ControlPreview, ControlProposal, PartChangeRequirement, PartRequirement, PartSelection, PartSetPreview, PartSetRequest, Project, ProjectControl } from 'riffglass';
+import { composeModel, draftLayout, layoutModel, linkLayout, openProject } from 'riffglass';
+import type { ControlPreview, ControlProposal, LayoutInventory, LinkedLayout, PartChangeRequirement, PartRequirement, PartSelection, PartSetPreview, PartSetRequest, Project, ProjectControl } from 'riffglass';
 
 export function checkMeasurements(project: Project) {
   const sheetRevision = project.partSheet('Model').sheetRevision;
@@ -125,6 +125,26 @@ parsed.height.toFixed(3);
 composeModel(layoutModel(parsed));
 // @ts-expect-error The parser takes a brief, not a numeric plan.
 draftLayout(parsed);
+
+const inventory = { parts: [deck, { ...deck, id: 'foot', count: 2 }] } as const satisfies LayoutInventory;
+const links = 'deck root\nfoot below deck x';
+const linked: LinkedLayout = linkLayout(inventory, links);
+if (linked.status === 'invalid') {
+  linked.diagnostic.context?.line?.toLowerCase();
+  // @ts-expect-error An invalid reply has no partial plan.
+  linked.plan;
+  // @ts-expect-error An invalid reply has no partial layout.
+  linked.layout;
+} else {
+  linked.otherTouches.toFixed();
+  linked.plan.height.toFixed(3);
+  composeModel(linked.plan);
+  layoutModel(linked.layout);
+}
+// @ts-expect-error The inventory cannot preassign a support and side.
+linkLayout({ parts: [deck, feet] }, links);
+// @ts-expect-error The reply must be text.
+linkLayout(inventory, parsed);
 
 const fitted = layoutModel({ parts: [{ ...feet, axis: 'x', count: 2 }, deck] });
 composeModel({ ...fitted, height: fitted.height / 2 });
