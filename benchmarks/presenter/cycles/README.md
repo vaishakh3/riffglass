@@ -95,6 +95,17 @@ The signal is local contrast in 8-bit luma, measured by subtracting Gaussian fil
 * `pairs` shows the measured spacing, projected motion and contrast changes. Compare `trackedDeltaRms` against `screenDeltaRms`, which keeps the previous frame’s screen coordinates. Small motion weakens this control.
 * Only consecutive selections receive `adjacent` metrics. With at least three consecutive frames, `triplets.middleErrorRms` compares each middle map with the mean of its two neighbors. Inspect the triplet around `peakFrame`. Shading, resampling, occlusion, motion blur and sensor noise can all raise this value. A smooth, featureless face can score zero.
 
+To measure how much rendered contrast follows the face material, add `--material`. The checker reads the embedded base-colour PNG, interpolates **per-corner** texture coordinates across each original chart and samples the same contrast band in the atlas. The report gives the mean framewise Pearson correlation with that map in `regions.*.baseColor`. A control named `shifted` moves the image samples right by 4 px at width 540, scaled with image width. Constant samples have undefined correlation. Check `validFrames` for each result.
+
+To compare an image folder rendered with `--skin-signal` to one without it, use `--against`. This includes the material check and the same verified frame indices on both sides.
+
+```sh
+python3 -B "$c/check_skin_motion.py" "$out/shot.bin" "$out/images" --material
+python3 -B "$c/check_skin_motion.py" "$out/shot.bin" "$out/signal" --against "$out/control" --frames 4 5 6
+```
+
+The command requires the same capture, camera bridge, topology, subdivision, renderer build, denoiser and other render settings. Check `differentScripts` before attributing a change to one flag. Compare `regions` to `baseline.regions`. Report the motion residuals alongside the correlations. Pigment agreement does not measure pore relief, lighting quality or realism.
+
 ## Choose the look
 
 | Control | Meaning |

@@ -2,10 +2,12 @@
 
 import argparse
 from hashlib import sha256
+import io
 import json
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 from scipy.ndimage import gaussian_filter, map_coordinates
 from scipy.spatial import cKDTree
 
@@ -61,7 +63,7 @@ def _bind(rest, faces, box):
     chosen = order[at]
     if len(ids) != len(xy) or np.min(z[chosen]) < 95:
         raise ValueError("Expected continuous front skin on the presenter topology")
-    return y.shape, faces[j[chosen]], weights[chosen]
+    return y.shape, faces[j[chosen]], weights[chosen], j[chosen]
 
 
 def _project(points, frame, size):
@@ -84,7 +86,7 @@ def _project(points, frame, size):
 def _track(pose, faces, projected, probes, frame, size):
     # Interpolate in 3D first. Interpolating projected vertices would give
     # the wrong material point whenever a triangle is tilted towards us.
-    shape, tri, weights = probes
+    shape, tri, weights, _ = probes
     xyz = np.einsum("ij,ijk->ik", weights, pose[tri])
     xy, depth = _project(xyz, frame, size)
     if (xy < 0).any() or (xy > np.array(size) - 1).any():
@@ -111,6 +113,44 @@ def _detail(image, coords):
     patch = map_coordinates(image, coords[..., ::-1].transpose(2, 0, 1), order=1, output=float)
     signal = gaussian_filter(patch, 0.22 / STEP) - gaussian_filter(patch, 0.95 / STEP)
     return signal[4:-4, 4:-4]
+
+
+def _base_color(src, part):
+    """Use the SDK's packed, untransformed, opaque PNG on TEXCOORD_0."""
+    ref = part.info["pbrMetallicRoughness"]["baseColorTexture"]
+    texture = src.gltf["textures"][ref["index"]]
+    entry = src.gltf["images"][texture["source"]]
+    if ref.get("texCoord", 0) or ref.get("extensions") or entry["mimeType"] != "image/png":
+        raise ValueError("Expected a presenter base colour on TEXCOORD_0")
+    data = src.view(entry["bufferView"])
+    with Image.open(io.BytesIO(data), formats=["PNG"]) as image:
+        if (
+            image.mode not in ("RGB", "RGBA") or max(image.size) > 2048
+            or getattr(image, "n_frames", 1) != 1 or "transparency" in image.info
+            or (image.mode == "RGBA" and image.getchannel("A").getextrema() != (255, 255))
+        ):
+            raise ValueError("Expected one opaque presenter base colour up to 2048 px")
+        return np.asarray(image.convert("RGB")) @ [0.2126, 0.7152, 0.0722], sha256(data).hexdigest()
+
+
+def _material_grid(paint, uv, probe):
+    # Keep per-corner UVs. Adjacent triangles can share a position at a seam.
+    shape, _, weights, ids = probe
+    coords = np.einsum("ij,ijk->ik", weights, uv[ids])
+    if not np.isfinite(coords).all() or np.any((coords < 0) | (coords > 1)):
+        raise ValueError("Expected skin UV coordinates inside the atlas")
+    return _detail(paint, coords.reshape(*shape, 2) * paint.shape[::-1] - 0.5)
+
+
+def _agreement(values, reference):
+    """Mean framewise Pearson correlation. A constant patch has no correlation."""
+    samples = np.reshape(values, (len(values), -1))
+    samples = samples - samples.mean(axis=1, keepdims=True)
+    target = reference.ravel() - reference.mean()
+    denominator = np.linalg.norm(target) * np.linalg.norm(samples, axis=1)
+    valid = denominator > 1e-10
+    rho = (samples[valid] @ target) / denominator[valid]
+    return dict(validFrames=len(rho), correlation=float(rho.mean()) if len(rho) else None)
 
 
 def _rms(a):
@@ -180,41 +220,83 @@ def _inputs(capture, folder, indices):
         shot=shot, settings=settings, png={}, regions={},
         checker=sha256(Path(__file__).read_bytes()).hexdigest(),
     )
-    return Source(stream), archive, report
+    return Source(stream), archive, report, meta
 
 
-def check(capture, folder, indices=range(120)):
-    src, archive, report = _inputs(capture, folder, indices)
+def _matched(meta, other):
+    def split(item):
+        fields = dict(item)
+        fields["settings"] = dict(fields["settings"])
+        enabled = fields["settings"].pop("skin_signal", False)
+        scripts = fields.pop("scripts")
+        return fields, enabled, scripts
+
+    a, enabled, scripts = split(meta)
+    b, baseline, before = split(other)
+    if enabled is not True or baseline is not False or a != b:
+        raise ValueError("Expected the same capture and recipe with --skin-signal off in the baseline")
+    changed = sorted(k for k in scripts.keys() | before.keys() if scripts.get(k) != before.get(k))
+    if {"bridge.py", "face_subdivision.py", "portrait.json.gz"} & set(changed):
+        raise ValueError("Expected matching camera, subdivision and topology")
+    return changed
+
+
+def check(capture, folder, indices=range(120), *, material=False, against=None):
+    src, archive, report, meta = _inputs(capture, folder, indices)
     actor = src.actors["face"]
     detail = face_subdivision.FaceSubdivision(actor, archive, brows=src.actors.get("brows"))
     src.actors = {"face": actor}  # Keep camera animation, skip unrelated rigs.
     slot = next(i for i, part in enumerate(actor.parts) if part.name == "Face")
-    skin = detail.faces[detail.slots == slot]
+    surface = detail.slots == slot
+    skin = detail.faces[surface]
     rest = detail.evaluate(actor.vertices) * 1000
     probes = {name: _bind(rest, skin, box) for name, box in PATCHES.items()}
     size = (src.width, src.height)
-    tracks = {k: ([], [], []) for k in probes}
+    runs = [(folder, report)]
+    if against is not None:
+        raw = (against / "render.json").read_bytes()
+        other = json.loads(raw)
+        report["differentScripts"] = _matched(meta, other)
+        report["baseline"] = dict(render=sha256(raw).hexdigest(), png={}, regions={})
+        runs.append((against, report["baseline"]))
+        material = True
+    if material:
+        paint, report["baseColorSha256"] = _base_color(src, actor.parts[slot])
+        uv = detail.loop_uv.reshape(-1, 3, 2)[surface]
+        reference = {k: _material_grid(paint, uv, p) for k, p in probes.items()}
+        report["controlShiftPx"] = src.width / 135
+    tracks = [{k: ([], [], [], []) for k in probes} for _ in runs]
     previous = {}
     for i in indices:
-        digest, image = _frame(folder, i, report["render"], size)
-        report["png"][i] = digest
         frame = src.at(i)
-        if src.width > 540:
-            # Limit aliasing before resampling larger frames on a 0.5 mm lattice.
-            image = gaussian_filter(image, 0.5 * src.width / 540, output=float)
         pose = detail.evaluate(frame.poses["face"].vertices)
         projected = _project(pose, frame, size)
-        for name, probe in probes.items():
-            xy = _track(pose, detail.faces, projected, probe, frame, size)
-            values, controls, motion = tracks[name]
-            if name in previous:
-                last = previous[name]
-                controls.append(_detail(image, last))
-                motion.append(float(np.sqrt(np.mean(np.sum((xy - last)**2, axis=2)))))
-            values.append(_detail(image, xy))
-            previous[name] = xy
-    for name, track in tracks.items():
-        report["regions"][name] = _metrics(*track, indices)
+        grids = {k: _track(pose, detail.faces, projected, p, frame, size) for k, p in probes.items()}
+        for (path, out), track in zip(runs, tracks):
+            digest, image = _frame(path, i, out["render"], size)
+            out["png"][i] = digest
+            if src.width > 540:
+                # Limit aliasing before resampling larger frames on a 0.5 mm lattice.
+                image = gaussian_filter(image, 0.5 * src.width / 540, output=float)
+            for name, xy in grids.items():
+                values, controls, motion, shifted = track[name]
+                if name in previous:
+                    last = previous[name]
+                    controls.append(_detail(image, last))
+                    motion.append(float(np.sqrt(np.mean(np.sum((xy - last)**2, axis=2)))))
+                values.append(_detail(image, xy))
+                if material:
+                    offset = xy + [report["controlShiftPx"], 0.0]
+                    if (offset[..., 0] > src.width - 1).any():
+                        raise ValueError("Shifted skin control outside image")
+                    shifted.append(_detail(image, offset))
+        previous = grids
+    for (_, out), track in zip(runs, tracks):
+        for name, (values, controls, motion, shifted) in track.items():
+            result = out["regions"][name] = _metrics(values, controls, motion, indices)
+            if material:
+                result["baseColor"] = _agreement(values, reference[name])
+                result["shifted"] = _agreement(shifted, reference[name])
     return report
 
 
@@ -223,5 +305,8 @@ if __name__ == "__main__":
     parser.add_argument("capture", type=Path)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--frames", type=int, nargs="+", default=range(120), help="increasing 0-based indices")
+    parser.add_argument("--material", action="store_true", help="check the embedded base colour")
+    parser.add_argument("--against", type=Path, help="matched image folder without --skin-signal")
     args = parser.parse_args()
-    print(json.dumps(check(args.capture, args.folder, args.frames), indent=2, allow_nan=False))
+    report = check(args.capture, args.folder, args.frames, material=args.material, against=args.against)
+    print(json.dumps(report, indent=2, allow_nan=False))

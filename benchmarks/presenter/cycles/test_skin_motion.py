@@ -10,7 +10,9 @@ import unittest
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_skin_motion import _bind, _detail, _inputs, _metrics, _project, _track
+from check_skin_motion import (
+    _agreement, _bind, _detail, _inputs, _matched, _material_grid, _metrics, _project, _track,
+)
 
 
 class SkinMotion(unittest.TestCase):
@@ -96,6 +98,47 @@ class SkinMotion(unittest.TestCase):
         self.assertAlmostEqual(reversed_pair["sharedPower"], -0.5)
         self.assertAlmostEqual(pair["detailRms"]**2, pair["meanMapRms"]**2 + pair["temporalRms"]**2)
         self.assertEqual(pair["pairs"][0]["gap"], 8)
+
+    def test_corner_uvs_and_registration(self):
+        probe = _bind(self.plane, self.faces, (-12, -10, 12, 10))
+        shape, _, _, ids = probe
+        # Shared geometry at the diagonal, separate texture islands.
+        coords = (self.plane[self.faces, :2] + 18) / [72, 36]
+        coords[1, :, 0] += 0.5
+        y, x = np.mgrid[:36, :72]
+        pigment = 120 + np.sin(x) * 5 + (x >= 36) * 10 + y * 0.5
+        field = _material_grid(pigment, coords, probe)
+        y, x = np.mgrid[-9.75:10:0.5, -11.75:12:0.5]
+        xy = np.stack((x + 17.5 + ids.reshape(shape) * 36, y + 17.5), axis=-1)
+        np.testing.assert_allclose(field, _detail(pigment, xy), atol=1e-10)
+        target = _agreement([field, 3 * field + 17], field)
+        self.assertEqual(target["validFrames"], 2)
+        self.assertAlmostEqual(target["correlation"], 1)
+        self.assertAlmostEqual(_agreement([-field], field)["correlation"], -1)
+        flat = np.ones_like(field)
+        self.assertIsNone(_agreement([flat], field)["correlation"])
+        self.assertIsNone(_agreement([field], flat)["correlation"])
+        coords.fill(-1)
+        with self.assertRaisesRegex(ValueError, "UV"):
+            _material_grid(pigment, coords, probe)
+
+    def test_comparison_requires_same_capture_and_controlled_recipe(self):
+        base = dict(capture="a", settings=dict(samples=9), scripts={"look.py": "1"})
+        signal = dict(base, settings=dict(samples=9, skin_signal=True))
+        self.assertEqual(_matched(signal, base), [])
+        newer = dict(signal, scripts={"look.py": "2", "added": "1"})
+        self.assertEqual(_matched(newer, base), ["added", "look.py"])
+        for wrong in (
+            signal, dict(base, capture="b"), dict(base, settings=dict(samples=10)),
+            dict(base, settings=dict(samples=9, phone_sensor=True)),
+        ):
+            with self.assertRaisesRegex(ValueError, "same capture"):
+                _matched(signal, wrong)
+        with self.assertRaisesRegex(ValueError, "same capture"):
+            _matched(base, signal)
+        with self.assertRaisesRegex(ValueError, "topology"):
+            _matched(dict(signal, scripts={"portrait.json.gz": "other"}), base)
+        self.assertTrue(signal["settings"]["skin_signal"])
 
     def test_stale_capture(self):
         with TemporaryDirectory() as name:
