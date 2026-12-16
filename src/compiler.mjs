@@ -365,29 +365,32 @@ export function compile(entry, read, semantic, resolvePackage) {
     return !module.declarations.has(id) && !module.imports.some(m => m.declarations.get(id)?.pub);
   }
 
+  function unshadowed(ctx, id) {
+    return !ctx.locals.has(id) && available(ctx.module, id);
+  }
+
   function sceneNote(ctx, node, wanted, found) {
     const name = node.kind === 'name' && node.name.length <= 30 ? node.name : undefined;
-    const unshadowed = id => !ctx.locals.has(id) && available(ctx.module, id);
     if ((wanted === 'Node3D' && found === 'Mesh') ||
         (wanted === 'List<Node3D>' && (found === 'Mesh' || found === 'List<Mesh>'))) {
       const prefix = wanted === 'Node3D' ? '' : 'Build a list of nodes. ';
       const mesh = found === 'Mesh' ? name ?? 'the mesh' : 'each mesh';
       const point = candidate(ctx, 'Point3');
-      return unshadowed('object3d')
+      return unshadowed(ctx, 'object3d')
         ? prefix + 'Call object3d with a unique quoted ID, then ' + mesh + ', then a Point3' +
           (point ? ' such as ' + point : '') + '.'
         : 'The built-in object3d is shadowed here. Each node needs a unique ID, a Mesh and a Point3.';
     } else if (wanted === 'Point3' && (found === 'Mesh' || found === 'Node3D')) {
-      return unshadowed('point3') ? 'Give a position in metres. The origin is point3(0m, 0m, 0m).'
+      return unshadowed(ctx, 'point3') ? 'Give a position in metres. The origin is point3(0m, 0m, 0m).'
         : 'Give a position in metres. The built-in point3 is shadowed here.';
     } else if (wanted === 'Mesh' && found === 'List<Mesh>') {
       const list = node.kind === 'list' && node.items.length <= 4 && node.items.every(x => x.kind === 'name' && x.name.length <= 24)
         ? '[' + node.items.map(x => x.name).join(', ') + ']' : name;
-      return !unshadowed('merge') ? 'The built-in merge is shadowed here. Supply a single Mesh.'
+      return !unshadowed(ctx, 'merge') ? 'The built-in merge is shadowed here. Supply a single Mesh.'
         : list && list.length <= 48 ? 'For a single mesh, use merge(' + list + ').'
         : 'For a single mesh, pass this list to merge.';
     } else if (wanted === 'Clip' && found === 'Scene3D') {
-      return unshadowed('sceneShot') ? 'Call sceneShot with ' + (name ?? 'the scene') + ' and the desired duration in seconds.'
+      return unshadowed(ctx, 'sceneShot') ? 'Call sceneShot with ' + (name ?? 'the scene') + ' and the desired duration in seconds.'
         : 'The built-in sceneShot is shadowed here. A clip needs a duration.';
     } else if (wanted === 'Clip' && found === 'Mesh') {
       return 'For a rotating view, call ' + (name ? name + '.turntable' : 'turntable on the mesh') + ' with a duration in seconds.';
@@ -522,7 +525,14 @@ export function compile(entry, read, semantic, resolvePackage) {
       if (used.has(index)) continue;
       if (!parameter.fallback) {
         const details = { parameter: parameter.name, expected: display(parameter.annotation) };
-        if (parameter.name === 'at' && parameter.annotation === 'Point3') {
+        if (parameter.annotation === 'Point3' && !unshadowed(ctx, 'point3')) {
+          // A project function with the same signature can compile yet return a different position.
+          details.shadowed = 'point3';
+          const point = node.builtin && parameter.name === 'at' &&
+            signature.params.filter(p => p.annotation === 'Point3').length === 1 && candidate(ctx, 'Point3');
+          details.suggestion = 'The built-in point3 is shadowed here. ' +
+            (point && point !== 'point3' ? point + ' has type Point3.' : 'Supply a Point3 value.');
+        } else if (parameter.name === 'at' && parameter.annotation === 'Point3') {
           details.suggestion = 'Choose the position in metres. Use at = point3(0m, 0m, 0m) for the origin.';
         }
         badArgument(`Missing argument ${parameter.name}.`, node, 'missing-argument', details);

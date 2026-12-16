@@ -10,6 +10,8 @@ export interface DiagnosticContext {
   parameter?: string;
   signature?: string;
   reference?: string;
+  /** A built-in that a placeholder cannot safely call in this scope. */
+  shadowed?: string;
   suggestion?: string;
   path?: string;
   currentSha256?: string;

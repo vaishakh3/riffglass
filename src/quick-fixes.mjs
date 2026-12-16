@@ -158,6 +158,7 @@ export function argumentFix(error, text) {
   const takes = !name ? undefined : error.notes?.map(note => /^Takes \((.*)\)\.$/.exec(note)?.[1]).find(Boolean);
   const type = name && (error.context?.expected ?? takes?.split(', ').map(parameter => /^(\w+): (\w+)$/.exec(parameter)).find(found => found?.[1] === name)?.[2]);
   if (!type || !Object.hasOwn(placeholders, type) || text === undefined) return null;
+  if (type === 'Point3' && error.context?.shadowed === 'point3') return null;
   const open = offsetOf(text, error.location) + error.location.length;
   if (open < error.location.length || text[open] !== '(') return null;
   let depth = 0;
