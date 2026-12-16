@@ -23,3 +23,28 @@ python3 benchmarks/presenter/build.py ../question --speech ../ask-you --probe
 With neither edit, the command keeps both stock files byte for byte on the same system. It invokes the synthesizer in a fresh process to isolate Flite’s noise state. The edited `speech.json` keeps the native synthesis record and adds `procedure.delivery` with the original WAV hash, zero-based word indices and exact sample intervals. The top-level hash identifies the final WAV.
 
 Use the [recording importer](NARRATION.md) separately for an authorized WAV and human JSON or Praat TextGrid labels. These effects apply only to newly synthesized SLT takes. Run `python3 benchmarks/presenter/test_delivery.py` to check sample boundaries, cue timing, rejected edits and re-import.
+
+## Shape the pitch of a vowel
+
+The optional [pitch editor](phrasing.py) changes how a word lands without moving a speech boundary. Use Python 3 and NumPy. Start with an unedited SLT pair or the output of `delivery.py`. Try a lift on “try”, a fall on “take” and a rising question on “more”.
+
+```sh
+p=benchmarks/presenter
+python3 "$p/phrasing.py" ../ask-keep ../ask-again \
+  --pitch try=+1.45 --turn keep=+0.6 --turn take=-0.8 --turn more=+1.1
+python3 "$p/build.py" ../second-question --speech ../ask-again --attitude curious --probe
+```
+
+`--pitch` gives a sustained accent by inserting or removing a single glottal pulse. `--turn` starts in the opposite direction, reaches its target late in the vowel and returns to the original pitch without changing the number of pulses. Both accept signed semitones. Use 0.1 to 2.2 for an accent or 0.1 to 1.2 for a turn in either direction. A short vowel may only have room for a small turn. The amount controls the local slope of the phase curve. A pitch meter averaging over a longer window can measure a smaller shift.
+
+Specify a word by unique spelling or one-based position. For a word with several vowels, add a dot and the vowel number. Try `Mira.1` to bend the first syllable of Mira’s name.
+
+```sh
+python3 "$p/delivery.py" ../say-name --emphasis smile --pause-after Mira=100
+python3 "$p/phrasing.py" ../say-name ../another-name \
+  --pitch Hi=+0.8 --turn Mira.1=-0.5 --turn smile=+0.65 --turn code=-0.8
+```
+
+The editor estimates local pitch marks, aligns and crossfades neighboring pulses, and compensates for changes in energy and its timing. It rejects weak or unstable pitch, clipped output, repeated edits and imported narration. Use a fresh output folder and return to the same original pair for a new interpretation. The WAV digest and target intervals in `procedure.phrasing` let you inspect which samples changed. The input metadata is a consistency check for your own takes.
+
+On these two fixtures the edited takes changed 24,766 and 26,398 samples respectively out of 240,000 per take. All changes stayed within the eight selected vowel regions. The word and phone records and all 120 sampled poses stayed identical in the tested readings. Listen for roughness or flutter in short vowels. These tests establish timing and locality. They cannot tell you which reading sounds more human. Run `python3 benchmarks/presenter/test_phrasing.py` to check the controls.

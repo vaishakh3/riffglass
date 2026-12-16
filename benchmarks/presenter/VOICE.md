@@ -11,6 +11,8 @@ sha256sum ../mira-speech/speech.wav ../mira-speech/speech.json
 
 For recorded speech see [bringing your own take](NARRATION.md). It accepts WAV audio and a human word and phone alignment.
 
+For a change in emphasis, a pause, or a local pitch turn on a vowel, see [direct one short line](DELIVERY.md).
+
 ## Change the line
 
 Pass one short English sentence or phrase. The same command accepts repeated words and straight or curly internal apostrophes. Flite can split a contraction into multiple sounds. The aligner assigns each sound to the original written token, including adjacent identical tokens.
