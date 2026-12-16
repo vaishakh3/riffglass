@@ -108,7 +108,8 @@ Options:
   --allow-write          Enable checked source writes through MCP or Studio
   --authoring            Focus MCP tools on editing, previews, builds and film verification
   --layout               Return named proportions from draft when the plan fits the layout format
-  --sheet <kind>         Print parts or controls as JSON with check <target>
+  --sheet <kind>         Print parts, controls or placements as JSON with check <target>
+                         Preview placements with inspect <mesh> --input request.json
   --control-sheet        Enable compact control sheets and typed requests for MCP previews
   --allow-jobs           Enable local build, capture and render jobs through MCP or Studio
   --allow-gpu            Enable WebGL and WebGPU jobs with --allow-jobs
@@ -150,6 +151,10 @@ async function readModelBrief(path, project) {
     readProjectFile(realpathSync(project ?? '.'), path, limit);
   if (!isUtf8(bytes)) throw new Diagnostic('RG448', 'Use valid UTF-8 for a model brief.');
   return bytes.toString('utf8');
+}
+
+function isPlacement(request) {
+  return typeof request === 'object' && request !== null && Object.hasOwn(request, 'child');
 }
 
 async function readControlRequest(path, root) {
@@ -237,9 +242,9 @@ try {
     if (values.layout && (command !== 'draft' || tokens.filter(t => t.kind === 'option' && t.name === 'layout').length !== 1)) {
       throw new Diagnostic('RG000', 'Use --layout once with draft <brief>.');
     }
-    if (values.sheet !== undefined && (command !== 'check' || !name || !['parts', 'controls'].includes(values.sheet) ||
+    if (values.sheet !== undefined && (command !== 'check' || !name || !['parts', 'controls', 'placements'].includes(values.sheet) ||
         values['dry-run'] || tokens.filter(t => t.kind === 'option' && t.name === 'sheet').length !== 1)) {
-      throw new Diagnostic('RG000', 'Use check <target> with one --sheet parts or --sheet controls.');
+      throw new Diagnostic('RG000', 'Use check <target> with one --sheet parts, --sheet controls or --sheet placements.');
     }
     if (values['control-sheet'] && (command !== 'mcp' || tokens.filter(t => t.kind === 'option' && t.name === 'control-sheet').length !== 1)) {
       throw new Diagnostic('RG000', 'Use --control-sheet once with mcp.');
@@ -368,7 +373,9 @@ try {
       if (values['dry-run']) throw new Diagnostic('RG000', 'Proposals are read-only. Omit --dry-run.');
       const { openProject } = await import('../src/api.mjs');
       const project = openProject(values.project ?? '.');
-      const proposal = project.proposeControl(name, await readControlRequest(values.input, project.root));
+      const request = await readControlRequest(values.input, project.root);
+      if (isPlacement(request)) throw new Diagnostic('RG429', 'Use inspect <mesh> --input request.json to audit a placement.');
+      const proposal = project.proposeControl(name, request);
       report(proposal, JSON.stringify(proposal, null, 2));
     } else if (command === 'compose') {
       const { composeModel } = await import('../src/model-plan.mjs');
@@ -476,7 +483,7 @@ try {
       if (!['ready', 'succeeded'].includes(result.status)) process.exitCode = 1;
     } else {
       const directory = values.project ?? (command === 'demo' ? fileURLToPath(template) : '.');
-      const { project, previewControl } = draftInspection
+      const { project, previewControl, previewPlacement } = draftInspection
         ? (await import('../src/control-preview.mjs')).openForPreview(directory, sources)
         : { project: loadProject(directory, sources) };
       const buildables = [...project.program.exports.values()].filter(item => item.type !== 'Video');
@@ -490,7 +497,9 @@ try {
         case 'check': {
           if (values.sheet) {
             const { controlSheet, partSheet } = await import('../src/project-controls.mjs');
-            const sheet = (values.sheet === 'parts' ? partSheet : controlSheet)(project, sources, name);
+            const sheetFor = values.sheet === 'placements' ? (await import('../src/part-placement.mjs')).placementSheet :
+              values.sheet === 'parts' ? partSheet : controlSheet;
+            const sheet = sheetFor(project, sources, name);
             report(sheet, JSON.stringify(sheet, null, 2));
             break;
           }
@@ -584,7 +593,8 @@ try {
           let inspection, proposal, comparison;
           if (draftInspection) {
             const request = await readControlRequest(values.input, project.root);
-            const result = previewControl(name, request, { ...opts, compare: values.compare });
+            const preview = isPlacement(request) ? previewPlacement : previewControl;
+            const result = preview(name, request, { ...opts, compare: values.compare });
             if (result.status === 'declined') {
               report(result, `Declined · ${result.reason}`);
               break;
@@ -594,7 +604,8 @@ try {
           const { png, report: data } = inspection;
           const lines = [`${output} · ${data.tiles.length} tiles · ${data.distinctImages} distinct · ${data.flagged} flagged`];
           if (proposal) {
-            lines.unshift(`Draft · ${proposal.id} · affects ${proposal.affectedTargets.join(', ')}`);
+            const change = isPlacement(proposal) ? `${proposal.child} → ${proposal.support} (${proposal.side})` : proposal.id;
+            lines.unshift(`Draft · ${change} · affects ${proposal.affectedTargets.join(', ')}`);
             if (comparison) {
               const { saved, changedPixels } = comparison;
               const path = output.slice(0, -4) + '.saved.png';

@@ -542,6 +542,60 @@ export type ControlPreview = Extract<ControlProposal, { status: 'declined' }> |
     };
   });
 
+export type PlacementSide = Exclude<ModelPlacement['side'], 'center'>;
+interface PlacementRelation { readonly support: string; readonly side: PlacementSide }
+export interface PlacementSheet {
+  readonly target: string;
+  readonly sheetRevision: string;
+  /** A part without a support may anchor a move but cannot itself be moved. */
+  readonly parts: readonly ({ readonly key: string } & (PlacementRelation | { support?: never; side?: never }))[];
+  readonly passive?: readonly string[];
+  readonly reason?: string;
+}
+export interface PlacementRequest extends PlacementRelation {
+  readonly sheetRevision: string;
+  readonly child: string;
+  readonly preserveTargets?: readonly string[];
+}
+export interface PlacementAudit {
+  readonly eligible: boolean;
+  readonly units: 'm';
+  /** Each before/after box lists the low and high extremes for x, y and z. */
+  readonly moved: readonly {
+    readonly key: string;
+    readonly before: readonly (readonly [number, number])[];
+    readonly after: readonly (readonly [number, number])[];
+    readonly delta: Vector3;
+  }[];
+  readonly changed: readonly string[];
+  readonly unexpected: readonly string[];
+  readonly reasons: readonly string[];
+  readonly contact?: PartContact | { parts: [string, string]; kind: 'separated' | 'unchecked' };
+  readonly contacts?: Pick<PartContactReport, 'total' | 'checked' | 'separatedByBounds' | 'unchecked' | 'counts'>;
+  readonly risk?: { parts: [string, string]; kind: ContactKind | 'new-touch' | 'unverified-touch' | 'unchecked' };
+}
+export type PlacementPreview = {
+  readonly status: 'declined'; readonly target: string; readonly reason: string;
+  readonly audit?: PlacementAudit;
+} | (Omit<PlacementRequest, 'preserveTargets'> & {
+  readonly status: 'proposed';
+  readonly target: string;
+  readonly previous: PlacementRelation;
+  readonly followers: readonly string[];
+  readonly affectedTargets: readonly string[];
+  readonly path: string;
+  readonly declaration: string;
+  readonly expectedSha256: string;
+  readonly revision: string;
+  readonly fingerprint: string;
+  readonly previewFingerprint: string;
+  /** Ascending UTF-16 offsets in the original source. */
+  readonly edits: readonly { offset: number; before: string; after: string }[];
+  readonly audit: PlacementAudit;
+  readonly inspection: Inspection;
+  readonly comparison?: NonNullable<Extract<ControlPreview, { status: 'proposed' }>['comparison']>;
+});
+
 export interface Project {
   root: string;
   name: string | null;
@@ -552,6 +606,11 @@ export interface Project {
   controlSheet(name: string): ControlSheet;
   /** Direct, unique fields of named mesh parts. Unsupported constructions return no rows. */
   partSheet(name: string): PartSheet;
+  /** List existing face attachments in a direct primitive assembly. */
+  placementSheet(name: string): PlacementSheet;
+  /** Verify contact and motion in both meshes before inspecting a draft. No source writes. */
+  previewPlacement(name: string, request: PlacementRequest,
+    options?: Pick<ControlPreviewOptions, 'compare' | 'size' | 'views' | 'part' | 'contacts'>): PlacementPreview;
   /** Propose one changed literal on this source snapshot. No evaluation or disk writes. */
   proposeControl(name: string, request: string | ControlSelection | PartSelection): ControlProposal;
   /** Inspect an unsaved control change. Refuses stale input. No file writes. */

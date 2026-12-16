@@ -44,6 +44,14 @@ Read one request from stdin or a project-relative `.txt` file. The CLI writes th
 
 Read `status` before opening a file. A refusal returns `declined` with a reason and writes nothing. An earlier sheet may still exist. For `proposed`, check `affectedTargets`, `inspection.output` and, when requested, `comparison.saved.output` and `comparison.changedPixels`. The counts exclude the labels. Film comparisons use absolute frame numbers from the draft, so choose frames common to both cuts. See [the SDK](javascript-api.md#preview-before-saving) for details.
 
+For a [named move](javascript-api.md#move-a-named-part), run `riffglass check Model --sheet placements --json`. Copy the returned `sheetRevision` into a project-relative `move.json` alongside `child`, `support` and `side`. Use `inspect` to check the geometry before seeing a patch.
+
+```sh
+riffglass inspect Model --input move.json --compare --views front,quarter,right,back --json
+```
+
+The `audit` lists signed movement in metres, changed pieces and contact risks. `propose` only handles literal control changes.
+
 ## Measure a joint
 
 Add `--contacts` to a mesh inspection to check nearby surfaces. Use `--pair` to focus on one joint. Both keep the same PNG and return advisory measurements in metres. The [part contact guide](part-contacts.md) covers deliberate overlaps, partial results, a reviewed repair and independent geometry checks.

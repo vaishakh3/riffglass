@@ -7,13 +7,16 @@ import { removalFix, unusedNames } from '../lint.mjs';
 import { Diagnostic } from '../diagnostic.mjs';
 import { parse } from '../parser.mjs';
 import { readSection, revisionError, spliceSource } from './source-edit.mjs';
-import { core, version, hash, loadProject, readProjectFile, fileInside, inputsMatch, atomic } from '../project.mjs';
+import { core, version, hash, loadProject, readProjectFile, fileInside, inputsMatch, checkEditPath, atomic } from '../project.mjs';
 import { reachable } from '../compiler.mjs';
 import { createAudioMeter, describeAsset, describeAudioMeter, describeMask, framePng, mixWav, sampleBoundary, wavBlocks, waveformPeaks } from '../artifacts.mjs';
 import { audioRate } from '../media-format.mjs';
 import { migrateSave } from '../save-migration.mjs';
 import { applyControlPatch, controlPatch } from '../control-value.mjs';
 import { controlRevision, controlSheet, partSheet, proposeControl } from '../project-controls.mjs';
+import { applyPlacementPatch, placementRevision, placementSheet, proposePlacement } from '../part-placement.mjs';
+import { auditPlacement } from '../placement-audit.mjs';
+import { boundedControls } from './authoring.mjs';
 import { cameraCurve } from './camera.mjs';
 import { inspectTarget } from '../inspection.mjs';
 import { previewScene } from '../film-preview.mjs';
@@ -509,13 +512,13 @@ export function projectService(directory) {
     return previous;
   }
 
-  function edit({ path, text, expectedSha256, apply, declaration }, verify) {
+  function edit({ path, text, expectedSha256, apply, declaration }, verify, observeRead) {
     sourcePath(path);
     if (Buffer.byteLength(text) > maxSource) throw new Diagnostic('RG401', 'Source exceeds the per-file byte limit.');
     ensureRevision(path, expectedSha256, declaration);
     const snapshot = new Map();
     parse(path, text);
-    const checked = load(snapshot, new Map([[path, text]]));
+    const checked = load(snapshot, new Map([[path, text]]), observeRead);
     verify?.(checked, snapshot);
     const details = { path, previousSha256: expectedSha256, sha256: hash(text), reachable: snapshot.has(path), applied: false };
     if (!apply) return details;
@@ -524,6 +527,7 @@ export function projectService(directory) {
       throw new Diagnostic('RG401', 'Only an ordinary source file can be replaced.');
     }
     ensureRevision(path, expectedSha256, declaration);
+    if (expectedSha256 !== null) checkEditPath(root, path, snapshot);
     if (expectedSha256 === null) {
       try {
         atomic(filename, text, undefined, { exclusive: true });
@@ -581,8 +585,62 @@ export function projectService(directory) {
 
   function sheet(target, budget, kind) {
     const sources = new Map();
-    const read = kind === 'parts' ? partSheet : controlSheet;
+    const read = kind === 'placements' ? placementSheet : kind === 'parts' ? partSheet : controlSheet;
     return read(load(sources), sources, target, budget);
+  }
+
+  // A placement changes the dependency between two pieces. Derive
+  // every edit and follower from checked source, including on save.
+  function editPlacement(input, apply = false) {
+    const { target, fingerprint, frame } = input;
+    const request = apply ? input.placement : input.request;
+    const stale = () => { throw new Diagnostic('RG411', 'Placement or project changed. Preview this move again.'); };
+    const decline = details => {
+      if (apply) throw new Diagnostic('RG429', details.reason);
+      return { details };
+    };
+    const sources = new Map(), files = new Map();
+    const observe = (path, bytes) => {
+      const sha256 = hash(bytes);
+      if (files.has(path) && files.get(path).sha256 !== sha256) stale();
+      files.set(path, { size: bytes.length, sha256 });
+    };
+    const project = load(sources, undefined, observe);
+    const proposal = proposePlacement(project, sources, target, request);
+    if (proposal.status === 'declined') return decline(proposal);
+    const { path, declaration, expectedSha256, revision } = proposal;
+    if (apply && (input.revision !== revision || input.expectedSha256 !== expectedSha256)) stale();
+    if (apply && (!fingerprint || !input.previewFingerprint)) {
+      throw new Diagnostic('RG426', 'Use both fingerprints from the placement preview.');
+    }
+    const base = findTarget(target, fingerprint, project);
+    const previous = sources.get(path);
+    const text = applyPlacementPatch(previous, proposal);
+    let review, picture;
+    const details = edit({ path, text, expectedSha256, declaration, apply }, (checked, snapshot) => {
+      // Reconstruct the original graph from the overlay to catch edits
+      // in another module or in the list of dependent exports.
+      if (!snapshot.has(path) ||
+          placementRevision(checked, new Map(snapshot).set(path, previous), target, request) !== revision) stale();
+      const next = findTarget(target, input.previewFingerprint, checked);
+      const audit = auditPlacement(base.plan.value, next.plan.value, proposal);
+      if (!audit.eligible) {
+        review = { status: 'declined', target, reason: audit.reasons[0], audit };
+        if (apply) throw new Diagnostic('RG429', review.reason);
+      } else {
+        if (frame !== undefined) picture = renderPicture(next, 480, 270);
+        const change = { target, placement: request, expectedSha256, revision,
+          fingerprint: base.plan.fingerprint, previewFingerprint: next.plan.fingerprint };
+        review = { ...proposal, audit, apply: change, ...(picture && { picture: picture.meta }) };
+      }
+      // A client cannot save a move that exceeds the preview budget by
+      // constructing its own hashes. Check before the atomic file write.
+      boundedControls(review);
+      if (!inputsMatch(root, files)) stale();
+      checkEditPath(root, path, files);
+    }, observe);
+    if (apply) return { details: { ...details, target, fingerprint: input.previewFingerprint } };
+    return { details: review, bytes: picture?.bytes };
   }
 
   function previewDirection({ target, request, fingerprint, frame, quality }) {
@@ -636,6 +694,7 @@ export function projectService(directory) {
       // A literal replacement cannot change imports. Reconstruct the base
       // from this fresh load to catch changes outside the edited module.
       if (revision !== undefined) checkRevision(checked, new Map(snapshot).set(path, previous));
+      if (!apply) checkEditPath(root, path, snapshot);
       const result = findTarget(target, previewFingerprint, checked);
       nextFingerprint = result.plan.fingerprint;
       const timeline = item.type === 'Video' ? core.timeline(result.plan.value) : undefined;
@@ -651,7 +710,7 @@ export function projectService(directory) {
     }, bytes: picture?.bytes };
   }
 
-  return { root, describe, source, readManifest, fixes, traceGame, tracePicture, inputScripts, inspect, inspection, hierarchy, motion, camera, frame, renderEstimate, subtitles, targetPicture, waveform, audioMeter, audioPreview, edit, editControl, sheet, previewDirection,
+  return { root, describe, source, readManifest, fixes, traceGame, tracePicture, inputScripts, inspect, inspection, hierarchy, motion, camera, frame, renderEstimate, subtitles, targetPicture, waveform, audioMeter, audioPreview, edit, editControl, editPlacement, sheet, previewDirection,
     patch, readSection: args => readSection(source(args.path), args),
     previewSave(target, path) { return migrateSave(load(), target, path); },
   };

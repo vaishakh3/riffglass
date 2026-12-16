@@ -191,6 +191,25 @@ To increase the diameter by 20 mm, send this to `riffglass_control_preview`. The
 - Set a color with `["dial","color","#216b85"]`. Use `part: null` to decline. The same `preserveTargets` and reviewed `apply` rules apply to both sheets.
 - In a terminal, run `riffglass check Model --sheet parts` or `riffglass check Model --sheet controls`. Save just the matching `request` object as a project-local UTF-8 file such as `edit.json` (up to 32 KiB). Run `riffglass propose Model --input edit.json` for the proposed literal and `riffglass inspect Model --input edit.json --compare` for saved and draft pictures. Both leave source unchanged. A `.txt` file or `-` still supplies an English direction.
 
+#### Move a named part
+
+With `--control-sheet`, call `riffglass_check({"target":"Model","sheet":"placements"})`. Read the current supports and use its own revision in `riffglass_control_preview`. For [the train](javascript-api.md#move-a-named-part), pass
+
+```json
+{
+  "target": "Model",
+  "request": {
+    "sheetRevision": "<digest from the placement sheet>",
+    "child": "wagon",
+    "support": "engine",
+    "side": "right"
+  },
+  "frame": 0
+}
+```
+
+Omit `frame` to skip the PNG. Check `status`, `followers`, `affectedTargets`, `edits` and `audit`. A declined move returns no patch or save request. For a proposal, pass the returned `apply` object unchanged to `riffglass_control_apply` with writes enabled. The server reconstructs the substitutions and repeats the geometry check. It checks both render fingerprints and all source revisions. A second save needs a new preview. Use one import path per edited file so the overlay and saved module affect the same exports.
+
 #### Choose a discovery method
 
 One [Desk edit](https://github.com/vaishakh3/riffglass/blob/main/benchmarks/mcp-sheet.mjs) changed Film from four to five seconds with the same source hash and target fingerprint in all eight runs.
@@ -207,6 +226,8 @@ A sheet saves 76% over full preflight when exploring this project. Preflight als
 [Both protocol versions](https://github.com/vaishakh3/riffglass/blob/main/docs/benchmarks/authoring/directions/mcp-sheet.json) gave the same counts for 2025-11-25 and 2026-07-28. The script tokenizes the compact `{name, arguments}` and `structuredContent` once per call with `o200k_base`. It excludes protocol envelopes, duplicate text, images, prompts and the tool catalog. In that run, before named part support, enabling the sheet added 196 tokens per catalog with writes enabled and jobs disabled. These are message sizes for a scripted edit. Run `node benchmarks/mcp-sheet.mjs --tokens DIR` in the checkout with `js-tiktoken@1.0.21` installed in `DIR`, or omit the option for bytes alone.
 
 With named parts, `--control-sheet` adds [558 tokens or 1,898 UTF-8 bytes](https://github.com/vaishakh3/riffglass/blob/main/docs/benchmarks/authoring/directions/mcp-parts.json) to both catalogs on both protocols. This compares the compact JSON array of function names, descriptions and input schemas with and without the flag, using the same benchmark format with writes enabled and jobs disabled.
+
+With named moves, enabling `--control-sheet` adds [864 tokens or 3,025 bytes](https://github.com/vaishakh3/riffglass/blob/main/docs/benchmarks/authoring/directions/mcp-placements.json) to either catalog. The same Desk edit cost 9,365 tokens with standard preflight, 2,271 with a standard sheet, 1,839 with a focused sheet and 626 with focused search. This rerun measures the effect on an existing control task. Counts include changing source and render digests.
 
 ### Find a control without reading the entire target
 

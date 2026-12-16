@@ -7,6 +7,7 @@ import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { openProject } from 'riffglass';
 import { createAgent } from '../src/mcp/server.mjs';
+import { hash } from '../src/project.mjs';
 import { initializeProject } from '../src/templates.mjs';
 
 const palette = 'pub const tone: String = control("#005396", aliases = ["Body"], choices = [choice("Indigo", "#4255a1")])\n';
@@ -57,6 +58,8 @@ function diagnostic(reply, code) {
   assert.equal(reply.structuredContent.diagnostics[0].code, code);
 }
 
+const train = readFileSync(new URL('../docs/release/agent-proof/spatial/assets/recheck-t4a.rg', import.meta.url), 'utf8');
+
 for (const authoring of [false, true]) {
   const mode = authoring ? 'focused' : 'standard';
 
@@ -72,7 +75,7 @@ for (const authoring of [false, true]) {
     assert.ok(!enabled.tools.has('control_apply'));
     assert.equal(old.tools.get('check').inputSchema.properties.sheet, undefined);
     assert.equal(old.tools.get('control_preview').inputSchema.properties.request.type, 'string');
-    assert.deepEqual(enabled.tools.get('check').inputSchema.properties.sheet.enum, [true, 'parts']);
+    assert.deepEqual(enabled.tools.get('check').inputSchema.properties.sheet.enum, [true, 'parts', 'placements']);
     assert.ok((await old.check()).isError);
     const result = await enabled.check();
     const sheet = data(result);
@@ -97,6 +100,118 @@ for (const authoring of [false, true]) {
       assert.equal(declined.apply, undefined);
     }
     assert.deepEqual(disk(), before);
+  });
+
+  test(mode + ' MCP placements require opt-in and review a fitted model without writing', async t => {
+    const { root, put, disk } = project(t);
+    put('main.rg', train);
+    const before = disk(), target = 'Model', args = { target, sheet: 'placements' };
+    const old = await connect(t, root, { authoring, allowWrite: true });
+    const reader = await connect(t, root, { authoring, controlSheet: true });
+    assert.ok((await old.check(args)).isError);
+    assert.ok(!reader.tools.has('control_apply'));
+    const { sheetRevision, parts } = data(await reader.check(args));
+    assert.deepEqual(parts, [
+      { key: 'engine' }, { key: 'wagon', support: 'engine', side: 'back' },
+      { key: 'stack', support: 'engine', side: 'above' }, { key: 'lamp', support: 'wagon', side: 'back' },
+    ]);
+    const request = { sheetRevision, child: 'lamp', support: 'engine', side: 'front' };
+    assert.ok((await old.preview({ target, request })).isError);
+    const result = await reader.preview({ target, request, frame: 0 });
+    const draft = data(result);
+    assert.equal(draft.status, 'proposed');
+    assert.equal(result.content[1].mimeType, 'image/png');
+    assert.ok(Buffer.byteLength(result.content[0].text) <= 8192);
+    assert.deepEqual(draft.previous, { support: 'wagon', side: 'back' });
+    assert.deepEqual(draft.affectedTargets, ['Model', 'Film']);
+    assert.deepEqual(draft.edits.map(({ before, after }) => [before, after]),
+      [['part_wagon', 'part_engine'], ['"back"', '"front"']]);
+    assert.equal(draft.audit.eligible, true);
+    assert.deepEqual(draft.audit.moved.map(p => p.key), ['lamp']);
+    assert.ok(Math.abs(draft.audit.moved[0].delta[2] - 4 / 3) < 1e-12);
+    assert.deepEqual(draft.audit.changed, []);
+    assert.ok((await old.apply(draft.apply)).isError);
+    for (const change of [{ child: 'wagon', side: 'above' }, { preserveTargets: ['Film'] }, { support: 'lamp' }]) {
+      const refused = data(await reader.preview({ target, request: { ...request, ...change } }));
+      assert.equal(refused.status, 'declined');
+      assert.ok(refused.reason);
+      assert.equal(refused.apply, undefined);
+      if (change.child) assert.deepEqual(refused.audit.changed, ['engine', 'wagon', 'stack', 'lamp']);
+    }
+    for (const invalid of [{ sheetRevision, child: 'lamp', support: 'engine' }, { ...request, selection: null },
+      { ...request, part: null }, { ...request, preserveTargets: ['Film', 'Film'] }]) {
+      assert.ok((await reader.preview({ target, request: invalid })).isError);
+    }
+    assert.ok((await reader.preview({ target, request, id, value, expectedSha256: hash(train) })).isError);
+    assert.deepEqual(disk(), before);
+  });
+
+  test(mode + ' MCP placement apply binds the whole request, sources and both fingerprints', async t => {
+    const { root, put, read } = project(t);
+    // The write lease is durable even when a reviewed save is rejected.
+    // Allow only released tickets, and compare every source byte separately.
+    const disk = () => {
+      const names = readdirSync(root).sort();
+      if (names.includes('build')) {
+        assert.deepEqual(readdirSync(join(root, 'build')), ['_mcp-jobs']);
+        assert.deepEqual(readdirSync(join(root, 'build/_mcp-jobs')), ['lease']);
+        const folder = 'build/_mcp-jobs/lease';
+        for (const file of readdirSync(join(root, folder))) {
+          assert.match(file, /^\d{20}\.json$/);
+          const ticket = JSON.parse(read(join(folder, file)));
+          assert.deepEqual([ticket.format, ticket.released], ['riffglass.lease/1', true]);
+        }
+      }
+      return names.filter(name => name !== 'build').map(name => [name, read(name)]);
+    };
+    put('main.rg', train);
+    const before = disk(), target = 'Model';
+    const { check, preview, apply } = await connect(t, root, { authoring, controlSheet: true, allowWrite: true });
+    const { sheetRevision } = data(await check({ target, sheet: 'placements' }));
+    const { fingerprint } = data(await check({ target }));
+    const request = { sheetRevision, child: 'lamp', support: 'engine', side: 'front' };
+    const candidate = { target, request, fingerprint };
+    const { apply: edit } = data(await preview(candidate));
+    const { revision, previewFingerprint } = edit;
+    assert.deepEqual(edit, { target, placement: request, expectedSha256: hash(train), revision, fingerprint, previewFingerprint });
+    assert.match(revision, /^[0-9a-f]{64}$/);
+    assert.notEqual(previewFingerprint, fingerprint);
+    const bad = '0'.repeat(64);
+    assert.ok((await preview({ ...candidate, fingerprint: bad })).isError);
+    for (const key of Object.keys(edit)) {
+      const partial = { ...edit };
+      delete partial[key];
+      assert.ok((await apply(partial)).isError, key);
+    }
+    for (const change of [{ id, value }, { request }, { target: 'Film' }, { expectedSha256: bad }, { revision: bad },
+      { fingerprint: bad }, { previewFingerprint: bad }, { placement: { ...request, preserveTargets: ['Film'] } },
+      { placement: { ...request, side: 'right' } }, { edits: [] }]) {
+      assert.ok((await apply({ ...edit, ...change })).isError, JSON.stringify(change));
+    }
+    assert.deepEqual(disk(), before);
+    for (const extra of ['// comment only\n', 'const Other = part_lamp\nexport Other to "other.glb"\n']) {
+      put('main.rg', train + '\n' + extra);
+      const stale = disk();
+      assert.equal(data(await check({ target })).fingerprint, fingerprint);
+      assert.ok((await preview(candidate)).isError);
+      assert.ok((await apply(edit)).isError);
+      assert.deepEqual(disk(), stale);
+    }
+    // Dropping a valid preservation constraint leaves the rendered result unchanged.
+    put('main.rg', train + '\nconst Spare = part_engine\nexport Spare to "spare.glb"\n');
+    const current = disk(), sheet = data(await check({ target, sheet: 'placements' }));
+    const bare = { ...request, sheetRevision: sheet.sheetRevision };
+    const pinned = data(await preview({ target, request: { ...bare, preserveTargets: ['Spare'] } }));
+    assert.equal(pinned.status, 'proposed');
+    assert.ok((await apply({ ...pinned.apply, placement: bare })).isError);
+    assert.deepEqual(disk(), current);
+    put('main.rg', train);
+    const expected = train.replace('place(part_wagon, "back")', 'place(part_engine, "front")');
+    const saved = data(await apply(edit));
+    assert.deepEqual([saved.target, saved.applied, saved.fingerprint, saved.sha256], [target, true, previewFingerprint, hash(expected)]);
+    assert.equal(data(await check({ target })).fingerprint, previewFingerprint);
+    assert.ok((await apply(edit)).isError);
+    assert.deepEqual(disk(), before.map(([name, text]) => [name, name === 'main.rg' ? expected : text]));
   });
 
   test(mode + ' MCP sheet preview and apply pin aliases, consumers, target and literal', async t => {

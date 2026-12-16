@@ -1,0 +1,555 @@
+{
+  "versions": {
+    "node": "v24.22.3",
+    "riffglass": "0.1.0",
+    "client": "2.4.0",
+    "server": "2.4.0",
+    "zod": "4.6.7"
+  },
+  "tokenizer": "js-tiktoken@1.0.21/o200k_base",
+  "task": {
+    "target": "Film",
+    "id": "main.rg#duration",
+    "unit": "s",
+    "before": 4,
+    "value": 5,
+    "controls": 37
+  },
+  "planSha256": "ef47ad2b3a61369cde7742166930df81472d9a32e00bfbcf2d70e5442c38bfd7",
+  "evidence": {
+    "beforeSha256": "06e04621cd6ad1d633b13ae40b6241d5c6ddb35d367752626d901feeb90bc8ed",
+    "afterSha256": "553d76ef0cc167fe9b0df5b035f96280e69123f17f0903e3086fddf48f280ee8",
+    "beforeFingerprint": "25e4c941d10cc62ed52899e764e6c41fd89e42379f0107cec05838273cda0da8",
+    "afterFingerprint": "da2fb28c8c9aa5e4e8b45abf7c24673ff5d2529d94c660789e90f16e8adb92fe"
+  },
+  "runs": [
+    {
+      "protocol": "2025-11-25",
+      "authoring": false,
+      "controlSheet": false,
+      "rows": 37,
+      "tools": 22,
+      "catalog": {
+        "bytes": 17830,
+        "tokens": 4694
+      },
+      "checkSchema": {
+        "bytes": 516,
+        "tokens": 118
+      },
+      "previewSchema": {
+        "bytes": 955,
+        "tokens": 250
+      },
+      "request": {
+        "bytes": 584,
+        "tokens": 223
+      },
+      "reply": {
+        "bytes": 28124,
+        "tokens": 9142
+      },
+      "total": {
+        "bytes": 28708,
+        "tokens": 9365
+      },
+      "calls": [
+        {
+          "tool": "check",
+          "request": {
+            "bytes": 56,
+            "tokens": 13
+          },
+          "reply": {
+            "bytes": 26789,
+            "tokens": 8586
+          }
+        },
+        {
+          "tool": "control_preview",
+          "request": {
+            "bytes": 265,
+            "tokens": 105
+          },
+          "reply": {
+            "bytes": 668,
+            "tokens": 278
+          }
+        },
+        {
+          "tool": "control_apply",
+          "request": {
+            "bytes": 263,
+            "tokens": 105
+          },
+          "reply": {
+            "bytes": 667,
+            "tokens": 278
+          }
+        }
+      ]
+    },
+    {
+      "protocol": "2025-11-25",
+      "authoring": false,
+      "controlSheet": true,
+      "rows": 37,
+      "tools": 22,
+      "catalog": {
+        "bytes": 20855,
+        "tokens": 5558
+      },
+      "checkSchema": {
+        "bytes": 673,
+        "tokens": 152
+      },
+      "previewSchema": {
+        "bytes": 3325,
+        "tokens": 941
+      },
+      "request": {
+        "bytes": 694,
+        "tokens": 272
+      },
+      "reply": {
+        "bytes": 5132,
+        "tokens": 1999
+      },
+      "total": {
+        "bytes": 5826,
+        "tokens": 2271
+      },
+      "calls": [
+        {
+          "tool": "check",
+          "request": {
+            "bytes": 69,
+            "tokens": 17
+          },
+          "reply": {
+            "bytes": 3281,
+            "tokens": 1217
+          }
+        },
+        {
+          "tool": "control_preview",
+          "request": {
+            "bytes": 196,
+            "tokens": 69
+          },
+          "reply": {
+            "bytes": 1184,
+            "tokens": 504
+          }
+        },
+        {
+          "tool": "control_apply",
+          "request": {
+            "bytes": 429,
+            "tokens": 186
+          },
+          "reply": {
+            "bytes": 667,
+            "tokens": 278
+          }
+        }
+      ]
+    },
+    {
+      "protocol": "2025-11-25",
+      "authoring": true,
+      "controlSheet": false,
+      "rows": 1,
+      "tools": 12,
+      "catalog": {
+        "bytes": 10124,
+        "tokens": 2736
+      },
+      "checkSchema": {
+        "bytes": 684,
+        "tokens": 177
+      },
+      "previewSchema": {
+        "bytes": 858,
+        "tokens": 232
+      },
+      "request": {
+        "bytes": 606,
+        "tokens": 227
+      },
+      "reply": {
+        "bytes": 918,
+        "tokens": 399
+      },
+      "total": {
+        "bytes": 1524,
+        "tokens": 626
+      },
+      "calls": [
+        {
+          "tool": "check",
+          "request": {
+            "bytes": 78,
+            "tokens": 17
+          },
+          "reply": {
+            "bytes": 365,
+            "tokens": 149
+          }
+        },
+        {
+          "tool": "control_preview",
+          "request": {
+            "bytes": 265,
+            "tokens": 105
+          },
+          "reply": {
+            "bytes": 277,
+            "tokens": 125
+          }
+        },
+        {
+          "tool": "control_apply",
+          "request": {
+            "bytes": 263,
+            "tokens": 105
+          },
+          "reply": {
+            "bytes": 276,
+            "tokens": 125
+          }
+        }
+      ]
+    },
+    {
+      "protocol": "2025-11-25",
+      "authoring": true,
+      "controlSheet": true,
+      "rows": 37,
+      "tools": 12,
+      "catalog": {
+        "bytes": 13149,
+        "tokens": 3600
+      },
+      "checkSchema": {
+        "bytes": 841,
+        "tokens": 211
+      },
+      "previewSchema": {
+        "bytes": 3228,
+        "tokens": 923
+      },
+      "request": {
+        "bytes": 694,
+        "tokens": 272
+      },
+      "reply": {
+        "bytes": 4101,
+        "tokens": 1567
+      },
+      "total": {
+        "bytes": 4795,
+        "tokens": 1839
+      },
+      "calls": [
+        {
+          "tool": "check",
+          "request": {
+            "bytes": 69,
+            "tokens": 17
+          },
+          "reply": {
+            "bytes": 3281,
+            "tokens": 1217
+          }
+        },
+        {
+          "tool": "control_preview",
+          "request": {
+            "bytes": 196,
+            "tokens": 69
+          },
+          "reply": {
+            "bytes": 544,
+            "tokens": 225
+          }
+        },
+        {
+          "tool": "control_apply",
+          "request": {
+            "bytes": 429,
+            "tokens": 186
+          },
+          "reply": {
+            "bytes": 276,
+            "tokens": 125
+          }
+        }
+      ]
+    },
+    {
+      "protocol": "2026-07-28",
+      "authoring": false,
+      "controlSheet": false,
+      "rows": 37,
+      "tools": 22,
+      "catalog": {
+        "bytes": 17830,
+        "tokens": 4710
+      },
+      "checkSchema": {
+        "bytes": 516,
+        "tokens": 118
+      },
+      "previewSchema": {
+        "bytes": 955,
+        "tokens": 251
+      },
+      "request": {
+        "bytes": 584,
+        "tokens": 223
+      },
+      "reply": {
+        "bytes": 28124,
+        "tokens": 9142
+      },
+      "total": {
+        "bytes": 28708,
+        "tokens": 9365
+      },
+      "calls": [
+        {
+          "tool": "check",
+          "request": {
+            "bytes": 56,
+            "tokens": 13
+          },
+          "reply": {
+            "bytes": 26789,
+            "tokens": 8586
+          }
+        },
+        {
+          "tool": "control_preview",
+          "request": {
+            "bytes": 265,
+            "tokens": 105
+          },
+          "reply": {
+            "bytes": 668,
+            "tokens": 278
+          }
+        },
+        {
+          "tool": "control_apply",
+          "request": {
+            "bytes": 263,
+            "tokens": 105
+          },
+          "reply": {
+            "bytes": 667,
+            "tokens": 278
+          }
+        }
+      ]
+    },
+    {
+      "protocol": "2026-07-28",
+      "authoring": false,
+      "controlSheet": true,
+      "rows": 37,
+      "tools": 22,
+      "catalog": {
+        "bytes": 20855,
+        "tokens": 5574
+      },
+      "checkSchema": {
+        "bytes": 673,
+        "tokens": 152
+      },
+      "previewSchema": {
+        "bytes": 3325,
+        "tokens": 942
+      },
+      "request": {
+        "bytes": 694,
+        "tokens": 272
+      },
+      "reply": {
+        "bytes": 5132,
+        "tokens": 1999
+      },
+      "total": {
+        "bytes": 5826,
+        "tokens": 2271
+      },
+      "calls": [
+        {
+          "tool": "check",
+          "request": {
+            "bytes": 69,
+            "tokens": 17
+          },
+          "reply": {
+            "bytes": 3281,
+            "tokens": 1217
+          }
+        },
+        {
+          "tool": "control_preview",
+          "request": {
+            "bytes": 196,
+            "tokens": 69
+          },
+          "reply": {
+            "bytes": 1184,
+            "tokens": 504
+          }
+        },
+        {
+          "tool": "control_apply",
+          "request": {
+            "bytes": 429,
+            "tokens": 186
+          },
+          "reply": {
+            "bytes": 667,
+            "tokens": 278
+          }
+        }
+      ]
+    },
+    {
+      "protocol": "2026-07-28",
+      "authoring": true,
+      "controlSheet": false,
+      "rows": 1,
+      "tools": 12,
+      "catalog": {
+        "bytes": 10124,
+        "tokens": 2743
+      },
+      "checkSchema": {
+        "bytes": 684,
+        "tokens": 177
+      },
+      "previewSchema": {
+        "bytes": 858,
+        "tokens": 233
+      },
+      "request": {
+        "bytes": 606,
+        "tokens": 227
+      },
+      "reply": {
+        "bytes": 918,
+        "tokens": 399
+      },
+      "total": {
+        "bytes": 1524,
+        "tokens": 626
+      },
+      "calls": [
+        {
+          "tool": "check",
+          "request": {
+            "bytes": 78,
+            "tokens": 17
+          },
+          "reply": {
+            "bytes": 365,
+            "tokens": 149
+          }
+        },
+        {
+          "tool": "control_preview",
+          "request": {
+            "bytes": 265,
+            "tokens": 105
+          },
+          "reply": {
+            "bytes": 277,
+            "tokens": 125
+          }
+        },
+        {
+          "tool": "control_apply",
+          "request": {
+            "bytes": 263,
+            "tokens": 105
+          },
+          "reply": {
+            "bytes": 276,
+            "tokens": 125
+          }
+        }
+      ]
+    },
+    {
+      "protocol": "2026-07-28",
+      "authoring": true,
+      "controlSheet": true,
+      "rows": 37,
+      "tools": 12,
+      "catalog": {
+        "bytes": 13149,
+        "tokens": 3607
+      },
+      "checkSchema": {
+        "bytes": 841,
+        "tokens": 211
+      },
+      "previewSchema": {
+        "bytes": 3228,
+        "tokens": 924
+      },
+      "request": {
+        "bytes": 694,
+        "tokens": 272
+      },
+      "reply": {
+        "bytes": 4101,
+        "tokens": 1567
+      },
+      "total": {
+        "bytes": 4795,
+        "tokens": 1839
+      },
+      "calls": [
+        {
+          "tool": "check",
+          "request": {
+            "bytes": 69,
+            "tokens": 17
+          },
+          "reply": {
+            "bytes": 3281,
+            "tokens": 1217
+          }
+        },
+        {
+          "tool": "control_preview",
+          "request": {
+            "bytes": 196,
+            "tokens": 69
+          },
+          "reply": {
+            "bytes": 544,
+            "tokens": 225
+          }
+        },
+        {
+          "tool": "control_apply",
+          "request": {
+            "bytes": 429,
+            "tokens": 186
+          },
+          "reply": {
+            "bytes": 276,
+            "tokens": 125
+          }
+        }
+      ]
+    }
+  ]
+}

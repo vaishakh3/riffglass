@@ -1,12 +1,14 @@
-// Preview a single checked literal against the project the caller opened.
+// Preview one checked change against the project the caller opened.
 // Keep writes outside the SDK. A preview is evidence about this revision.
 import { types } from 'node:util';
 import { deserialize, serialize } from 'node:v8';
 import { Diagnostic } from './diagnostic.mjs';
 import { applyControlPatch } from './control-value.mjs';
 import { inspectTarget } from './inspection.mjs';
-import { hash, inputsMatch, loadProject } from './project.mjs';
+import { checkEditPath, hash, inputsMatch, loadProject } from './project.mjs';
 import { proposeControl } from './project-controls.mjs';
+import { applyPlacementPatch, proposePlacement } from './part-placement.mjs';
+import { auditPlacement } from './placement-audit.mjs';
 
 const stale = () => new Diagnostic('RG411', 'Project inputs changed. Reopen the project and preview the control again.');
 
@@ -60,14 +62,16 @@ export function openForPreview(directory, sources) {
   opening = false;
   let last;
 
-  function previewControl(name, request, options = {}) {
+  function previewChange(name, request, options = {}, placement = false) {
     if (!options || typeof options !== 'object' || Array.isArray(options)) {
-      throw new Diagnostic('RG405', 'Give control preview options as an object.');
+      throw new Diagnostic('RG405', placement ? 'Give placement preview options as an object.' : 'Give control preview options as an object.');
     }
-    const plain = reusable(options);
+    const plain = !placement && reusable(options);
     const { compare = false, ...inspectionOptions } = options;
     if (typeof compare !== 'boolean') throw new Diagnostic('RG405', 'Set compare to true or false.');
-    const proposal = proposeControl(project, sources, name, request);
+    const propose = placement ? proposePlacement : proposeControl;
+    const patch = placement ? applyPlacementPatch : applyControlPatch;
+    const proposal = propose(project, sources, name, request);
     if (proposal.status === 'declined') return proposal;
 
     const { root } = project;
@@ -77,13 +81,38 @@ export function openForPreview(directory, sources) {
       observeRead(path, bytes) { track(files, path, bytes); },
     };
     const source = sources.get(proposal.path);
-    const overlay = new Map([[proposal.path, applyControlPatch(source, proposal)]]);
-    if (!inputsMatch(root, initial)) throw stale();
+    const overlay = new Map([[proposal.path, patch(source, proposal)]]);
+    if (initial.get(proposal.path)?.sha256 !== proposal.expectedSha256 || !inputsMatch(root, initial)) throw stale();
+    checkEditPath(root, proposal.path, initial);
     const draft = loadProject(root, new Map(), { ...settings, overlay });
+    // A fresh plan checks saved-only assets, even if a change hides them.
+    // Keep comparisons on the original source and file-count budgets.
+    const withinBudget = sources.size <= settings.fileBudget && project.sourceBytes <= settings.sourceBudget;
+    function savedPlan() {
+      if (!inputsMatch(root, initial)) throw stale();
+      const original = withinBudget ? project : loadProject(root, new Map(), settings);
+      const target = original.target(name);
+      const plan = original.plan(target, withinBudget ? settings.observeRead : undefined);
+      return { original, target, plan };
+    }
+
+    const item = draft.target(name);
+    let baseline, evaluated, movement;
+    if (placement) {
+      // Fitting can rescale the entire model even if the new faces touch.
+      // Reject the change before returning any edits or drawing a sheet.
+      baseline = savedPlan();
+      evaluated = draft.plan(item);
+      const audit = auditPlacement(baseline.plan.value, evaluated.value, proposal);
+      if (!inputsMatch(root, files)) throw stale();
+      if (!audit.eligible) return { status: 'declined', target: name, reason: audit.reasons[0], audit };
+      movement = { audit, fingerprint: baseline.plan.fingerprint, previewFingerprint: evaluated.fingerprint };
+      if (inspectionOptions.part === undefined) inspectionOptions.part = proposal.child;
+    }
     const tiles = [];
-    const inspection = inspectTarget(draft, draft.target(name), inspectionOptions, undefined,
+    const inspection = inspectTarget(draft, item, inspectionOptions, evaluated,
       compare ? pixels => tiles.push(pixels) : undefined);
-    const result = { ...proposal, inspection };
+    const result = { ...proposal, ...movement, inspection };
     let next;
     if (compare) {
       // Match the new cut in its actual order. An out-of-range frame on
@@ -92,14 +121,7 @@ export function openForPreview(directory, sources) {
         delete inspectionOptions.count;
         inspectionOptions.frames = inspection.report.tiles.map(tile => tile.frame);
       }
-      // A fresh plan always checks the asset budgets and reads the saved
-      // assets, even if the draft hid them. An edit can shorten an over-limit
-      // module, so retain the loader's original budget diagnostics in that case.
-      if (!inputsMatch(root, initial)) throw stale();
-      const withinBudget = sources.size <= settings.fileBudget && project.sourceBytes <= settings.sourceBudget;
-      const original = withinBudget ? project : loadProject(root, new Map(), settings);
-      const target = original.target(name);
-      const plan = original.plan(target, withinBudget ? settings.observeRead : undefined);
+      const { original, target, plan } = baseline ?? savedPlan();
       const eligible = plain && withinBudget && target.type === 'Mesh' &&
         tiles.length * tiles[0].byteLength <= sheetLimit;
       const key = eligible && sheetKey(inspection.report, plan.fingerprint);
@@ -126,9 +148,14 @@ export function openForPreview(directory, sources) {
       }
     }
     if (!inputsMatch(root, files)) throw stale();
+    checkEditPath(root, proposal.path, files);
     if (next) last = next;
     return result;
   }
 
-  return { project, previewControl };
+  return {
+    project,
+    previewControl: (name, request, options) => previewChange(name, request, options),
+    previewPlacement: (name, request, options) => previewChange(name, request, options, true),
+  };
 }

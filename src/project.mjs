@@ -90,6 +90,25 @@ export function fileInside(root, path, { write = false, location } = {}) {
   return filename;
 }
 
+// A source overlay substitutes one import spelling. If another input
+// names the same file, an atomic replacement can change both at once,
+// invalidating the list of dependent exports even with identical digests.
+export function checkEditPath(root, path, inputs) {
+  const file = fileInside(root, path);
+  if (relative(file, resolve(root, path)) !== '') {
+    throw new Diagnostic('RG401', 'Preview this edit through the regular source path, without symbolic links.');
+  }
+  const source = statSync(file, { bigint: true });
+  for (const other of inputs.keys()) {
+    if (other === path || other.startsWith('@')) continue;
+    const alias = fileInside(root, other);
+    const info = statSync(alias, { bigint: true });
+    if (file === alias || (source.ino !== 0n && source.ino === info.ino && source.dev === info.dev)) {
+      throw new Diagnostic('RG401', `Use a single import path for ${path}. It also appears as ${other}.`);
+    }
+  }
+}
+
 // On Windows a file cannot be replaced while another program has it open: a reader polling a report, a virus scanner
 // or an indexer. Those let go within moments, so the rename is tried again for up to about two seconds.
 export function replace(temporary, file, rename = renameSync) {

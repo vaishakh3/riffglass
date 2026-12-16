@@ -203,6 +203,30 @@ Rows require a uniquely named primitive in this mesh export. The control must be
 
 Keep the part sheet revision in the host. It differs from the ID sheet revision. The same `preserveTargets`, preview and stale-input checks apply. Inspect the picture and actual patch before saving. A valid choice can still address the wrong part.
 
+### Move a named part
+
+In [the train](release/agent-proof/spatial/assets/recheck-t4a.rg), the lamp sits behind the wagon. Move the wagon to the engine’s right and the lamp follows. Keep them connected by changing just `"back"` to `"right"` in the wagon’s `.place(...)` call.
+
+```js
+const { sheetRevision, parts } = project.placementSheet('Model');
+console.table(parts);
+const move = project.previewPlacement('Model', {
+  sheetRevision, child: 'wagon', support: 'engine', side: 'right',
+}, { compare: true, views: ['front', 'quarter', 'right', 'back'] });
+if (move.status === 'proposed') {
+  console.log(move.followers, move.affectedTargets, move.audit.moved);
+  console.log(move.comparison.changedPixels, move.edits);
+} else {
+  console.log(move.reason, move.audit?.risk);
+}
+```
+
+Choose an existing child with a `support`, a single support key and one face (`left`, `right`, `below`, `above`, `back` or `front`). The support can change too. The child and its followers must translate together. A cycle, changed size, new secondary contact, overlap or inconclusive geometry declines the move. Use `preserveTargets` to protect up to 32 distinct exports. Protecting `Film` here would refuse the move because the film uses this model.
+
+Use a `merge` of named primitive constants from one local module, optionally followed by `fitSize`. Give each child an explicit `.place(anchor, "face")` without offsets, gap or alignment. Repeated rows can stay fixed as `passive` pieces. Both meshes must fit 24 named pieces and 65,536 triangles. The contact check is conservative. Some curved joints or high-detail meshes cannot be verified.
+
+The SDK draws the draft, focusing visibility measurements on the child unless you select another `part`. A proposal includes one or two substitutions at ascending UTF-16 offsets in the original source. No files change. Check all affected exports separately, especially animation and camera framing. The audit covers the selected mesh. To save, use the [MCP review flow](mcp.md#move-a-named-part).
+
 ### Edit a portable amplifier
 
 ![Mellow in cream and teal with a close view of the two knobs](examples/mellow.png)

@@ -2,6 +2,22 @@
 import { composeModel, draftLayout, layoutModel, openProject } from 'riffglass';
 import type { ControlPreview, ControlProposal, Project, ProjectControl } from 'riffglass';
 
+export function moveLamp(project: Project) {
+  const { sheetRevision, parts } = project.placementSheet('Model');
+  const lamp = parts.find(part => part.key === 'lamp');
+  if (!lamp?.support) return;
+  const request = { sheetRevision, child: lamp.key, support: 'engine', side: 'front' } as const;
+  const preview = project.previewPlacement('Model', request, { compare: true, views: ['front', 'back'] });
+  // @ts-expect-error A direct face placement cannot target the center.
+  project.previewPlacement('Model', { ...request, side: 'center' });
+  if (preview.status === 'declined') {
+    // @ts-expect-error Declined drafts never expose a patch.
+    preview.edits;
+    return preview.reason;
+  }
+  return [preview.previous.side, preview.audit.moved[0]?.delta, preview.comparison?.changedPixels];
+}
+
 function display(control: ProjectControl): string {
   switch (control.kind) {
     case 'string': return control.format === 'hex6' ? control.value.toUpperCase() : control.value;
