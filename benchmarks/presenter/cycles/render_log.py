@@ -48,6 +48,7 @@ def recipe(cfg, stream, header, blender):
     for option in (
         "detail",
         "portrait_surface",
+        "portrait_fill",
         "skin_finish",
         "skin_balance",
         "dentine",

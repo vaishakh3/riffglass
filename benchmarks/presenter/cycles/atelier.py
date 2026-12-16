@@ -23,6 +23,25 @@ WINDOW_LIGHTS = (
 # closer to the centre of the cornea through a change of gaze.
 FROSTED = (-1.61, -1.25, 0.94, 1.248)
 CLOUD = (-0.805, -1.43, 1.094), (0, -1.43, 1.094), (0.277, 0.225), 10.0, (0.906, 0.961, 1.0)
+# One white reflector to camera right and a small horizontal soft light
+# just above the lens. Light the set with the same two panels the eye sees.
+# Aim the soft light at the face, not the backdrop. Dimensions in metres.
+PANEL = (-0.107, -0.961, 0.926), (0.0, -0.125, 0.728), (0.164, 0.092), 3.60, (0.919, 0.967, 1.0)
+REFLECTOR = (
+    "Bounce", (0.559, -0.962, 0.891), (0, -0.105, 0.706), (0.948, 1.213), 12.25, (0.951, 0.974, 1.0)
+)
+
+
+def lighting(window_light, fill):
+    if not fill:
+        return WINDOW_LIGHTS if window_light else LIGHTS
+    if not window_light:
+        raise ValueError("The portrait reflector needs the split window")
+    name, p, target, size, power, tint = WINDOW_LIGHTS[0]
+    sky = (name, p, target, size, 0.78 * power, tint)
+    return (sky, *WINDOW_LIGHTS[1:3], ("Frosted pane light", *CLOUD), REFLECTOR)
+
+
 RAY = (0.45, 1.0, -0.31)
 WINDOW = (-0.83, -1.15, 0.535, 0.235, 1.835)
 WALL = 2.265
@@ -256,7 +275,7 @@ def _chair(surface, box, V):
     surface("Saffron throw", (verts, list(_grid(len(roll), 73, False))), (0.398, 0.174, 0.048), "cotton")
 
 
-def studio(scene, bob, lamp, shader, box, *, window_light=False):
+def studio(scene, bob, lamp, shader, box, *, window_light=False, fill=False):
     """Install the apartment before corneal lights, without changing lens or rig."""
     import bpy
     from mathutils import Vector
@@ -289,7 +308,7 @@ def studio(scene, bob, lamp, shader, box, *, window_light=False):
     _plant(surface, Vector)
     _trailing(surface, box, Vector)
     _chair(surface, box, Vector)
-    for settings in WINDOW_LIGHTS if window_light else LIGHTS:
+    for settings in lighting(window_light, fill):
         lamp(*settings)
     light = bpy.data.lights.new("Late sun", type="SUN")
     light.angle = radians(1.32 if window_light else 0.93)
@@ -308,9 +327,9 @@ def studio(scene, bob, lamp, shader, box, *, window_light=False):
     scene.view_settings.look = "AgX - Medium High Contrast"
     scene.view_settings.exposure = 0.107 if bob else -0.16
 
-    # Eyes creates its small emitter once. Put it in the opening, so
-    # the existing cornea and tear film see the same light as the skin.
+    # Eyes creates its small emitter once. In the fill setup the
+    # frosted pane is one of the broad reflected windows instead.
     def through_glass(name, *_):
-        return lamp(name, *CLOUD)
+        return lamp(name, *(PANEL if fill else CLOUD))
 
     return through_glass if window_light else lamp

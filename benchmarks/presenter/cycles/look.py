@@ -307,7 +307,9 @@ def shoot(cfg):
     elif cfg.atelier:
         from atelier import studio as apartment
 
-        eye_lamp = apartment(scene, bob, lamp, shader, box, window_light=cfg.window_light)
+        eye_lamp = apartment(
+            scene, bob, lamp, shader, box, window_light=cfg.window_light, fill=cfg.portrait_fill
+        )
     else:
         studio(scene, bob)
     if cfg.source_view:
@@ -527,6 +529,11 @@ if __name__ == "__main__":
         help="use an afternoon apartment with indirect window light",
     )
     parser.add_argument(
+        "--portrait-fill",
+        action="store_true",
+        help="add a white reflector and a soft eye light above the phone in the window setup",
+    )
+    parser.add_argument(
         "--window-light",
         action="store_true",
         help="use a cooler split window and reflected courtyard light in the apartment",
@@ -545,6 +552,9 @@ if __name__ == "__main__":
     portrait_light.arguments(parser)
     source_view.arguments(parser)
     cfg = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
+    if cfg.portrait_fill:
+        cfg.pane_glint = False
+        cfg.window_light = cfg.eye_glint = cfg.detail = True
     source_view.validate(parser, cfg)
     portrait_light.validate(parser, cfg)
     if not (

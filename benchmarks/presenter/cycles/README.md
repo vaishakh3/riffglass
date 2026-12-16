@@ -94,6 +94,7 @@ Both checks use display luma on an 8-bit scale. The motion allowance scales with
 | `--dentine` | Vary reflectance, roughness and scattering across each crown and its cutting edge. |
 | `--atelier` | Use the afternoon apartment with side light, a chair and leaf shadows. |
 | `--window-light` | Include `--atelier` and light the face with a cooler sky, a dimmer courtyard and a narrow rear pane. A small frosted pane supplies the eye reflection. Framing, exposure and AgX stay fixed. |
+| `--portrait-fill` | Add a 16.4 × 9.2 cm diffused light above the lens and a broad reflector to camera right. Reduce the upper sky contribution. The moving cornea and the skin see the same light. Includes `--window-light`, `--detail` and `--eye-glint`. This light replaces the eye reflection from `--pane-glint`. |
 | `--phone-sensor` | Add a small optical spread and deterministic, frame-dependent shot and read noise to the integrated linear signal before AgX. This approximation assumes 250 lux and an equivalent quarter-size sensor. It has no measured phone calibration. |
 | `--yaw 35 --pitch 5` | Rotate the inspection view around the head in degrees. This changes the physical view, leaving the performance and gaze directions fixed. |
 

@@ -32,12 +32,26 @@ class AtelierTest(unittest.TestCase):
             self.assertLess(p[2] + height / 2, head)
             self.assertGreater(power, 0)
 
+    def test_reflector_setup(self):
+        self.assertIs(atelier.lighting(False, False), atelier.LIGHTS)
+        self.assertIs(atelier.lighting(True, False), atelier.WINDOW_LIGHTS)
+        with self.assertRaisesRegex(ValueError, "split window"):
+            atelier.lighting(False, True)
+        lights = atelier.lighting(True, True)
+        self.assertEqual([v[0] for v in lights].count("Bounce"), 1)
+        self.assertEqual([v[1:] for v in lights].count(atelier.CLOUD), 1)
+        self.assertNotIn(atelier.PANEL, [v[1:] for v in lights])
+        self.assertLess(lights[0][4], atelier.WINDOW_LIGHTS[0][4])
+        self.assertGreater(lights[-1][4], atelier.WINDOW_LIGHTS[-1][4])
+
     def test_blender_data(self):
         for window_light in (False, True):
             with self.subTest(window_light=window_light):
                 self._install(window_light)
 
-    def _install(self, window_light):
+        self._install(True, fill=True)
+
+    def _install(self, window_light, fill=False):
         try:
             import bpy
         except ImportError:
@@ -65,7 +79,7 @@ class AtelierTest(unittest.TestCase):
             lens.dof.aperture_fstop = 7.1
             bpy.context.view_layer.update()
             pose = camera.matrix_world.copy()
-            light = atelier.studio(scene, True, look.lamp, look.shader, look.box, window_light=window_light)
+            light = atelier.studio(scene, True, look.lamp, look.shader, look.box, window_light=window_light, fill=fill)
             spot = light(
                 "Eye light", cornea._LIGHT, (0, -0.13, 0.73), cornea._SIZE, 1.24, (1, 0.976, 0.946)
             )
@@ -81,13 +95,15 @@ class AtelierTest(unittest.TestCase):
                 any(n.type == "TEX_IMAGE" for m in meshes for n in m.materials[0].node_tree.nodes)
             )
             cards = cornea._studio(scene, 0.38, spot)
-            sky = atelier.WINDOW_LIGHTS if window_light else atelier.LIGHTS
+            sky = atelier.lighting(window_light, fill)
             self.assertEqual(len(cards), len(sky))
             location, extent, power = (
                 (atelier.CLOUD[0], atelier.CLOUD[2], atelier.CLOUD[3])
                 if window_light
                 else (cornea._LIGHT, cornea._SIZE, 1.24)
             )
+            if fill:
+                location, _, extent, power, _ = atelier.PANEL
             np.testing.assert_allclose(spot.location, location, atol=1e-5)
             np.testing.assert_allclose((spot.data.size, spot.data.size_y), extent, atol=1e-5)
             self.assertAlmostEqual(spot.data.energy, power, places=5)
@@ -106,7 +122,12 @@ class AtelierTest(unittest.TestCase):
                     if window_light:
                         shade += ("West mullion", "West apron", "West lintel", "Frosted pane")
                     self.assertIn(obj.name, shade)
-            if window_light:
+            if fill:
+                origin = Vector((0.0, -0.13, 0.73))
+                ray = spot.location - origin
+                hit = scene.ray_cast(rays, origin, ray.normalized(), distance=ray.length)[0]
+                self.assertFalse(hit)
+            elif window_light:
                 origin = Vector((0.0, -0.13, 0.73))
                 ray = (spot.location - origin).normalized()
                 hit, point, _, _, obj, _ = scene.ray_cast(rays, origin, ray)
