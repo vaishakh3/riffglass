@@ -117,7 +117,7 @@ class Actor:
             indices, weights = read(attrs["JOINTS_0"]), read(attrs["WEIGHTS_0"])
             if not np.allclose(weights.sum(1), 1) or indices.max() >= len(self.joints):
                 raise ValueError("Invalid skin influences")
-            # Mira's rigs have one or two joints. Cache scalar shares once.
+            # Cache each joint's scalar influence, including an optional lip child.
             self.shares = [
                 (weights * (indices == j)).sum(1, keepdims=True) for j in range(len(self.joints))
             ]

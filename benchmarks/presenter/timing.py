@@ -81,7 +81,7 @@ def string_keys(text, name):
     return match.group(1)
 
 
-def read_keys(text, fn, width):
+def key_rows(text, fn, width):
     keys = []
     for row in text.strip().split("),"):
         if not row.strip():
@@ -93,6 +93,11 @@ def read_keys(text, fn, width):
             values.pop()
         require(len(values) == width + 1 and "ms," in row, "Unexpected key " + row)
         keys.append(list(map(float, values)))
+    return keys
+
+
+def read_keys(text, fn, width):
+    keys = key_rows(text, fn, width)
     t, *v = np.array(keys).T
     require(t[0] == 0 and t[-1] == 5000 and (np.diff(t) > 0).all(), "Expected complete 5 s track")
     if fn == "phoneFrame":
@@ -100,6 +105,17 @@ def read_keys(text, fn, width):
 
         return t, views_at(keys, TIME).T
     return t, np.array([np.interp(MS, t, z) for z in v])
+
+
+def verify_lip(text, shot, speech, perf):
+    require(shot.lip == perf.get("labiodental"), "Stale labiodental track")
+    if shot.lip is not None:
+        from labiodental import plan
+
+        keys = key_rows(string_keys(text, "miraSealKeys"), "shapeKey", 1)
+        seal = [(t / 1000, value) for t, value in keys]
+        expected = plan(speech, seal, shot.lip["origin"])
+        require(shot.lip == expected, "Labiodental track disagrees with speech or seal keys")
 
 
 class Shot:
@@ -135,7 +151,14 @@ class Shot:
         self.cam = np.stack((right, np.cross(backward, right), -backward), axis=-2)
         self.focal = np.array([PIXELS[1] / PIXELS[0], -1]) * (0.5 / np.tan(np.deg2rad(p[6] * 0.5)))
         self.pivot = np.array(re.findall(NUMBER + r"(?=m)", const("miraPivot")), float)
-        self.tk, angles = read_keys(string_keys(text, "miraMotion"), "miraTurn", 3)
+        self.lip = None
+        name = "miraMotion"
+        if "const miraTurns =" in text:
+            from labiodental import read
+
+            name = "miraTurns"
+            self.lip = read(text, string_keys(text, name))
+        self.tk, angles = read_keys(string_keys(text, name), "miraTurn", 3)
         self.angles = angles.T * control("headSway")
         self.R = rot(self.angles)
         self.bt, (lift,) = read_keys(string_keys(text, "bodyRoot"), "miraLift", 1)
@@ -292,6 +315,14 @@ def geometry(project, root, shot, *, pivots=(0, 0)):
     require(
         face.attr("Face")[seams, ..., 1].min() >= 0.659 and base[:, 1].min() >= 0.659, "Landmark on neck"
     )
+    if shot.lip is not None:
+        from labiodental import apply, pitch
+
+        origin = shot.lip["origin"]
+        require(np.allclose(origin[1:], base.mean(axis=0)[1:], atol=2e-9, rtol=0), "Stale lip pivot")
+        for i, angle in enumerate(pitch(shot.lip)):
+            if angle:
+                pose[i] = apply(base, pose[i], origin, angle)
     front = unit(shot.eye - shot.world(base.mean(axis=0)))
     up = np.cross(front, unit(np.cross([0, 1, 0], front)))
     gap = 1000 * dot(shot.spin(pose[:, 0] - pose[:, 1]), up)
@@ -490,6 +521,7 @@ def inspect(project, root, capture=None):
     pcm = np.frombuffer(payload, "<i2").reshape(len(TIME), -1).astype(float) / 32768
     rms = np.sqrt(np.mean(pcm**2, axis=1))
     shot = Shot(text)
+    verify_lip(text, shot, speech, perf)
     sys.path.insert(0, str(root / "cycles"))
     pivots = eye_lifts(perf.get("identity", {}))
     lids, gaze, gaze_xy, lips, nose, boxes = geometry(project, root, shot, pivots=pivots)

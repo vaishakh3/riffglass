@@ -118,7 +118,12 @@ def binding(take, identity, portrait):
     return None
 
 
-def render(script, destination, *, supplied=None, player=True, portrait=False, identity=None, lip_timing=None):
+def render(
+    script, destination, *, supplied=None, player=True, portrait=False, identity=None,
+    lip_timing=None, labiodental=False,
+):
+    if labiodental and identity is None:
+        raise ValueError("Use --labiodental with --identity")
     source, take = resolve(script, supplied)
     fingerprint = binding(take, identity, portrait)
     destination = destination.absolute()
@@ -164,6 +169,8 @@ def render(script, destination, *, supplied=None, player=True, portrait=False, i
                 build.append("--fixation")
         elif portrait:
             build.extend(portrait_options(take))
+        if labiodental:
+            build.append("--labiodental")
         if take["handheld"]:
             build.append("--handheld")
         if lip_timing is not None:
@@ -226,7 +233,10 @@ def main():
         "--lip-timing", type=float, nargs=2, metavar=("ROUND_MS", "WIDE_MS"),
         help="adjust the lead of rounding and spreading by −30 to +30 ms each",
     )
+    cli.add_argument("--labiodental", action="store_true", help="roll the fitted lower lip inward on F/V")
     args = cli.parse_args()
+    if args.labiodental and not args.identity:
+        cli.error("Use --labiodental with --identity")
     if args.check and (args.destination is not None or args.no_player):
         cli.error("Use --check without a destination or --no-player")
     if not args.check and args.destination is None:
@@ -238,6 +248,8 @@ def main():
             fingerprint = binding(take, args.identity, args.portrait)
             if fingerprint:
                 take["identitySha256"] = fingerprint
+            if args.labiodental:
+                take["labiodental"] = True
             if offsets is not None:
                 take["lipTimingMs"] = dict(round=offsets.round_ms, wide=offsets.wide_ms)
             if args.portrait:
@@ -252,6 +264,7 @@ def main():
                 portrait=args.portrait,
                 identity=args.identity,
                 lip_timing=offsets,
+                labiodental=args.labiodental,
             )
             print(json.dumps(report, indent=2))
             print("Ready", args.destination)

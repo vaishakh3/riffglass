@@ -75,7 +75,7 @@ def _shape(name, cues):
     return f"const mira{name.title()}Keys = " + _list(entries)
 
 
-def direct(cues, *, inhale=False):
+def direct(cues, *, inhale=False, lip=None):
     """Return declarations for six shared-origin GLBs, ready to use in a scene."""
     channels = (*MOUTH, "brow", "blink", "look", "up")
     face_cheek = ""
@@ -109,6 +109,16 @@ def direct(cues, *, inhale=False):
 
         keys = _list(f"shapeKey({ahead(t)}ms, {v} * (breathAmplitude / 0.003m))" for t, v in samples)
         chest = f'\n    .shaping("inhale", {keys})'
+    turns = _head(cues)
+    if lip is not None:
+        from labiodental import declarations
+
+        neck, motion, rig = declarations(lip, turns)
+    else:
+        neck = 'const miraNeck = skeleton([joint("base", miraOrigin), joint("head", miraPivot, parent = "base")])'
+        motion = f"const miraMotion = jointMotion(5s, {turns}, loop = false)"
+        rig = """    .withWeights([influence("base", miraHeadWeight.oneMinus()), influence("head", miraHeadWeight)])
+    .withClip("line", miraMotion))"""
     shapes = "\n\n".join(_shape(name, cues) for name in channels)
     return f"""// Mira's performance. The six meshes share one origin in metres.
 input faceBase: Mesh = meshFile("face.glb")
@@ -130,7 +140,7 @@ const miraOrigin = point3(0m, 0m, 0m)
 const miraPivot = point3(0m, 0.69m, 0.032m)
 const miraHeadWeight = fieldInput("y").smoothstep(0.626, 0.659)
     .max(fieldInput("z").smoothstep(0.076, 0.114))
-const miraNeck = skeleton([joint("base", miraOrigin), joint("head", miraPivot, parent = "base")])
+{neck}
 const miraRigid = skeleton([joint("head", miraPivot)])
 
 fn miraTurn(t: Time, pitch: Angle, yaw: Angle, roll: Angle) -> JointKey {{
@@ -154,7 +164,7 @@ fn miraGaze(t: Time, amount: Float, correction: Float) -> ShapeKey {{
 const bodyRoot = group3d("body", miraOrigin).motion({lift})
 
 // Time, pitch, yaw and roll. Hold the final pose after the line.
-const miraMotion = jointMotion(5s, {_head(cues)}, loop = false)
+{motion}
 
 // Positions between keys interpolate linearly. Keep all mouth and eye
 // channels on the same clock so contact frames stay synchronized.
@@ -173,8 +183,7 @@ fn miraHeadPart(mesh: Mesh) -> Mesh {{
 }}
 
 const faceRig = miraMouth(faceBase.skinned(miraNeck)
-    .withWeights([influence("base", miraHeadWeight.oneMinus()), influence("head", miraHeadWeight)])
-    .withClip("line", miraMotion))
+{rig}
     .withShapeClip("line", "brow", miraBrowKeys)
     .withShapeClip("line", "blink", miraBlinkKeys){face_cheek}
 const browsRig = miraHeadPart(browsBase)

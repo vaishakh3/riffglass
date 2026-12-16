@@ -7,7 +7,7 @@ import numpy as np
 
 from bridge import Source, _transform
 from clearance import MARGIN, PAD, boxes, check_pair, mesh, near, require
-from crown_check import verify_arches
+from crown_check import _distance, verify_arches
 from face_subdivision import FaceSubdivision
 
 
@@ -22,6 +22,8 @@ def _motion(source, actor):
     roots = source.gltf["scenes"][source.gltf.get("scene", 0)]["nodes"]
     joints = actor.joints
     expected = ["base", "head"] if actor.name == "face" else ["head"]
+    if actor.name == "face" and "lip" in joints:
+        expected.append("lip")
     require(list(joints) == expected, "Unexpected joint order on " + actor.name)
     (root,) = [i for i in roots if nodes[i]["name"] == actor.name]
     head = joints["head"]
@@ -49,16 +51,29 @@ def _motion(source, actor):
     bind[:3, 3] = -pivot
     require(
         "matrix" not in nodes[head] and np.all(np.asarray(nodes[head].get("scale", 1)) == 1)
-        and np.array_equal(actor.inverse[-1], bind),
+        and np.array_equal(actor.inverse[expected.index("head")], bind),
         "Head joint and inverse bind disagree",
     )
     allowed = {root: "translation", head: "rotation", actor.index: "weights"}
+    if "lip" in joints:
+        lip = nodes[joints["lip"]]
+        hinge = actor.inverse[-1]
+        require(
+            nodes[head].get("children") == [joints["lip"]] and not lip.get("children")
+            and "matrix" not in lip and np.all(np.asarray(lip.get("scale", 1)) == 1)
+            and np.array_equal(hinge[:, :3], np.eye(4)[:, :3]) and hinge[3, 3] == 1,
+            "Expected a rigid lip child of the head",
+        )
+        allowed[joints["lip"]] = "pitch"
     motion = {}
     for target, values in source.tracks:
         key = target.get("node")
         if key not in allowed and key not in joints.values():
             continue
         path = target["path"]
+        if "lip" in joints and key == joints["lip"]:
+            require(path == "rotation", "Expected lip rotation")
+            path = "pitch"
         require(allowed.get(key) == path and path not in motion, "Unexpected animation channel")
         require(np.isfinite(values).all(), "Non-finite animation data")
         motion[path] = values
@@ -69,6 +84,51 @@ def _motion(source, actor):
         "Missing or repeated shape keys",
     )
     return pivot, motion
+
+
+def _hinge(weights, coeff, shares, rotations, pivot, offset):
+    """Enclose a pitch hinge on the linear skin in the rotating head frame.
+
+    Coefficients and pivot use metres. Append sine and cos-minus-one times
+    each weight, so all keys are exact without increasing the runtime rig.
+    For an interval with angular step h and point p linear in normalized
+    time, the rotation's second derivative has norm <= h² |p| + 2 h |dp|.
+    Linear interpolation deviates by at most one eighth of this maximum.
+    """
+    require(
+        rotations.shape == (len(weights), 4)
+        and np.all(rotations[:, 1:3] == 0) and np.all(rotations[:, 3] > .95)
+        and np.allclose(np.linalg.norm(rotations, axis=1), 1, rtol=1e-6),
+        "Expected small normalized pitch quaternions",
+    )
+    angle = 2 * np.arctan2(rotations[:, 0], rotations[:, 3])
+    points = coeff.copy()
+    points[:, 0] -= pivot
+    points *= shares[:, None, None]
+    points[:, :, 0] = 0
+    sine = points[:, :, [0, 2, 1]].copy()
+    sine[:, :, 1] *= -1
+    # A bind offset rounded differently from its two translations is
+    # constant in this coordinate system.
+    coeff = coeff.copy()
+    coeff[:, 0] += shares[:, None] * offset
+    effective = np.concatenate((
+        weights, np.sin(angle[:, None]) * weights, (np.cos(angle[:, None]) - 1) * weights,
+    ), axis=1)
+    bound = np.zeros(len(coeff))
+    ids = np.flatnonzero(shares)
+    require(len(ids), "Expected nonzero lip weights")
+    for i in np.flatnonzero(np.diff(angle)):
+        a, b = np.einsum("tk,vkc->tvc", weights[i:i + 2], points[ids])
+        h = abs(angle[i + 1] - angle[i])
+        reach = np.maximum(np.linalg.norm(a, axis=1), np.linalg.norm(b, axis=1))
+        bend = (h**2 * reach + 2 * h * np.linalg.norm(b - a, axis=1)) / 8
+        # Near-identical quaternion keys may use normalized lerp. Its angle
+        # rate lies between 2 sin(h/2) and 4 tan(h/4), for unit endpoints.
+        # Cover the GLB normalization error as well as this small deviation.
+        bend += (h**3 / 12 + 4e-6) * reach
+        bound[ids] = np.maximum(bound[ids], bend)
+    return effective, np.concatenate((coeff, sine, points), axis=1), bound
 
 
 def _pose_bases(source):
@@ -105,7 +165,10 @@ def _pose_bases(source):
     require(least > 0, "Head motion exceeds the enclosing cap")
     rotation_bound = 2 * np.sqrt(max(0, 1 - least**2))
     change = _transform({"rotation": mean})[:3, :3] - np.eye(3)
-    base, head = [share.astype(float)[:, 0] for share in face.shares]
+    base, head, *lip = [share.astype(float)[:, 0] for share in face.shares]
+    if lip:
+        require(np.all(lip[0] >= 0) and not np.any(base * lip[0]), "Lip must follow the rigid head")
+        head += lip[0]
     require(np.all((base >= 0) & (head >= 0)), "Negative skin weight")
     coeff = np.stack([face.vertices] + [dp for dp, _ in face.deltas], axis=1).astype(float)
     coeff[:, 0] -= pivot
@@ -120,6 +183,14 @@ def _pose_bases(source):
     teeth[:, 0] = oral.vertices
     for column, (delta, _) in zip(columns, oral.deltas, strict=True):
         teeth[:, column + 1] = delta
+    if lip:
+        hinge = -face.inverse[2, :3, 3].astype(float)
+        local = source.gltf["nodes"][face.joints["lip"]]["translation"]
+        offset = pivot + np.asarray(local) - hinge
+        require(np.linalg.norm(offset) < 1e-6, "Inconsistent lip bind offset")
+        weights, coeff, error = _hinge(weights, coeff, lip[0], motion["pitch"], hinge, offset)
+        uncertainty += error
+        teeth = np.pad(teeth, ((0, 0), (0, 2 * teeth.shape[1]), (0, 0)))
     return weights, coeff * 1000, uncertainty * 1000, teeth * 1000
 
 
@@ -142,6 +213,57 @@ def _surfaces(face, positions, uncertainty, detail=None):
             out[part.name] = mesh(positions, faces, uncertainty + PAD)
     require(set(out) == set(SURFACES), "Missing lip or mouth surface")
     return out
+
+
+def _contact(source):
+    """Minimum gap at displayed F/V poses after proving separation.
+
+    Vertices on the weighted lower lip are rigidly attached to the head
+    before applying the corrective pitch. Include their one-ring support.
+    Compare against the same frame with only the lip rotation taken out.
+    """
+    face, oral = source.actors["face"], source.actors["oral"]
+    move = face.shares[2][:, 0] > 0
+    triangles = np.vstack([p.faces for p in face.parts if p.name in SURFACES])
+    lip = triangles[move[triangles].any(axis=1)]
+    require(len(lip) and move[np.unique(lip)].sum() == move.sum(), "Unexpected lip weights")
+    (upper,) = [p.faces for p in oral.parts if p.name == "OralUpper"]
+    (track,) = [values for target, values in source.tracks if target.get("node") == face.joints["lip"]]
+    frames = np.searchsorted(source.grid, np.asarray(np.arange(source.frames) / source.fps, dtype="<f4"))
+
+    def normals(points):
+        a, b, c = points[lip].transpose(1, 0, 2)
+        return np.cross(b - a, c - a)
+
+    def bounds(t):
+        return t.min(axis=1), t.max(axis=1)
+
+    rows = {}
+    for i in np.flatnonzero(track[frames, 0]):
+        pose = source.at(i).poses
+        current = pose["face"]
+        head = current.joints["head"] @ face.inverse[1]
+        rest = face.vertices.astype(float)
+        for weight, (delta, _) in zip(current.weights.values(), face.deltas, strict=True):
+            rest += weight * delta
+        before = current.vertices.copy()
+        before[move] = rest[move] @ head[:3, :3].T + head[:3, 3]
+        after = current.vertices
+        n0, n1 = normals(before), normals(after)
+        require((np.sum(n0 * n1, axis=1) > 0).all(), f"Reversed lip at frame {i}")
+        teeth = pose["oral"].vertices[upper] * 1000
+        shell = after[lip] * 1000
+        # The full sweep has already proved that these triangles are
+        # separate. The distance routine needs only pairs inside this box.
+        pairs = near(bounds(shell), bounds(teeth), 1.0)
+        gap = np.inf
+        for start in range(0, len(pairs), 1024):
+            a, b = pairs[start:start + 1024].T
+            gap = min(gap, _distance(shell[a], teeth[b]))
+        require(gap <= 1, f"Lower lip too far from the upper teeth on frame {i}")
+        rows[int(i)] = round(float(gap), 4)
+    require(rows, "Lip child without a displayed correction")
+    return rows
 
 
 def verify(source):
@@ -175,6 +297,8 @@ def verify(source):
         models = _surfaces(face, coeff, uncertainty, surface)
         for name, model in models.items():
             inspect(label, name, model, boxes(model, weights), ARCHES)
+    if "lip" in face.joints:
+        print("Native lower lip to upper arch at frame starts (mm)", _contact(source), flush=True)
 
 
 def main():

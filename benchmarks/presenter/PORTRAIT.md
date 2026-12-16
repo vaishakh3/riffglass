@@ -205,6 +205,38 @@ Existing caches retain the calibration with which they were built.
   The cached identity has no speech data. The eye meshes are the only model
   change when switching between the two supported lenses.
 
+## Bring the lower lip toward the incisors on F and V
+
+Try `--labiodental` with a fitted identity and compare against the same
+unaltered take. This optional study adds a small pitch joint under the head
+on the face mesh. A smooth weight field rolls the inner shelf and outer lip
+together around a pivot derived from the neutral mouth. It uses the existing
+eight face shapes and leaves the six cached models and other actors alone.
+The effect is subtle at phone resolution.
+
+```sh
+python3 -B "$p/read.py" "$p/lines/mara-a.rg" "$m/f" --identity "$m/identity" --labiodental --no-player
+node --expose-gc --max-old-space-size=1680 "$p/cycles/sample.mjs" . \
+  "$m/f/project" Mira 540 960 1 > "$m/f540.bin"
+python3 -B "$p/validate_portrait.py" "$m/f/project" --identity "$m/identity" --capture "$m/f540.bin"
+python3 -B "$p/cycles/check_clearance.py" "$m/f540.bin"
+```
+
+Each displayed frame starts on an exact 2,000-sample boundary. Only starts
+inside aligned F or V intervals get a nonzero pitch, with zero guards for
+interpolation and priority for nearby full seals. Phones shorter than a
+frame can go unsampled. If nothing qualifies, the usual rig is emitted.
+Inspect `performance.json` under `labiodental` for the active track and
+under `lipContact.labiodental` for projected gap and tooth visibility.
+
+The paired audit also checks the pitch against alignment and the exported
+rotations. Clearance encloses the rotating lip between keys on both meshes,
+then measures the shortest native 3D gap from the weighted lip triangles
+to the upper arch. An active frame over 1 mm away fails this experiment.
+The 0.01 mm separation test still applies. These are engineering thresholds.
+The pitch values and weights were tuned on Mara. Review new faces and lines
+separately, especially at strong smiles and tightly spaced consonants.
+
 ## Inspect the fitted camera
 
 Capture each performance once. These commands keep the header and motion

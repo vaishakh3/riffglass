@@ -310,13 +310,17 @@ def bind_identity(folder, proof, perf, guide_digest):
 
 
 def world(base, deltas, rig, shot, i):
-    """Independently reconstruct the generated source's two-joint head and root lift."""
+    """Reconstruct shape deformation, head, optional lip child and root lift."""
     xyz = base.astype(float)
     for name, delta in deltas.items():
         xyz += shot.w[name][i] * delta
     lifted = xyz + [0, shot.lift[i], 0]
     if rig == "outfit":
         return lifted
+    if rig == "face" and getattr(shot, "lip", None) is not None:
+        from labiodental import apply, pitch
+
+        xyz = apply(base, xyz, shot.lip["origin"], pitch(shot.lip)[i])
     turned = xyz @ shot.R[i].T + shot.shift[i]
     if rig != "face":
         return turned
@@ -343,6 +347,21 @@ def check_weights(sdk, shot):
             require(error < 1e-5, "Wrong SDK track for " + key)
             maximum = max(error, maximum)
     require(not expected, "Missing SDK shape track")
+    joint = getattr(sdk.actors["face"], "joints", {}).get("lip")
+    if getattr(shot, "lip", None) is not None:
+        from labiodental import pitch
+
+        require(joint is not None, "Missing SDK lip joint")
+        rotations = [
+            track[rows] for target, track in sdk.tracks
+            if target.get("node") == joint and target["path"] == "rotation"
+        ]
+        require(len(rotations) == 1, "Expected one SDK lip rotation")
+        angles = np.deg2rad(pitch(shot.lip)) / 2
+        expected = np.column_stack((np.sin(angles), np.zeros((len(rows), 2)), np.cos(angles)))
+        require(np.allclose(rotations[0], expected, atol=1e-6, rtol=0), "Wrong SDK lip pitch")
+    else:
+        require(joint is None, "Unexpected SDK lip joint")
     return maximum
 
 
@@ -376,6 +395,7 @@ def check_capture(path, take, shot, parts):
 
 def seek(events, evaluate):
     probe = [0, events["vowelFrame"], events["blinks"][0], *events["seals"][:1], 119, 0]
+    probe.extend(events.get("labiodentalFrames", []))
     frames = sorted(set(probe))
     shuffled = frames.copy()
     random.Random(719).shuffle(shuffled)
@@ -450,6 +470,13 @@ def audit(project, capture=None, identity=None):
     pivots = eye_lifts(perf.get("identity", {}))
     lids, gaze, xy, lips, *_ = timing.geometry(project, timing.HERE, shot, pivots=pivots)
     result = controls(shot, speech, perf, lids, gaze, xy, lips)
+    timing.verify_lip(src, shot, speech, perf)
+    if shot.lip is not None:
+        from labiodental import pitch
+
+        active = np.flatnonzero(pitch(shot.lip)).tolist()
+        require(not set(active).intersection(result["seals"]), "Lip roll at a full seal")
+        result["labiodentalFrames"] = active
     seek_info = poses(shot, result, parts, capture, proof["take"])
     return dict(
         take=proof["take"], performer=proof["performer"], identity=perf.get("identity"),

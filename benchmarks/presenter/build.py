@@ -81,11 +81,16 @@ def construct(
     fixation=False,
     identity=None,
     identity_id=None,
+    labiodental=False,
 ):
     if (identity is None) != (identity_id is None) or (
         identity is not None and (performer != "mira" or not independent_cheeks)
     ):
         raise ValueError("A portrait needs a cache and matching ID on the independent-cheek Mira rig")
+    if labiodental:
+        if identity is None:
+            raise ValueError("The labiodental probe requires a fitted portrait cache")
+        probe = True
     if attitude not in ATTITUDES:
         raise ValueError("Unknown attitude")
     if delivery not in ("measured", "casual", "candid"):
@@ -191,11 +196,18 @@ def construct(
             if native_mouth or native_eyes:
                 performance["nativeShade"] = {"mouth": native_mouth, "eyes": native_eyes}
             kits = assemble(head, poses, performer, camera, performance)
+        lip = None
+        if labiodental:
+            from labiodental import plan
+
+            lip = plan(timing, tracks["seal"], (head[521] + head[524]) / 20)
+            if lip is not None:
+                performance["labiodental"] = lip
         if probe:
             from contact import check_contacts
             from eye_check import check_eyes
 
-            performance.update(check_contacts(head, poses, tracks, kits, camera=viewpoint))
+            performance.update(check_contacts(head, poses, tracks, kits, camera=viewpoint, roll=lip))
             screen = direction["screen"] if direction else None
             performance.update(
                 check_eyes(
@@ -240,7 +252,7 @@ def construct(
             studio = phone.stage(studio, movement)
         studio = studio.replace("// CAMERA", lens.source())
         scene = studio.replace("// VOICE", declaration.replace("input source:", "input voice:"))
-        (out / "main.rg").write_bytes((direct(tracks, inhale=True) + scene).encode())
+        (out / "main.rg").write_bytes((direct(tracks, inhale=True, lip=lip) + scene).encode())
         print(command(out, "check", "Mira"))
         print("Total triangles", sum(m["triangles"] for m in files.values()))
         # A concurrent build that filled this name must never be replaced.
@@ -362,6 +374,9 @@ if __name__ == "__main__":
         "--lip-timing", type=float, nargs=2, metavar=("ROUND_MS", "WIDE_MS"),
         help="adjust the lead of rounding and spreading by −30 to +30 ms each",
     )
+    parser.add_argument(
+        "--labiodental", action="store_true", help="roll the fitted lower lip inward on F/V (implies --probe)"
+    )
     args = parser.parse_args()
     try:
         offsets = LipTiming(*args.lip_timing) if args.lip_timing else None
@@ -398,4 +413,5 @@ if __name__ == "__main__":
         fixation=args.fixation,
         identity=args.identity,
         identity_id=args.identity_id,
+        labiodental=args.labiodental,
     )
