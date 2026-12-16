@@ -18,9 +18,12 @@ class AtelierTest(unittest.TestCase):
         self.assertTrue(atelier.sunlit((0.23, atelier.WALL, 0.70)))
         self.assertFalse(atelier.sunlit((0.23, atelier.WALL, 1.15)))
 
-    def test_both_emitters_fit_the_same_opening(self):
-        x, lo, hi, sill, head = atelier.WINDOW
-        for _, p, target, (width, height), power, _ in atelier.LIGHTS[:2]:
+    def test_emitters_fit_their_openings(self):
+        x, *main = atelier.WINDOW
+        self.assertLess(atelier.FROSTED[1], main[0])
+        panes = (*atelier.LIGHTS[:2], *atelier.WINDOW_LIGHTS[:3], ("Cloud", *atelier.CLOUD))
+        for name, p, target, (width, height), power, _ in panes:
+            lo, hi, sill, head = atelier.FROSTED if name == "Cloud" else main
             self.assertGreater(p[0], x)
             self.assertEqual(target[1:], p[1:])
             self.assertGreater(p[1] - width / 2, lo)
@@ -30,6 +33,11 @@ class AtelierTest(unittest.TestCase):
             self.assertGreater(power, 0)
 
     def test_blender_data(self):
+        for window_light in (False, True):
+            with self.subTest(window_light=window_light):
+                self._install(window_light)
+
+    def _install(self, window_light):
         try:
             import bpy
         except ImportError:
@@ -57,8 +65,8 @@ class AtelierTest(unittest.TestCase):
             lens.dof.aperture_fstop = 7.1
             bpy.context.view_layer.update()
             pose = camera.matrix_world.copy()
-            atelier.studio(scene, True, look.lamp, look.shader, look.box)
-            spot = look.lamp(
+            light = atelier.studio(scene, True, look.lamp, look.shader, look.box, window_light=window_light)
+            spot = light(
                 "Eye light", cornea._LIGHT, (0, -0.13, 0.73), cornea._SIZE, 1.24, (1, 0.976, 0.946)
             )
             bpy.context.view_layer.update()
@@ -73,19 +81,38 @@ class AtelierTest(unittest.TestCase):
                 any(n.type == "TEX_IMAGE" for m in meshes for n in m.materials[0].node_tree.nodes)
             )
             cards = cornea._studio(scene, 0.38, spot)
-            self.assertEqual(len(cards), 3)
-            small = cornea._window(spot.matrix_world, cornea._SIZE, 1.24, spot.data.color)
+            sky = atelier.WINDOW_LIGHTS if window_light else atelier.LIGHTS
+            self.assertEqual(len(cards), len(sky))
+            location, extent, power = (
+                (atelier.CLOUD[0], atelier.CLOUD[2], atelier.CLOUD[3])
+                if window_light
+                else (cornea._LIGHT, cornea._SIZE, 1.24)
+            )
+            np.testing.assert_allclose(spot.location, location, atol=1e-5)
+            np.testing.assert_allclose((spot.data.size, spot.data.size_y), extent, atol=1e-5)
+            self.assertAlmostEqual(spot.data.energy, power, places=5)
+            small = cornea._window(spot.matrix_world, extent, power, spot.data.color)
             _, _, key = eye_focus.diffuser(cards, small, np.array([0.0, -0.13, 0.73]))
-            np.testing.assert_allclose(key[0][:3, 3], atelier.LIGHTS[0][1], atol=1e-5)
+            np.testing.assert_allclose(key[0][:3, 3], sky[0][1], atol=1e-5)
             rays = bpy.context.evaluated_depsgraph_get()
-            sun = scene.objects["Late sun"]
+            sun, = (obj for obj in scene.objects if obj.type == "LIGHT" and obj.data.type == "SUN")
             toward = sun.matrix_world.to_3x3() @ Vector((0, 0, 1))
             self.assertLess((toward + Vector(atelier.RAY).normalized()).length, 1e-5)
             for x in (-0.23, 0.0, 0.23):
                 for z in (0.51, 0.727, 0.92):
                     hit, _, _, _, obj, _ = scene.ray_cast(rays, Vector((x, -0.11, z)), toward)
                     self.assertTrue(hit)
-                    self.assertIn(obj.name, ("West pier", "Hall", "Window head"))
+                    shade = ("West pier", "Hall", "Window head")
+                    if window_light:
+                        shade += ("West mullion", "West apron", "West lintel", "Frosted pane")
+                    self.assertIn(obj.name, shade)
+            if window_light:
+                origin = Vector((0.0, -0.13, 0.73))
+                ray = (spot.location - origin).normalized()
+                hit, point, _, _, obj, _ = scene.ray_cast(rays, origin, ray)
+                self.assertTrue(hit)
+                self.assertEqual(obj.name, "Frosted pane")
+                self.assertGreater((point - origin).length, (spot.location - origin).length)
             # A patch of rear wall must see both the sun and real intervening leaves.
             leaves, lit = 0, 0
             for x in np.linspace(0.1, 0.39, 17):
@@ -110,6 +137,11 @@ class AtelierTest(unittest.TestCase):
             )
         finally:
             window.scene = before
+            # Release our test objects as well, so Blender does not suffix
+            # the second room's landmark and light names with .001.
+            for obj in tuple(scene.objects):
+                if obj.users == 1:
+                    bpy.data.objects.remove(obj, do_unlink=True)
             bpy.data.scenes.remove(scene)
 
 

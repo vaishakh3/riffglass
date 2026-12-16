@@ -280,17 +280,18 @@ def shoot(cfg):
     rig.camera.data.dof.focus_distance = 0.678 if take["camera"] == "phone" else 1.18
     rig.camera.data.dof.aperture_fstop = cfg.fstop
     rig.camera.data.dof.aperture_blades = 9
+    eye_lamp = lamp
     if cfg.atelier:
         from atelier import studio as apartment
 
-        apartment(scene, bob, lamp, shader, box)
+        eye_lamp = apartment(scene, bob, lamp, shader, box, window_light=cfg.window_light)
     else:
         studio(scene, bob)
     if cfg.eye_glint:
         from eye_glint import Eyes
     else:
         Eyes = cornea.Eyes
-    eyes = Eyes(rig, lamp, power=1.24, focus=cfg.detail)
+    eyes = Eyes(rig, eye_lamp, power=1.24, focus=cfg.detail)
     down = Vellus(rig, density=1.0)
     brow_fit = CAST[take["performer"]] if cfg.brow_fibres else None
     lash = lashes.Lashes(rig, eyes, brow_fit=brow_fit)
@@ -447,6 +448,11 @@ if __name__ == "__main__":
         action="store_true",
         help="use an afternoon apartment with indirect window light",
     )
+    parser.add_argument(
+        "--window-light",
+        action="store_true",
+        help="use a cooler split window and reflected courtyard light in the apartment",
+    )
     parser.add_argument("--oidn", type=Path, help="optional local oidnDenoise executable")
     parser.add_argument(
         "--compare", action="store_true", help="also save a version using the Riffglass filter"
@@ -463,6 +469,8 @@ if __name__ == "__main__":
         and math.isfinite(cfg.pitch)
     ):
         parser.error("Invalid exposure settings or inspection angle")
+    if cfg.window_light:
+        cfg.atelier = True
     if cfg.guide_detail and not cfg.filter:
         parser.error("--guide-detail requires nonzero --filter")
     if cfg.compare and (not cfg.filter or not cfg.oidn):

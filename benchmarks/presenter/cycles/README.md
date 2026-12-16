@@ -70,6 +70,7 @@ The [encoder](ENCODING.md) checks the render record, frame receipts, decoded vid
 | `--fine-locks` | Gather small groups along the existing shafts, vary their pigment and lift short curls. Requires positive `--density`. With `--parting`, this runs after the roots have been combed. Check the bright rim, the part and the tips during a turn. |
 | `--dentine` | Vary reflectance, roughness and scattering across each crown and its cutting edge. |
 | `--atelier` | Use the afternoon apartment with side light, a chair and leaf shadows. |
+| `--window-light` | Include `--atelier` and light the face with a cooler sky, a dimmer courtyard and a narrow rear pane. A small frosted pane supplies the eye reflection. Framing, exposure and AgX stay fixed. |
 | `--phone-sensor` | Add a small optical spread and deterministic, frame-dependent shot and read noise to the integrated linear signal before AgX. This approximation assumes 250 lux and an equivalent quarter-size sensor. It has no measured phone calibration. |
 | `--yaw 35 --pitch 5` | Rotate the inspection view around the head in degrees. This changes the physical view, leaving the performance and gaze directions fixed. |
 

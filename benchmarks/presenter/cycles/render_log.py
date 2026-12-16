@@ -47,6 +47,7 @@ def recipe(cfg, stream, header, blender):
         "detail",
         "dentine",
         "atelier",
+        "window_light",
         "phone_sensor",
         "guide_detail",
         "lid_follow",

@@ -11,6 +11,18 @@ LIGHTS = (
     ("Sunlit reveal", (-0.805, 0.277, 1.017), (0, 0.277, 1.017), (0.425, 1.15), 5.2, (1.0, 0.777, 0.487)),
     ("Bounce", (0.238, -0.805, 0.646), (0, -0.093, 0.708), (1.14, 0.942), 2.86, (1.0, 0.878, 0.753)),
 )
+# Brighter sky above a darker view of the courtyard. The narrow rear
+# pane grazes the hair. All three rectangles lie in the same opening.
+WINDOW_LIGHTS = (
+    ("Upper sky", (-0.805, -0.666, 1.216), (0, -0.666, 1.216), (0.928, 0.94), 32.0, (0.722, 0.874, 1.0)),
+    ("Courtyard", (-0.805, -0.666, 0.492), (0, -0.666, 0.492), (0.928, 0.422), 4.3, (1.0, 0.924, 0.816)),
+    ("Far pane", (-0.805, 0.309, 1.184), (0, 0.309, 1.184), (0.342, 0.946), 9.4, (0.875, 0.934, 1.0)),
+    ("Bounce", (0.528, -1.205, 0.921), (0, -0.093, 0.708), (1.056, 1.446), 8.4, (0.920, 0.960, 1.0)),
+)
+# A small diffusing pane near the camera end of the window reflects
+# closer to the centre of the cornea through a change of gaze.
+FROSTED = (-1.61, -1.25, 0.94, 1.248)
+CLOUD = (-0.805, -1.43, 1.094), (0, -1.43, 1.094), (0.277, 0.225), 10.0, (0.906, 0.961, 1.0)
 RAY = (0.45, 1.0, -0.31)
 WINDOW = (-0.83, -1.15, 0.535, 0.235, 1.835)
 WALL = 2.265
@@ -53,7 +65,7 @@ def _limewash(mat):
     bs.inputs["Roughness"].default_value = 0.92
 
 
-def _shell(box):
+def _shell(box, *, window_light=False):
     """Screen the seat from direct sun with the near pier of the opening."""
     x, lo, hi, sill, head = WINDOW
     front, right, ceiling = -2.14, 1.153, 2.22
@@ -66,7 +78,17 @@ def _shell(box):
 
     wall = slab("Limewash", (x, WALL, FLOOR), (right, WALL + 0.09, ceiling), plaster)
     _limewash(wall.data.materials[0])
-    slab("West pier", (x - 0.09, front, FLOOR), (x, lo, ceiling), plaster)
+    if window_light:
+        # The glass diffuses the direct sun. Block the direct beam here
+        # and represent the transmitted light once with the area source.
+        near, far, low, high = FROSTED
+        slab("West pier", (x - 0.09, front, FLOOR), (x, near, ceiling), plaster)
+        slab("West mullion", (x - 0.09, far, FLOOR), (x, lo, ceiling), plaster)
+        slab("West apron", (x - 0.09, near, FLOOR), (x, far, low), plaster)
+        slab("West lintel", (x - 0.09, near, high), (x, far, ceiling), plaster)
+        slab("Frosted pane", (x - 0.02, near, low), (x, far, high), (0.66, 0.711, 0.738))
+    else:
+        slab("West pier", (x - 0.09, front, FLOOR), (x, lo, ceiling), plaster)
     slab("West return", (x - 0.09, hi, FLOOR), (x, WALL, ceiling), plaster)
     slab("Window apron", (x - 0.09, lo, FLOOR), (x, hi, sill), plaster)
     slab("Window head", (x - 0.09, lo, head), (x, hi, ceiling), plaster)
@@ -234,7 +256,7 @@ def _chair(surface, box, V):
     surface("Saffron throw", (verts, list(_grid(len(roll), 73, False))), (0.398, 0.174, 0.048), "cotton")
 
 
-def studio(scene, bob, lamp, shader, box):
+def studio(scene, bob, lamp, shader, box, *, window_light=False):
     """Install the apartment before corneal lights, without changing lens or rig."""
     import bpy
     from mathutils import Vector
@@ -263,16 +285,16 @@ def studio(scene, bob, lamp, shader, box):
         mesh.materials.append(materials[key])
         scene.collection.objects.link(bpy.data.objects.new(name, mesh))
 
-    _shell(box)
+    _shell(box, window_light=window_light)
     _plant(surface, Vector)
     _trailing(surface, box, Vector)
     _chair(surface, box, Vector)
-    for settings in LIGHTS:
+    for settings in WINDOW_LIGHTS if window_light else LIGHTS:
         lamp(*settings)
     light = bpy.data.lights.new("Late sun", type="SUN")
-    light.angle = radians(0.93)
-    light.energy = 4.54
-    light.color = (1.0, 0.719, 0.462)
+    light.angle = radians(1.32 if window_light else 0.93)
+    light.energy = 3.82 if window_light else 4.54
+    light.color = (1.0, 0.849, 0.685) if window_light else (1.0, 0.719, 0.462)
     sun = bpy.data.objects.new(light.name, light)
     sun.rotation_euler = Vector(RAY).to_track_quat("-Z", "Y").to_euler()
     scene.collection.objects.link(sun)
@@ -285,3 +307,10 @@ def studio(scene, bob, lamp, shader, box):
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
     scene.view_settings.exposure = 0.107 if bob else -0.16
+
+    # Eyes creates its small emitter once. Put it in the opening, so
+    # the existing cornea and tear film see the same light as the skin.
+    def through_glass(name, *_):
+        return lamp(name, *CLOUD)
+
+    return through_glass if window_light else lamp
