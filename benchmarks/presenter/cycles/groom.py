@@ -114,6 +114,7 @@ def _fringe(path, skin, rng, density):
     with np.load(path, allow_pickle=False) as guide:
         pos = guide["xyz"]
         layout = guide["grids"]
+        closed = bool(guide.get("closedBrush", False))
     t = np.linspace(0, 1, 13)[None]
     arc = np.sin(np.pi * t)
     for patch, stops, groups in ((0, 28, 23), (3, 18, 12)):
@@ -150,6 +151,8 @@ def _fringe(path, skin, rng, density):
         valid = np.isfinite(hit).all(1) & ((tangent[:, 1:] * tangent[:, :-1]).sum(2) > 0.65).all(1)
         radius = rng.uniform(21e-6, 32e-6, (len(g), 1)) * (0.55 + 0.45 * _ramp(t / 0.15))
         radius *= 1 - 0.965 * _ramp((t - 0.49) / 0.51)
+        if closed:
+            radius *= 0.34
         pigment = tuft(0.59, 0.78)[:, 0]
         yield p[valid].astype("f"), radius[valid].astype("f"), pigment[valid].astype("f")
 

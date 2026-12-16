@@ -238,6 +238,11 @@ def finish(fibre, rig, path, *, bob):
     dress(xyz, radius, counts, pigment, bob=bob)
     accents(xyz, radius, counts, bob=bob)
     loosen(xyz, counts, chart, bob=bob, radius=radius)
+    if chart is None:
+        # The closed, dark sweeps need finer tonal relief than a parted
+        # fringe. Leave sparse grey fibres on coiled lengths untouched.
+        rows = np.isin(counts, [15, 17, 18, 25])
+        pigment[rows] += 0.717 * np.maximum(0.0, 0.639 - pigment[rows])
     data.attributes["position"].data.foreach_set("vector", xyz.ravel())
     data.attributes["radius"].data.foreach_set("value", radius)
     data.attributes[layer].data.foreach_set("value", pigment - base)

@@ -6,7 +6,7 @@ import unittest
 import numpy as np
 
 from cast import MIRA
-from cycles.cycles_hair import _in_skin, _unit, strand_data
+from cycles.cycles_hair import _in_skin, _soft_roots, _unit, strand_data
 from head import neutral
 from mara_hair import _Brush
 from native_hair import native_hair
@@ -126,6 +126,28 @@ class CollectedHairTests(unittest.TestCase):
             else:
                 self.assertFalse((k == 35).any())
                 self.assertFalse((k == 73).any())
+
+    def test_fine_growth(self):
+        # The first few millimetres of a dark brush used to form one
+        # opaque band. Verify a smooth width gradient on tangential probes.
+        n = 97
+        front = np.zeros((n, 11, 3))
+        front[:, :, 0] = np.linspace(-0.045, 0.045, n)[:, None]
+        front[:, :, 1] = -0.12
+        front[:, :, 2] = 0.77 + 0.004 * np.arange(11)
+        back = front.copy()
+        back[:, :, 1] = 0.02
+        radius = np.full(front.shape[:2], 38e-6)
+        widths = _soft_roots(front, radius)
+        self.assertTrue((widths > 0).all())
+        self.assertTrue((np.diff(widths, axis=1) >= 0).all())
+        self.assertLess(np.median(widths[:, 1]), 0.35 * radius[0, 1])
+        self.assertGreater(np.ptp(widths[:, 1]), 0.2 * radius[0, 1])
+        np.testing.assert_array_equal(widths[:, -3:], radius[:, -3:])
+        np.testing.assert_array_equal(_soft_roots(back, radius), radius)
+        # More controls along the same path must not change this response.
+        coarse = _soft_roots(front[:, ::2], radius[:, ::2])
+        np.testing.assert_allclose(coarse, widths[:, ::2], atol=1e-11)
 
     def test_invalid_inputs(self):
         with self.assertRaisesRegex(ValueError, "textured"):

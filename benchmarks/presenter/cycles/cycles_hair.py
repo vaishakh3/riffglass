@@ -262,7 +262,7 @@ def _clear_temple(path, skin):
     return path
 
 
-def _rootlets(batches, skin, rng, density):
+def _rootlets(batches, skin, rng, density, *, closed=False):
     """Place separate follicles along the six scalp sections in physical arclength.
 
     The original paired seven-point guides are useful as low-count ribbons.
@@ -313,7 +313,7 @@ def _rootlets(batches, skin, rng, density):
         root = row + 0.00165 * normal - reach * inward
         depth = _in_skin(root, normal, skin)
         valid = np.isfinite(depth)
-        if index in (0, 3):
+        if not closed and index in (0, 3):
             valid &= lane > 2.4
         start = root + normal * (np.where(valid, depth, 0.0)[:, None] - noise(0.00028, 0.00047))
 
@@ -1289,6 +1289,26 @@ def _crimp(paths, width, tone, rng):
     return q[keep].astype("f"), 0.92 * r[keep].clip(1.2e-6, 60e-6).astype("f"), shade[keep]
 
 
+def _soft_roots(p, radius):
+    """Fade overlapping layers near the measured forehead in bind millimetres."""
+    x, y, z = 1000.0 * p[:, :1].transpose(2, 0, 1)
+    front = _ramp((-y - 57) / 35) * _ramp((z - 720) / 31)
+    if not front.any():
+        return radius
+    # Several banks overlap here. Thin at emergence, with a few neighbouring
+    # fibres reaching full width earlier. Keep the short curls in front.
+    group = 0.56 * np.sin(1.47 * x + 0.46 * y) + 0.44 * np.cos(2.71 * x - 0.73 * z)
+    tuft = _ramp((group - 0.26) / 0.68)
+    mm = 1000 * np.linalg.norm(np.diff(p, axis=1), axis=2)
+    arc = np.column_stack((np.zeros(len(p)), mm.cumsum(1)))
+    short = 1 - _ramp((arc[:, -1:] - 23) / 12)
+    weight = front * (0.957 - 0.186 * tuft - 0.205 * short)
+    scale = 1.0 - weight * _ramp((27 - 5 * tuft - arc) / 23)
+    # Only reduce optical width. Never enlarge a fine tip or drive a
+    # control below a micrometre if it was wider to begin with.
+    return np.minimum(radius, np.maximum(1.0e-6, radius * scale))
+
+
 def strand_data(path, *, density=1.0, seed=461017, skin=None, pigment=None):
     """Flat XYZ points, radius per point and point count per spline, in metres."""
     if not np.isfinite(density) or density <= 0:
@@ -1319,6 +1339,8 @@ def strand_data(path, *, density=1.0, seed=461017, skin=None, pigment=None):
             if style in ("textured", "ponytail") and not finished:
                 tones = 0.842 + (tones - 0.704) * 0.67
             pigment.append(tones)
+        if closed:
+            r = _soft_roots(p, r).astype("f")
         positions.append(p.reshape((-1, 3)))
         radii.append(r.ravel())
         lengths.append(np.full(len(r), r.shape[1], dtype="i"))
@@ -1336,7 +1358,7 @@ def strand_data(path, *, density=1.0, seed=461017, skin=None, pigment=None):
         pack(p, r)
     if skin is not None:
         rng = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=(713,)))
-        for p, r in _rootlets(batches, skin, rng, density):
+        for p, r in _rootlets(batches, skin, rng, density, closed=closed):
             pack(p, r)
         for p, r in _loops(batches, rng, density):
             pack(p, r)
