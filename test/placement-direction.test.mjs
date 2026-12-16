@@ -28,6 +28,10 @@ test('one complete relationship, preserving authored names across spelling and w
   change('Place the big knob around to the front of the work stand.', 'front');
   change('Would the big knob go directly beneath the work stand?', 'below');
   change('Mount the big knob directly behind the work stand', 'back');
+  change('Slide big-knob to the left side of the front panel', 'left', panel.key);
+  change('Just slide the big knob to the right of the work stand', 'right');
+  change('Bring the big knob out in front of the work stand', 'front');
+  change('Can we get the big knob on the back of the work stand?', 'back');
 });
 
 test('partial, conditional, compound, cyclic, ambiguous, passive and unchanged moves give no answer', () => {
@@ -42,6 +46,8 @@ test('partial, conditional, compound, cyclic, ambiguous, passive and unchanged m
     'put big-knob above workStand. Move front_panel above big-knob.', 'put big-knob behind copy2/screw',
     'Could the big knob be on either side of workStand?', 'I want a big knob beside the work stand',
     'Can the big knob go above the front panel if it fits?', 'move big-knob left to the top of workStand',
+    'Just slide big-knob 2cm behind workStand', 'Bring big-knob out from behind workStand',
+    'Can we get big-knob right of the front panel or the work stand?',
     'put big-knob off the left of workStand', 'put big-knob under the left of workStand',
     'put big-knob left of big-knob', 'workStand below front_panel',
   ]) assert.equal(readPlacement(sheet, text), undefined, text);

@@ -44,3 +44,7 @@ node benchmarks/authoring/placement/compare.mjs FIRST/english.json REVISED/engli
 ```
 
 We replayed the first 24 runs with the updated harness in a clean copy of the first implementation. The original report matched byte for byte.
+
+## Rechecking the four misses
+
+After both reports were saved, the reader added “slide”, “bring … out in front of”, “just” before common move verbs and “can we get”. It then matched [21/21 known relations](transfer-development.json), every eligible preview and all 15 required refusals. The original 24 examples kept the same correct results as the reviewed version. This is a development check on exposed instructions. The next [test of fitted parts](../../../../benchmarks/authoring/placement/rigid.md) addresses the geometry refusals separately.

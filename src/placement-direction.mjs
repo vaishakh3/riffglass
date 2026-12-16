@@ -6,13 +6,13 @@ import { controlKey } from './control-value.mjs';
 const relative = new Map([
   ['above', 'above'], ['over', 'above'], ['atop', 'above'], ['on top of', 'above'], ['on the top of', 'above'],
   ['below', 'below'], ['under', 'below'], ['underneath', 'below'], ['beneath', 'below'],
-  ['behind', 'back'], ['in back of', 'back'], ['in front of', 'front'],
+  ['behind', 'back'], ['in back of', 'back'], ['in front of', 'front'], ['out in front of', 'front'],
 ]);
 const faces = new Map([
   ['left', 'left'], ['right', 'right'], ['front', 'front'], ['back', 'back'], ['rear', 'back'],
   ['top', 'above'], ['bottom', 'below'], ['underside', 'below'],
 ]);
-const verb = /^(?:move|put|place|set|position|reposition|attach|reattach|mount|fix|fit|shift|relocate|stick|connect|snap|hang|sit|transfer) /;
+const verb = /^(?:move|put|place|set|position|reposition|attach|reattach|mount|fix|fit|shift|slide|bring|relocate|stick|connect|snap|hang|sit|transfer) /;
 const preposition = /^(?:(?:to|on|onto|at|against) )?(?:the )?/;
 const article = /^(?:the|my|our|this) /;
 const reserved = /(?:^| )(?:and|or|not|without|except|if|unless|before|after|then|both|either|instead|never|don't|but)(?: |$)/;
@@ -53,6 +53,8 @@ function instruction(text) {
   const phrase = controlKey(text).replaceAll('’', "'").replace(/[.?!]$/, '')
     .replace(/^please,? /, '').replace(/,? please$/, '')
     .replace(/^(?:can|could|would|will) you (?:please )?/, '')
+    .replace(/^(?:can|could) we get /, '')
+    .replace(/^just (?=(?:move|slide|shift|put|place) )/, '')
     .replace(/^(?:i'd like|i would like|i want|let's|we'd like|we want) /, '');
   if (reserved.test(phrase)) return;
   const subject = phrase.replace(/^(?:can|could|would|should) /, '');
