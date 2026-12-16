@@ -1,0 +1,81 @@
+{
+  "rows": [
+    {
+      "id": "plum-study",
+      "brief": 82,
+      "plan": 146,
+      "layout": 122
+    },
+    {
+      "id": "pocket-submersible",
+      "brief": 85,
+      "plan": 148,
+      "layout": 122
+    },
+    {
+      "id": "glaze-sample",
+      "brief": 51,
+      "plan": 81,
+      "layout": 62
+    },
+    {
+      "id": "terrace-cypresses",
+      "brief": 75,
+      "plan": 126,
+      "layout": 98
+    },
+    {
+      "id": "backstage-lights",
+      "brief": 72,
+      "plan": 124,
+      "layout": 97
+    },
+    {
+      "id": "finned-cooler",
+      "brief": 86,
+      "plan": 167,
+      "layout": 128
+    },
+    {
+      "id": "estuary",
+      "brief": 57,
+      "plan": 109,
+      "layout": 95
+    },
+    {
+      "id": "seed-counter",
+      "brief": 101,
+      "plan": 181,
+      "layout": 139
+    },
+    {
+      "id": "clockwork-bird",
+      "brief": 66,
+      "plan": 139,
+      "layout": 117
+    },
+    {
+      "id": "call-station",
+      "brief": 82,
+      "plan": 169,
+      "layout": 129
+    },
+    {
+      "id": "incense-stand",
+      "brief": 74,
+      "plan": 148,
+      "layout": 119
+    },
+    {
+      "id": "footlights",
+      "brief": 72,
+      "plan": 140,
+      "layout": 107
+    }
+  ],
+  "totals": {
+    "brief": 903,
+    "plan": 1678,
+    "layout": 1335
+  }
+}

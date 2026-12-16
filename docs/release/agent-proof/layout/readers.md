@@ -35,4 +35,4 @@ node benchmarks/authoring/layout-trials/readers.mjs "$work/old" "$work/new" "$pr
 cmp "$work/results.json" "$proof/readers.json"
 ```
 
-This is a small set with explicit colors, shapes and proportions. It gives no evidence of visual appeal or free-form generation quality. Any further changes using these descriptions are development work.
+This is a small set with explicit colors, shapes and proportions. It gives no evidence of visual appeal or free-form generation quality. The [development replay](recheck.md) measures a later change on both published sets. It keeps the missed refusal in the results.

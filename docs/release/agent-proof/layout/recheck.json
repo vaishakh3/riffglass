@@ -1,0 +1,892 @@
+{
+  "schema": "riffglass.assemblyReplay/1",
+  "node": "v24.22.3",
+  "first": {
+    "requests": "5f9eea8e8a1dcc5aad579c1597dd137734c1b2f6aaaf0f3dd3615ec6c299c555",
+    "rows": [
+      {
+        "id": "plum-study",
+        "kind": "build",
+        "previous": "pass",
+        "compose": {
+          "status": "pass",
+          "bytes": 415,
+          "numbers": 14
+        },
+        "layout": {
+          "status": "pass",
+          "bytes": 393,
+          "numbers": 1
+        },
+        "matched": {
+          "source": {
+            "bytes": 1270,
+            "sha256": "a63aad5d640a9ed84fa7d1660406fbde2b096552263ffbbf617ca1d2ff100640"
+          },
+          "pieces": 4,
+          "pairs": {
+            "touches": 3,
+            "gaps": 3
+          },
+          "repaint": {
+            "id": "pedestal",
+            "source": {
+              "bytes": 1270,
+              "sha256": "5721aa6ecd76e8fd631240b9840d7c88a1d54113b21cc2f5ecf3fcf51274868e"
+            }
+          },
+          "glb": {
+            "before": {
+              "standard": {
+                "bytes": 13888,
+                "sha256": "4cb0607b5522551576c2711bfdc12489651dfb7a7f7c9aaaa0b5af0a1f4b3527",
+                "triangles": 564,
+                "errors": 0,
+                "warnings": 0
+              },
+              "editable": {
+                "bytes": 15548,
+                "sha256": "a4256adbf78cc435f798a7f9fa39aacbd2c2efe58341bce59411cede3a4d4e6a",
+                "triangles": 564,
+                "errors": 0,
+                "warnings": 0
+              }
+            },
+            "after": {
+              "standard": {
+                "bytes": 13888,
+                "sha256": "2a7a921a9f286e1b5021a64ef36a7f5ec1e947849f5f50ea7efbdd5e6bb3c303",
+                "triangles": 564,
+                "errors": 0,
+                "warnings": 0
+              },
+              "editable": {
+                "bytes": 15548,
+                "sha256": "4b5ec4db522cbd0e2a48a7c2a070cdfa977bacfe4e0b71e658249b879297b7b2",
+                "triangles": 564,
+                "errors": 0,
+                "warnings": 0
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "pocket-submersible",
+        "kind": "build",
+        "previous": "pass",
+        "compose": {
+          "status": "pass",
+          "bytes": 405,
+          "numbers": 14
+        },
+        "layout": {
+          "status": "pass",
+          "bytes": 379,
+          "numbers": 1
+        },
+        "matched": {
+          "source": {
+            "bytes": 1240,
+            "sha256": "70b9051a48015747d6a395b3eea056e0bbf0e603ad3c1db82ca648f54a350641"
+          },
+          "pieces": 4,
+          "pairs": {
+            "touches": 3,
+            "gaps": 3
+          },
+          "repaint": {
+            "id": "lamp",
+            "source": {
+              "bytes": 1240,
+              "sha256": "bead92c32e9acaef0de3c5e954c9d619bbd66fa8bd6a272557835c72adbe8501"
+            }
+          },
+          "glb": {
+            "before": {
+              "standard": {
+                "bytes": 13860,
+                "sha256": "e34a5ff56e3a91a19a1530068f034ed9e386d3568be896b789c6d5791aaa57a5",
+                "triangles": 564,
+                "errors": 0,
+                "warnings": 0
+              },
+              "editable": {
+                "bytes": 15536,
+                "sha256": "706cda7e7da5d69d6a89b45f2d235d5be2aa5a3c85f6804c850579c6d1a9ce98",
+                "triangles": 564,
+                "errors": 0,
+                "warnings": 0
+              }
+            },
+            "after": {
+              "standard": {
+                "bytes": 13880,
+                "sha256": "7a0faec7c21bad7b481a9d4d51b2057265104d099a78f98e09086dc56b59b98a",
+                "triangles": 564,
+                "errors": 0,
+                "warnings": 0
+              },
+              "editable": {
+                "bytes": 15556,
+                "sha256": "cba57209e387c4236625a7053aacdfd3fdf24535d39042545748f7d5d4736fc7",
+                "triangles": 564,
+                "errors": 0,
+                "warnings": 0
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "glaze-sample",
+        "kind": "build",
+        "previous": "pass",
+        "compose": {
+          "status": "pass",
+          "bytes": 203,
+          "numbers": 9
+        },
+        "layout": {
+          "status": "pass",
+          "bytes": 188,
+          "numbers": 1
+        },
+        "matched": {
+          "source": {
+            "bytes": 874,
+            "sha256": "f86e70abb57013034db3b6cde8a793c759dcc087b1fb161a25dcf0df2221e009"
+          },
+          "pieces": 2,
+          "pairs": {
+            "touches": 1,
+            "gaps": 0
+          },
+          "repaint": {
+            "id": "loop",
+            "source": {
+              "bytes": 874,
+              "sha256": "a5fe34dc4a09268d8fc10eedb4e4c21513ef3c1417ce761ba49032f57add2b9d"
+            }
+          },
+          "glb": {
+            "before": {
+              "standard": {
+                "bytes": 12536,
+                "sha256": "51b5fbd09d96e028b1bb924050a6239464872dae14af978d10f7cf6ed42432ba",
+                "triangles": 588,
+                "errors": 0,
+                "warnings": 0
+              },
+              "editable": {
+                "bytes": 13144,
+                "sha256": "50831c7ed576964372da10a85284cccaa4dbeb1672f4f1cd6107730ce07d7418",
+                "triangles": 588,
+                "errors": 0,
+                "warnings": 0
+              }
+            },
+            "after": {
+              "standard": {
+                "bytes": 12536,
+                "sha256": "9783301f495ba5511247e964bd68c12b95084ee9109086ddf6cceb8b87ed9cfd",
+                "triangles": 588,
+                "errors": 0,
+                "warnings": 0
+              },
+              "editable": {
+                "bytes": 13144,
+                "sha256": "37a2a58d1ec3376e2d3fb5ee0d54fb32fdd6e8b19d88e3ce1c0b4f356959cf8d",
+                "triangles": 588,
+                "errors": 0,
+                "warnings": 0
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "terrace-cypresses",
+        "kind": "build",
+        "previous": "pass",
+        "compose": {
+          "status": "pass",
+          "bytes": 347,
+          "numbers": 14
+        },
+        "layout": {
+          "status": "pass",
+          "bytes": 308,
+          "numbers": 2
+        },
+        "matched": {
+          "source": {
+            "bytes": 1097,
+            "sha256": "6ac2de403d9568796cb211e449cb947fd4f8cc2667f5533bf954e9b9a67eaecb"
+          },
+          "pieces": 7,
+          "pairs": {
+            "touches": 6,
+            "gaps": 15
+          },
+          "repaint": {
+            "id": "trees",
+            "source": {
+              "bytes": 1097,
+              "sha256": "8988cada3e51cb5468c012d385f94bff085e10ec84cfcc2fdb333cb3bbb7fbc0"
+            }
+          },
+          "glb": {
+            "before": {
+              "standard": {
+                "bytes": 15088,
+                "sha256": "994b2501921877b2b021deb0a882add6f00fcb32f107baf89be6e896db8d8a9f",
+                "triangles": 264,
+                "errors": 0,
+                "warnings": 0
+              },
+              "editable": {
+                "bytes": 19080,
+                "sha256": "ddeee96bf2ede1c8aad584b65f61aecb1ba18df8f76dff06dffe32bd5fb6b514",
+                "triangles": 264,
+                "errors": 0,
+                "warnings": 0
+              }
+            },
+            "after": {
+              "standard": {
+                "bytes": 15076,
+                "sha256": "bb69976f4e2937868f1865be00b596e954e70a0318c796bf4f099ff87c2498a2",
+                "triangles": 264,
+                "errors": 0,
+                "warnings": 0
+              },
+              "editable": {
+                "bytes": 19072,
+                "sha256": "024ead091f4915212a424c970ee2534cba83d1081ae2f6a71a676c44d7981f02",
+                "triangles": 264,
+                "errors": 0,
+                "warnings": 0
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "backstage-lights",
+        "kind": "build",
+        "previous": "pass",
+        "compose": {
+          "status": "pass",
+          "bytes": 342,
+          "numbers": 13
+        },
+        "layout": {
+          "status": "pass",
+          "bytes": 305,
+          "numbers": 2
+        },
+        "matched": {
+          "source": {
+            "bytes": 1088,
+            "sha256": "b62f7de6b4b8a6c942001e04263a6c6df36528e2ee67d70a404d3687c8907cd2"
+          },
+          "pieces": 5,
+          "pairs": {
+            "touches": 4,
+            "gaps": 6
+          },
+          "repaint": {
+            "id": "bulbs",
+            "source": {
+              "bytes": 1088,
+              "sha256": "44823583cece51cd551e43e7def6d3b9fd9b4442d53f60d23cd116a8fc086a0c"
+            }
+          },
+          "glb": {
+            "before": {
+              "standard": {
+                "bytes": 32788,
+                "sha256": "6e6d0e016f112ecf538f1379f869919f0c6a175b19dcc3105ef69cfee9757cc2",
+                "triangles": 1608,
+                "errors": 0,
+                "warnings": 0
+              },
+              "editable": {
+                "bytes": 35324,
+                "sha256": "17f902efe4f8593819d45148b4d661f243d43df079679991d3d0d441c8b0f902",
+                "triangles": 1608,
+                "errors": 0,
+                "warnings": 0
+              }
+            },
+            "after": {
+              "standard": {
+                "bytes": 32840,
+                "sha256": "e2e871838394ee3ef1075e8b070c1d643bfdff57970dd557b445c4fe6de653a9",
+                "triangles": 1608,
+                "errors": 0,
+                "warnings": 0
+              },
+              "editable": {
+                "bytes": 35380,
+                "sha256": "110983008fa40a7eb403c86dfbc82ddde396cc3eb0610628b26ec2635dad6ad8",
+                "triangles": 1608,
+                "errors": 0,
+                "warnings": 0
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "finned-cooler",
+        "kind": "build",
+        "previous": "pass",
+        "compose": {
+          "status": "pass",
+          "bytes": 460,
+          "numbers": 17
+        },
+        "layout": {
+          "status": "pass",
+          "bytes": 405,
+          "numbers": 2
+        },
+        "matched": {
+          "source": {
+            "bytes": 1281,
+            "sha256": "d0cdb137514aed69243cc65aca6baa302a1f0db694f2b6c351c8abe66e546330"
+          },
+          "pieces": 9,
+          "pairs": {
+            "touches": 8,
+            "gaps": 28
+          },
+          "repaint": {
+            "id": "fins",
+            "source": {
+              "bytes": 1281,
+              "sha256": "ec7a502d0657330b828cc4c5fe2bc8090729d61642614d95d1cd14deafde1b45"
+            }
+          },
+          "glb": {
+            "before": {
+              "standard": {
+                "bytes": 12716,
+                "sha256": "92dcd7d0946a77ba3bc4d326dc0ebe246fb84b290b5d1f5e25f7fb7274d8dc2a",
+                "triangles": 192,
+                "errors": 0,
+                "warnings": 0
+              },
+              "editable": {
+                "bytes": 17780,
+                "sha256": "6470b326d29b507374a57bebc484be82690c9182c2aa8370af62d113a3d82bc9",
+                "triangles": 192,
+                "errors": 0,
+                "warnings": 0
+              }
+            },
+            "after": {
+              "standard": {
+                "bytes": 12724,
+                "sha256": "0277c81eab3c6ad02290cd049a7e26fca615aa5c5640e110dd6c3890d123ce69",
+                "triangles": 192,
+                "errors": 0,
+                "warnings": 0
+              },
+              "editable": {
+                "bytes": 17784,
+                "sha256": "bb7e71d16d42334b943bd95cc8aa1088c3285090f07699da19e5a1343b5ffb29",
+                "triangles": 192,
+                "errors": 0,
+                "warnings": 0
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "paper-lantern",
+        "kind": "refuse",
+        "previous": "pass",
+        "compose": {
+          "status": "pass",
+          "refusal": {
+            "code": "RG448",
+            "message": "Use a group layout without circular attachments."
+          }
+        },
+        "layout": {
+          "status": "pass",
+          "refusal": {
+            "code": "RG448",
+            "message": "Use a group layout without circular attachments."
+          }
+        }
+      },
+      {
+        "id": "sound-cube",
+        "kind": "refuse",
+        "previous": "pass",
+        "compose": {
+          "status": "pass",
+          "refusal": {
+            "code": "RG448",
+            "message": "Use box, cylinder, cone, sphere or torus for each piece."
+          }
+        },
+        "layout": {
+          "status": "pass",
+          "refusal": {
+            "code": "RG448",
+            "message": "Use box, cylinder, cone, sphere or torus for each piece."
+          }
+        }
+      }
+    ]
+  },
+  "second": {
+    "requests": "c3e2611bc338b0bd63e2bc15133294953257cbfda5ee223803940fc5eb630478",
+    "rows": [
+      {
+        "id": "estuary",
+        "kind": "build",
+        "previous": "pass",
+        "compose": {
+          "status": "pass",
+          "bytes": 310,
+          "numbers": 9
+        },
+        "layout": {
+          "status": "pass",
+          "bytes": 297,
+          "numbers": 1
+        },
+        "matched": {
+          "source": {
+            "bytes": 1078,
+            "sha256": "28e67a25738b9910dedb474e386c817ce27b824500d67deeb534a5138aede478"
+          },
+          "pieces": 3,
+          "pairs": {
+            "touches": 2,
+            "gaps": 1
+          },
+          "repaint": {
+            "id": "stem",
+            "source": {
+              "bytes": 1078,
+              "sha256": "8312f0f1d94f2f4c76d5d89eeda0d9417f03bc0fe85b8762d432c8a5ba42035e"
+            }
+          },
+          "glb": {
+            "before": {
+              "standard": {
+                "bytes": 17304,
+                "sha256": "f8c1f229926853b3fbd2767734f2c45f28992184850487c84dfb08c1e996ee1a",
+                "triangles": 720,
+                "errors": 0,
+                "warnings": 0
+              },
+              "editable": {
+                "bytes": 18300,
+                "sha256": "bd1b4845d587f18e567f57dc0d5bf7281857523a06193082b3697cfeba40a3ba",
+                "triangles": 720,
+                "errors": 0,
+                "warnings": 0
+              }
+            },
+            "after": {
+              "standard": {
+                "bytes": 17304,
+                "sha256": "c199b041e6ff8e9017b663bc070ac1cbbd829ee723ebac45f4dbb78c6bf1f528",
+                "triangles": 720,
+                "errors": 0,
+                "warnings": 0
+              },
+              "editable": {
+                "bytes": 18304,
+                "sha256": "bf5cda0b5901665c3cb77549fcde4a052c0a5f0d38e879d2e2fd17012b5ee30c",
+                "triangles": 720,
+                "errors": 0,
+                "warnings": 0
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "seed-counter",
+        "kind": "build",
+        "previous": "semantics",
+        "compose": {
+          "status": "pass",
+          "bytes": 484,
+          "numbers": 18
+        },
+        "layout": {
+          "status": "pass",
+          "bytes": 423,
+          "numbers": 3
+        },
+        "matched": {
+          "source": {
+            "bytes": 1295,
+            "sha256": "991c137dcd7804299fbfd5b5a0c67ececf476c3adbfe4f7f4b705a0ba24cd2a9"
+          },
+          "pieces": 9,
+          "pairs": {
+            "touches": 8,
+            "gaps": 28
+          },
+          "repaint": {
+            "id": "counters",
+            "source": {
+              "bytes": 1295,
+              "sha256": "870cf56fa469e536f92f81071a66b4fe3af851b4184dc05fdb12b7168ba357cc"
+            }
+          },
+          "glb": {
+            "before": {
+              "standard": {
+                "bytes": 37224,
+                "sha256": "9aa620cd8b7b246f8636c629c1ffcd3c46be5fd3f9edaa403654b5ba7592dfe4",
+                "triangles": 1656,
+                "errors": 0,
+                "warnings": 0
+              },
+              "editable": {
+                "bytes": 42292,
+                "sha256": "685cc94a1c8260916b348cc40934cd36e0ee3e91a1dca0b835616223b92547e3",
+                "triangles": 1656,
+                "errors": 0,
+                "warnings": 0
+              }
+            },
+            "after": {
+              "standard": {
+                "bytes": 37224,
+                "sha256": "82d6e7dd342c9f3bc9bae5f15ae6962a3a02ebb4ad9817ad1a7c61a63ec64245",
+                "triangles": 1656,
+                "errors": 0,
+                "warnings": 0
+              },
+              "editable": {
+                "bytes": 42292,
+                "sha256": "c41c450612fb2353780e0005553037a74cf63756410a61f046f12d547c3eff44",
+                "triangles": 1656,
+                "errors": 0,
+                "warnings": 0
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "relay-bank",
+        "kind": "refuse",
+        "previous": "pass",
+        "compose": {
+          "status": "pass",
+          "refusal": {
+            "code": "RG448",
+            "message": "Use at most 24 pieces including repeats."
+          }
+        },
+        "layout": {
+          "status": "pass",
+          "refusal": {
+            "code": "RG448",
+            "message": "Use at most 24 pieces including repeats."
+          }
+        }
+      },
+      {
+        "id": "clockwork-bird",
+        "kind": "build",
+        "previous": "pass",
+        "compose": {
+          "status": "pass",
+          "bytes": 399,
+          "numbers": 13
+        },
+        "layout": {
+          "status": "pass",
+          "bytes": 378,
+          "numbers": 1
+        },
+        "matched": {
+          "source": {
+            "bytes": 1229,
+            "sha256": "2a13626707e95eb1512f8a4ed62546fcb72957ffd2909b986c489bf06663760a"
+          },
+          "pieces": 4,
+          "pairs": {
+            "touches": 3,
+            "gaps": 3
+          },
+          "repaint": {
+            "id": "body",
+            "source": {
+              "bytes": 1229,
+              "sha256": "6f313a37c83667c6e2a6d35cb9f4c5dfb50ba8b944f4d76737e33e3e14599987"
+            }
+          },
+          "glb": {
+            "before": {
+              "standard": {
+                "bytes": 15260,
+                "sha256": "4ad1b26aaf85570408e77db329e15d02661909a02bd41be3333bc9a01932973f",
+                "triangles": 600,
+                "errors": 0,
+                "warnings": 0
+              },
+              "editable": {
+                "bytes": 16916,
+                "sha256": "14684c1af7efa07b7d9a78e5ca00098e381f4a2a5ef229e458c01b01ec786347",
+                "triangles": 600,
+                "errors": 0,
+                "warnings": 0
+              }
+            },
+            "after": {
+              "standard": {
+                "bytes": 15260,
+                "sha256": "1afbc71200396195a1c75d1fc8b007ff32b00f4e8e388afb23795a3a89eae6ed",
+                "triangles": 600,
+                "errors": 0,
+                "warnings": 0
+              },
+              "editable": {
+                "bytes": 16916,
+                "sha256": "6fbe85e327f46d9734b6753f11ccd73ef177ab0f56e68cbdd1c20e35dd614487",
+                "triangles": 600,
+                "errors": 0,
+                "warnings": 0
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "call-station",
+        "kind": "build",
+        "previous": "semantics",
+        "compose": {
+          "status": "pass",
+          "bytes": 452,
+          "numbers": 18
+        },
+        "layout": {
+          "status": "pass",
+          "bytes": 394,
+          "numbers": 2
+        },
+        "matched": {
+          "source": {
+            "bytes": 1254,
+            "sha256": "5672614ec967899905f02212f2574a1f4a317d3af4cb22460b4a7ba24140dbda"
+          },
+          "pieces": 9,
+          "pairs": {
+            "touches": 8,
+            "gaps": 28
+          },
+          "repaint": {
+            "id": "keys",
+            "source": {
+              "bytes": 1254,
+              "sha256": "7b368002996dae7b5c40d04415f57bb5b204b329383844529a6d711c6f03eb30"
+            }
+          },
+          "glb": {
+            "before": {
+              "standard": {
+                "bytes": 10428,
+                "sha256": "f29b3e4caa05d76c111321f0b89b8335517a7e300d6cfdbcd9059a5a19b5d92f",
+                "triangles": 108,
+                "errors": 0,
+                "warnings": 0
+              },
+              "editable": {
+                "bytes": 15464,
+                "sha256": "6f3d842289377a1265480261bb940700667b35b396b3a92ebb336b38f28a147c",
+                "triangles": 108,
+                "errors": 0,
+                "warnings": 0
+              }
+            },
+            "after": {
+              "standard": {
+                "bytes": 10436,
+                "sha256": "a11e7bdd978d785bc3af2a9c94aff779ae79f6bca0ba12e69b4600ead57da3ed",
+                "triangles": 108,
+                "errors": 0,
+                "warnings": 0
+              },
+              "editable": {
+                "bytes": 15468,
+                "sha256": "f839e476d57dbda5ccd2e6e262f103077365e3bb203159fe0c2f2099f0cb6cee",
+                "triangles": 108,
+                "errors": 0,
+                "warnings": 0
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "incense-stand",
+        "kind": "build",
+        "previous": "pass",
+        "compose": {
+          "status": "pass",
+          "bytes": 408,
+          "numbers": 13
+        },
+        "layout": {
+          "status": "pass",
+          "bytes": 381,
+          "numbers": 1
+        },
+        "matched": {
+          "source": {
+            "bytes": 1238,
+            "sha256": "b8df45c28edf5a70304ad428d3f27af4ad6e3ca102280920bc3674c530e6419c"
+          },
+          "pieces": 4,
+          "pairs": {
+            "touches": 3,
+            "gaps": 3
+          },
+          "repaint": {
+            "id": "rim",
+            "source": {
+              "bytes": 1238,
+              "sha256": "27b34fa9514e62f6ee3ef538aed90fb3b06eafc258daff5889cd135eafe7cb2f"
+            }
+          },
+          "glb": {
+            "before": {
+              "standard": {
+                "bytes": 23600,
+                "sha256": "02e3d9cbd77aeaea0c33c5dad662b8811bec1fd3be8b498301b655f69a133c7a",
+                "triangles": 1128,
+                "errors": 0,
+                "warnings": 0
+              },
+              "editable": {
+                "bytes": 25300,
+                "sha256": "6346d982307060bcef1f7b37b16f1acd59702b6ed613df45e38b64fb8bab53bd",
+                "triangles": 1128,
+                "errors": 0,
+                "warnings": 0
+              }
+            },
+            "after": {
+              "standard": {
+                "bytes": 23600,
+                "sha256": "923a8dba24de210e8ff826a700ddb9dbe96268db4079e2617622bd2de1294552",
+                "triangles": 1128,
+                "errors": 0,
+                "warnings": 0
+              },
+              "editable": {
+                "bytes": 25300,
+                "sha256": "a27de8ba15f75e9f9f0762084bccef466f75dd4c6244fa7cd295bd674aba19b3",
+                "triangles": 1128,
+                "errors": 0,
+                "warnings": 0
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "orchard-gate",
+        "kind": "refuse",
+        "previous": "pass",
+        "compose": {
+          "status": "attempted",
+          "bytes": 345,
+          "numbers": 15
+        },
+        "layout": {
+          "status": "pass",
+          "refusal": {
+            "code": "RG446",
+            "message": "parts[2].on must name a single support."
+          }
+        }
+      },
+      {
+        "id": "footlights",
+        "kind": "build",
+        "previous": "semantics",
+        "compose": {
+          "status": "pass",
+          "bytes": 376,
+          "numbers": 15
+        },
+        "layout": {
+          "status": "pass",
+          "bytes": 329,
+          "numbers": 3
+        },
+        "matched": {
+          "source": {
+            "bytes": 1119,
+            "sha256": "3ec0ec36cf04d6dfff4d6e4566005012263360f5136ed40963cd619a57d5584a"
+          },
+          "pieces": 8,
+          "pairs": {
+            "touches": 7,
+            "gaps": 21
+          },
+          "repaint": {
+            "id": "legs",
+            "source": {
+              "bytes": 1119,
+              "sha256": "399b2758ca1f82cd9e5dd96d11ab2842f626d967d579934dc00bf100ac7ae313"
+            }
+          },
+          "glb": {
+            "before": {
+              "standard": {
+                "bytes": 20856,
+                "sha256": "ea3f273215e680a87c941b86b5afa2e89a39e9ebcc9ccadacf3afe0e27372335",
+                "triangles": 444,
+                "errors": 0,
+                "warnings": 0
+              },
+              "editable": {
+                "bytes": 25336,
+                "sha256": "dc8f9d87de2a219ecf9592f41a512884ced13aaa1f2c847873a30e35348d1443",
+                "triangles": 444,
+                "errors": 0,
+                "warnings": 0
+              }
+            },
+            "after": {
+              "standard": {
+                "bytes": 20856,
+                "sha256": "854555feb056a20f2550a39b3585ac64d7f2296a3882d311c092d00d1cd4e006",
+                "triangles": 444,
+                "errors": 0,
+                "warnings": 0
+              },
+              "editable": {
+                "bytes": 25336,
+                "sha256": "02590f9f13f8f8edb546539efd202f75f3f1f7ca02ebd84e5871087ba7eb22ad",
+                "triangles": 444,
+                "errors": 0,
+                "warnings": 0
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

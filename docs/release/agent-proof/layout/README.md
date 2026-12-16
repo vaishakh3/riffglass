@@ -34,4 +34,4 @@ cmp views.png docs/release/agent-proof/layout/views.png
 cmp views.json docs/release/agent-proof/layout/views.json
 ```
 
-In [32 subsequent model calls](model-trials.md) neither local profile built any of the six new assemblies with either API. All eleven attempted layouts omitted the proportion field. In the [separate offline comparison](readers.md) both readers built the same three of six unseen designs.
+In [32 subsequent model calls](model-trials.md) neither local profile built any of the six new assemblies with either API. All eleven attempted layouts omitted the proportion field. In the [separate offline comparison](readers.md) both readers built the same three of six unseen designs. A [development replay with named rows](recheck.md) shows the three repairs, the remaining missed refusal and both angles of each model.
