@@ -173,6 +173,35 @@ turns. Omit it to inspect the exact neutral eyes from the chosen rig. Rotate the
 sensor option for film renders. The still sequence is deliberately ineligible
 for movie encoding.
 
+## Controlled light and eyelids
+
+Use the same SDK capture and fit for a matched lighting test. The lights move
+around the stationary subject. Left and right are the viewer's sides.
+
+```sh
+for light in front left right overhead warm cool rim; do
+  blender --factory-startup -b --python-exit-code 1 --python "$c/look.py" -- \
+    "$m/a540.bin" "$m/a/project" "$m/light-$light" --source-view "$m/identity" \
+    --source-height 701 --source-fixate --source-smooth --lid-follow --lid-fit \
+    --detail --eye-glint --iris-light --portrait-light "$light" --samples 16
+done
+```
+
+The [lighting rig](cycles/portrait_light.py) replaces the room. Each setup
+uses the same exposure, fill, neutral backdrop and key distance. A brighter
+area at the centre of the softbox moves with the key. The tear film and
+iris use the new emitter positions. The three frontal variants keep incident
+luminance fixed as the RGB balance changes. These colours are approximations.
+The room, pane and studio rotation options conflict with this test.
+The option also works with the moving film camera apart from `--source-view`.
+
+On fitted identities `--lid-fit` uses a smaller correction to the fitted
+aperture. Stock Mira and Inés keep their own corrections. Use
+`python3 -B "$c/check_lid_follow.py" "$m/a540.bin" --fit portrait`
+to measure the lid change on the decoded performance.
+
+## What the paired audit covers
+
 The paired audit requires all six GLBs, hair guides and neutral head to match, while speech,
 PCM and mouth controls change. The manifest's neutral hash covers fitted donor positions
 before assembly. The second hash collapses UV splits in the actual head GLB after fitting

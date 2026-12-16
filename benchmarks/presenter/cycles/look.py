@@ -24,6 +24,7 @@ import enamel
 from filterlight import render_filtered
 from inspect_views import examine
 import source_view
+import portrait_light
 import jacket_shade
 import jawline
 import lashes
@@ -293,7 +294,9 @@ def shoot(cfg):
     rig.camera.data.dof.aperture_fstop = cfg.fstop
     rig.camera.data.dof.aperture_blades = 9
     eye_lamp = lamp
-    if cfg.atelier:
+    if cfg.portrait_light:
+        eye_lamp = portrait_light.setup(scene, lamp, cfg.portrait_light)
+    elif cfg.atelier:
         from atelier import studio as apartment
 
         eye_lamp = apartment(scene, bob, lamp, shader, box, window_light=cfg.window_light)
@@ -342,7 +345,8 @@ def shoot(cfg):
     if cfg.lid_follow or cfg.lid_fit:
         from lid_follow import LidFollow
 
-        fit = take["performer"] if cfg.lid_fit else None
+        profile = "portrait" if "identity" in take else take["performer"]
+        fit = profile if cfg.lid_fit else None
         adjust = LidFollow(src, eyes, rig.face_subdivision, fit=fit)
 
     def pose(index):
@@ -521,9 +525,11 @@ if __name__ == "__main__":
     )
     parser.add_argument("--yaw", type=float, default=0.0, help="inspection camera offset in degrees")
     parser.add_argument("--pitch", type=float, default=0.0)
+    portrait_light.arguments(parser)
     source_view.arguments(parser)
     cfg = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
     source_view.validate(parser, cfg)
+    portrait_light.validate(parser, cfg)
     if not (
         cfg.taps <= cfg.samples <= 2**24
         and 0 <= cfg.density <= 1

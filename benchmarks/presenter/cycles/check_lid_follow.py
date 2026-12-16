@@ -98,6 +98,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture", type=Path)
     parser.add_argument("--quick", action="store_true", help="sample all blinks and every fifteenth frame")
-    parser.add_argument("--fit", choices=("mira", "ines"), help="test --lid-fit for this presenter")
+    parser.add_argument("--fit", choices=("mira", "ines", "portrait"), help="test --lid-fit for this presenter")
     args = parser.parse_args()
     check(args.capture, args.quick, fit=args.fit)

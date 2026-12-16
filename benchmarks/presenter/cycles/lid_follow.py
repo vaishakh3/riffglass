@@ -19,10 +19,29 @@ def _curve(edge, x):
     return np.interp(x, edge[order, 0], edge[order, 1])
 
 
+def _portrait(t, cheek, look):
+    # The separate portrait fit already solves both lid heights and the
+    # canthal slope. Keep that aperture and avoid adding the donor's resting
+    # lid opening twice. Limit the arch change to the mobile central lid.
+    lift = _fade((cheek - 0.20) / 0.70)
+    u = t - 0.028 * np.clip(look, -1, 1)
+
+    def bell(peak, width):
+        return np.exp(-np.square((u - peak) / width))
+
+    # Shift the peak medially. Carry temporal hooding toward the lash line
+    # and gather the lower rim against the side of the globe on cheek lift.
+    upper = 0.59 * bell(0.31, 0.21) - 0.31 * bell(0.82, 0.15)
+    lower = 0.22 * bell(0.27, 0.17) + (0.36 + 0.26 * lift) * bell(0.80, 0.17)
+    return np.column_stack((upper, lower))
+
+
 def _form(t, side, actor, cheek, look):
     """Millimetre offsets at each bank. t runs from the inner to the outer canthus."""
     # Positive look is temporal on either eye. The upper arch follows part
     # of a lateral fixation. Neither anchor follows that motion.
+    if actor == "portrait":
+        return _portrait(t, cheek, look)
     lift = _fade((cheek - 0.13) / 0.68)
     u = t - 0.032 * np.clip(look, -1.0, 1.0)
     ines = actor == "ines"
@@ -55,7 +74,7 @@ class LidFollow:
         self.inverse = actor.inverse[list(actor.joints).index("head")]
         brow = np.isin(detail.canonical, detail.quads[detail.brow_quads])
         self.sides = []
-        if fit not in (None, "mira", "ines"):
+        if fit not in (None, "mira", "ines", "portrait"):
             raise ValueError("Expected a presenter identity")
         self.fit = fit
         self.banks = {}
@@ -110,6 +129,12 @@ class LidFollow:
             # fixation pulls the upper margin along more than the lower one.
             upper = 0.86 + 0.045 * side + 0.38 * (brow - 0.14) - 0.20 * (cheek - 0.20) + 0.42 * lift
             lower = 0.67 - 0.030 * side - 0.39 * (cheek - 0.20) - 0.16 * lift
+            if self.fit == "portrait":
+                # Follow the optical excursion at the current sample. The
+                # lower margin trails the upper one. Brow and cheek already
+                # move with their respective native channels.
+                upper = 0.14 + 0.32 * brow - 0.12 * cheek + 0.34 * lift
+                lower = -0.15 * lift
             scale = (1.0 - blink) * (1.0 - 0.45 * blink)
             change = coeff * [upper, lower] * (0.001 * scale)
             if self.fit is not None:

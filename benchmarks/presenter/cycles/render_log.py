@@ -43,6 +43,8 @@ def recipe(cfg, stream, header, blender):
     )
     fields = ("samples", "taps", "density", "filter", "fstop", "yaw", "pitch", "compare")
     settings = {k: getattr(cfg, k) for k in fields}
+    if getattr(cfg, "portrait_light", None):
+        settings["portrait_light"] = cfg.portrait_light
     for option in (
         "detail",
         "skin_finish",

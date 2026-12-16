@@ -42,6 +42,11 @@ class RestartTest(unittest.TestCase):
         baseline = job()
         folder = self.folder / "fixed"
         Frames(folder, baseline, False)
+        for light in ("front", "left", "right", "overhead", "warm", "cool", "rim"):
+            alternative = job(portrait_light=light)
+            self.assertEqual(alternative["settings"]["portrait_light"], light)
+            with self.assertRaises(ValueError):
+                Frames(folder, alternative, True)
         for name in (
             "detail",
             "skin_finish",

@@ -49,6 +49,7 @@ def _fixture():
 class LidTest(unittest.TestCase):
     def setUp(self):
         source, self.rims, detail, self.frame = _fixture()
+        self.portrait = LidFollow(source, self.rims, detail, fit="portrait")
         self.follow = LidFollow(source, self.rims, detail)
         self.fit = LidFollow(source, self.rims, detail, fit="mira")
         self.second = LidFollow(source, self.rims, detail, fit="ines")
@@ -57,6 +58,23 @@ class LidTest(unittest.TestCase):
         f = self.frame(**kwargs)
         d = form(f).poses["face"].vertices - self.follow(f).poses["face"].vertices
         return d[self.rims.seams, 1] * 1000
+
+    def test_portrait_keeps_the_fitted_opening_and_blink(self):
+        rest = self.frame()
+        seams = self.rims.seams
+        raw = rest.poses["face"].vertices
+        moved = self.portrait(rest).poses["face"].vertices
+        shift = (moved - raw)[seams, 1] * 1000
+        self.assertLess(abs(shift[:, 0, 7] - shift[:, 1, 7]).max(), 0.5)
+        self.assertTrue((shift[:, 0, 5] > 0.5).all())
+        self.assertTrue((shift[:, 0, 11] < -0.1).all())
+        self.assertTrue((shift[:, 1, 11] > 0.3).all())
+        smile = self.portrait(self.frame(cheek=0.9)).poses["face"].vertices
+        self.assertTrue((smile[seams[:, 1, 11], 1] > moved[seams[:, 1, 11], 1]).all())
+        full = self.frame(blink=1)
+        self.assertIs(self.portrait(full), full)
+        np.testing.assert_array_equal(moved, self.portrait(rest).poses["face"].vertices)
+        np.testing.assert_array_equal(moved[seams[:, :, [0, -1]]], raw[seams[:, :, [0, -1]]])
 
     def test_lateral_shape_and_muscle_control(self):
         resting = self.delta(self.fit)
