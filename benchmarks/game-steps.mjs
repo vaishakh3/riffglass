@@ -13,7 +13,7 @@ import { getHeapStatistics } from 'node:v8';
 const { values } = parseArgs({ options: {
   baseline: { type: 'string' }, game: { type: 'string', default: 'Tidelands' },
   warmup: { type: 'string', default: '3' }, pairs: { type: 'string', default: '4' },
-  reverse: { type: 'boolean' },
+  reverse: { type: 'boolean' }, study: { type: 'string' },
 } });
 const game = values.game;
 const scripts = { Tidelands: 'route.json', Rimepost: 'route.json', Aphelion: 'route.json', Pelagic: 'call.json',
@@ -23,7 +23,8 @@ const warmup = Number(values.warmup), count = Number(values.pairs);
 assert.ok(Number.isInteger(warmup) && warmup >= 1 && warmup <= 20, 'Use --warmup 1–20');
 assert.ok(Number.isInteger(count) && count >= 2 && count <= 40 && count % 2 === 0, 'Use --pairs 2, 4, …, 40');
 assert.ok(global.gc, 'Run with node --expose-gc');
-const root = resolve(import.meta.dirname, '..');
+const study = values.study === undefined ? null : (await import('./game-steps-2/plan.mjs')).prepare(values);
+const root = study?.paths.A ?? resolve(import.meta.dirname, '..');
 const sha256 = input => createHash('sha256').update(input).digest('hex');
 const round = x => Number(x.toFixed(4));
 const mean = list => round(list.reduce((sum, x) => sum + x, 0) / list.length);
@@ -35,12 +36,14 @@ const { commands } = JSON.parse(script);
 async function engine(directory) {
   const load = name => import(pathToFileURL(join(directory, 'src', name)).href);
   const { core, loadProject } = await load('project.mjs');
+  const createGamePictureKey = study && (await load('authored-player.mjs')).createGamePictureKey;
   const { commandInput, recordAuthoredGame } = await load('game-recording.mjs');
-  // Both compilers read one project, including any imported recipes.
+  // All compilers read one project, including any imported recipes.
   const folder = join(root, 'docs/examples', game.toLowerCase());
   const { value, evaluator, sounds } = loadProject(folder).game(game);
   const inputs = commands.flatMap(command => Array(command.ticks).fill(commandInput(command)));
   return {
+    core, createGamePictureKey,
     version: value.version, source: sha256(readFileSync(join(directory, 'src/core.mjs'))),
     ticks: inputs.length, tickRate: value.tickRate, inputs,
     start: () => core.makeAuthoredGame(value, evaluator),
@@ -89,7 +92,7 @@ function summarize(runs) {
   };
 }
 
-const paths = values.baseline ? { A: resolve(values.baseline), B: root } : { B: root };
+const paths = study?.paths ?? (values.baseline ? { A: resolve(values.baseline), B: root } : { B: root });
 const keys = Object.keys(paths);
 if (values.reverse) keys.reverse();
 const engines = {}, results = {}, rows = {};
@@ -98,8 +101,8 @@ for (const key of keys) {
   rows[key] = [];
 }
 const startOrder = keys.join('');
-const sequence = (startOrder + keys.slice().reverse().join('')).repeat(count / 2);
-const warm = startOrder.repeat(warmup);
+const sequence = study?.sequence ?? (startOrder + keys.slice().reverse().join('')).repeat(count / 2);
+const warm = study?.warm ?? startOrder.repeat(warmup);
 let index = 0, finalState;
 for (const key of warm + sequence) {
   global.gc();
@@ -107,17 +110,22 @@ for (const key of warm + sequence) {
   const datum = run(engines[key]);
   finalState ??= datum.finalState;
   assert.equal(datum.finalState, finalState, 'The final snapshot changed between trials');
-  if (index++ >= warm.length) rows[key].push(datum);
+  if (index++ >= warm.length) {
+    if (study) datum.order = index - warm.length;
+    rows[key].push(datum);
+  }
 }
 for (const key of keys) {
   global.gc();
   await setImmediate();
   const { version, source, ticks, tickRate, verify } = engines[key];
-  results[key] = { version, source, ticks, tickRate, hashes: verify(), ...summarize(rows[key]) };
+  const trials = study ? { live: study.live(engines[key]), trials: rows[key] } : summarize(rows[key]);
+  results[key] = { version, source, ticks, tickRate, hashes: verify(), ...trials };
 }
-if (results.A) assert.deepEqual(results.A.hashes, results.B.hashes, 'The take or replay changed beyond its build version');
+if (results.A && !study) assert.deepEqual(results.A.hashes, results.B.hashes, 'The take or replay changed beyond its build version');
 console.log(JSON.stringify({
-  format: 'riffglass.game-step-benchmark/1', game, inputSha256: sha256(script), finalState, warm, sequence,
+  ...(study ? { format: 'riffglass.game-step-study/1', sources: study.sources } : { format: 'riffglass.game-step-benchmark/1' }),
+  game, inputSha256: sha256(script), finalState, warm, sequence,
   host: { node: process.version, v8: process.versions.v8, flags: process.execArgv,
     cpu: cpus()[0]?.model, platform: process.platform, arch: process.arch,
     timer: process.threadCpuUsage ? 'threadCpuUsage' : 'cpuUsage' },
