@@ -69,6 +69,24 @@ class CrewTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "crew"):
             costume(self.head, SOURCE["neck"], MIRA.skin, crew=1)
 
+    def test_forest_yarn(self):
+        for flag in ({"mulberry": True, "forest": True}, {"forest": 1}):
+            with self.assertRaisesRegex(ValueError, "forest"):
+                costume(self.head, SOURCE["neck"], MIRA.skin, **flag)
+        for crew in (False, True):
+            a, b = [
+                costume(self.head, SOURCE["neck"], MIRA.skin, crew=crew, forest=f) for f in (False, True)
+            ]
+            for old, new in zip(a, b, strict=True):
+                for key in ("positions", "uv", "normals", "normalMap"):
+                    np.testing.assert_array_equal(old[key], new[key])
+                if new["name"] == "OutfitNeck":
+                    np.testing.assert_array_equal(old["texture"], new["texture"])
+                else:
+                    red, green, blue = new["texture"].mean((0, 1))
+                    self.assertTrue(red < blue < green < 46)
+                    self.assertLess(green, 0.6 * old["texture"][..., 1].mean())
+
     def _seam(self, lower):
         count = len(SOURCE["neck"]) + 1
         cut = lower["positions"][:count]

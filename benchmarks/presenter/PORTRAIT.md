@@ -131,7 +131,7 @@ To adjust the result add `"skinExposureEV": -0.25` to the top level of the
 annotation before baking. A one-stop increase doubles the estimated linear
 skin reflectance, up to the display gamut. Range is −2 to +2. For direct
 control of the procedural base, use `"skin": "#af7154"` instead. Local
-pigment still transfers. Use `"sweater": "teal"` to change the default
+pigment still transfers. Use `"sweater": "teal"` or `"sweater": "forest"` to change the default
 mulberry knit. Omitting `crew` keeps the original high roll neck.
 Set `"crew": {}` for a ribbed crew neck, or `"crew": {"rise": 1, "band": 0.5}`
 to raise the shoulders and tighten the centre band. Each control accepts 0 to 1.

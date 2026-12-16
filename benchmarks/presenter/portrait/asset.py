@@ -74,7 +74,7 @@ def manifest(folder, expected):
         raise ValueError("Expected portrait geometry, guides and template hashes")
     if type(info.get("textureSize")) != int or info["textureSize"] not in (512, 1024):
         raise ValueError("Unsupported atlas size")
-    if info.get("sweater", "mulberry") not in ("mulberry", "teal"):
+    if info.get("sweater", "mulberry") not in ("mulberry", "teal", "forest"):
         raise ValueError("Unknown portrait sweater")
     models = info.get("models")
     if not isinstance(models, dict) or set(models) != set(NAMES) | {"eyes-studio"}:

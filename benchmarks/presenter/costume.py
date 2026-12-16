@@ -67,7 +67,7 @@ def _normal_tex(height, sx, sy):
 
 
 @lru_cache(None)
-def _knit(rib, mulberry):
+def _knit(rib, yarn):
     """Periodic fine merino. Model stitch height separately from dyed yarn."""
     n = 320
     y, x = (np.mgrid[:n, :n].astype(np.float32) + 0.5) / n
@@ -101,7 +101,10 @@ def _knit(rib, mulberry):
     loft += 0.058 * np.sin(_tau * (phase * 3 + needle)) + 0.049 * fine + 0.055 * slub
     marl = 0.015 * np.cos(_tau * (x - 2 * y)) + 0.012 * np.cos(_tau * (6 * x + 3 * y))
     marl += 0.009 * np.sin(_tau * (13 * x - 7 * y)) + 0.012 * np.sin(_tau * (11 * x + y))
-    if mulberry:
+    if yarn == "forest":
+        dye = np.array([25.0, 39.0, 31.0]) if rib else np.array([24.0, 38.0, 30.0])
+        nap = [55.0, 66.0, 58.0]
+    elif yarn == "mulberry":
         dye = np.array([119.0, 58.0, 69.0]) if rib else np.array([116.0, 56.0, 67.0])
         nap = [107.0, 64.0, 74.0]
     else:
@@ -114,7 +117,7 @@ def _knit(rib, mulberry):
 
 
 @lru_cache(None)
-def _stitch(mulberry):
+def _stitch(yarn):
     """Inside-out raglan welt with two rows of matching fine thread."""
     y, x = (np.mgrid[:128, :128].astype(np.float32) + 0.5) / 128.0
     u, v = x, y * 10
@@ -125,12 +128,16 @@ def _stitch(mulberry):
         d = u - 0.5 - side * (0.232 + 0.031 * np.cos(_tau * a))
         loop += _bell(d, 0, 0.046) * np.exp(-((a / 0.38) ** 6))
     h = 0.44 * loop - 0.40 * line + 0.06 * np.cos(_tau * (3 * u + 0.12 * np.sin(_tau * v)))
-    dye, shine = ([116, 56, 67], [34, 23, 26]) if mulberry else ([19, 75, 81], [18, 25, 25])
+    dye, shine = {
+        "forest": ([24, 38, 30], [26, 34, 29]),
+        "mulberry": ([116, 56, 67], [34, 23, 26]),
+        "teal": ([19, 75, 81], [18, 25, 25]),
+    }[yarn]
     return _rgb(np.array(dye) + h[..., None] * shine), _normal_tex(h, 1.9, 0.70)
 
 
-def _fabric(name, p, uv, n, grade, mulberry, *, rib=False, seam=False):
-    tex, bump = _stitch(mulberry) if seam else _knit(rib, mulberry)
+def _fabric(name, p, uv, n, grade, yarn, *, rib=False, seam=False):
+    tex, bump = _stitch(yarn) if seam else _knit(rib, yarn)
     tint = np.clip(grade, 0, 1)[..., None] * np.ones(3) * 255.0
     mesh = _grid(name, p, uv=uv, texture=tex, normals=n, colors=tint, rough=0.875 if rib else 0.89)
     mesh.update(normalMap=bump, normalScale=0.68 if rib else (0.44 if seam else 0.57))
@@ -170,7 +177,7 @@ def _pose(p):
     )
 
 
-def _collar(mulberry):
+def _collar(yarn):
     # Double layer around the folded edge, a soft bias fold and an
     # underturned lower hem. Radius offsets are in decimetres.
     profile = np.array(
@@ -254,7 +261,7 @@ def _collar(mulberry):
     shade -= 0.11 * _smooth((t - 0.930) / 0.078)
     shade[:4] *= np.array([0.43, 0.56, 0.77, 0.93])[:, None]
     shade[-2:] *= np.array([0.82, 0.66])[:, None]
-    return _fabric("Roll", p, uv, n, shade, mulberry, rib=True)
+    return _fabric("Roll", p, uv, n, shade, yarn, rib=True)
 
 
 def _sections():
@@ -298,7 +305,7 @@ def _sections():
     return sections
 
 
-def _body(mulberry, *, crew=False, rise=0.0, band=0.0):
+def _body(yarn, *, crew=False, rise=0.0, band=0.0):
     # Add contour samples around the clavicles and upper sleeve folds.
     sections = _sections()
     if crew:
@@ -424,7 +431,7 @@ def _body(mulberry, *, crew=False, rise=0.0, band=0.0):
                 uv,
                 nf[:, a : b + 1],
                 np.broadcast_to(grade[:, idx : idx + 1], trim.shape[:2]),
-                mulberry,
+                yarn,
                 seam=True,
             )
         )
@@ -444,12 +451,15 @@ def _body(mulberry, *, crew=False, rise=0.0, band=0.0):
             )
             u[:, k] = u[:, adj] + (u[:, k] - u[:, adj]) * frac
         uv = np.stack((u / 0.381, v / 0.362), axis=-1)
-        panels.append(_fabric(name, pos, uv, nf[:, b : cursor + 1], grade[:, inds], mulberry))
+        panels.append(_fabric(name, pos, uv, nf[:, b : cursor + 1], grade[:, inds], yarn))
     return panels + welt
 
 
-def costume(head, neck, skin, *, mulberry=False, crew=False, rise=0.0, band=0.0):
+def costume(head, neck, skin, *, mulberry=False, forest=False, crew=False, rise=0.0, band=0.0):
     """Return a fitted neck and full merino sweater. Units are decimetres."""
+    if type(forest) is not bool or (forest and mulberry):
+        raise ValueError("Use forest=True for a forest sweater without mulberry")
+    yarn = "forest" if forest else ("mulberry" if mulberry else "teal")
     if type(crew) is not bool:
         raise ValueError("Expected a boolean for crew")
     for key, v in (("rise", rise), ("band", band)):
@@ -458,7 +468,5 @@ def costume(head, neck, skin, *, mulberry=False, crew=False, rise=0.0, band=0.0)
     if crew:
         from crew import pullover
 
-        return pullover(
-            head, neck, skin, mulberry, _body(mulberry, crew=True, rise=rise, band=band), rise, band
-        )
-    return [_throat(head, neck, skin), _collar(mulberry), *_body(mulberry)]
+        return pullover(head, neck, skin, yarn, _body(yarn, crew=True, rise=rise, band=band), rise, band)
+    return [_throat(head, neck, skin), _collar(yarn), *_body(yarn)]

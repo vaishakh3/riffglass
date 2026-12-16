@@ -111,7 +111,9 @@ def assemble(head, poses, performer, camera, performance, *, portrait=None):
         mulberry = portrait is None or portrait.sweater == "mulberry"
         crew = portrait.crew if portrait else None
         clothes = costume(
-            head, SOURCE["neck"], actor.skin, mulberry=mulberry, crew=crew is not None, **(crew or {})
+            head, SOURCE["neck"], actor.skin, mulberry=mulberry,
+            forest=portrait is not None and portrait.sweater == "forest",
+            crew=crew is not None, **(crew or {})
         )
     kits = dict(
         face=face(

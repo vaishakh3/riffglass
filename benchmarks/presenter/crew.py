@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from costume import _close, _fabric, _grid, _length, _normals, _smooth
+from costume import _close, _fabric, _grid, _length, _normals, _smooth, _unit
 import throat
 from meshfile import smooth
 
@@ -30,6 +30,8 @@ def shoulders(rows, rise, band):
     rows[k, 1] += 0.108 * carry
     lift = rise * _smooth((20 - np.arange(20)) / 13)
     rows[:20, 3:6] += lift[:, None] * [0.086, 0.18, 0.114]
+    # Ease the yoke into the raised rib along the shoulder.
+    rows[:6, 4:6] += (0.002 + 0.039 * rise) * _smooth(1 - np.arange(6)[:, None] / 6)
     # A narrower binding sits higher on the sternum. Carry its lower
     # join gradually into the chest without altering shoulder slope.
     rows[:7, 3] += band * 0.076 * (1 - 0.7 * rise) * _smooth(1 - np.arange(7) / 7)
@@ -37,7 +39,9 @@ def shoulders(rows, rise, band):
 
 def _opening(a, rise, band):
     s, c = np.sin(a), np.cos(a)
-    return np.stack((0.573 * s, throat.crew_lip(a, rise, band), 0.262 + 0.511 * c), axis=-1)
+    # Narrow the opening over the sides, holding front depth constant.
+    tx = 0.573 - (0.049 + 0.040 * rise) * _smooth((0.71 - c) / 0.54)
+    return np.stack((tx * s, throat.crew_lip(a, rise, band), 0.262 + 0.511 * c), axis=-1)
 
 
 def _stitch(a, b):
@@ -65,8 +69,11 @@ def _extension(head, neck, skin, rise, band, rim, angle):
     close = _opening(a, rise, band)
     y = (1 - t) * cut[:, 1] + t * close[:, 1]
     q = throat._section(a, y)
-    # Gradual flare into the trapezius, reducing the old high-collar sag.
-    q += (t * t)[..., None] * (close - throat._section(a, close[:, 1]))
+    # Fade the stair steps in the donor cut by blending the per-column
+    # parameter with height relative to a smooth anatomical section.
+    start = 6.048 + 0.074 * _smooth((0.59 - np.cos(a)) / 0.55)
+    flare = 0.62 * t + 0.38 * np.maximum(0, (start - y) / (start - close[:, 1]))
+    q += (flare * flare)[..., None] * (close - throat._section(a, close[:, 1]))
     q[0] = cut
     p = _close(q)
     part = _grid("Neck", p)
@@ -77,6 +84,11 @@ def _extension(head, neck, skin, rise, band, rim, angle):
     n = part["normals"].reshape(p.shape).copy()
     throat.skin_part(part, skin)
     n[0] = part["normals"][: p.shape[1]]
+    # Taper the change of normal from the exact upper cut.
+    avg = n[1:, :-1]
+    avg[:] = 0.52 * avg + 0.24 * (np.roll(avg, 1, axis=1) + np.roll(avg, -1, axis=1))
+    n[1:, -1] = avg[:, 0]
+    n = _unit(n[0] + _smooth(t / 0.19)[..., None] * (n - n[0]))
     order = np.argmin(abs(np.angle(np.exp(1j * (angle[:-1] - a[0])))))
     b = np.unwrap(np.roll(angle[:-1], -order))
     b += round((a[0] - b[0]) / (2 * np.pi)) * 2 * np.pi
@@ -98,7 +110,7 @@ def _extension(head, neck, skin, rise, band, rim, angle):
     return part
 
 
-def _collar(outer, a, mulberry, rise, band):
+def _collar(outer, a, yarn, rise, band):
     # A separate course around the opening, stitched into the skin and
     # sewn onto all four panels and their inlaid welts at the lower seam.
     edge = _opening(a, rise, band)
@@ -118,17 +130,26 @@ def _collar(outer, a, mulberry, rise, band):
     wave = np.sin(t * np.pi)
     relief = relief + wave * (0.0037 * np.sin(5 * a + 1.5 * t) + 0.0018 * np.cos(9 * a - 0.5 * t))
     p = edge + t[..., None] * axis + relief[..., None] * up
+    side = _smooth((0.74 - c) / 0.50) * _smooth((c + 1.0) / 0.68)
+    # Turn the rib up at the sides, running out in front of the neck.
+    stand = side * (0.32 + 0.68 * rise)
+    lift = (1 - np.exp(-t * 24)) * (1 - t)
+    front = _smooth((c - 0.2) / 0.2)
+    back = _smooth((0.2 - c) / 0.55)
+    p[:, :, 0] += s * lift * ((0.009 + 0.017 * rise) * front - 0.061 * stand)
+    p[:, :, 1] += lift * (0.150 * stand + 0.025 * rise * back)
+    p[:, :, 2] -= c * lift * 0.015 * stand
     p[-1] = outer
     p[:, -1] = p[:, 0]
-    u = 10 * (a - a[0]) / (2 * np.pi) + 0.018 * np.sin(4 * a + t)
+    u = 13 * (a - a[0]) / (2 * np.pi) + 0.018 * np.sin(4 * a + t)
     uv = np.stack((u, _length(p) / 0.374), axis=-1)
     grade = np.full_like(t + a, 0.984)
-    grade[:6] *= np.array([0.46, 0.52, 0.60, 0.71, 0.82, 0.94])[:, None]
-    grade[-3:] *= np.array([0.97, 0.91, 0.86])[:, None]
-    return _fabric("Roll", p, uv, _close(_normals(p[:, :-1])), grade, mulberry, rib=True)
+    grade[:6] *= np.array([0.64, 0.72, 0.80, 0.85, 0.90, 0.96])[:, None]
+    grade[-3:] *= np.array([0.98, 0.97, 0.96])[:, None]
+    return _fabric("Roll", p, uv, _close(_normals(p[:, :-1])), grade, yarn, rib=True)
 
 
-def pullover(head, neck, skin, mulberry, panels, rise, band):
+def pullover(head, neck, skin, yarn, panels, rise, band):
     strips = []
     for i in range(4):
         for piece in (panels[4 + i], panels[i]):
@@ -138,7 +159,7 @@ def pullover(head, neck, skin, mulberry, panels, rise, band):
     x, _, z = outer.T
     angles = np.unwrap(np.arctan2(x / 0.76, (z - 0.2185) / (0.5845 * (1 + 0.19 * (x / 0.76) ** 2))))
     angles[-1] = angles[0] + 2 * np.pi
-    rib = _collar(outer, angles, mulberry, rise, band)
+    rib = _collar(outer, angles, yarn, rise, band)
     exposed = _extension(head, neck, skin, rise, band, rib["positions"][: len(outer)], angles)
     for panel in (rib, *panels):
         panel["crew"] = True

@@ -239,8 +239,8 @@ def validate(ann, im):
             raise ValueError("Choose skin or skinExposureEV, not both")
     if "skinExposureEV" in ann and (not number(ann["skinExposureEV"]) or abs(ann["skinExposureEV"]) > 2):
         raise ValueError("Choose skinExposureEV between -2 and 2 stops")
-    if ann.get("sweater", "mulberry") not in ("mulberry", "teal"):
-        raise ValueError("Choose a mulberry or teal sweater")
+    if ann.get("sweater", "mulberry") not in ("mulberry", "teal", "forest"):
+        raise ValueError("Choose a mulberry, forest or teal sweater")
     crew_fit(ann)
     ann.setdefault("groom", "knot")
     if ann["groom"] not in ("knot", "coil", "textured", "ponytail"):
