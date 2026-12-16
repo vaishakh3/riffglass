@@ -82,8 +82,12 @@ function receipt(out, index, input) {
 async function replay(out, i, book) {
   const { id, arm, kind } = book.schedule[i];
   const record = receipt(out, i, book.inputs[i]);
-  return { index: i, id, kind, arm, ...record, score: await score(book, i, record.answer) };
+  return { index: i, id, kind, arm, ...record, score: await (book.score ?? score)(book, i, record.answer) };
 }
+
+// Only the statically imported study prepares a book. No callbacks come
+// from the request file, the journal or a command-line module name.
+const summary = (book, rows) => (book.summarize ?? summarize)(book.schedule, rows);
 
 export async function verify(out, book, identity, resume = false) {
   assert.ok(lstatSync(out).isDirectory());
@@ -99,7 +103,7 @@ export async function verify(out, book, identity, resume = false) {
   const allowed = new Set(book.schedule.map((_, i) => 'turn-' + String(i + 1).padStart(2, '0')));
   assert.ok(readdirSync(out).every(name => !name.startsWith('turn-') || allowed.has(name)), 'Unexpected turn');
   for (const [i, row] of rows.entries()) assert.deepEqual(row, await replay(out, i, book));
-  assert.deepEqual(report.summary, summarize(book.schedule, rows));
+  assert.deepEqual(report.summary, summary(book, rows));
   let cursor = 0;
   for (const visit of sessions) {
     assert.equal(visit.from, cursor);
@@ -127,7 +131,7 @@ export async function run(out, book, identity, load, { resume = false, start = p
     const publish = (complete = false) => {
       visit.to = rows.length;
       visit.wallMs = elapsed(start);
-      save(pathToReport(out), seal({ identity, complete, sessions, summary: summarize(book.schedule, rows), rows }), true);
+      save(pathToReport(out), seal({ identity, complete, sessions, summary: summary(book, rows), rows }), true);
     };
     publish();
     try {
@@ -162,19 +166,19 @@ export async function run(out, book, identity, load, { resume = false, start = p
   }
 }
 
-async function main() {
+export async function main(study = { freeze, prepare }) {
   const string = { type: 'string' }, flag = { type: 'boolean' };
   const { values: v } = parseArgs({ options: { revision: string, requests: string, sha256: string,
     'protocol-sha256': string, out: string, tools: string, weights: string,
     freeze: flag, plan: flag, resume: flag, verify: flag } });
-  const start = performance.now(), protocol = freeze(v.revision);
+  const start = performance.now(), protocol = study.freeze(v.revision);
   if (v.freeze) {
     assert.equal(Object.keys(v).length, 2, 'Use --freeze --revision SHA before collecting requests');
     return protocol;
   }
   assert.equal(hash(json(protocol)), v['protocol-sha256'], 'Protocol changed');
   assert.ok(v.requests && lstatSync(v.requests).size <= 65536 && /^[0-9a-f]{64}$/.test(v.sha256), 'Supply --requests FILE --sha256 DIGEST');
-  const book = await prepare(bytes(v.requests), v.sha256), identity = manifest(protocol, book);
+  const book = await study.prepare(bytes(v.requests), v.sha256), identity = manifest(protocol, book);
   if (v.plan || v.verify) assert.ok(!v.tools && !v.weights && !v.resume);
   if (v.plan) {
     assert.ok(!v.verify && !v.out);
