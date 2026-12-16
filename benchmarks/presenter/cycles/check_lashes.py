@@ -4,7 +4,9 @@ Run with python3 check_lashes.py CAPTURE.bin TAKE/project
 Replicates --portrait-surface --lash-fan --lid-fit. Checks displayed
 frames, optionally extra SDK keys and shutter taps. Three chords per span
 approximate each centre line. Add --radius to check the shaft thickness
-as well. Neither mode certifies motion between the requested poses.
+as well. Use --source-view IDENTITY to check all independent fitted
+inspection poses instead. Add --source-fixate to steer gaze at the lens.
+No mode certifies motion between the requested poses.
 """
 
 import argparse
@@ -154,7 +156,20 @@ def _times(src, keys, taps):
     return all_times[first]
 
 
-def check(capture, project, *, keys=False, taps=1, radius=False):
+def _inspection(src, take, project, folder, fixate):
+    from source_view import Inspection, POSES
+
+    return Inspection(src, take, SimpleNamespace(
+        source_view=folder, project=project, source_height=None, source_pose=list(POSES),
+        source_smooth=True, source_light_yaw=0, source_fixate=fixate,
+    ))
+
+
+def check(capture, project, *, keys=False, taps=1, radius=False, source_view=None, source_fixate=False):
+    if source_view is not None and (keys or taps != 1):
+        raise ValueError("Independent portrait poses cannot use SDK keys or shutter taps")
+    if source_fixate and source_view is None:
+        raise ValueError("--source-fixate requires --source-view")
     stream = capture.read_bytes()
     seal = hashlib.sha256()
     for name in ("performance.json", "main.rg", "guides.npz"):
@@ -168,6 +183,8 @@ def check(capture, project, *, keys=False, taps=1, radius=False):
     src = Source(stream)
     if src.frames != take["frames"] or src.fps != take["fps"] or src.frames < 1:
         raise ValueError("Capture timing does not match the take")
+    if source_view is not None:
+        src = _inspection(src, take, project, source_view, source_fixate)
     face, eyes = src.actors["face"], src.actors["eyes"]
     detail = FaceSubdivision(face, HERE.parent / "source/portrait.json.gz", brows=src.actors["brows"])
     eyeballs = [next(p.faces for p in eyes.parts if p.name == name) for name in ("EyeR", "EyeL")]
@@ -177,7 +194,7 @@ def check(capture, project, *, keys=False, taps=1, radius=False):
         bind=eyes.inverse[list(eyes.joints).index("head")],
         portrait=True,
     )
-    follow = LidFollow(src, lids, detail, fit="portrait")
+    follow = LidFollow(src, lids, detail, fit="portrait", source_fixate=source_fixate)
     rig = SimpleNamespace(source=src, face_subdivision=detail)
     groom = _Groom(rig, lids, sockets=True, lash_fan=True)
     skin = Tissue(detail, face, groom, Down(rig), take["performer"], folds=lid_folds(take["identity"]))
@@ -193,8 +210,13 @@ def check(capture, project, *, keys=False, taps=1, radius=False):
         lines = _chords(points)
         surface = skin.deform(pose.poses["face"])[triangles] * 1000
         eye = pose.poses["eyes"].vertices[globe] * 1000
-        candidates = _radius(points, radii, surface, eye, i) if radius else (None, None)
-        _check(lines, surface, eye, i, candidates)
+        try:
+            candidates = _radius(points, radii, surface, eye, i) if radius else (None, None)
+            _check(lines, surface, eye, i, candidates)
+        except ValueError as error:
+            if source_view is None:
+                raise
+            raise ValueError(f"Inspection pose {src.poses[int(i)]}: {error}") from error
     result = dict(
         identity=take["identity"]["id"],
         neutral=take["identity"]["neutralSha256"],
@@ -203,6 +225,8 @@ def check(capture, project, *, keys=False, taps=1, radius=False):
         lashes=len(lines),
         checks=len(lines) * len(frames),
     )
+    if source_view is not None:
+        result.update(inspection=src.info)
     if radius:
         result.update(
             radiusMarginUm=MARGIN_MM * 1000,
@@ -224,5 +248,6 @@ if __name__ == "__main__":
     parser.add_argument(
         "--radius", action="store_true", help="also check shaft thickness from the first free control"
     )
-    args = parser.parse_args()
-    print(json.dumps(check(args.capture, args.project, keys=args.keys, taps=args.taps, radius=args.radius)))
+    parser.add_argument("--source-view", type=Path, metavar="IDENTITY", help="check all smoothed still poses")
+    parser.add_argument("--source-fixate", action="store_true", help="aim inspection eyes at the fitted lens")
+    print(json.dumps(check(**vars(parser.parse_args()))))

@@ -8,7 +8,7 @@ import unittest
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_lashes import STEPS, _chords, _check, _hits, _times
+from check_lashes import STEPS, _chords, _check, _hits, _inspection, _times, check
 from lashes import _Row
 
 
@@ -92,6 +92,25 @@ class LashCheck(unittest.TestCase):
         self.assertEqual(len(_times(src, False, 4)), 596)
         with self.assertRaises(ValueError):
             _times(src, False, 2)
+
+    def test_inspection_poses_are_not_film_samples(self):
+        from unittest.mock import patch
+
+        from source_view import POSES
+
+        with self.assertRaisesRegex(ValueError, "requires --source-view"):
+            check(None, None, source_fixate=True)
+        for flags in (dict(keys=True), dict(taps=3)):
+            with self.assertRaisesRegex(ValueError, "Independent portrait poses"):
+                check(None, None, source_view=Path("identity"), **flags)
+        for fixate in (False, True):
+            with patch("source_view.Inspection") as inspect:
+                _inspection(None, {}, Path("project"), Path("identity"), fixate)
+            cfg = inspect.call_args.args[-1]
+            self.assertEqual(cfg.source_pose, list(POSES))
+            self.assertEqual(cfg.source_fixate, fixate)
+            self.assertTrue(cfg.source_smooth)
+            self.assertEqual(cfg.source_view, Path("identity"))
 
     def test_control_stations_and_outward_exit(self):
         p = self.shaft([-0.046, 0.23, 0.61, 1.05])

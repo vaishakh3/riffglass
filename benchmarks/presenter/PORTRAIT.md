@@ -455,8 +455,22 @@ Match `--taps` to the shutter setting on `look.py` to include its exposure
 times. Each lash centre line must leave the skin once in the first span,
 then stay clear of the moving skin and eyeballs. The check approximates
 each curved span with three straight segments. It can miss contact between
-samples and ignores fibre thickness. Inspect open eyes and blinks in the
-render as well.
+samples. Add `--radius` to test the full cubic shaft with a 2 µm clearance
+margin against the globes, and against skin from the first free control.
+Inspect open eyes and blinks in the render as well.
+
+The fitted lens can require a stronger downward gaze than the readings.
+Check all independent smoothed poses, including that fixation, separately.
+
+```sh
+python3 -B "$c/check_lashes.py" "$m/a540.bin" "$m/a/project" \
+  --source-view "$m/identity" --source-fixate --radius
+```
+
+Omit `--source-fixate` to check the bind gaze. The report identifies the
+inspection poses and gaze solution. These stills have no shutter taps or SDK
+timeline. The fixed-lens correction recesses the upper, outer sclera on
+deep downward glances after the lid fit. The film path is unchanged.
 
 On fitted identities `--lid-fit` uses a smaller correction to the fitted
 aperture. Stock Mira and Inés keep their own corrections. Use
