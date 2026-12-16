@@ -68,14 +68,20 @@ def _pairs(left, right, surfaces):
     return i[keep], j[keep]
 
 
-def _hits(lines, surfaces):
+def _hits(lines, surfaces, candidates=None):
     """Count two-sided Möller-Trumbore triangle hits per chord, in millimetres."""
     if not np.isfinite(lines).all() or not np.isfinite(surfaces).all():
         raise ValueError("Nonfinite lash or surface sample")
     a, b = lines[:, :-1].reshape(-1, 3), lines[:, 1:].reshape(-1, 3)
-    i, j = _pairs(np.minimum(a, b), np.maximum(a, b), surfaces)
-    start = lines[:, :-1].reshape(-1, 3)[i]
-    delta = lines[:, 1:].reshape(-1, 3)[i] - start
+    if candidates is None:
+        i, j = _pairs(np.minimum(a, b), np.maximum(a, b), surfaces)
+    else:
+        # The thick span encloses all of its straight centre-line chords.
+        # Reuse its triangle list, including the embedded root span.
+        spans, faces = candidates
+        i = (spans[:, None] * STEPS + np.arange(STEPS)).ravel()
+        j = np.repeat(faces, STEPS)
+    start, delta = a[i], b[i] - a[i]
     a, b, c = surfaces[j].transpose(1, 0, 2)
     ab, ac = b - a, c - a
     h = np.cross(delta, ac)
@@ -99,11 +105,11 @@ def _hits(lines, surfaces):
     return count(inside), count(inside & (det < 0))
 
 
-def _check(lines, skin, globes, frame):
-    hits, exits = _hits(lines, skin)
+def _check(lines, skin, globes, frame, candidates=(None, None)):
+    hits, exits = _hits(lines, skin, candidates[0])
     early = hits[:, :STEPS].sum(1)
     late = hits[:, STEPS:].sum(1)
-    eye = _hits(lines, globes)[0].sum(1)
+    eye = _hits(lines, globes, candidates[1])[0].sum(1)
     out = exits[:, :STEPS].sum(1)
     bad = np.flatnonzero((early != 1) | (out != 1) | (late > 0) | (eye > 0))
     if len(bad):
@@ -119,12 +125,15 @@ def _radius(points, radii, skin, globes, frame):
     p, r = spans[..., :3], spans[..., 3:] + MARGIN_MM
     left = (p - r).min(2).reshape(-1, 3)
     right = (p + r).max(2).reshape(-1, 3)
+    candidates = []
     for name, triangles in (("skin", skin), ("globe", globes)):
         ids, faces = _pairs(left, right, triangles)
+        candidates.append((ids, faces))
         if name == "skin":
             free = ids % spans.shape[1] != 0
             ids, faces = ids[free], faces[free]
         _clearance(spans, triangles, ids, faces, frame, name)
+    return candidates
 
 
 def _times(src, keys, taps):
@@ -184,9 +193,8 @@ def check(capture, project, *, keys=False, taps=1, radius=False):
         lines = _chords(points)
         surface = skin.deform(pose.poses["face"])[triangles] * 1000
         eye = pose.poses["eyes"].vertices[globe] * 1000
-        _check(lines, surface, eye, i)
-        if radius:
-            _radius(points, radii, surface, eye, i)
+        candidates = _radius(points, radii, surface, eye, i) if radius else (None, None)
+        _check(lines, surface, eye, i, candidates)
     result = dict(
         identity=take["identity"]["id"],
         neutral=take["identity"]["neutralSha256"],

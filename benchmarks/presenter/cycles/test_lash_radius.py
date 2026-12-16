@@ -7,7 +7,7 @@ import unittest
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_lashes import _check, _chords, _radius
+from check_lashes import _check, _chords, _hits, _radius
 from check_lash_radius import _closest, _disk_gap, _spans
 
 
@@ -50,6 +50,20 @@ class LashRadiusTest(unittest.TestCase):
         edge = np.array([[-0.1, 0.01, 0.1], [0.1, 0.01, 0.1], [0.0, 0.06, 0.1]])
         self.assertAlmostEqual(_disk_gap(origin, [1, 0, 0], edge), -0.03)
         np.testing.assert_allclose(_closest(origin[None, :3], edge[None]), [[0.0, 0.01, 0.1]])
+
+    def test_shared_candidates_retain_buried_roots(self):
+        p = np.repeat(self.points, 2, axis=0)
+        p[1, :, 0] += 1
+        skin = np.concatenate((self.skin, self.skin + [1, 0, 0]))
+        globe = self.globe.copy()
+        lines = _chords(p)
+        candidates = _radius(p, np.full((2, 4), 0.03), skin, globe, 0)
+        for triangles, pairs in zip((skin, globe), candidates):
+            expected = _hits(lines, triangles)
+            observed = _hits(lines, triangles, pairs)
+            np.testing.assert_array_equal(observed, expected)
+        # Root span 0 is excluded only from the thickness test.
+        self.assertTrue(_hits(lines, skin, candidates[0])[1].any(axis=1).all())
 
     def test_invalid_or_misaligned_radius(self):
         for r in ([[0.1, 0.1]], [[0.1, np.nan, 0.1, 0.1]], [[0.1, -0.01, 0.01, 0.01]]):
