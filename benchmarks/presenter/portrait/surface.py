@@ -1,7 +1,7 @@
 """Regional colour and small-scale relief on the fitted head's bind-space UVs.
 
-The three patch measurements are appearance priors under diffuse front
-light. They are not a physical inversion of albedo, shading or pore depth.
+These swatches estimate appearance under diffuse front light. They do
+not recover physical albedo, shading or pore depth.
 No painted eye or lip aperture is ever projected here.
 """
 
@@ -22,7 +22,7 @@ def skin_ids():
 
 
 def _samples(rgb, contours):
-    """Broad swatches from inside the lip roll and below both eyes, away from the seam."""
+    """Read skin outside the mouth and eye openings and the dry lip rolls separately."""
     eyes = np.asarray(contours["iris"], float)
     span = np.linalg.norm(eyes[1] - eyes[0])
     if span < 48:
@@ -58,10 +58,15 @@ def _samples(rgb, contours):
 
     for side, (eye, ring) in enumerate(zip(eyes - origin, contours["eyes"])):
         d = distance_transform_edt(~mask(ring)) / span
-        sel = (abs(cols - eye[0]) < 0.145 * span) & (rows > eye[1])
-        read("lid" + str(side), skin & ~lips & sel & (d > 0.048) & (d < 0.14))
+        band = skin & ~lips & (abs(cols - eye[0]) < 0.145 * span)
+        read("lid" + str(side), band & (rows > eye[1]) & (d > 0.048) & (d < 0.14))
+        read("arch" + str(side), band & (rows < eye[1]) & (d > 0.068) & (d < 0.125))
     seam = np.asarray(contours["seam"], float) - origin
     if np.all(np.diff(seam[:, 0]) > 0):
+        for side, (x, y) in enumerate(seam[[0, -1]]):
+            outward = (cols - x) * (2 * side - 1) / span
+            strip = (outward > 0.022) & (outward < 0.088) & (abs(rows - y) < 0.051 * span)
+            read("corner" + str(side), skin & ~lips & strip)
         level = np.interp(cols, *seam.T)
         middle = abs(cols - seam[:, 0].mean()) < 0.26 * span
         roll = lips & skin & middle & (distance_transform_edt(lips) > 0.024 * span)
@@ -103,6 +108,20 @@ def _dyes(rgb, contours, anchor, *, exposure=0):
                     patch["targetSrgb"] = _roll_target(sample, key == "upper", exposure).tolist()
         result.append(gain)
         notes[key] = dict(patch, gain=gain.round(5).tolist())
+    # Expected display ratios to the broad skin swatch under the front key.
+    # The lip corner can lose contrast when transferred as ordinary skin.
+    # Allow only darkening there. Limit the cool lift on the warm brow plate.
+    for key, response, lo, hi in (
+        ("arch", [0.85, 0.81, 0.67], [0.82, 0.85, 1.0], [1.38, 1.38, 1.48]),
+        ("corner", [0.97, 0.91, 0.77], 0.48, 1.0),
+    ):
+        for side in range(2):
+            name = key + str(side)
+            if anchor is not None and name in samples:
+                sample = samples[name]
+                relative = sample / np.maximum(8, np.asarray(anchor) * response)
+                gain = np.clip(relative**2.12, lo, hi)
+                notes[name] = dict(medianSrgb=sample.tolist(), gain=gain.round(5).tolist())
     return np.asarray(result, np.float32), notes
 
 
@@ -161,12 +180,27 @@ def _regions(ids, points):
     return mask.clip(0, 1)
 
 
+def _corners(ids, points):
+    """Soft ellipsoids along the outer commissures, clear of the two inner rings."""
+    lip = SOURCE["rings"]["mouth"]
+    result = np.zeros((len(ids), 2), np.float32)
+    # Ring 5 reaches the mouth corners at these two columns.
+    # Use the fitted distances in mm so a wider mouth moves both patches.
+    for side, index in enumerate((37, 15)):
+        center = points[ids == lip[5][index]][0]
+        distance = np.linalg.norm((points - center) / [12, 7.5, 9], axis=1)
+        result[:, side] = 1 - _smooth(distance, 0.15, 1.0)
+    result[np.isin(ids, lip[:2])] = 0
+    return result
+
+
 def _chart(face, coverage):
     points = np.asarray(face["positions"]) * 100
     ids = skin_ids()
     if len(points) != len(ids):
         raise ValueError("Expected the fixed facial topology")
-    fields = np.column_stack((points, _regions(ids, points))).astype(np.float32)
+    weights = (_regions(ids, points), _corners(ids, points))
+    fields = np.column_stack((points, *weights)).astype(np.float32)
     chart = np.zeros((*coverage.shape, fields.shape[1]), dtype=np.float32)
     tri = face["triangles"]
     uv = face["uv"] * coverage.shape[::-1] - 0.5
@@ -202,10 +236,45 @@ def _relief(albedo, coverage, xyz):
     return height, np.clip(blend * u, -0.14, 0.14), np.clip(blend * v, -0.14, 0.14)
 
 
+def _lid_balance(pigment, fields, rim, notes, exposure):
+    """Fit a bounded diffuse target after blending the source and donor pigment.
+
+    A single correction relative to skin leaves the trough too warm on
+    light skin. Estimate the residual on the actual blend, outside the wet
+    margin. The front-light response acts in display values as for lips.
+    """
+    for side, field in enumerate(fields):
+        patch = notes["lid" + str(side)]
+        core = (field > 0.88) & (rim < 0.28)
+        if "medianSrgb" not in patch or core.sum() < 16:
+            continue
+        measured = np.median(pigment[core], axis=0)
+        target = np.array(patch["medianSrgb"]) * [0.75, 0.73, 0.69]
+        desired = np.interp(target, np.arange(256), _LINEAR) * (2**exposure)
+        gain = (desired / np.maximum(0.008, measured)).clip(0.74, 1.28)
+        pigment *= 1 + (field * (1 - rim))[:, None] * (gain - 1)
+        patch.update(
+            baseLinear=measured.round(6).tolist(),
+            targetLinear=desired.round(6).tolist(),
+            balance=gain.round(5).tolist(),
+        )
+
+
+def _shade(pigment, notes, x, arch, c0, c1):
+    for name, influence in (
+        ("arch0", arch * (x < 0)),
+        ("arch1", arch * (x >= 0)),
+        ("corner0", c0),
+        ("corner1", c1),
+    ):
+        if name in notes:
+            pigment *= 1 + influence[:, None] * (np.asarray(notes[name]["gain"], np.float32) - 1)
+
+
 def finish(face, coverage, rgb, contours, anchor, *, exposure=0):
     """Bake the regional finish once. Return provenance without changing coverage."""
     gains, notes = _dyes(rgb, contours, anchor, exposure=exposure)
-    x, y, z, top, bottom, left, right, brow, rim = _chart(face, coverage)
+    x, y, z, top, bottom, left, right, brow, rim, c0, c1 = _chart(face, coverage)
     # The shadow hint in the legacy lid margin is already dark. Taper
     # the correction there. The blink remains the original lining.
     lid = (left + right).clip(0, 1)
@@ -231,6 +300,8 @@ def finish(face, coverage, rgb, contours, anchor, *, exposure=0):
     active = region | (height != 0)
     wet[active] = np.rint((wet[active] + diff[active]).clip(73, 181))
 
+    # Keep the corner correction out of the wetness and normal maps.
+    region |= (c0 + c1) > 0
     pigment = _LINEAR[albedo[region, :3]]
     glaze = np.column_stack([a[region] for a in (top, bottom, left * light, right * light)])
     pigment *= 1 + glaze @ (gains - 1)
@@ -238,9 +309,12 @@ def finish(face, coverage, rgb, contours, anchor, *, exposure=0):
     # three source views. Restore the lighter dermis behind moving lashes.
     pigment *= 1 + (brow * light)[region, None] * np.array([-0.015, 0.33, 0.48], np.float32)
     pigment *= 1 - rim[region, None] * np.array([0.16, 0.18, 0.12], np.float32)
+    _shade(pigment, notes, x[region], (brow * light)[region], c0[region], c1[region])
+    if anchor is not None:
+        _lid_balance(pigment, (left[region], right[region]), rim[region], notes, exposure)
     albedo[region, :3] = _encode(pigment)
     return dict(
-        method="regional-film/v2",
+        method="regional-film/v3",
         patches=notes,
         normalTexels=int(edit.sum()),
         maxHeightMicrons=round(1000 * float(abs(height).max()), 2),
