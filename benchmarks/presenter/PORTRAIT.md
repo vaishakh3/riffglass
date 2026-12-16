@@ -330,6 +330,24 @@ aperture. Stock Mira and Inés keep their own corrections. Use
 `python3 -B "$c/check_lid_follow.py" "$m/a540.bin" --fit portrait`
 to measure the lid change on the decoded performance.
 
+New portrait bakes fit each eye opening separately after the camera and
+broad face solve. The [fitter](portrait/eyelid.py) samples 19 columns of
+each marked eye, smooths the errors and moves both free edges in the
+original mesh. The same field moves the blink and cheek poses. Eye corners
+stay pinned. On a narrow opening, the upper edge keeps extra room for
+upward gaze and convergence. This can leave a larger gap than the trace.
+
+The pass skips an eye with an ambiguous trace or a hidden, reserved or
+low-confidence lid landmark. It never uses the marked pupil positions.
+In `fit.json`, `apertures.right` and `apertures.left` compare the broad and
+final projected edges with the same training traces. These are in-sample
+geometry measurements in the oriented source image. The Cycles display
+pass, lashes and lighting can all change the apparent opening.
+
+For the prior geometry use `--stock-lids` on `reconstruct.py` and build
+a fresh identity and take. Globe calibration still runs against that
+geometry unless `--stock-pivots` is also set. Existing bakes are unchanged.
+
 For a new bake the [fold sampler](portrait/eyelid.py) looks for a narrow
 dark trough above each traced upper lid. It samples at the fitted eye-plane
 scale. A trough must have a lighter strip on each side and run across all

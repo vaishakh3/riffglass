@@ -88,7 +88,7 @@ def geometry_views(folder, template, head, face, camera):
 
 def bake(
     photo, landmarks, destination, *, size=1024, review=False, stock_pivots=False, stock_folds=False,
-    stock_pigment=False,
+    stock_pigment=False, stock_lids=False,
 ):
     start = time.monotonic()
     if size not in (512, 1024):
@@ -120,7 +120,9 @@ def bake(
     )
     options["nativeShade"] = dict(mouth=True, eyes=True)
     mark("template")
-    head, poses, cam, names, p1, p2, initial, final = fit(template, basis, SOURCE, ann)
+    head, poses, cam, names, p1, p2, initial, final = fit(
+        template, basis, SOURCE, ann, stock_lids=stock_lids
+    )
     # Bind one calibration before constructing either lens-specific globe.
     calibration = {} if stock_pivots else {"eyePivotLiftMm": fit_eye_lifts(head)}
     options.update(calibration)
@@ -245,6 +247,11 @@ def main():
         "--stock-pivots",
         action="store_true",
         help="use the legacy eye centres for a controlled comparison",
+    )
+    parser.add_argument(
+        "--stock-lids",
+        action="store_true",
+        help="skip local eyelid contour fitting for a controlled comparison",
     )
     parser.add_argument(
         "--stock-folds",

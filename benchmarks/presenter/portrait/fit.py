@@ -265,7 +265,7 @@ def _bow(mesh, index, cam, points, weight, use):
     return np.clip(trust * np.array([tilt, dip, taper]), -limits, limits)
 
 
-def fit(head, poses, source, annotation):
+def fit(head, poses, source, annotation, *, stock_lids=False):
     im = annotation["image"]
     centre = (np.array([im["width"], im["height"]]) - 1) / 2
     features = annotation["points"]
@@ -291,16 +291,20 @@ def fit(head, poses, source, annotation):
 
     sigma = s0 * 1.08
 
-    def residual(p, stats=False):
+    def residual(p, stats=False, mesh=None):
         # The local corrections are disabled in both the camera and the
         # broad identity solve. Keep the diagnostic evaluations complete.
         cam = _camera(p, centre, f0)
         m = p[7:]
-        fitted = project(base + modes[:, :, : len(m)] @ m, cam)[0]
+        xyz = (
+            base + modes[:, :, : len(m)] @ m
+            if mesh is None else np.array([mesh[r].mean(0) for r in spans])
+        )
+        fitted = project(xyz, cam)[0]
         err = fitted - points
         terms = [(err[use] * np.sqrt(weight[use, None]) / sigma).ravel(), p[3:7] / [3, 3, 2, 1]]
         if len(p) > 7 or stats:
-            uv, depth = project(q + B[:, :, : len(m)] @ m, cam)
+            uv, depth = project(q + B[:, :, : len(m)] @ m if mesh is None else mesh, cam)
             x = _width(uv, edges, scan, sense)
             delta = x - scan[:, 0]
             dy = uv[bottom, 1].max() - low
@@ -364,15 +368,22 @@ def fit(head, poses, source, annotation):
     def move(shape):
         pos = 100 * np.array([shape[i] for i in keys])
         _, matrix = _basis(q, weights, seam, posed=pos)
-        return dict(zip(keys, (pos + matrix @ p2[7:]) / 100))
+        return pos + matrix @ p2[7:]
 
+    meshes = np.stack([move(head), *(move(v) for v in poses.values())])
+    if not stock_lids:
+        from .eyelid import refine_lids
+
+        refine_lids(meshes, index, annotation, cam)
+
+    neutral, *targets = [dict(zip(keys, xyz / 100)) for xyz in meshes]
     return (
-        move(head),
-        {k: move(v) for k, v in poses.items()},
-        _camera(p2, centre, f0),
+        neutral,
+        dict(zip(poses, targets, strict=True)),
+        cam,
         names,
         p1,
         p2,
         residual(p1, True),
-        residual(p2, True),
+        residual(p2, True, meshes[0]),
     )

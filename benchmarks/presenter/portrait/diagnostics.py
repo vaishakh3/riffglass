@@ -3,6 +3,7 @@
 import numpy as np
 from PIL import Image, ImageDraw
 
+from lid_rings import SEAMS
 from .fit import ANCHORS, BOW_LIMITS, project, _basis, _samples, _support
 
 
@@ -101,6 +102,29 @@ def _vermilion(ann, source, template, cam, names, p2):
     )
 
 
+def _apertures(ann, source, template, cam, p2, fitted):
+    """In-sample distances between each native free edge and its marked trace."""
+    keys = list(template)
+    index = {i: k for k, i in enumerate(keys)}
+    q = 100 * np.array(list(template.values()))
+    _, fields = _basis(q, *_support(q, keys, source))
+    broad = project(q + fields @ p2[7:], cam)[0]
+    result = {}
+    for name, rows, polygon in zip(
+        ("right", "left"), SEAMS, ann["contours"]["eyes"], strict=True
+    ):
+        rim = [index[i] for i in rows[0] + rows[1][-2:0:-1]]
+        before, after = broad[rim], fitted[rim]
+        trace = np.asarray(polygon)
+        grid = np.vstack((trace, before, after))
+        result[name] = dict(
+            refined=bool(np.max(abs(before - after)) > 1e-7),
+            broad=_boundary(before, trace, grid=grid),
+            fitted=_boundary(after, trace, grid=grid),
+        )
+    return result
+
+
 def measure(ann, source, template, cam, names, p1, p2, initial, final):
     iris = np.asarray(ann["contours"]["iris"])
     span = float(np.linalg.norm(iris[1] - iris[0]))
@@ -162,6 +186,7 @@ def measure(ann, source, template, cam, names, p1, p2, initial, final):
         cameraOnly=stats(initial),
         fitted=fit,
         vermilion=_vermilion(ann, source, template, cam, names, p2),
+        apertures=_apertures(ann, source, template, cam, p2, final[-2]),
         cameraInitial=p1.tolist(),
         cameraFit=p2[:7].tolist(),
         controls=dict(zip(names, p2[7:].tolist())),

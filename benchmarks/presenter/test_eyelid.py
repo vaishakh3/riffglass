@@ -1,13 +1,18 @@
-"""Portrait fold calibration uses visible upper margins and independent crease evidence."""
+"""Validate the native eyelid contours separately from visible upper folds."""
 
 from copy import deepcopy
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
-from cast import lid_folds
-from portrait.eyelid import fit_folds
+from cast import MIRA, PHONE, STUDIO, lid_folds
+from head import SOURCE
+from lid_rings import SEAMS
+from portrait.diagnostics import measure
+from portrait.eyelid import fit_folds, refine_lids
+from portrait.fit import fit, project
 from portrait.source import load
 
 
@@ -69,6 +74,128 @@ class UpperFold(unittest.TestCase):
             else:
                 self.assertAlmostEqual(right[1], 4.45, delta=0.25)
                 self.assertAlmostEqual(left[1], 3, delta=0.25)
+
+
+class NativeLids(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from rig import template
+
+        cls.head, cls.poses = template(
+            "mira", {}, refine=True, mandible=True, nasal_shape=True, alar_roll=True,
+            smile_shape=True, sockets=True, chin_shape=True, incisor_contours=True,
+            portrait_map=True, independent_cheeks=True,
+        )
+
+    def test_visible_traces_fit_both_eyes_and_preserve_motion(self):
+        root = Path(__file__).resolve().parent / "portrait" / "fixtures"
+        for name in ("mara", "simone", "nari"):
+            with self.subTest(name=name):
+                _, _, ann = load(root / name / (name + ".png"), root / name / "landmarks.json")
+                head, poses, *data = fit(self.head, self.poses, SOURCE, ann)
+                report = measure(ann, SOURCE, self.head, *data)
+                for eye in ("right", "left"):
+                    scores = report["apertures"][eye]
+                    self.assertTrue(scores["refined"])
+                    for key in ("meanPx", "p95Px"):
+                        self.assertLess(scores["fitted"][key], scores["broad"][key])
+                    self.assertGreater(scores["fitted"]["iou"], scores["broad"]["iou"])
+                # Diagnostics and the UV projection must describe the changed mesh.
+                expected = project(100 * np.array(list(head.values())), data[0])[0]
+                np.testing.assert_allclose(expected, data[-1][-2], atol=1e-9, rtol=0)
+                self.check_motion(head, poses)
+
+    def check_motion(self, head, poses):
+        import handheld
+        from complexion import face
+        from cues import cues, thought_glance
+        from eye_check import check_eyes
+        from eyes import _Cornea, eyes, fit_eye_lifts
+        from test_cues import OTHER
+        from test_sockets import SocketsTest
+
+        pivots = fit_eye_lifts(head)
+        with patch("complexion.paint", return_value=(None, None, None)):
+            skin = face(head, poses, actor=MIRA)
+        for lens in (PHONE, STUDIO):
+            plan = thought_glance(OTHER) if lens == PHONE else None
+            tracks = cues(OTHER, conversational=bool(plan), glance=plan, independent_cheeks=True)
+            camera = lens.eye
+            if plan:
+                path = handheld.path(tracks, MIRA.seed)
+                tracks, camera = handheld.follow(tracks, path), handheld.lenses(path)
+            with patch.object(_Cornea, "texture", return_value=None):
+                globes = eyes(
+                    head, poses["blink"], poses["cheek"], actor=MIRA, camera=lens.eye,
+                    lift="cheek", sockets=True, pivots=pivots,
+                )
+            SocketsTest().check_coverage(head, poses, skin, globes)
+            stats = check_eyes(
+                head, poses, tracks, dict(face=skin, eyes=globes),
+                camera=camera, glance=plan, pivots=pivots,
+            )["eyeGeometry"]
+            self.assertEqual(stats["frames"], 120)
+            for eye in ("EyeR", "EyeL"):
+                self.assertEqual(len(stats[eye]["blinks"]), 2)
+                self.assertGreaterEqual(stats[eye]["minPupilClearanceMm"], 1.0)
+                self.assertLessEqual(stats[eye]["maxGazeErrorDegrees"], 2)
+
+    def test_abstention_and_locked_landmarks(self):
+        folder = Path(__file__).resolve().parent / "portrait" / "fixtures" / "simone"
+        _, _, ann = load(folder / "simone.png", folder / "landmarks.json")
+        head, poses, *data = fit(self.head, self.poses, SOURCE, ann, stock_lids=True)
+        scores = measure(ann, SOURCE, self.head, *data)["apertures"]
+        self.assertFalse(any(eye["refined"] for eye in scores.values()))
+        index = {i: k for k, i in enumerate(head)}
+        stock = 100 * np.array([[pose[i] for i in head] for pose in (head, *poses.values())])
+
+        def apply(changed):
+            candidate = stock.copy()
+            refine_lids(candidate, index, changed, data[0])
+            return candidate
+
+        candidate = apply(ann)
+        pinned = [index[i] for i in SOURCE["neck"]]
+        pinned.extend(index[i] for rows in SEAMS for i in (rows[0][0], rows[0][-1]))
+        np.testing.assert_array_equal(candidate[:, pinned], stock[:, pinned])
+        np.testing.assert_array_equal(candidate[:, :, 2], stock[:, :, 2])
+        self.assertGreater(abs(candidate - stock).max(), 0.25)
+        self.assertLessEqual(abs(candidate - stock).max(), 1.04)
+        self.check_winding(stock, candidate, index)
+        del ann["contours"]["iris"]
+        for point in ann["points"].values():
+            if point["set"] == "hold":
+                del point["xy"]
+        np.testing.assert_array_equal(apply(ann), candidate)
+        for eye in ann["contours"]["eyes"]:
+            eye.reverse()
+        np.testing.assert_allclose(apply(ann), candidate, atol=1e-9, rtol=0)
+        for change in (dict(visible=False), dict(confidence=0.3), dict(set="hold")):
+            changed = deepcopy(ann)
+            changed["points"]["rightLidTop"].update(change)
+            changed["points"]["leftLidBase"].update(change)
+            np.testing.assert_array_equal(apply(changed), stock)
+        ann["contours"]["eyes"].reverse()
+        np.testing.assert_array_equal(apply(ann), stock)
+
+    def check_winding(self, stock, candidate, index):
+        from test_sockets import _check_winding
+
+        changed = np.any(stock != candidate, axis=(0, 2))
+        quads = np.asarray([[index[i] for i, _ in q] for q in SOURCE["f"]])
+        cells = quads[changed[quads].any(axis=1)]
+        tri = cells[:, [0, 1, 2, 0, 2, 3]].reshape(-1, 3)
+        blink, cheek = [1 + list(self.poses).index(k) for k in ("blink", "cheek")]
+        for b in np.linspace(0, 1, 7):
+            for c in np.linspace(0, 1, 7):
+                before, after = [
+                    m[0] + b * (m[blink] - m[0]) + c * (m[cheek] - m[0])
+                    for m in (stock, candidate)
+                ]
+                cosine, low, high = _check_winding(before, after, tri)
+                self.assertGreater(cosine, 0.87)
+                self.assertGreater(low, 0.53)
+                self.assertLess(high, 1.42)
 
 
 if __name__ == "__main__":
