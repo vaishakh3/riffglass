@@ -13,3 +13,9 @@ Use both [first](english.json) and [transfer](transfer.json) sets from [2d60e49]
 - Preserve every exception, discrepancy and refused operation. Any error or loss fails the development target. An ambiguous instruction, internal contact, overlap, failed clearance or implicit rescale must never yield a save request.
 
 The three-axis and source-integrity tests use separate synthetic fixtures. A second writer is preparing fresh objects and requests for a separate test of transfer.
+
+## Three other fitted models
+
+A second writer prepared three new models (Finch, Gateau and Skate), each testing a different fitted axis. The writer verified compilation and the original contacts and manually predicted 15 new moves, six previously supported moves and 15 required refusals. No edited geometry was evaluated. The implementer knows these counts, file names and identifiers but has not read the source, wording or answer keys. Check the manifest SHA-256 `eaebe28094eea505bc0887bb97434c249c0806c0cde2aab0ebae011a600e44a8` and the request SHA-256 `cc1fcce5e979e376aed22efbd50fd978c6d1b19ed292113bd40777a3dbac2e49`. Freeze code and checks before opening these inputs.
+
+Use the same checks as above, adapting source extraction for handwritten variable names and all three axes. Require at least 18/21 verified typed moves and 12 new successes, no losses or errors, at least 18/21 correct interpretations, no wrong selections and 15/15 refusals. Score prediction mismatches separately. Keep the initial results even if an assumption about source layout, the checker, the writer's intent or the implementation was wrong. This measures transfer to one writer and three programs.
