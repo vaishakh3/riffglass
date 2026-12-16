@@ -83,6 +83,7 @@ class RestartTest(unittest.TestCase):
             "lip_film",
             "perfusion",
             "fabric",
+            "neck_drape",
         ):
             with self.subTest(option=name):
                 self.assertEqual(job(**{name: False}), baseline)

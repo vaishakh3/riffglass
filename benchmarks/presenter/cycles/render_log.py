@@ -75,6 +75,7 @@ def recipe(cfg, stream, header, blender):
         "lip_film",
         "perfusion",
         "fabric",
+        "neck_drape",
     ):
         if getattr(cfg, option, False):
             settings[option] = True

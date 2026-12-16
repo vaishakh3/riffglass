@@ -173,6 +173,53 @@ class CrewTests(unittest.TestCase):
             self.assertGreater(np.linalg.norm(area, axis=1).min() * 5e5, 0.035)
             self.assertGreater((n[f] * area[:, None]).sum(axis=2).min(), 0)
 
+    def test_collar_fit_and_turn(self):
+        # Maximum spread, rise and taper together leave very short cells
+        # on the trapezius. Exercise the two actors and both signed poses.
+        from cycles import neck_drape
+        from portrait.neckline import adjust
+
+        for rise, band, width in ((0, 0, 0), (1, 0, 6), (0, 1, 6), (1, 1, 6)):
+            with self.subTest(rise=rise, band=band, spread=width):
+                top = adjust(self.upper, width)
+                head = SimpleNamespace(
+                    vertices=(top["positions"] * 0.1).astype("f"),
+                    normals=top["normals"].astype("f"),
+                    deltas=[],
+                )
+                pieces = costume(self.head, SOURCE["neck"], MIRA.skin, crew=True, rise=rise, band=band)
+                parts = fit_neck([neck(p) for p in add_inhale(pieces)], "mira")
+                body = _actor([adjust(p, width) for p in parts])
+                source = SimpleNamespace(actors={"face": head, "outfit": body})
+                fitted = fabric.tailor(source) if width else source
+                old = fitted.actors["outfit"]
+                rest = old.vertices.copy()
+                shot = neck_drape.tailor(fitted)
+                upper, lower = shot.actors["face"], shot.actors["outfit"]
+                np.testing.assert_array_equal(old.vertices, rest)
+                self.assertIs(upper.deltas, head.deltas)
+                self._closed(lower)
+                top_ids = fabric._panel(old.parts[0].faces[:15 * 46 * 2], 16)[0]
+                match = np.linalg.norm(head.vertices[:, None] - rest[top_ids], axis=2).argmin(axis=0)
+                np.testing.assert_allclose(lower.vertices[top_ids], upper.vertices[match], atol=1e-9)
+                np.testing.assert_allclose(lower.normals[top_ids], upper.normals[match], atol=1e-5)
+                dp, dn = lower.deltas[0]
+                np.testing.assert_array_equal(dp[top_ids], 0)
+                np.testing.assert_array_equal(dn[top_ids], 0)
+                roll = fabric._panel(old.parts[1].faces, 29)[0]
+                self.assertGreater(abs(dp[roll]).max() * 1000, 0.04)
+                self.assertGreater(abs(lower.vertices[roll] - rest[roll]).max() * 1000, 0.25)
+                pigment = neck_drape._pigment(lower.vertices * 1000)
+                self.assertTrue((0.8 < pigment).all() and (pigment < 1.5).all())
+
+    def test_collar_needs_the_crew(self):
+        from cycles import neck_drape
+
+        pieces = costume(self.head, SOURCE["neck"], MIRA.skin)
+        body = _actor(fit_neck([neck(p) for p in add_inhale(pieces)], "mira"))
+        with self.assertRaisesRegex(ValueError, "ribbed crew"):
+            neck_drape.tailor(SimpleNamespace(actors={"outfit": body}))
+
     def test_fit_and_signed_breath(self):
         height = {}
         for rise, band in ((0, 0), (1, 0), (0, 1), (1, 1)):

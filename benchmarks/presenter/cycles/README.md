@@ -84,6 +84,7 @@ Both checks use display luma on an 8-bit scale. The motion allowance scales with
 | `--lid-follow` | Move the upper and lower eyelids over each eye as fixation changes. Full blinks keep their original vertices. The animated GLB is untouched. |
 | `--lid-fit` | Include `--lid-follow` and shape each arch for the performer. A lateral glance carries the arch partway across. A smile draws the outer rims together. |
 | `--fabric` | Ease the neckline and shoulder folds with each breath. Use a paler reverse weave on the denim collar. This changes the display geometry, leaving the captured rig and its timing intact. |
+| `--neck-drape` | Fit the [ribbed crew](#compare-a-crew-neck-in-a-fitted-portrait) and the exposed throat together. Works alone or after `--fabric`. |
 | `--perfusion` | Anchor a fine branching vascular pattern to each face. Compression gently lightens skin and reduces the contrast of the surface vessels. This is a shading approximation. Check the nose, temples and cheeks for conspicuous lines or flashing color during speech. |
 | `--lip-film` | Let the wet band move as the lips part. Lip creases respond to local stretch. Keep checking the lower lip for flashes in oblique views. |
 | `--soft-limbus` | Soften the dark iris border with four extra taps on each globe texture. The pupil, transparent opening and recessed pigment remain fixed. Check for a pale halo on an open eye. |
@@ -160,6 +161,43 @@ Frame 104 holds a small smile. Frame 59 is the full blink of this specific readi
 Run a separate test of the simulated camera using `--phone-sensor`. The sample seed depends on the frame index, image size and row. Shutter taps share a single exposure. A filter comparison uses the same noise draws on both versions. Inspect playback as well as individual frames.
 
 Choose a fresh directory for **every** new recipe. When changing the renderer code, keep the original revision to resume an old film, even if you leave all options off.
+
+### Compare a crew neck in a fitted portrait
+
+Start with a [portrait capture](../PORTRAIT.md#inspect-the-fitted-camera) with
+`crew` in the annotation. Keep its `m` and `c` variables. Compare the same
+frame with and without the extra fit, then try a turn and a side light.
+
+```sh
+python3 -B "$c/check_neck_drape.py" "$m/a540.bin" --fabric
+crew_view() {
+  folder=$1
+  shift
+  blender --factory-startup -b -t 1 --python-exit-code 1 --python "$c/look.py" -- \
+    "$m/a540.bin" "$m/a/project" "$m/$folder" 0 --source-view "$m/identity" \
+    --source-height 701 --source-fixate --source-smooth --portrait-surface \
+    --fabric --samples 12 "$@"
+}
+crew_view rib --portrait-light front
+crew_view eased --portrait-light front --neck-drape
+crew_view side --portrait-light left --yaw 15 --neck-drape
+```
+
+The [fit](neck_drape.py) estimates rise and taper from the opening. A shared
+displacement rounds the sides of the throat, reshapes the curved binding
+and lifts its front on inhalation. The adjustment fades on high, narrow
+collars to protect the shortest cells. Skin grain and a local colour
+adjustment use rest coordinates on both neck materials. These are
+procedural estimates. Inspect the colour under the jaw and the hollows
+above the binding in each lighting setup. The jaw and facial animation
+channels, GLBs and native preview stay unchanged.
+
+The [check](check_neck_drape.py) bounds triangle orientation, shading
+normals and separation between the rolled rib and other wardrobe panels
+across the signed breath. It excludes pairs touching a common sewn vertex.
+It also measures the jaw seam at every displayed frame. Remove `--fabric`
+from both commands to test the crew adjustment alone. The check leaves
+self-contact within each panel and between-frame jaw motion untested.
 
 ## Check the bridge
 

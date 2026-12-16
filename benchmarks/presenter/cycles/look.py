@@ -277,12 +277,18 @@ def shoot(cfg):
         import fabric
 
         src = fabric.tailor(src)
+    if cfg.neck_drape:
+        import neck_drape
+
+        src = neck_drape.tailor(src)
     rig = Bridge(
         src, mat, face_archive=HERE.parent / "source" / "portrait.json.gz",
         face_strength=0.0 if cfg.source_view and not cfg.source_smooth else 1.0,
     )
     if cfg.fabric:
         fabric.bind(rig)
+    if cfg.neck_drape:
+        neck_drape.bind(rig)
     if cfg.detail:
         skin.bind(rig, seed=CAST[take["performer"]].seed)
     jawline.apply(rig)
@@ -449,6 +455,11 @@ if __name__ == "__main__":
         "--fabric",
         action="store_true",
         help="refit each garment and carry the folds along with the breath",
+    )
+    parser.add_argument(
+        "--neck-drape",
+        action="store_true",
+        help="ease a fitted crew around the throat and carry the collar through the signed breath",
     )
     parser.add_argument(
         "--perfusion",
