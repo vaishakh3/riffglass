@@ -310,8 +310,8 @@ def bind_identity(folder, proof, perf, guide_digest):
         require(cached == actual == info["models"][key]["sha256"], "Rebuilt or stale " + name)
 
 
-def world(base, deltas, rig, shot, i):
-    """Reconstruct shape deformation, head, optional lip child and root lift."""
+def world(base, deltas, rig, shot, i, part=None):
+    """Reconstruct shape deformation, head, optional oral children and root lift."""
     xyz = base.astype(float)
     for name, delta in deltas.items():
         xyz += shot.w[name][i] * delta
@@ -322,6 +322,11 @@ def world(base, deltas, rig, shot, i):
         from labiodental import apply, pitch
 
         xyz = apply(base, xyz, shot.lip["origin"], pitch(shot.lip)[i])
+    if rig == "oral" and part == "OralTongue" and getattr(shot, "blade", None) is not None:
+        from labiodental import pitch
+        import tongue
+
+        xyz = tongue.apply(base, xyz, shot.blade["origin"], pitch(shot.blade)[i])
     turned = xyz @ shot.R[i].T + shot.shift[i]
     if rig != "face":
         return turned
@@ -348,21 +353,23 @@ def check_weights(sdk, shot):
             require(error < 1e-5, "Wrong SDK track for " + key)
             maximum = max(error, maximum)
     require(not expected, "Missing SDK shape track")
-    joint = getattr(sdk.actors["face"], "joints", {}).get("lip")
-    if getattr(shot, "lip", None) is not None:
+    for rig, child, lane in (("face", "lip", "lip"), ("oral", "tongue", "blade")):
+        joint = getattr(sdk.actors.get(rig), "joints", {}).get(child)
+        motion = getattr(shot, lane, None)
+        if motion is None:
+            require(joint is None, f"Unexpected SDK {child} joint")
+            continue
         from labiodental import pitch
 
-        require(joint is not None, "Missing SDK lip joint")
+        require(joint is not None, f"Missing SDK {child} joint")
         rotations = [
             track[rows] for target, track in sdk.tracks
             if target.get("node") == joint and target["path"] == "rotation"
         ]
-        require(len(rotations) == 1, "Expected one SDK lip rotation")
-        angles = np.deg2rad(pitch(shot.lip)) / 2
+        require(len(rotations) == 1, f"Expected one SDK {child} rotation")
+        angles = np.deg2rad(pitch(motion)) / 2
         expected = np.column_stack((np.sin(angles), np.zeros((len(rows), 2)), np.cos(angles)))
-        require(np.allclose(rotations[0], expected, atol=1e-6, rtol=0), "Wrong SDK lip pitch")
-    else:
-        require(joint is None, "Unexpected SDK lip joint")
+        require(np.allclose(rotations[0], expected, atol=1e-6, rtol=0), f"Wrong SDK {child} pitch")
     return maximum
 
 
@@ -397,6 +404,7 @@ def check_capture(path, take, shot, parts):
 def seek(events, evaluate):
     probe = [0, events["vowelFrame"], events["blinks"][0], *events["seals"][:1], 119, 0]
     probe.extend(events.get("labiodentalFrames", []))
+    probe.extend(events.get("tonguePeaks", []))
     frames = sorted(set(probe))
     shuffled = frames.copy()
     random.Random(719).shuffle(shuffled)
@@ -438,7 +446,7 @@ def poses(shot, events, parts, capture, take):
         # Compare independently once per SDK pose. A seek must reproduce its full digest.
         if not pose or i not in errors:
             for key, (base, tri, delta) in parts.items():
-                xyz = world(base, delta, key[0], shot, i)
+                xyz = world(base, delta, key[0], shot, i, key[1])
                 require(np.isfinite(xyz).all(), f"Nonfinite pose on {key[1]}")
                 if pose:
                     actual = pose.poses[key[0]].vertices[sdk_parts[key]]
@@ -478,6 +486,14 @@ def audit(project, capture=None, identity=None):
         active = np.flatnonzero(pitch(shot.lip)).tolist()
         require(not set(active).intersection(result["seals"]), "Lip roll at a full seal")
         result["labiodentalFrames"] = active
+    if shot.blade is not None:
+        from labiodental import pitch
+
+        lift = -pitch(shot.blade)
+        require(not np.any(lift[result["seals"]]), "Tongue lift at a full seal")
+        # Sample the first frame of each local maximum and any plateau.
+        peaks = (lift > np.r_[0, lift[:-1]]) & (lift >= np.r_[lift[1:], 0])
+        result["tonguePeaks"] = np.flatnonzero(peaks).tolist()
     seek_info = poses(shot, result, parts, capture, proof["take"])
     return dict(
         take=proof["take"], performer=proof["performer"], identity=perf.get("identity"),

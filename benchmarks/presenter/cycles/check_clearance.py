@@ -22,8 +22,9 @@ def _motion(source, actor):
     roots = source.gltf["scenes"][source.gltf.get("scene", 0)]["nodes"]
     joints = actor.joints
     expected = ["base", "head"] if actor.name == "face" else ["head"]
-    if actor.name == "face" and "lip" in joints:
-        expected.append("lip")
+    child = "lip" if actor.name == "face" else "tongue"
+    if child in joints:
+        expected.append(child)
     require(list(joints) == expected, "Unexpected joint order on " + actor.name)
     (root,) = [i for i in roots if nodes[i]["name"] == actor.name]
     head = joints["head"]
@@ -55,24 +56,24 @@ def _motion(source, actor):
         "Head joint and inverse bind disagree",
     )
     allowed = {root: "translation", head: "rotation", actor.index: "weights"}
-    if "lip" in joints:
-        lip = nodes[joints["lip"]]
+    if child in joints:
+        tip = nodes[joints[child]]
         hinge = actor.inverse[-1]
         require(
-            nodes[head].get("children") == [joints["lip"]] and not lip.get("children")
-            and "matrix" not in lip and np.all(np.asarray(lip.get("scale", 1)) == 1)
+            nodes[head].get("children") == [joints[child]] and not tip.get("children")
+            and "matrix" not in tip and np.all(np.asarray(tip.get("scale", 1)) == 1)
             and np.array_equal(hinge[:, :3], np.eye(4)[:, :3]) and hinge[3, 3] == 1,
-            "Expected a rigid lip child of the head",
+            f"Expected a rigid {child} child of the head",
         )
-        allowed[joints["lip"]] = "pitch"
+        allowed[joints[child]] = "pitch"
     motion = {}
     for target, values in source.tracks:
         key = target.get("node")
         if key not in allowed and key not in joints.values():
             continue
         path = target["path"]
-        if "lip" in joints and key == joints["lip"]:
-            require(path == "rotation", "Expected lip rotation")
+        if child in joints and key == joints[child]:
+            require(path == "rotation", f"Expected {child} rotation")
             path = "pitch"
         require(allowed.get(key) == path and path not in motion, "Unexpected animation channel")
         require(np.isfinite(values).all(), "Non-finite animation data")
@@ -117,7 +118,7 @@ def _hinge(weights, coeff, shares, rotations, pivot, offset):
     ), axis=1)
     bound = np.zeros(len(coeff))
     ids = np.flatnonzero(shares)
-    require(len(ids), "Expected nonzero lip weights")
+    require(len(ids), "Expected nonzero child weights")
     for i in np.flatnonzero(np.diff(angle)):
         a, b = np.einsum("tk,vkc->tvc", weights[i:i + 2], points[ids])
         h = abs(angle[i + 1] - angle[i])
@@ -131,14 +132,33 @@ def _hinge(weights, coeff, shares, rotations, pivot, offset):
     return effective, np.concatenate((coeff, sine, points), axis=1), bound
 
 
+def _pair(weights, face, oral):
+    """Use one set of shape columns, then disjoint lip and tongue pitch columns.
+
+    Each entry is a (key grid, basis, error) triple from _hinge, or the
+    original key grid and basis for an actor without a child.
+    """
+    columns = weights.shape[1]
+    fw, skin, ferr = face
+    ow, teeth, oerr = oral
+    require(np.array_equal(fw[:, :columns], weights) and np.array_equal(ow[:, :columns], weights),
+            "Pitch altered the shared shape columns")
+    if ow.shape[1] > columns:
+        skin = np.pad(skin, ((0, 0), (0, ow.shape[1] - columns), (0, 0)))
+    if fw.shape[1] > columns:
+        empty = np.zeros((len(teeth), fw.shape[1] - columns, 3))
+        teeth = np.concatenate((teeth[:, :columns], empty, teeth[:, columns:]), axis=1)
+    keys = np.column_stack((fw, ow[:, columns:]))
+    return keys, skin * 1000, ferr * 1000, teeth * 1000, oerr * 1000
+
+
 def _pose_bases(source):
     face, oral = source.actors["face"], source.actors["oral"]
     pivot, motion = _motion(source, face)
     origin, dental = _motion(source, oral)
     require(
         np.array_equal(pivot, origin)
-        and all(np.array_equal(motion[k], dental[k]) for k in ("rotation", "translation"))
-        and np.all(oral.shares[0] == 1),
+        and all(np.array_equal(motion[k], dental[k]) for k in ("rotation", "translation")),
         "Oral and face rigs must share their rigid motion",
     )
     require(
@@ -183,15 +203,39 @@ def _pose_bases(source):
     teeth[:, 0] = oral.vertices
     for column, (delta, _) in zip(columns, oral.deltas, strict=True):
         teeth[:, column + 1] = delta
-    if lip:
-        hinge = -face.inverse[2, :3, 3].astype(float)
-        local = source.gltf["nodes"][face.joints["lip"]]["translation"]
+
+    def child(actor, name, model, shares, keys, error):
+        if name not in actor.joints:
+            return weights, model, error
+        hinge = -actor.inverse[-1, :3, 3].astype(float)
+        local = source.gltf["nodes"][actor.joints[name]]["translation"]
         offset = pivot + np.asarray(local) - hinge
-        require(np.linalg.norm(offset) < 1e-6, "Inconsistent lip bind offset")
-        weights, coeff, error = _hinge(weights, coeff, lip[0], motion["pitch"], hinge, offset)
-        uncertainty += error
-        teeth = np.pad(teeth, ((0, 0), (0, 2 * teeth.shape[1]), (0, 0)))
-    return weights, coeff * 1000, uncertainty * 1000, teeth * 1000
+        require(np.linalg.norm(offset) < 1e-6, f"Inconsistent {name} bind offset")
+        grid, expanded, bend = _hinge(weights, model, shares[0], keys["pitch"], hinge, offset)
+        return grid, expanded, error + bend
+
+    skull, *blade = [share.astype(float)[:, 0] for share in oral.shares]
+    residual = np.zeros(len(teeth))
+    rigid = np.ones(len(teeth), dtype=bool)
+    if blade:
+        (tongue,) = [part for part in oral.parts if part.name == "OralTongue"]
+        support = np.zeros(len(teeth), dtype=bool)
+        support[tongue.faces] = True
+        require(all(not np.any(blade[0][p.faces]) for p in oral.parts if p is not tongue)
+                and not np.any(blade[0][~support]), "Tongue influences the arch")
+        require(np.all((skull >= 0) & (blade[0] >= 0)), "Negative oral skin weight")
+        residual = np.abs(skull + blade[0] - 1)
+        require(np.all(residual <= 1e-6), "Unnormalized tongue influence")
+        rigid = blade[0] == 0
+        basis = teeth.copy()
+        basis[:, 0] -= pivot
+        reach = np.linalg.norm(np.abs(basis).transpose(0, 2, 1) @ np.abs(weights).max(0), axis=1)
+        residual *= reach + offset
+    require(np.all(skull[rigid] == 1), "Loose oral binding")
+    return _pair(
+        weights, child(face, "lip", coeff, lip, motion, uncertainty),
+        child(oral, "tongue", teeth, blade, dental, residual),
+    )
 
 
 def _surfaces(face, positions, uncertainty, detail=None):
@@ -268,11 +312,11 @@ def _contact(source):
 
 def verify(source):
     face, oral = source.actors["face"], source.actors["oral"]
-    weights, coeff, uncertainty, teeth = _pose_bases(source)
+    weights, coeff, uncertainty, teeth, oral_error = _pose_bases(source)
     require(tuple(part.name for part in oral.parts) == ARCHES, "Unexpected oral mesh parts")
     print(f"{len(weights)} motion keys, {len(weights) - 1} intervals at {MARGIN} mm", flush=True)
     verify_arches(oral, teeth, weights)
-    arches = {part.name: mesh(teeth, part.faces, np.full(len(teeth), PAD)) for part in oral.parts}
+    arches = {part.name: mesh(teeth, part.faces, oral_error + PAD) for part in oral.parts}
     oral_bounds = {k: boxes(m, weights) for k, m in arches.items()}
 
     def inspect(stage, name, model, bound, targets):

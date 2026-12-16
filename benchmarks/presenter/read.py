@@ -120,8 +120,10 @@ def binding(take, identity, portrait):
 
 def render(
     script, destination, *, supplied=None, player=True, portrait=False, identity=None,
-    lip_timing=None, labiodental=False, short_vowels=False,
+    lip_timing=None, labiodental=False, short_vowels=False, tongue_lift=False,
 ):
+    if tongue_lift and identity is None:
+        raise ValueError("Use --tongue-lift with --identity")
     if labiodental and identity is None:
         raise ValueError("Use --labiodental with --identity")
     source, take = resolve(script, supplied)
@@ -171,6 +173,8 @@ def render(
             build.extend(portrait_options(take))
         if labiodental:
             build.append("--labiodental")
+        if tongue_lift:
+            build.append("--tongue-lift")
         if take["handheld"]:
             build.append("--handheld")
         if short_vowels:
@@ -235,11 +239,14 @@ def main():
         "--lip-timing", type=float, nargs=2, metavar=("ROUND_MS", "WIDE_MS"),
         help="adjust the lead of rounding and spreading by −30 to +30 ms each",
     )
+    cli.add_argument("--tongue-lift", action="store_true", help="lift the tongue on aligned L/T/D/N")
     cli.add_argument("--labiodental", action="store_true", help="roll the fitted lower lip inward on F/V")
     cli.add_argument(
         "--short-vowels", action="store_true", help="preserve two-frame vowels between bilabial closures"
     )
     args = cli.parse_args()
+    if args.tongue_lift and not args.identity:
+        cli.error("Use --tongue-lift with --identity")
     if args.labiodental and not args.identity:
         cli.error("Use --labiodental with --identity")
     if args.check and (args.destination is not None or args.no_player):
@@ -257,6 +264,8 @@ def main():
                 take["shortVowels"] = True
             if args.labiodental:
                 take["labiodental"] = True
+            if args.tongue_lift:
+                take["tongueLift"] = True
             if offsets is not None:
                 take["lipTimingMs"] = dict(round=offsets.round_ms, wide=offsets.wide_ms)
             if args.portrait:
@@ -273,6 +282,7 @@ def main():
                 lip_timing=offsets,
                 short_vowels=args.short_vowels,
                 labiodental=args.labiodental,
+                tongue_lift=args.tongue_lift,
             )
             print(json.dumps(report, indent=2))
             print("Ready", args.destination)

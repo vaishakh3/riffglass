@@ -29,6 +29,14 @@ the two rigs. It bounds residual neck motion using a cap around the captured
 head quaternions and propagates vertex error radii through the convex
 subdivision stencils. Each mesh also gets 0.0001 mm of numerical padding.
 
+The optional lower-lip and tongue joints use separate sets of sine and
+cosine terms on the same shape curves. For a pitch step `h` in radians,
+radius `r` and linear change `d` of the point relative to the pivot,
+`(h²r + 2|h|d)/8` bounds the deviation from linear interpolation. The
+checker adds a reserve for quaternion interpolation and weight rounding.
+It rejects tongue influence on either dental arch. A pass does not check
+tongue self-contact or contact with an anatomical palate.
+
 Projection bounds first cover groups of intervals. Within one interval
 the same separating axis and direction must work at both endpoints, which
 also separates every linear intermediate pose. If that fails, the checker

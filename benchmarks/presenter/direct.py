@@ -75,7 +75,7 @@ def _shape(name, cues):
     return f"const mira{name.title()}Keys = " + _list(entries)
 
 
-def direct(cues, *, inhale=False, lip=None):
+def direct(cues, *, inhale=False, lip=None, blade=None):
     """Return declarations for six shared-origin GLBs, ready to use in a scene."""
     channels = (*MOUTH, "brow", "blink", "look", "up")
     face_cheek = ""
@@ -119,6 +119,13 @@ def direct(cues, *, inhale=False, lip=None):
         motion = f"const miraMotion = jointMotion(5s, {turns}, loop = false)"
         rig = """    .withWeights([influence("base", miraHeadWeight.oneMinus()), influence("head", miraHeadWeight)])
     .withClip("line", miraMotion))"""
+    oral = "const oralRig = miraMouth(miraHeadPart(oralBase))"
+    if blade is not None:
+        import tongue
+
+        if lip is None:
+            motion = f"const miraTurns = {turns}\nconst miraMotion = jointMotion(5s, miraTurns, loop = false)"
+        oral = tongue.declaration(blade)
     shapes = "\n\n".join(_shape(name, cues) for name in channels)
     return f"""// Mira's performance. The six meshes share one origin in metres.
 input faceBase: Mesh = meshFile("face.glb")
@@ -194,7 +201,7 @@ const eyesRig = miraHeadPart(eyesBase)
     .withShapeClip("line", "{eye_lift}", mira{eye_lift.title()}Keys)
     .withShapeClip("line", "blink", miraBlinkKeys)
 const hairRig = miraHeadPart(hairBase)
-const oralRig = miraMouth(miraHeadPart(oralBase))
+{oral}
 
 const presenterFace = object3d("face", faceRig, miraOrigin, parent = "body").playing("line")
 const presenterBrows = object3d("brows", browsRig, miraOrigin, parent = "body").playing("line")

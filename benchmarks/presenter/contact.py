@@ -77,7 +77,7 @@ def _silhouette(surface, lips, padding):
     return binary_propagation(empty & border, mask=empty)
 
 
-def check_contacts(head, poses, tracks, kits, *, camera=STUDIO.eye, roll=None):
+def check_contacts(head, poses, tracks, kits, *, camera=STUDIO.eye, roll=None, blade=None):
     """Probe the selected view at frame starts and three frontal poses.
 
     The aperture counts rays missing facial skin, including any exposed oral
@@ -124,20 +124,30 @@ def check_contacts(head, poses, tracks, kits, *, camera=STUDIO.eye, roll=None):
 
         angles = pitch(roll)
 
-    def measure(weights, step, view, angle=0):
+    if blade is not None:
+        from labiodental import _separated, pitch
+        import tongue
+
+        elevations = pitch(blade)
+
+    def measure(weights, step, view, angle=0, elevation=0):
         # 60 mm across, from 20 mm below the rest centre to 11 mm above.
         width, height = round(60 / step), round(31 / step)
         depth = np.full(width * height, -np.inf)
         surface = np.full(depth.size, -1, dtype=np.int8)
+        obstacles = []
         for tag, (base, triangles, changes) in enumerate(regions):
             posed = base.copy()
             for key, change in changes.items():
                 if weights.get(key):
                     posed += weights[key] * change
-            if angle and tag < 2:
+            if (angle and tag < 2) or (elevation and tag == 4):
                 # Convert from mouth-centred decimetres to the source mesh in metres.
                 rest, points = (base + origin) / 10, (posed + origin) / 10
-                corrected = apply(rest, points, roll["origin"], angle)
+                if tag == 4:
+                    corrected = tongue.apply(rest, points, blade["origin"], elevation)
+                else:
+                    corrected = apply(rest, points, roll["origin"], angle)
                 changed = np.any(corrected != points, axis=1)
                 nearby = triangles[changed[triangles].any(axis=1)]
 
@@ -145,9 +155,19 @@ def check_contacts(head, poses, tracks, kits, *, camera=STUDIO.eye, roll=None):
                     a, b, c = vertices[nearby].transpose(1, 0, 2)
                     return np.cross(b - a, c - a)
 
-                if np.any((normals(points) * normals(corrected)).sum(axis=1) <= 0):
+                before, after = normals(points), normals(corrected)
+                projection = (before * after).sum(axis=1)
+                if tag == 4:
+                    if np.any(projection <= .35 * (before * before).sum(axis=1)):
+                        raise ValueError("Raised tongue folds a local triangle")
+                elif np.any(projection <= 0):
                     raise ValueError("Rolled lip folds a local triangle")
                 posed = corrected * 10 - origin
+            if elevation and 1 <= tag <= 3:
+                # Check the actual posed lining and both arches in mm.
+                obstacles.append(posed[triangles] * 100)
+            if elevation and tag == 4 and not _separated(posed[triangles] * 100, np.vstack(obstacles)):
+                raise ValueError("Raised tongue too close to the lining or dental arches")
             if tag == 0:
                 gap = (posed[lip[0]] - posed[lip[1]]) @ view[1]
             xyz = (posed @ view.T) * (100 / step)
@@ -201,7 +221,8 @@ def check_contacts(head, poses, tracks, kits, *, camera=STUDIO.eye, roll=None):
         lift = (weights["breath"] - breath[0]) / span
         angle = angles[frame] if roll is not None else 0
         view = _view(weights, origin, lift, lenses[frame])
-        row = dict(frame=frame, **measure(weights, 0.2, view, angle))
+        elevation = elevations[frame] if blade is not None else 0
+        row = dict(frame=frame, **measure(weights, 0.2, view, angle, elevation))
         if angle and (row["centreGapMm"] <= 0 or not row["teethMm2"] or weights["seal"] == 1):
             raise ValueError(f"Incompatible labiodental contact on frame {frame}")
         if weights["seal"] == 1:
@@ -220,6 +241,7 @@ def check_contacts(head, poses, tracks, kits, *, camera=STUDIO.eye, roll=None):
             open=opened,
             fullSeals=closed,
             **({"labiodental": [rows[i] for i in np.flatnonzero(angles)]} if roll is not None else {}),
+            **({"tongueLift": [rows[i] for i in np.flatnonzero(elevations)]} if blade is not None else {}),
             noOpeningFrames=[r["frame"] for r in rows if not r["openingMm2"]],
             widestOpening=max(rows, key=lambda r: r["openingMm2"]),
             mostTeeth=max(rows, key=lambda r: r["teethMm2"]),

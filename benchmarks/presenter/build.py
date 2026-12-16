@@ -83,11 +83,16 @@ def construct(
     identity=None,
     identity_id=None,
     labiodental=False,
+    tongue_lift=False,
 ):
     if (identity is None) != (identity_id is None) or (
         identity is not None and (performer != "mira" or not independent_cheeks)
     ):
         raise ValueError("A portrait needs a cache and matching ID on the independent-cheek Mira rig")
+    if tongue_lift:
+        if identity is None:
+            raise ValueError("Tongue lift requires a fitted portrait cache")
+        probe = True
     if labiodental:
         if identity is None:
             raise ValueError("The labiodental probe requires a fitted portrait cache")
@@ -200,21 +205,32 @@ def construct(
             if native_mouth or native_eyes:
                 performance["nativeShade"] = {"mouth": native_mouth, "eyes": native_eyes}
             kits = assemble(head, poses, performer, camera, performance)
-        lip = None
-        if labiodental:
+        lip = blade = None
+        if labiodental or tongue_lift:
             from cues import FPS, sample
+
+            weights = {k: [sample(keys, i / FPS) for i in range(5 * FPS)] for k, keys in tracks.items()}
+            centre = (head[521] + head[524]) / 20
+        if tongue_lift:
+            import tongue
+
+            blade = tongue.plan(timing, weights["open"], weights["seal"], centre)
+            if blade is not None:
+                performance["tongueLift"] = blade
+        if labiodental:
             from labiodental import calibrate, plan
 
-            lip = plan(timing, tracks["seal"], (head[521] + head[524]) / 20)
+            lip = plan(timing, tracks["seal"], centre)
             if lip is not None:
-                weights = {k: [sample(keys, i / FPS) for i in range(5 * FPS)] for k, keys in tracks.items()}
                 lip = calibrate(lip, kits, weights, curves=tracks)
                 performance["labiodental"] = lip
         if probe:
             from contact import check_contacts
             from eye_check import check_eyes
 
-            performance.update(check_contacts(head, poses, tracks, kits, camera=viewpoint, roll=lip))
+            performance.update(
+                check_contacts(head, poses, tracks, kits, camera=viewpoint, roll=lip, blade=blade)
+            )
             screen = direction["screen"] if direction else None
             performance.update(
                 check_eyes(
@@ -259,7 +275,7 @@ def construct(
             studio = phone.stage(studio, movement)
         studio = studio.replace("// CAMERA", lens.source())
         scene = studio.replace("// VOICE", declaration.replace("input source:", "input voice:"))
-        (out / "main.rg").write_bytes((direct(tracks, inhale=True, lip=lip) + scene).encode())
+        (out / "main.rg").write_bytes((direct(tracks, inhale=True, lip=lip, blade=blade) + scene).encode())
         print(command(out, "check", "Mira"))
         print("Total triangles", sum(m["triangles"] for m in files.values()))
         # A concurrent build that filled this name must never be replaced.
@@ -382,6 +398,9 @@ if __name__ == "__main__":
         help="adjust the lead of rounding and spreading by −30 to +30 ms each",
     )
     parser.add_argument(
+        "--tongue-lift", action="store_true", help="lift the tongue on aligned L/T/D/N (implies --probe)"
+    )
+    parser.add_argument(
         "--labiodental", action="store_true", help="roll the fitted lower lip inward on F/V (implies --probe)"
     )
     parser.add_argument(
@@ -425,4 +444,5 @@ if __name__ == "__main__":
         identity=args.identity,
         identity_id=args.identity_id,
         labiodental=args.labiodental,
+        tongue_lift=args.tongue_lift,
     )

@@ -305,6 +305,38 @@ tightly spaced consonants.
 [Nari’s measured F section](../../docs/benchmarks/portrait/nari-lip-study.md) compares
 the same frame with no roll, a fixed angle and a geometry-calibrated hold.
 
+## Lift the tongue on L, T, D and N
+
+Use `--tongue-lift` on a fitted take to raise the blade behind the upper
+incisors. For example, listen for both L sounds in “We were really early.”
+
+```sh
+python3 -B "$p/read.py" "$p/lines/mara-b.rg" "$m/l" --identity "$m/identity" --tongue-lift --no-player
+node --expose-gc --max-old-space-size=1680 "$p/cycles/sample.mjs" . \
+  "$m/l/project" Mira 540 960 1 > "$m/l540.bin"
+python3 -B "$p/validate_portrait.py" "$m/l/project" --identity "$m/identity" --capture "$m/l540.bin"
+python3 -B "$p/cycles/check_clearance.py" "$m/l540.bin"
+```
+
+This opt-in English study also recognizes syllabic EL and EN. The builder
+uses the aligned sample intervals, anticipates the nearest display frame
+to each midpoint, and blends neighboring gestures by their maximum.
+Jaw opening limits the pitch to 19.25–23.5°. A lip seal suppresses the
+lift. After a B as in “blue”, the tongue can finish rising on the following
+frame. These timings are procedural estimates. The rig has no hard palate
+or measured tongue trajectory. Check new speech and strong smiles separately.
+
+The generated `tongue` joint only affects the `OralTongue` part. It follows
+the existing jaw morphs, keeps the tongue root anchored and leaves the teeth,
+face shape budget and six cached models unchanged. If no gesture qualifies
+the ordinary rig is used. Combine it with `--labiodental` or `--short-vowels`
+on the same take. The motion lives under `tongueLift` in `performance.json`.
+`lipContact.tongueLift` records visibility at active frame starts. At each
+of these starts, the tongue must clear the lining and both arches by at
+least 0.18 mm. The SDK audit checks the rotation at all 120 display starts
+and seeks back to the peak gestures. Run the continuous clearance command
+above to test both native and subdivided surfaces between keys.
+
 ## Inspect the fitted camera
 
 Capture each performance once. These commands keep the header and motion

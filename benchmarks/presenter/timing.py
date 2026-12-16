@@ -108,6 +108,13 @@ def read_keys(text, fn, width):
 
 
 def verify_lip(text, shot, speech, perf, project=None):
+    blade = getattr(shot, "blade", None)
+    require(blade == perf.get("tongueLift"), "Stale tongue track")
+    if blade is not None:
+        import tongue
+
+        expected = tongue.plan(speech, shot.w["open"], shot.w["seal"], blade["origin"])
+        require(blade == expected, "Tongue track disagrees with speech or jaw")
     require(shot.lip == perf.get("labiodental"), "Stale labiodental track")
     if shot.lip is not None:
         from labiodental import plan
@@ -157,13 +164,20 @@ class Shot:
         self.cam = np.stack((right, np.cross(backward, right), -backward), axis=-2)
         self.focal = np.array([PIXELS[1] / PIXELS[0], -1]) * (0.5 / np.tan(np.deg2rad(p[6] * 0.5)))
         self.pivot = np.array(re.findall(NUMBER + r"(?=m)", const("miraPivot")), float)
-        self.lip = None
+        self.lip = self.blade = None
         name = "miraMotion"
         if "const miraTurns =" in text:
-            from labiodental import read
-
             name = "miraTurns"
-            self.lip = read(text, string_keys(text, name))
+            if "const lipPivot =" in text:
+                from labiodental import read
+
+                self.lip = read(text, string_keys(text, name))
+            if "const bladePivot =" in text:
+                import tongue
+
+                self.blade = tongue.read(text)
+            require(self.lip or self.blade, "Missing oral joint")
+            require("const miraMotion = jointMotion(5s, miraTurns, loop = false)" in text, "Missing head track")
         self.tk, angles = read_keys(string_keys(text, name), "miraTurn", 3)
         self.angles = angles.T * control("headSway")
         self.R = rot(self.angles)
@@ -330,6 +344,8 @@ def geometry(project, root, shot, *, pivots=(0, 0)):
     require(
         face.attr("Face")[seams, ..., 1].min() >= 0.659 and base[:, 1].min() >= 0.659, "Landmark on neck"
     )
+    if getattr(shot, "blade", None) is not None:
+        require(np.allclose(shot.blade["origin"], base.mean(axis=0), atol=2e-9, rtol=0), "Stale tongue pivot")
     if shot.lip is not None:
         from labiodental import apply, pitch
 
