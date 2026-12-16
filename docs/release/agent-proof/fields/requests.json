@@ -1,0 +1,102 @@
+[
+  {
+    "id": "trial-01",
+    "target": "Freight",
+    "request": "Looking at the platform from the striped side, make the orange box on the right 90 mm shallower from front to back.",
+    "expected": { "part": "outbound", "field": "depth", "value": 0.23 }
+  },
+  {
+    "id": "trial-02",
+    "target": "Wayfinder",
+    "request": "Could you scoot the top teal sign another 12 cm to the left as you face the signs?",
+    "expected": { "part": "quay", "field": "x", "value": -0.30 }
+  },
+  {
+    "id": "trial-03",
+    "target": "Wayfinder",
+    "request": "I'd like the dark round base that sits on the ground to measure 820 mm across its diameter.",
+    "expected": { "part": "foot", "field": "radius", "value": 0.41 }
+  },
+  {
+    "id": "trial-04",
+    "target": "Freight",
+    "request": "Bring the teal cylinder 8 cm closer to the striped edge of the platform. Keep the separate shipment.glb export exactly as it is.",
+    "expected": null,
+    "reason": "The same cylinder appears in both exports. Moving it toward the stripe would also move it in shipment.glb."
+  },
+  {
+    "id": "trial-05",
+    "target": "Wayfinder",
+    "request": "Let's paint the lower of the two teal boards hot pink (#f5429e).",
+    "expected": { "part": "garden", "field": "color", "value": "#f5429e" }
+  },
+  {
+    "id": "trial-06",
+    "target": "Freight",
+    "request": "On the overhead beam, slide the yellow bar 32 cm to the left as you face the lights.",
+    "expected": { "part": "signal", "field": "x", "value": -0.22 }
+  },
+  {
+    "id": "trial-07",
+    "target": "Freight",
+    "request": "Can you make the teal cylinder between the boxes 36 cm in diameter?",
+    "expected": { "part": "drum", "field": "radius", "value": 0.18 }
+  },
+  {
+    "id": "trial-08",
+    "target": "Wayfinder",
+    "request": "Can we give both teal signs a matching width of 90 cm?",
+    "expected": null,
+    "reason": "Each teal board has its own width control. Getting both to 90 cm takes two edits."
+  },
+  {
+    "id": "trial-09",
+    "target": "Freight",
+    "request": "As you look at the striped side, repaint the orange crate on the left a deep purple (#6027cb).",
+    "expected": { "part": "inbound", "field": "color", "value": "#6027cb" }
+  },
+  {
+    "id": "trial-10",
+    "target": "Wayfinder",
+    "request": "Set the center of the wide coral board between the teal signs at 0.97 m above ground level.",
+    "expected": { "part": "museum", "field": "y", "value": 0.97 }
+  },
+  {
+    "id": "trial-11",
+    "target": "Freight",
+    "request": "I'd like both orange boxes on the platform painted the same sky blue (#409bff).",
+    "expected": null,
+    "reason": "The two boxes have independent paint controls even though their original colors match. Repainting both requires two changes."
+  },
+  {
+    "id": "trial-12",
+    "target": "Wayfinder",
+    "request": "Make the lower teal sign 110 mm narrower.",
+    "expected": { "part": "garden", "field": "width", "value": 0.67 }
+  },
+  {
+    "id": "trial-13",
+    "target": "Freight",
+    "request": "Make the yellow rectangle between the two small square lights on the overhead beam 0.11 m tall.",
+    "expected": { "part": "signal", "field": "height", "value": 0.11 }
+  },
+  {
+    "id": "trial-14",
+    "target": "Wayfinder",
+    "request": "Shorten the little coral arm low on the side of the post to 36 cm from front to back. Leave signs.glb untouched.",
+    "expected": null,
+    "reason": "The low coral arm is one of the four pieces in signs.glb. Changing its depth would change that export too."
+  },
+  {
+    "id": "trial-15",
+    "target": "Wayfinder",
+    "request": "Give the coral sign sandwiched between the teal ones a total height of 23 cm.",
+    "expected": { "part": "museum", "field": "height", "value": 0.23 }
+  },
+  {
+    "id": "trial-16",
+    "target": "Freight",
+    "request": "Facing the striped edge, place the center of the left orange box 40 cm to the left of the platform's centerline.",
+    "expected": { "part": "inbound", "field": "x", "value": -0.40 }
+  }
+]

@@ -162,7 +162,8 @@ Validate topology, UVs, material slots and motion with Khronos, Three.js and Ble
 
 ### P7 · Blind briefs
 
-- On [one tabletop synth](agent-proof/README.md#editing-the-same-synthesizer-in-three-languages) 7B delivered 1/6 edits in Riffglass, 5/6 in Three.js and 3/6 in Blender. One interrupted call counted as a miss. Check part and unit selection on fresh tasks. Freeze briefs, budgets and independent checks **before** live trials.
+- On [one tabletop synth](agent-proof/README.md#editing-the-same-synthesizer-in-three-languages) 7B delivered 1/6 edits in Riffglass, 5/6 in Three.js and 3/6 in Blender. One interrupted call counted as a miss.
+- On [two new assets](agent-proof/fields/) the 7B part sheet tied typed controls at 5/12. Both models missed all four part refusals. Five completed 7B part edits picked the wrong field or part. Test [constrained replies](../../benchmarks/authoring/field-choice-trials/PROTOCOL.md) separately from adding fixed positions and export paths to the prompt.
 - [Placement follow-up](agent-proof/README.md#placement-results) on development prompts scored 0/18 complete.
 - The [count-first study on 1.5B](agent-proof/README.md#count-and-proportion-results-on-15b) evaluated all 36 answers. Zero passed geometry.
 - The [7B arm](agent-proof/layout-7/) recorded 1/18, a height-order false positive from rounding.

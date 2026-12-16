@@ -422,7 +422,7 @@ All 18 reference edits and five other distinct legal edits passed the delivery c
 
 To change the anchor or face of an existing part, use [named moves](placements/). In eight successful cases the discovery and request together took 481 tokens. Full review replies used another 5,301. These were scripted edits on known assets. On [36 new English requests](placements/english.md#what-changed-on-three-other-models), the revised reader matched 17/21 relations and all 15 refusals. Six of seven eligible previews matched the typed moves.
 
-With the [part sheet](../../javascript-api.md#edit-one-named-part-with-a-measurement), the host can bind all 13 independently controlled fields on this synth. The [regression test](../../../test/part-sheet.test.mjs) supplies each of the six intended edits by hand. Each matches the exact typed literal, changes at least one of two views and declines if the caller protects the dependent film. This tests the interface. It cannot tell us which field a model will choose.
+With the [part sheet](../../javascript-api.md#edit-one-named-part-with-a-measurement), the host can bind all 13 independently controlled fields on this synth. The [regression test](../../../test/part-sheet.test.mjs) supplies each of the six intended edits by hand. Each matches the exact typed literal, changes at least one of two views and declines if the caller protects the dependent film. On [two different models with 16 new requests](fields/), Qwen 7B matched 5/12 edits with either typed or part controls. The part interface missed all four refusals on both 1.5B and 7B.
 
 | Discovery call on `Model` | UTF-8 bytes | Tokens |
 | --- | ---: | ---: |
