@@ -12,6 +12,7 @@ import sys
 import tempfile
 import wave
 from array import array
+from io import BytesIO
 from pathlib import Path
 
 LINE = "Hi, I'm Mira. Even this smile was made with code."
@@ -22,14 +23,31 @@ RATE, SAMPLES, LEAD = 48000, 240000, 19200
 NATIVE = 16000
 
 
+# Token text must be comparable to the source after normalizing curly quotes.
+# Bound both the number of utterance tokens and the native text length.
+_WORD = r"[A-Za-z]+(?:['’][A-Za-z]+)*"
+_PHRASE = re.compile(_WORD + r"(?:[,.!?]? +" + _WORD + r")*[.!?]?")
+
+
+def _words(line):
+    if not isinstance(line, str) or not 1 <= len(line) <= 120 or not _PHRASE.fullmatch(line):
+        raise ValueError("Use a short English line with letters, spaces, internal apostrophes and simple punctuation")
+    words = re.findall(_WORD, line)
+    if len(words) > 24 or any(len(word) > 30 for word in words):
+        raise ValueError("Use at most 24 words, each at most 30 characters")
+    return words
+
+
 def bind(lib, name, result, *arguments):
     fn = getattr(lib, name)
     fn.restype, fn.argtypes = result, arguments
     return fn
 
 
-def synthesize(work):
+def synthesize(work, line=LINE):
     """Read audio and Segment end times from the very same Flite utterance."""
+    text = line.replace("’", "'")
+    names = _words(text)
     ptr, string = c.c_void_p, c.c_char_p
     flite = c.CDLL("libflite.so.1")
     slt = c.CDLL("libflite_cmu_us_slt.so.1")
@@ -42,21 +60,49 @@ def synthesize(work):
         lex = work / "pronunciation.txt"
         lex.write_bytes(ADDENDA.encode("ascii"))
         bind(flite, "flite_voice_add_lex_addenda", None, ptr, string)(voice, os.fsencode(lex))
-        utterance = bind(flite, "flite_synth_text", ptr, string, ptr)(LINE.encode("ascii"), voice)
+        utterance = bind(flite, "flite_synth_text", ptr, string, ptr)(text.encode("ascii"), voice)
         if not utterance:
             raise RuntimeError("Flite could not synthesize the line")
-        relation = bind(flite, "utt_relation", ptr, ptr, string)(utterance, b"Segment")
-        if not relation:
-            raise RuntimeError("Flite returned no Segment relation")
-        item = bind(flite, "relation_head", ptr, ptr)(relation)
+        relation = bind(flite, "utt_relation", ptr, ptr, string)
+        first_item = bind(flite, "relation_head", ptr, ptr)
         following = bind(flite, "item_next", ptr, ptr)
         feature = bind(flite, "ffeature_string", string, ptr, string)
         end = bind(flite, "item_feat_float", c.c_float, ptr, string)
+        parent = bind(flite, "item_parent", ptr, ptr)
+        as_item = bind(flite, "item_as", ptr, ptr, string)
+
+        def first(name):
+            table = relation(utterance, name)
+            if not table:
+                raise RuntimeError(f"Missing Flite {name.decode()} relation")
+            return first_item(table)
+
+        # Flite may split one written contraction into several spoken words.
+        # Map each segment back to its source token by identity while the
+        # utterance is alive. Adjacent identical words retain separate indices.
+        token = first(b"Token")
+        indices = {}
+        for i, source in enumerate(names):
+            if not token or feature(token, b"name").decode("ascii") != source:
+                raise RuntimeError("Flite changed the written token sequence")
+            indices[token] = i
+            token = following(token)
+        if token:
+            raise RuntimeError("Unexpected additional Flite tokens")
         segments = []
+        item = first(b"Segment")
         while item:
             phone = feature(item, b"name").decode("ascii")
-            word = feature(item, b"R:SylStructure.parent.parent.name").decode("ascii")
-            segments.append((phone, word, end(item, b"end")))
+            index = None
+            if phone != "pau":
+                node = as_item(item, b"SylStructure")
+                syllable = parent(node) if node else None
+                word = parent(syllable) if syllable else None
+                child = as_item(word, b"Token") if word else None
+                index = indices.get(parent(child)) if child else None
+                if index is None:
+                    raise RuntimeError(f"No source token for Flite phone {phone}")
+            segments.append((phone, index, end(item, b"end")))
             item = following(item)
         audio = bind(flite, "utt_wave", ptr, ptr)(utterance)
         path = work / "native.wav"
@@ -77,34 +123,36 @@ def interval(first, last):
     return dict(startSample=first, endSample=last, start=first / RATE, end=last / RATE)
 
 
-def timeline(segments, frames):
-    # Anchor the first consonant and keep the other native sample positions.
+def timeline(segments, frames, line=LINE):
+    # Anchor the first non-pause phone and keep the other native sample positions.
     # Flite quantizes the wave to 5 ms. Absorb that residual in the final pause.
-    if segments[0][0] != "pau" or segments[-1][0] != "pau" or abs(segments[-1][2] * NATIVE - frames) > 80:
+    if (not segments or segments[0][0] != "pau" or segments[-1][0] != "pau"
+            or abs(segments[-1][2] * NATIVE - frames) > 80):
         raise RuntimeError("Unexpected SLT boundaries")
     offset = LEAD - round(segments[0][2] * RATE)
-    names = re.findall("[A-Za-z']+", LINE)
+    if offset < 0 or offset + 3 * frames > SAMPLES - 31200:
+        raise ValueError("Shorten the line to leave 400 ms of lead and 650 ms of tail")
+    names = _words(line)
     phones, words = [], []
-    first, previous = 0, None
-    for i, (phone, key, seconds) in enumerate(segments):
+    first = 0
+    for i, (phone, index, seconds) in enumerate(segments):
         last = SAMPLES if i == len(segments) - 1 else offset + round(seconds * RATE)
         if not first < last <= SAMPLES:
             raise RuntimeError("Invalid phone timing")
-        index = None
         if phone != "pau":
-            if key != previous:
-                word = names[len(words)]
-                if key != word.lower().replace("'", ""):
-                    raise RuntimeError("Unexpected word alignment")
-                words.append(dict(word=word, **interval(first, last)))
-            index = len(words) - 1
+            if index == len(words) and index < len(names):
+                words.append(dict(word=names[index], **interval(first, last)))
+            elif not words or index != len(words) - 1:
+                raise RuntimeError("Unexpected source word order")
             words[index].update(interval(words[index]["startSample"], last))
         phones.append(dict(phone=phone, word=index, **interval(first, last)))
-        first, previous = last, key
+        first = last
     if len(words) != len(names) or words[0]["startSample"] != LEAD:
         raise RuntimeError("Unexpected SLT word count or start")
-    for index, expected in [(1, "ay m"), (2, "m iy r ax")]:
-        if [p["phone"] for p in phones if p["word"] == index] != expected.split():
+    overrides = {"i'm": "ay m", "mira": "m iy r ax"}
+    for index, name in enumerate(names):
+        expected = overrides.get(name.lower().replace("’", "'"))
+        if expected and [p["phone"] for p in phones if p["word"] == index] != expected.split():
             raise RuntimeError("Flite did not apply the pronunciation dictionary")
     return offset, phones, words
 
@@ -116,7 +164,7 @@ def resample(raw, offset):
         pcm.byteswap()
     stop = offset + 3 * len(pcm)
     if offset < 0 or stop > SAMPLES - 31200:
-        raise RuntimeError("The line needs 400 ms of lead and at least 650 ms of tail")
+        raise ValueError("Native samples exceed the five-second budget")
     # A symmetric 24-tap Lanczos kernel. The 2/3 phase mirrors the 1/3 phase.
     def tap(x):
         u = math.pi * x
@@ -145,18 +193,21 @@ def resample(raw, offset):
     return result.tobytes()
 
 
-def generate(out):
-    out.mkdir(mode=0o700)
-    with tempfile.TemporaryDirectory(dir=out) as temp:
-        segments, native = synthesize(Path(temp))
-    offset, phones, words = timeline(segments, len(native) // 2)
+def generate(out, line=LINE):
+    _words(line)
+    if out.exists() or out.is_symlink():
+        raise FileExistsError(f"Use a new destination: {out}")
+    with tempfile.TemporaryDirectory(dir=out.parent) as temp:
+        segments, native = synthesize(Path(temp), line)
+    offset, phones, words = timeline(segments, len(native) // 2, line)
     pcm = resample(native, offset)
-    path = out / "speech.wav"
-    with wave.open(str(path), "wb") as wav:
+    stream = BytesIO()
+    with wave.open(stream, "wb") as wav:
         wav.setparams((1, 2, RATE, SAMPLES, "NONE", "not compressed"))
         wav.writeframes(pcm)
-    data = dict(line=LINE, voice="slt", sampleRate=RATE, samples=SAMPLES,
-                sha256=hashlib.sha256(path.read_bytes()).hexdigest(), words=words, phones=phones,
+    audio = stream.getvalue()
+    data = dict(line=line, voice="slt", sampleRate=RATE, samples=SAMPLES,
+                sha256=hashlib.sha256(audio).hexdigest(), words=words, phones=phones,
                 procedure=dict(engine="CMU Flite", library="libflite_cmu_us_slt.so.1",
                                addenda=ADDENDA, nativeRate=NATIVE, nativeSamples=len(native) // 2,
                                nativePcmSha256=hashlib.sha256(native).hexdigest(),
@@ -165,10 +216,21 @@ def generate(out):
                                resampling="3x Lanczos-12 at Q20, no time stretch or group delay",
                                fadeInSamples=144, fadeOutSamples=960,
                                tailSamples=SAMPLES - (offset + 3 * (len(native) // 2))))
+    out.mkdir(mode=0o700)
+    (out / "speech.wav").write_bytes(audio)
     (out / "speech.json").write_bytes((json.dumps(data, indent=2) + "\n").encode("utf-8"))
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("out", type=Path, help="new directory for speech.wav and speech.json")
-    generate(parser.parse_args().out)
+    parser.add_argument("--line", action="append", metavar="TEXT",
+                        help="one short English line, typically 6–10 words. "
+                             "Try \"Be honest. Would you keep this take, or try one more?\"")
+    args = parser.parse_args()
+    if args.line and len(args.line) > 1:
+        parser.error("Supply just one --line")
+    try:
+        generate(args.out, args.line[0] if args.line else LINE)
+    except (ValueError, RuntimeError, OSError, OverflowError) as error:
+        parser.error(str(error))

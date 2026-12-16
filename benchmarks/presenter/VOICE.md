@@ -9,6 +9,17 @@ python3 benchmarks/presenter/speech.py ../mira-speech
 sha256sum ../mira-speech/speech.wav ../mira-speech/speech.json
 ```
 
+## Change the line
+
+Pass one short English sentence or phrase. The same command accepts repeated words and straight or curly internal apostrophes. Flite can split a contraction into multiple sounds. The aligner assigns each sound to the original written token, including adjacent identical tokens.
+
+```sh
+python3 benchmarks/presenter/speech.py ../another-read \
+  --line "Be honest. Would you keep this take, or try one more?"
+```
+
+Use English letters and spaces, with optional comma, period, exclamation mark or question mark. Keep the read short enough for 400 ms of lead and at least 650 ms of tail. The script also bounds input at 120 characters, 24 words and 30 characters per word. It rejects an overlong read before creating output. It keeps the voice at its original speed. Pronunciation and prosody depend on the stock voice. Listen to the result before relying on it.
+
 ## Reading the files
 
 `speech.wav` is five seconds of mono PCM16 at 48 kHz. `speech.json` contains the exact line, voice, WAV digest, sample rate, sample count, words, phones and generation procedure. Every interval includes `startSample` and excludes `endSample`. The corresponding `start` and `end` values are seconds from the start of the WAV. A phone’s `word` is a zero-based index into `words`, or null for `pau`. The two outer pauses include the added silence.
