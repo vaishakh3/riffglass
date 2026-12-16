@@ -2051,16 +2051,19 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
   // its v (the image's up), blue out of the surface: the tangent space glTF uses.
   function bend(normal, { alongU, alongV, map, pixels, strength, soft }, u, v, lod, stored) {
     readTexel(texel, map, pixels, u, v, soft, lod);
-    const [x, y, z] = [(texel[0] / 255 * 2 - 1) * strength, (texel[1] / 255 * 2 - 1) * strength, texel[2] / 255 * 2 - 1];
+    const x = (texel[0] / 255 * 2 - 1) * strength;
+    const y = (texel[1] / 255 * 2 - 1) * strength;
+    const z = texel[2] / 255 * 2 - 1;
     let tangent, other, scale;
     if (stored) {
       // Project the interpolated tangent onto the shading plane. Its
       // handedness determines which way the green channel points.
       const lean = dot(normal, stored);
-      tangent = normal.map((value, axis) => stored[axis] - value * lean);
-      const length = Math.hypot(...tangent);
+      tangent = [stored[0] - normal[0] * lean, stored[1] - normal[1] * lean, stored[2] - normal[2] * lean];
+      const length = Math.hypot(tangent[0], tangent[1], tangent[2]);
       if (length < 1e-8) return;
-      other = cross(normal, tangent).map(value => stored[3] < 0 ? -value : value);
+      other = cross(normal, tangent);
+      if (stored[3] < 0) flipNormal(other);
       scale = 1 / length;
     } else {
       tangent = cross(alongV, normal);
@@ -2070,8 +2073,11 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       if (!side || !(size > 0)) return;
       scale = side / Math.sqrt(size);
     }
-    const turned = [0, 1, 2].map(axis => tangent[axis] * scale * x + other[axis] * scale * (stored ? y : -y) + normal[axis] * z);
-    const length = Math.hypot(...turned);
+    const turned = [0, 0, 0];
+    for (let k = 0; k < 3; k++) {
+      turned[k] = tangent[k] * scale * x + other[k] * scale * (stored ? y : -y) + normal[k] * z;
+    }
+    const length = Math.hypot(turned[0], turned[1], turned[2]);
     if (!(length > 0)) return;
     for (let axis = 0; axis < 3; axis++) normal[axis] = turned[axis] / length;
   }
@@ -2257,11 +2263,9 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     }
     // Keeps, for each pixel, the nearest face with its interpolated normal and texture position.
     function plot(a, b, c, record) {
-      const { part, surface } = records[record];
-      const hasBasis = Boolean(surface?.anisotropy || part.tangents && part.normalMap);
+      const { hasBasis, painted } = records[record].style;
       const firstChannel = hasBasis ? 13 : 9;
       // Color comes last, after any secondary texture coordinates.
-      const painted = Boolean(records[record].part.colors);
       const end = a.length - (painted ? 3 : 0);
       if (painted) paintPixels ??= new Float32Array(width * height * 3);
       for (let from = firstChannel, slot = 0; from < end; from += 2, slot++) {
@@ -2301,6 +2305,28 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         }
       }
     }
+    // Plot opaque faces immediately. Only panes retain their projected
+    // corners for a later pass. Trim each corner to its current layout.
+    const world = [], view = [], projectedFace = [], offset = [0, 0, 0];
+    // Every face of a part shares its material and texture layout. Resolve
+    // them on the first visible face of each instance, preserving its scale.
+    function litStyle(part, face, scale) {
+      const mapped = part.normalMap && part.normalScale > 0 && face.uvs;
+      return {
+        part, scale, opacity: part.opacity ?? 1, pane: pane(part), painted: Boolean(part.colors),
+        hasBasis: Boolean(part.material?.anisotropy || part.tangents && part.normalMap),
+        albedo: rgba(face.color).slice(0, 3).map(code => linear[code]), field: part.fields && fields.forPart(part),
+        surface: part.material, glow: part.material && emitted(part.material), mirror: mirrored && part.mirror,
+        soft: part.soft, filter: part.filter, texture: part.texture, pixels: part.texture && texturePixels(part.texture),
+        surfaceMap: part.surfaceMap, surfacePixels: part.surfaceMap && texturePixels(part.surfaceMap),
+        glowMap: part.glowMap, glowPixels: part.glowMap && texturePixels(part.glowMap),
+        shadeMap: part.shadeMap, shadePixels: part.shadeMap && texturePixels(part.shadeMap),
+        channelSlots: face.channels && Object.fromEntries(Object.keys(face.channels).map((key, slot) => [key, slot])),
+        // A stored tangent is interpolated. A generated frame depends on each face's geometry and UVs.
+        relief: mapped && part.tangents ? reliefFrame(world, face.uvs, part) : undefined,
+        deriveRelief: Boolean(mapped && !part.tangents),
+      };
+    }
     const panes = new Map();
     const visible = frustum({ ...scene.view, eye }, width / height, { forward, right, up });
     for (const object of scene.objects) {
@@ -2308,68 +2334,96 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       const begin = records.length;
       const sine = Math.sin(object.yaw * Math.PI / 180);
       const cosine = Math.cos(object.yaw * Math.PI / 180);
-      const rotate = ([x, y, z]) => [x * cosine + z * sine, y, z * cosine - x * sine];
-      for (const part of object.mesh) for (const face of faces(part)) {
-        const normal = rotate(face.normal);
-        const world = face.points.map(point => rotate(point).map((value, axis) => value * object.scale + object.position[axis]));
-        const back = perspective ? dot(normal, minus(eye, world[0])) <= 0 : dot(normal, forward) >= 0;
-        if (back && !part.doubleSided) continue;
-        const view = world.map((point, index) => {
-          const offset = minus(point, eye);
-          const cameraPoint = [dot(offset, right), dot(offset, up), dot(offset, forward)];
-          if (lit) cameraPoint.push(...(face.normals ? rotate(face.normals[index]) : normal), ...(face.uvs?.[index] ?? [0, 0]));
-          else if (face.uvs || face.colors) cameraPoint.push(...(face.uvs?.[index] ?? [0, 0]));
-          if (lit && face.tangents && (part.normalMap || part.material?.anisotropy)) cameraPoint.push(...rotate(face.tangents[index]), face.tangents[index][3]);
-          if (lit && face.channels) for (const layout of Object.values(face.channels)) cameraPoint.push(...layout[index]);
-          if (face.colors) cameraPoint.push(...face.colors[index]);
-          if (capture) cameraPoint.push(plane ? dot(point, plane) : point[1]);
-          return cameraPoint;
-        });
-        const clipped = clipPlane(clipPlane(capture ? clipLevel(view).map(point => point.slice(0, -1)) : view, near, true), far, false);
-        if (clipped.length < 3) continue;
-        const projected = !lit && clipped.map(([x, y, z, u, v, r, g, b]) => {
-          const factor = perspective ? focal / z : focal;
-          const depth = perspective ? 1 / z : -z;
-          const point = [centerX + x * factor, centerY - y * factor, depth];
-          if (u !== undefined) {
-            const weight = perspective ? depth : 1;
-            point.push(u * weight, v * weight, weight);
-            if (r !== undefined) point.push(r * weight, g * weight, b * weight);
+      const rotate = (v, out, start = 0) => {
+        out[start] = v[0] * cosine + v[2] * sine;
+        out[start + 1] = v[1];
+        out[start + 2] = v[2] * cosine - v[0] * sine;
+      };
+      for (const part of object.mesh) {
+        let style;
+        polygon: for (const face of faces(part)) {
+          const normal = [0, 0, 0];
+          rotate(face.normal, normal);
+          const channels = lit && face.channels && Object.values(face.channels);
+          world.length = view.length = face.points.length;
+          let back, inside = !capture;
+          for (let index = 0; index < face.points.length; index++) {
+            const point = world[index] ??= [0, 0, 0];
+            rotate(face.points[index], point);
+            for (let k = 0; k < 3; k++) point[k] = point[k] * object.scale + object.position[k];
+            if (!index) {
+              back = perspective ? dot(normal, minus(eye, point)) <= 0 : dot(normal, forward) >= 0;
+              if (back && !part.doubleSided) continue polygon;
+            }
+            for (let k = 0; k < 3; k++) offset[k] = point[k] - eye[k];
+            const p = view[index] ??= [0, 0, 0];
+            p[0] = dot(offset, right); p[1] = dot(offset, up); p[2] = dot(offset, forward);
+            if (!(p[2] >= near && p[2] <= far)) inside = false;
+            let end = 3;
+            if (lit) {
+              if (face.normals) rotate(face.normals[index], p, end);
+              else for (let k = 0; k < 3; k++) p[end + k] = normal[k];
+              end += 3;
+            }
+            if (lit || face.uvs || face.colors) {
+              const uv = face.uvs?.[index];
+              p[end++] = uv ? uv[0] : 0; p[end++] = uv ? uv[1] : 0;
+            }
+            if (lit && face.tangents && (part.normalMap || part.material?.anisotropy)) {
+              rotate(face.tangents[index], p, end);
+              end += 3;
+              p[end++] = face.tangents[index][3];
+            }
+            if (channels) for (const layout of channels) {
+              p[end++] = layout[index][0]; p[end++] = layout[index][1];
+            }
+            if (face.colors) for (let k = 0; k < 3; k++) p[end++] = face.colors[index][k];
+            if (capture) p[end++] = plane ? dot(point, plane) : point[1];
+            p.length = end;
           }
-          return point;
-        });
-        // Preserve the original tangent frame in the varyings. Only
-        // the light-facing normal and its perturbed result change sign.
-        if (back) flipNormal(normal);
-        if (lit) {
-          const record = records.length;
-          records.push({
-            albedo: rgba(face.color).slice(0, 3).map(code => linear[code]), normal, part, back, opacity: part.opacity ?? 1,
-            field: part.fields && fields.forPart(part), surface: part.material, scale: object.scale, glow: part.material && emitted(part.material),
-            texture: part.texture, pixels: part.texture && texturePixels(part.texture), mirror: mirrored && part.mirror,
-            ...(face.uvs && part.surfaceMap && { surfaceMap: part.surfaceMap, surfacePixels: texturePixels(part.surfaceMap) }),
-            ...(face.uvs && part.glowMap && { glowMap: part.glowMap, glowPixels: texturePixels(part.glowMap) }),
-            ...(face.uvs && part.shadeMap && { shadeMap: part.shadeMap, shadePixels: texturePixels(part.shadeMap) }),
-            ...(face.channels && { channelSlots: Object.fromEntries(Object.keys(face.channels).map((key, slot) => [key, slot])) }),
-            ...(part.normalMap && part.normalScale > 0 && face.uvs && { relief: reliefFrame(world, face.channels?.normalMap ?? face.uvs, part) }),
-          });
-          const corners = clipped.map(point => {
-            const [x, y, z] = point;
+          const clipped = inside ? view :
+            clipPlane(clipPlane(capture ? clipLevel(view).map(point => point.slice(0, -1)) : view, near, true), far, false);
+          if (clipped.length < 3) continue;
+          const projected = !lit && clipped.map(([x, y, z, u, v, r, g, b]) => {
             const factor = perspective ? focal / z : focal;
-            const weight = perspective ? 1 / z : 1;
-            return [centerX + x * factor, centerY - y * factor, perspective ? 1 / z : -z, weight, ...point.slice(3).map(value => value * weight)];
+            const depth = perspective ? 1 / z : -z;
+            const point = [centerX + x * factor, centerY - y * factor, depth];
+            if (u !== undefined) {
+              const weight = perspective ? depth : 1;
+              point.push(u * weight, v * weight, weight);
+              if (r !== undefined) point.push(r * weight, g * weight, b * weight);
+            }
+            return point;
           });
-          // A see-through face waits until everything solid is drawn.
-          if (pane(part)) (panes.get(object) ?? panes.set(object, []).get(object)).push([corners, record]);
-          else for (let i = 1; i < corners.length - 1; i++) plot(corners[0], corners[i], corners[i + 1], record);
-          continue;
-        }
-        const light = 0.48 + 0.48 * Math.max(0, dot(normal, [-0.34, 0.78, 0.49]));
-        const color = shade(face.color, light);
-        const material = faceStyle(part, face, face.color, light);
-        if (part.opacity) (panes.get(object) ?? panes.set(object, []).get(object)).push([projected, color, material, part.opacity]);
-        else for (let i = 1; i < projected.length - 1; i++) {
-          surface.triangle(projected[0], projected[i], projected[i + 1], color, material);
+          // Preserve the original tangent frame in the varyings. Only
+          // the light-facing normal and its perturbed result change sign.
+          if (back) flipNormal(normal);
+          if (lit) {
+            style ??= litStyle(part, face, object.scale);
+            const relief = style.deriveRelief ? reliefFrame(world, face.channels?.normalMap ?? face.uvs, part) : style.relief;
+            const record = records.length;
+            records.push({ normal, part, back, relief, style });
+            const corners = style.pane ? [] : projectedFace;
+            for (let i = 0; i < clipped.length; i++) {
+              const p = clipped[i], q = corners[i] ??= [0, 0, 0, 0];
+              const factor = perspective ? focal / p[2] : focal;
+              const weight = perspective ? 1 / p[2] : 1;
+              q[0] = centerX + p[0] * factor; q[1] = centerY - p[1] * factor;
+              q[2] = perspective ? weight : -p[2]; q[3] = weight;
+              for (let k = 3; k < p.length; k++) q[k + 1] = p[k] * weight;
+              q.length = p.length + 1;
+              if (!style.pane && i >= 2) plot(corners[0], corners[i - 1], q, record);
+            }
+            if (style.pane) (panes.get(object) ?? panes.set(object, []).get(object)).push([corners, record]);
+            continue;
+          }
+          const light = 0.48 + 0.48 * Math.max(0, dot(normal, [-0.34, 0.78, 0.49]));
+          const color = shade(face.color, light);
+          const material = faceStyle(part, face, face.color, light);
+          if (part.opacity) (panes.get(object) ?? panes.set(object, []).get(object)).push([projected, color, material, part.opacity]);
+          else for (let i = 1; i < projected.length - 1; i++) {
+            surface.triangle(projected[0], projected[i], projected[i + 1], color, material);
+          }
         }
       }
       if (selection && object.id === selection.subject) {
@@ -2502,6 +2556,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       const i = at * 5;
       return Math.abs(varying[i] * normal[0] + varying[i + 1] * normal[1] + varying[i + 2] * normal[2]) > length * 0.999999;
     }
+    const change = [0, 0, 0];
     function curvature(from, to, index, length) {
       const other = from === index ? to : from;
       if (other >= owner.length || to % width < from % width || owner[other] < 0 ||
@@ -2512,8 +2567,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       // A step between two flat facets is not curvature inside a triangle.
       if (owner[from] !== owner[to] && flat(from, a) && flat(to, b)) return 0;
       const x = from * 5, y = to * 5;
-      const change = [varying[y] / b - varying[x] / a, varying[y + 1] / b - varying[x + 1] / a,
-        varying[y + 2] / b - varying[x + 2] / a];
+      for (let k = 0; k < 3; k++) change[k] = varying[y + k] / b - varying[x + k] / a;
       return Math.max(Math.abs(dot(change, right)), Math.abs(dot(change, up)), Math.abs(dot(change, forward)));
     }
     // Shades every pixel that has an owner, over what the frame already holds.
@@ -2522,9 +2576,30 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     // starts with new owners, so nothing here survives a shading pass.
     const vertical = new Float64Array(width), below = new Int32Array(width).fill(-1);
     let horizontal, beside;
+    // Feed texture and lighting calculations from one pixel at a time.
+    // Copy all four tangent components, including handedness, once for
+    // both the normal map and a brushed finish.
+    const tint = [0, 0, 0], tangent = [0, 0, 0, 0];
+    let neighborX, neighborY, u, v, lod;
+    const selectMap = (record, index, name, map, times) => {
+      const slot = record.channelSlots?.[name];
+      const buffer = slot === undefined ? varying : channelPixels[slot];
+      const stride = slot === undefined ? 5 : 2;
+      const at = index * stride + stride - 2;
+      u = buffer[at];
+      v = buffer[at + 1];
+      tiling = mapRepeat(record.part, name);
+      if (times) tiling = [times * (tiling?.[0] ?? 1), times * (tiling?.[1] ?? 1)];
+      if (neighborX === undefined) lod = still;
+      else {
+        const x = neighborX * stride + stride - 2;
+        const y = neighborY * stride + stride - 2;
+        lod = texelSpread(map, buffer[x] - u, buffer[x + 1] - v, buffer[y] - u, buffer[y + 1] - v, record.filter?.taps);
+      }
+    };
     for (let index = 0; index < owner.length; index++) {
       if (owner[index] < 0) continue;
-      const record = records[owner[index]];
+      const { style: record, normal: facet, back, relief } = records[owner[index]];
       const z = perspective ? 1 / nearest[index] : -nearest[index];
       const factor = perspective ? focal / z : focal;
       const across = (index % width + 0.5 - centerX) / factor;
@@ -2536,41 +2611,28 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         for (let axis = 0; axis < 3; axis++) toEye[axis] = (eye[axis] - point[axis]) / travel;
       }
       // How (u, v) change to the neighbors in this pixel's 2 by 2 block, as a GPU measures it, for a smoothed image.
-      let neighborX, neighborY;
-      if (record.part.soft) {
+      neighborX = neighborY = undefined;
+      if (record.soft) {
         const column = index % width;
         neighborX = column & 1 ? index - 1 : index + 1;
         neighborY = (height - 1 - (index - column) / width) & 1 ? index + width : index - width;
         if (!(column & 1 || column + 1 < width) || neighborY < 0 || neighborY >= owner.length ||
             owner[neighborX] !== owner[index] || owner[neighborY] !== owner[index]) neighborX = undefined;
       }
-      let u, v, lod;
-      const selectMap = (name, map, times) => {
-        const slot = record.channelSlots?.[name];
-        const buffer = slot === undefined ? varying : channelPixels[slot];
-        const stride = slot === undefined ? 5 : 2;
-        const at = index * stride + stride - 2;
-        u = buffer[at];
-        v = buffer[at + 1];
-        tiling = mapRepeat(record.part, name);
-        if (times) tiling = [times * (tiling?.[0] ?? 1), times * (tiling?.[1] ?? 1)];
-        if (neighborX === undefined) lod = still;
-        else {
-          const x = neighborX * stride + stride - 2;
-          const y = neighborY * stride + stride - 2;
-          lod = texelSpread(map, buffer[x] - u, buffer[x + 1] - v, buffer[y] - u, buffer[y + 1] - v, record.part.filter?.taps);
-        }
-      };
       let albedo = record.albedo;
-      if (record.part.colors) albedo = albedo.map((value, c) => value * paintPixels[index * 3 + c]);
+      if (record.painted) {
+        for (let c = 0; c < 3; c++) tint[c] = albedo[c] * paintPixels[index * 3 + c];
+        albedo = tint;
+      }
       if (record.texture) {
-        selectMap('texture', record.texture);
-        readTexel(texel, record.texture, record.pixels, u, v, record.part.soft, lod, true, record.part.filter?.linear);
-        albedo = albedo.map((value, channel) => value * (record.part.soft ? toLinear(texel[channel]) : linear[texel[channel]]));
+        selectMap(record, index, 'texture', record.texture);
+        readTexel(texel, record.texture, record.pixels, u, v, record.soft, lod, true, record.filter?.linear);
+        for (let c = 0; c < 3; c++) tint[c] = albedo[c] * (record.soft ? toLinear(texel[c]) : linear[texel[c]]);
+        albedo = tint;
       }
       const length = Math.hypot(varying[index * 5], varying[index * 5 + 1], varying[index * 5 + 2]);
       const normal = [varying[index * 5] / length, varying[index * 5 + 1] / length, varying[index * 5 + 2] / length];
-      if (record.back) flipNormal(normal);
+      if (back) flipNormal(normal);
       let { surface, glow } = record;
       if (record.field) {
         const sample = record.field(varying[index * 5 + 3], varying[index * 5 + 4], scene.fieldTime, point, normal, dot(normal, toEye));
@@ -2579,18 +2641,21 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         glow = sample.emission ?? glow;
       }
       // The film of varnish follows the original surface, independent of the paint's normal map.
-      const coatNormal = (lit.water || record.surface?.clearcoat) && record.relief ? normal.slice() : normal;
-      if (record.relief) {
-        selectMap('normalMap', record.relief.map, record.relief.repeat);
-        if (record.back) flipNormal(normal);
-        bend(normal, record.relief, u, v, lod, record.part.tangents && basis.subarray(index * 4, index * 4 + 4));
-        if (record.back) flipNormal(normal);
+      const coatNormal = (lit.water || record.surface?.clearcoat) && relief ? normal.slice() : normal;
+      if (record.hasBasis) {
+        for (let k = 0; k < 4; k++) tangent[k] = basis[index * 4 + k];
+      }
+      if (relief) {
+        selectMap(record, index, 'normalMap', relief.map, relief.repeat);
+        if (back) flipNormal(normal);
+        bend(normal, relief, u, v, lod, record.part.tangents && tangent);
+        if (back) flipNormal(normal);
       }
       // A face turned from the sun whose smoothed normal still catches it lies where the lit side ends: the smoothing
       // dims it there, and its own shadow would only cut that into facets.
-      const edgeOn = dot(record.normal, lit.toSun);
+      const edgeOn = dot(facet, lit.toSun);
       // Within about 12 degrees of edge-on no allowance is enough, so shadows fade out over that last stretch.
-      let sunlit = shadow && (dot(normal, lit.toSun) > 0 || dot(coatNormal, lit.toSun) > 0) && edgeOn > 0 ? 1 - lit.shadows * Math.min(1, edgeOn * 5) * (1 - shadow.lit(point, record.normal, record.opacity < 1 || Boolean(record.surface?.glass))) : 1;
+      let sunlit = shadow && (dot(normal, lit.toSun) > 0 || dot(coatNormal, lit.toSun) > 0) && edgeOn > 0 ? 1 - lit.shadows * Math.min(1, edgeOn * 5) * (1 - shadow.lit(point, facet, record.opacity < 1 || Boolean(record.surface?.glass))) : 1;
       // Under water to see into, the surface gathers the sun's light into bright lines and spreads it between them.
       if (lens?.size && point[1] < mirrorLevel) sunlit *= lensLight(lens, point, mirrorLevel - point[1], lit.toSun);
       // A surface that curves within a pixel is treated as rougher, which steadies small highlights (as Three.js does).
@@ -2610,20 +2675,20 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       }
       // glTF's layout: green scales roughness, blue scales metallic, and a glow map's color scales the glow.
       if (record.surfaceMap) {
-        selectMap('surfaceMap', record.surfaceMap);
-        readTexel(texel, record.surfaceMap, record.surfacePixels, u, v, record.part.soft, lod);
+        selectMap(record, index, 'surfaceMap', record.surfaceMap);
+        readTexel(texel, record.surfaceMap, record.surfacePixels, u, v, record.soft, lod);
         surface = { ...surface, roughness: surface.roughness * texel[1] / 255, metallic: surface.metallic * texel[2] / 255 };
       }
       if (record.glowMap) {
-        selectMap('glowMap', record.glowMap);
-        readTexel(texel, record.glowMap, record.glowPixels, u, v, record.part.soft, lod, true, record.part.filter?.linear);
+        selectMap(record, index, 'glowMap', record.glowMap);
+        readTexel(texel, record.glowMap, record.glowPixels, u, v, record.soft, lod, true, record.filter?.linear);
         glow = glow.map((value, channel) => value * toLinear(texel[channel]));
       }
       // A shade map's red says how much of the sky a point sees; it dims sky light only, as glTF's occlusion does.
       let open = 1;
       if (record.shadeMap) {
-        selectMap('shadeMap', record.shadeMap);
-        readTexel(texel, record.shadeMap, record.shadePixels, u, v, record.part.soft, lod);
+        selectMap(record, index, 'shadeMap', record.shadeMap);
+        readTexel(texel, record.shadeMap, record.shadePixels, u, v, record.soft, lod);
         open = texel[0] / 255;
       }
       shader.pane = record.opacity < 1 || Boolean(record.surface?.glass);
@@ -2732,8 +2797,8 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         const kept = 1 - submerged.cover[at] * passed;
         albedo = albedo.map(value => value * kept);
       }
-      const exposed = shader(albedo, normal, toEye, surface, glow, sunlit, z, curve, point, open, record.normal, coatNormal, travel, 1 / factor, right, up, index, width,
-        surface?.anisotropy && basis.subarray(index * 4, index * 4 + 4));
+      const exposed = shader(albedo, normal, toEye, surface, glow, sunlit, z, curve, point, open, facet, coatNormal, travel, 1 / factor, right, up, index, width,
+        surface?.anisotropy && tangent);
       if (through) for (let channel = 0; channel < 3; channel++) exposed[channel] += through[channel];
       const transmitted = surface?.glass && backdrop ? throughGlass(record, surface, albedo, normal, coatNormal) : undefined;
       let opacity = surface?.glass && capture ? shadowOpacity(record.part) : record.opacity;
@@ -2763,7 +2828,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     };
     shadeOwned();
     if (selection && !waiting.length && !clear) selection.read(owner, records, selectedStart, selectedEnd);
-    if (!capture && waiting.length && records.some(record => record.surface?.glass)) {
+    if (!capture && waiting.length && records.some(record => record.style.surface?.glass)) {
       backdrop = (glare || out).slice();
       if (glare) for (let i = 0; i < cover.length; i++) {
         if (cover[i] === 0) for (let c = 0; c < 3; c++) backdrop[i * 3 + c] = linear[out[i * 4 + c]];
@@ -3393,16 +3458,17 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     return reflected;
   }
   // The table read between cells, as a linear-filtered texture reads it.
-  function skyReflection(roughness, view) {
+  function skyReflection(roughness, view, out) {
     const table = skyReflectance();
     const x = Math.min(15, Math.max(0, roughness * 16 - 0.5));
     const y = Math.min(15, Math.max(0, view * 16 - 0.5));
-    const [x0, y0] = [Math.floor(x), Math.floor(y)];
-    const [x1, y1] = [Math.min(15, x0 + 1), Math.min(15, y0 + 1)];
-    const [fx, fy] = [x - x0, y - y0];
-    const read = part => (table[(y0 * 16 + x0) * 2 + part] * (1 - fx) + table[(y0 * 16 + x1) * 2 + part] * fx) * (1 - fy)
-      + (table[(y1 * 16 + x0) * 2 + part] * (1 - fx) + table[(y1 * 16 + x1) * 2 + part] * fx) * fy;
-    return [read(0), read(1)];
+    const x0 = Math.floor(x), y0 = Math.floor(y);
+    const x1 = Math.min(15, x0 + 1), y1 = Math.min(15, y0 + 1);
+    const fx = x - x0, fy = y - y0;
+    for (let i = 0; i < 2; i++) {
+      out[i] = (table[(y0 * 16 + x0) * 2 + i] * (1 - fx) + table[(y0 * 16 + x1) * 2 + i] * fx) * (1 - fy)
+        + (table[(y1 * 16 + x0) * 2 + i] * (1 - fx) + table[(y1 * 16 + x1) * 2 + i] * fx) * fy;
+    }
   }
 
   // Returns linear display color for a surface point under a scene's sun, sky, fog, exposure and tone curve.
@@ -3482,10 +3548,11 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     const fit = value => (value * (value + 0.0245786) - 0.000090537) / (value * (0.983729 * value + 0.4329510) + 0.238081);
     // The tone curve for light that is already scaled by the exposure.
     function tone(color) {
-      const [r, g, b] = color;
+      const r = color[0], g = color[1], b = color[2];
       if (light.tone === 'aces') {
-        const [x, y, z] = [fit((0.59719 * r + 0.35458 * g + 0.04823 * b) / 0.6), fit((0.07600 * r + 0.90834 * g + 0.01566 * b) / 0.6),
-          fit((0.02840 * r + 0.13383 * g + 0.83777 * b) / 0.6)];
+        const x = fit((0.59719 * r + 0.35458 * g + 0.04823 * b) / 0.6);
+        const y = fit((0.07600 * r + 0.90834 * g + 0.01566 * b) / 0.6);
+        const z = fit((0.02840 * r + 0.13383 * g + 0.83777 * b) / 0.6);
         return [
           Math.max(0, Math.min(1, 1.60475 * x - 0.53108 * y - 0.07367 * z)), Math.max(0, Math.min(1, -0.10208 * x + 1.10813 * y - 0.00605 * z)),
           Math.max(0, Math.min(1, -0.00327 * x - 0.07276 * y + 1.07602 * z)),
@@ -3539,6 +3606,9 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       const visible = 0.5 / Math.max(1e-6, cosine * Math.sqrt(alpha2 + (1 - alpha2) * view * view) + view * Math.sqrt(alpha2 + (1 - alpha2) * cosine * cosine));
       return alpha2 / (spread * spread) * visible;
     }
+    // Temporary directions and reflectances belong to this shader. Save
+    // the sky coefficients as scalars before sampling the coat's lobe.
+    const half = [0, 0, 0], base = [0, 0, 0], diffuse = [0, 0, 0], reflectance = [0, 0];
     const shade = (albedo, normal, toEye, surface, glow, sunlit, depth, curve, point, open = 1, flat = normal, coatNormal = normal, travel, pixel, right, up, index, width, tangent) => {
       facet = flat;
       const directSun = water ? water.sunlight(sun, point, pixel, coatNormal, toEye, right, up) : sun;
@@ -3560,8 +3630,9 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         const view = Math.max(1e-4, dot(normal, toEye));
         const dielectric = surface.glass ? normalFresnel(surface.glass.ior) : 0.04;
         const matte = (1 - metallic) * (1 - (surface.glass?.amount ?? 0));
-        const base = albedo.map(value => dielectric + (value - dielectric) * metallic);
-        const [gain, lift] = skyReflection(roughness, view);
+        for (let c = 0; c < 3; c++) base[c] = dielectric + (albedo[c] - dielectric) * metallic;
+        skyReflection(roughness, view, reflectance);
+        const gain = reflectance[0], lift = reflectance[1];
         // Shine from an even sky, counting light that bounces between facets more than once (Fdez-Agüera 2019),
         // worked for bare paint and for bare metal and blended. Paint below receives what bare paint does not reflect.
         const lost = 1 - gain - lift;
@@ -3611,12 +3682,14 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
             return dull + (reflected(channel, image ? shineSky[channel] : sky[channel]) + glitter[channel] * spark - dull) * mirrored;
           });
         } else {
-          color = albedo.map((value, channel) => {
+          color = [0, 0, 0];
+          for (let channel = 0; channel < 3; channel++) {
+            const value = albedo[channel];
             const clear = film ? bounced(paintFilm[channel]) : paint;
             const metal = bounced(film ? metalFilm[channel] : value);
-            return (value * matte * (1 - clear) * (image ? matteSky[channel] : skyFrom(channel, above))
+            color[channel] = (value * matte * (1 - clear) * (image ? matteSky[channel] : skyFrom(channel, above))
               + (clear + (metal - clear) * metallic) * reflected(channel, image ? shineSky[channel] : skyFrom(channel, shown))) * open + glow[channel];
-          });
+          }
         }
         // KHR_materials_clearcoat uses an independent dielectric GGX lobe with F0 = 4%.
         // The base loses the share reflected at the outer surface, including its emissive light.
@@ -3625,26 +3698,43 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         if (coat) {
           coatView = Math.max(1e-4, dot(coatNormal, toEye));
           coatRough = Math.min(1, Math.max(surface.clearcoatRoughness, 0.045) + curve);
-          const [scale, offset] = skyReflection(coatRough, coatView);
+          skyReflection(coatRough, coatView, reflectance);
+          const scale = reflectance[0], offset = reflectance[1];
           const twice = 2 * dot(coatNormal, toEye);
           const y = twice * coatNormal[1] - toEye[1];
           const share = 0.5 + 0.5 * Math.max(-1, Math.min(1, y / Math.max(coatRough, 0.05)));
           if (image) environment(coatNormal, toEye, coatRough);
           coatLight = [0, 1, 2].map(channel => (0.04 * scale + offset) * (image ? shineSky[channel] : skyFrom(channel, share)) * open);
         }
-        const direct = (from, cosine, radiance, reaching) => {
+        // Process the sun first, then each lamp in scene order. The same
+        // scratch vector can hold the halfway direction for each light.
+        for (let i = 0; i <= lamps.length; i++) {
+          let from, radiance, reaching;
+          if (i === 0) {
+            if (!(facing > 0 || coat) || shade.water) continue;
+            from = light.toSun;
+            radiance = directSun;
+            reaching = sunlit;
+          } else {
+            const lamp = lamps[i - 1];
+            reaching = lampLight(lamp, point);
+            if (!(reaching > 0)) continue;
+            from = toLamp;
+            radiance = lamp.light;
+          }
+          const cosine = dot(normal, from);
           const coatCosine = coat ? dot(coatNormal, from) : 0;
-          if (cosine <= 0 && coatCosine <= 0) return;
-          const half = [0, 1, 2].map(axis => toEye[axis] + from[axis]);
-          const size = Math.hypot(...half);
-          if (!size) return;
+          if (cosine <= 0 && coatCosine <= 0) continue;
+          for (let k = 0; k < 3; k++) half[k] = toEye[k] + from[k];
+          const size = Math.hypot(half[0], half[1], half[2]);
+          if (!size) continue;
           const turn = Math.max(0, dot(toEye, half) / size);
           const fresnel = 2 ** ((-5.55473 * turn - 6.98316) * turn);
           if (coatCosine > 0) {
             const spec = ggx(coatNormal, half, size, coatRough, coatCosine, coatView) * (0.04 + 0.96 * fresnel);
             for (let channel = 0; channel < 3; channel++) coatLight[channel] += spec * radiance[channel] * (reaching * coatCosine);
           }
-          if (cosine <= 0) return;
+          if (cosine <= 0) continue;
           const lobe = grain ? Math.PI * brushing.lobe(grain, normal, toEye, from, half.map(x => x / size), view, cosine)[0]
             : ggx(normal, half, size, roughness, cosine, view);
           const share = reaching * cosine;
@@ -3656,14 +3746,10 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
             const regain = 1 + base[channel] * (1 / (gain + lift) - 1);
             color[channel] += (albedo[channel] * matte * (0.96 - 0.96 * fresnel) + lobe * shine * regain) * radiance[channel] * share;
           }
-        };
-        if ((facing > 0 || coat) && !shade.water) direct(light.toSun, dot(normal, light.toSun), directSun, sunlit);
-        for (const lamp of lamps) {
-          const reaching = lampLight(lamp, point);
-          if (reaching > 0) direct(toLamp, dot(normal, toLamp), lamp.light, reaching);
         }
         if (panel) {
-          panel(color, point, normal, toEye, albedo.map(v => v * matte), panelBase, roughness, grain);
+          for (let c = 0; c < 3; c++) diffuse[c] = albedo[c] * matte;
+          panel(color, point, normal, toEye, diffuse, panelBase, roughness, grain);
           if (coat) panel(coatLight, point, coatNormal, toEye, undefined, [0.04, 0.04, 0.04], coatRough);
         }
         if (coat) {
@@ -3685,7 +3771,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         color = srgbFog ? color.map((value, channel) => toLinear(srgb(value) * (1 - amount) + haze[channel] * amount))
           : color.map((value, channel) => value + (haze[channel] - value) * amount);
       }
-      return color.map(value => value * exposure);
+      return [color[0] * exposure, color[1] * exposure, color[2] * exposure];
     };
     if (outputFog) shade.outputFog = (color, depth, raw) => {
       const share = fogAmount(depth);

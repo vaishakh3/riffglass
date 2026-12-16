@@ -29,7 +29,12 @@ export function createPanels(encoded) {
   }
 
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  function cross(a, b, out = [0, 0, 0]) {
+    out[0] = a[1] * b[2] - a[2] * b[1];
+    out[1] = a[2] * b[0] - a[0] * b[2];
+    out[2] = a[0] * b[1] - a[1] * b[0];
+    return out;
+  }
   const saturated = x => Math.max(0, Math.min(x, 1));
 
   function coefficients(roughness, view, fit = []) {
@@ -57,12 +62,18 @@ export function createPanels(encoded) {
     const length = Math.sqrt(x * x + y * y + z * z);
     return length ? z * Math.atan2(length, dot(a, b)) / length : 0;
   }
+  // Only the last crossing in each direction is needed to close the
+  // horizon. Neither coordinate escapes an integral or reaches a callback.
+  const entering = [0, 0, 0], leaving = [0, 0, 0];
   function integral(corners) {
     let first, last, sum = 0, a = corners[3];
-    for (const b of corners) {
+    for (let i = 0; i < corners.length; i++) {
+      const b = corners[i];
       if (a[2] > 0 && b[2] > 0) sum += arc(a, b);
       else if (a[2] > 0 || b[2] > 0) {
-        const h = [a[0] * Math.abs(b[2]) + b[0] * Math.abs(a[2]), a[1] * Math.abs(b[2]) + b[1] * Math.abs(a[2]), 0];
+        const h = a[2] > 0 ? leaving : entering;
+        h[0] = a[0] * Math.abs(b[2]) + b[0] * Math.abs(a[2]);
+        h[1] = a[1] * Math.abs(b[2]) + b[1] * Math.abs(a[2]);
         if (a[2] > 0) { sum += arc(a, h); last = h; }
         else { sum += arc(h, b); first = h; }
       }
@@ -111,24 +122,29 @@ export function createPanels(encoded) {
       return { at, face: cross(right, up), radiance: values.slice(i * 16 + 12, i * 16 + 15),
         corners: [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)] };
     });
-    // Reuse the four projected corners for this shader. A visibility callback
-    // receives its own coordinates and can retain them or evaluate another light.
+    // Reuse local coordinates and the fitted coefficients across pixels.
     const quad = () => [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
-    const projected = quad(), fitValues = [];
+    const projected = quad(), fitValues = new Float64Array(6);
+    const tangent = [0, 0, 0], bitangent = [0, 0, 0], gloss = [0, 0, 0];
     // The inverse LTC maps incoming directions to the cosine hemisphere.
     // Align the tangent to the view, then rotate the fitted reflection axis
     // to +Z. A material's coat can have its own normal and lobe width.
     return function contribute(color, point, normal, eye, diffuse, base, rough, grain) {
       const cosine = dot(normal, eye), view = saturated(cosine);
-      let t = eye.map((value, i) => value - cosine * normal[i]);
-      if (dot(t, t) < 1e-10) t = cross(Math.abs(normal[1]) < 0.99 ? [0, 1, 0] : [1, 0, 0], normal);
-      const inv = 1 / Math.sqrt(dot(t, t));
-      const xAxis = t.map(value => value * inv), yAxis = cross(normal, xAxis);
-      let shine, sx, sz, c, s, skew, rows;
+      // A visibility callback can retain either axis or evaluate another
+      // sample recursively. Only the uninterrupted pass shares vectors.
+      const xAxis = visibility ? [0, 0, 0] : tangent;
+      const shine = visibility ? [0, 0, 0] : gloss;
+      for (let i = 0; i < 3; i++) xAxis[i] = eye[i] - cosine * normal[i];
+      if (dot(xAxis, xAxis) < 1e-10) cross(Math.abs(normal[1]) < 0.99 ? [0, 1, 0] : [1, 0, 0], normal, xAxis);
+      const inv = 1 / Math.sqrt(dot(xAxis, xAxis));
+      for (let i = 0; i < 3; i++) xAxis[i] *= inv;
+      const yAxis = cross(normal, xAxis, visibility ? undefined : bitangent);
+      let sx, sz, c, s, skew, rows;
       if (base && grain) {
         const fit = ellipse(grain, view, xAxis, yAxis);
         rows = fit.rows;
-        shine = base.map(f0 => f0 * fit.energy + (1 - f0) * fit.edge);
+        for (let i = 0; i < 3; i++) shine[i] = base[i] * fit.energy + (1 - base[i]) * fit.edge;
       } else if (base) {
         const fit = coefficients(rough, view, fitValues);
         const width = 2 * rough * rough;
@@ -138,9 +154,10 @@ export function createPanels(encoded) {
         skew = fit[3] - 0.125;
         c = Math.cos(phi);
         s = Math.sin(phi);
-        shine = base.map(f0 => f0 * fit[4] + (1 - f0) * fit[5]);
+        for (let i = 0; i < 3; i++) shine[i] = base[i] * fit[4] + (1 - base[i]) * fit[5];
       }
-      for (const { at, face, radiance, corners } of sources) {
+      for (let k = 0; k < sources.length; k++) {
+        const { at, face, radiance, corners } = sources[k];
         if (dot(face, at) <= dot(face, point)) continue;
         const local = visibility ? quad() : projected;
         let above = false;
