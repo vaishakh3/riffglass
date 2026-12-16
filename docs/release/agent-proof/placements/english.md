@@ -14,3 +14,33 @@ The existing literal control reader proposed zero edits. In the [first report](e
 **Reading a request and safely applying it are different tasks.** Entering the intended request directly left seven moves ineligible. Six would cause `fitSize` to rescale pieces and one would make a new contact. The reader never applied a change. These are scripted checks of an offline grammar. They provide no model or human success rate.
 
 To reproduce the first scores, use the reader revision above with the original [runner](../../../../benchmarks/authoring/placement/english.mjs) and input file. Run `node benchmarks/authoring/placement/english.mjs RUN_FOLDER` with a fresh output path. The first result exits 1 because it missed the target. Compare `RUN_FOLDER/english.json` against the first report and inspect the paired sheets.
+
+## What changed on three other models
+
+The [revised reader](https://github.com/vaishakh3/riffglass/tree/047c962e7f5397851b4f478c14795f19f359e3b2) resolved 14/14 on the [familiar examples](english-reviewed.json), including all seven eligible moves. All ten required refusals held. Those five fixes were informed by the original results.
+
+On [36 new instructions](../../../../benchmarks/authoring/placement/transfer.json), it got **17/21**, up from **14/21** with the original reader. The [target](../../../../benchmarks/authoring/placement/english.md#transfer-to-three-other-models) was 18. Both versions refused 15/15 unsuitable requests, selected zero wrong moves and left all 36 projects unchanged. The literal reader still proposed nothing.
+
+| Model | [First reader](transfer-first.json) | [Revised reader](transfer-reviewed.json) | Directly eligible | Matching pictures, first → revised |
+| --- | ---: | ---: | ---: | ---: |
+| Lamp | 5/7 | 6/7 | 1/7 | 1 → 1 |
+| Camera | 5/7 | 6/7 | 2/7 | 2 → 2 |
+| Panel | 4/7 | 5/7 | 4/7 | 2 → 3 |
+| Total | 14/21 | 17/21 | 7/21 | 5 → 6 |
+
+A different writer prepared this second set. The reader was committed before the implementer saw the new wording. Three gains and no losses came from recognizing “I’d like”, “Could the grip go” and “Let’s put”. Misses were `lamp-12`, `camera-09`, `panel-06` and `panel-11`. Only `panel-06`, “Slide silver_box to the right of the turquoise cylinder”, passed the direct geometry check.
+
+Eleven direct requests changed part dimensions under `fitSize`. Two other drafts could not prove external contact, and one raised an overlap or clearance warning. **All 17 exact readings reproduced the complete typed response**, including 11 geometry refusals and six pairs of before and after sheets. In `camera-06` the two lenses line up perfectly from the front. The right view reveals the new stack.
+
+| Before | After |
+| --- | --- |
+| ![Camera with a lens on each side of the purple body](lenses-before.png) | ![The rear lens now sits ahead of the front one](lenses-after.png) |
+
+To reproduce, install the same dependencies on Node 24.22.3 at each reader revision. Copy the same [runner](../../../../benchmarks/authoring/placement/english.mjs) and `transfer.json` from the results revision to `benchmarks/authoring/placement/` in both. Use a fresh output folder for each. Both transfer runs and their [comparison](../../../../benchmarks/authoring/placement/compare.mjs) exit 1 on the missed target.
+
+```sh
+node benchmarks/authoring/placement/english.mjs RUN_FOLDER --transfer
+node benchmarks/authoring/placement/compare.mjs FIRST/english.json REVISED/english.json
+```
+
+We replayed the first 24 runs with the updated harness in a clean copy of the first implementation. The original report matched byte for byte.

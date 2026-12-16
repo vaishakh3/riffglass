@@ -1,0 +1,302 @@
+[
+  {
+    "id": "lamp-01",
+    "model": "lamp",
+    "request": "Can you put the pendant on top of the cap?",
+    "expect": {
+      "child": "pendant",
+      "support": "cap",
+      "side": "above"
+    }
+  },
+  {
+    "id": "lamp-02",
+    "model": "lamp",
+    "request": "Move the cap 2 cm to the left of the shade.",
+    "expect": null
+  },
+  {
+    "id": "lamp-03",
+    "model": "lamp",
+    "request": "Shift the cap to the shade's left side.",
+    "expect": {
+      "child": "cap",
+      "support": "shade",
+      "side": "left"
+    }
+  },
+  {
+    "id": "lamp-04",
+    "model": "lamp",
+    "request": "Hang the pendant in front of the shade.",
+    "expect": {
+      "child": "pendant",
+      "support": "shade",
+      "side": "front"
+    }
+  },
+  {
+    "id": "lamp-05",
+    "model": "lamp",
+    "request": "Move the pendant below the shade.",
+    "expect": null
+  },
+  {
+    "id": "lamp-06",
+    "model": "lamp",
+    "request": "I'd like the cap behind the shade, please.",
+    "expect": {
+      "child": "cap",
+      "support": "shade",
+      "side": "back"
+    }
+  },
+  {
+    "id": "lamp-07",
+    "model": "lamp",
+    "request": "Don't move the pendant to the right of the cap.",
+    "expect": null
+  },
+  {
+    "id": "lamp-08",
+    "model": "lamp",
+    "request": "Set the cap next to the shade.",
+    "expect": null
+  },
+  {
+    "id": "lamp-09",
+    "model": "lamp",
+    "request": "Put the pendant on the right side of the cap.",
+    "expect": {
+      "child": "pendant",
+      "support": "cap",
+      "side": "right"
+    }
+  },
+  {
+    "id": "lamp-10",
+    "model": "lamp",
+    "request": "Move the shade above the pendant.",
+    "expect": null
+  },
+  {
+    "id": "lamp-11",
+    "model": "lamp",
+    "request": "Move the cap underneath the shade.",
+    "expect": {
+      "child": "cap",
+      "support": "shade",
+      "side": "below"
+    }
+  },
+  {
+    "id": "lamp-12",
+    "model": "lamp",
+    "request": "Just slide the pendant to the left of the shade.",
+    "expect": {
+      "child": "pendant",
+      "support": "shade",
+      "side": "left"
+    }
+  },
+  {
+    "id": "camera-01",
+    "model": "camera",
+    "request": "Move the grip to the left of the body and turn it sideways.",
+    "expect": null
+  },
+  {
+    "id": "camera-02",
+    "model": "camera",
+    "request": "Could the grip go under the body?",
+    "expect": {
+      "child": "grip",
+      "support": "body",
+      "side": "below"
+    }
+  },
+  {
+    "id": "camera-03",
+    "model": "camera",
+    "request": "Place lenses_front on the left side of the body.",
+    "expect": {
+      "child": "lenses_front",
+      "support": "body",
+      "side": "left"
+    }
+  },
+  {
+    "id": "camera-04",
+    "model": "camera",
+    "request": "Put the lenses above the body.",
+    "expect": null
+  },
+  {
+    "id": "camera-05",
+    "model": "camera",
+    "request": "Fit the grip to the back of the body.",
+    "expect": {
+      "child": "grip",
+      "support": "body",
+      "side": "back"
+    }
+  },
+  {
+    "id": "camera-06",
+    "model": "camera",
+    "request": "Put lenses_back in front of lenses_front.",
+    "expect": {
+      "child": "lenses_back",
+      "support": "lenses_front",
+      "side": "front"
+    }
+  },
+  {
+    "id": "camera-07",
+    "model": "camera",
+    "request": "Move the grip to the left or the right of the body.",
+    "expect": null
+  },
+  {
+    "id": "camera-08",
+    "model": "camera",
+    "request": "Set lenses_back on top of the body.",
+    "expect": {
+      "child": "lenses_back",
+      "support": "body",
+      "side": "above"
+    }
+  },
+  {
+    "id": "camera-09",
+    "model": "camera",
+    "request": "Bring the grip out in front of the body.",
+    "expect": {
+      "child": "grip",
+      "support": "body",
+      "side": "front"
+    }
+  },
+  {
+    "id": "camera-10",
+    "model": "camera",
+    "request": "Move lenses_front to the front of the body.",
+    "expect": null
+  },
+  {
+    "id": "camera-11",
+    "model": "camera",
+    "request": "Put the grip between lenses_front and lenses_back.",
+    "expect": null
+  },
+  {
+    "id": "camera-12",
+    "model": "camera",
+    "request": "Please shift the grip to the right of lenses_back.",
+    "expect": {
+      "child": "grip",
+      "support": "lenses_back",
+      "side": "right"
+    }
+  },
+  {
+    "id": "panel-01",
+    "model": "panel",
+    "request": "Move the turquoise cylinder behind the midnight box.",
+    "expect": {
+      "child": "turquoise_cylinder",
+      "support": "midnight_box",
+      "side": "back"
+    }
+  },
+  {
+    "id": "panel-02",
+    "model": "panel",
+    "request": "Put the turquoise cylinder to the left of the orange sphere.",
+    "expect": null
+  },
+  {
+    "id": "panel-03",
+    "model": "panel",
+    "request": "Could you mount the orange sphere on the front of the turquoise cylinder?",
+    "expect": {
+      "child": "orange_sphere",
+      "support": "turquoise_cylinder",
+      "side": "front"
+    }
+  },
+  {
+    "id": "panel-04",
+    "model": "panel",
+    "request": "Place silver box 2 on top of the silver box.",
+    "expect": {
+      "child": "silver_box_2",
+      "support": "silver_box",
+      "side": "above"
+    }
+  },
+  {
+    "id": "panel-05",
+    "model": "panel",
+    "request": "Put the orange sphere behind the midnight box and silver box 2 below it.",
+    "expect": null
+  },
+  {
+    "id": "panel-06",
+    "model": "panel",
+    "request": "Slide silver_box to the right of the turquoise cylinder.",
+    "expect": {
+      "child": "silver_box",
+      "support": "turquoise_cylinder",
+      "side": "right"
+    }
+  },
+  {
+    "id": "panel-07",
+    "model": "panel",
+    "request": "Move the box to the front of the turquoise cylinder.",
+    "expect": null
+  },
+  {
+    "id": "panel-08",
+    "model": "panel",
+    "request": "Put the orange sphere underneath the midnight box.",
+    "expect": {
+      "child": "orange_sphere",
+      "support": "midnight_box",
+      "side": "below"
+    }
+  },
+  {
+    "id": "panel-09",
+    "model": "panel",
+    "request": "Let's put silver box 2 to the left of the turquoise cylinder.",
+    "expect": {
+      "child": "silver_box_2",
+      "support": "turquoise_cylinder",
+      "side": "left"
+    }
+  },
+  {
+    "id": "panel-10",
+    "model": "panel",
+    "request": "If there's room, put silver box 2 below the midnight box.",
+    "expect": null
+  },
+  {
+    "id": "panel-11",
+    "model": "panel",
+    "request": "Can we get the orange sphere on the back of the midnight box?",
+    "expect": {
+      "child": "orange_sphere",
+      "support": "midnight_box",
+      "side": "back"
+    }
+  },
+  {
+    "id": "panel-12",
+    "model": "panel",
+    "request": "Place the orange sphere above the turquoise cylinder.",
+    "expect": null
+  }
+]

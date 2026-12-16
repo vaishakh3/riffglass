@@ -6,6 +6,8 @@
 
 [Four model views](pictures.png) · [Four film frames](film.png) · [All measurements](report.json) · [Input sizes](cost.json) · [Try a move](../../../javascript-api.md#move-a-named-part)
 
+Try an English request such as “Could the wagon go to the right of the engine?” The [first comparison on three more models](english.md#what-changed-on-three-other-models) resolved 17/21 relations and produced six of seven eligible previews.
+
 ## What changed
 
 Each row gives the signed displacement of the named pieces in world metres. Every other part stayed fixed. The columns at right count changed pictures out of four.

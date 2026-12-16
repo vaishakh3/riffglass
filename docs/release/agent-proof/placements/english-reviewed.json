@@ -1,0 +1,1570 @@
+{
+  "sha256": "599da6af28208cca3824bd6a15c005cfd662ec702cc3218c49c89a6232360656",
+  "options": {
+    "compare": true,
+    "views": [
+      "front",
+      "quarter",
+      "right",
+      "back"
+    ],
+    "size": "192x192"
+  },
+  "summary": {
+    "total": 24,
+    "positive": 14,
+    "negative": 10,
+    "literalEdits": 0,
+    "literalRefusals": 10,
+    "exact": 14,
+    "refused": 10,
+    "wrong": 0,
+    "typedPass": 7,
+    "reviewed": 7,
+    "matchedDeclines": 7,
+    "untouched": 24,
+    "failures": 0
+  },
+  "rows": [
+    {
+      "id": "train-01",
+      "source": "5eca9d19afa31713d067fdf9284bfca8768f2192eae60f16167fc865ae9189ad",
+      "literal": null,
+      "selected": {
+        "child": "lamp",
+        "support": "engine",
+        "side": "front"
+      },
+      "move": {
+        "child": "lamp",
+        "support": "engine",
+        "side": "front",
+        "followers": [],
+        "edits": [
+          {
+            "offset": 606,
+            "before": "part_wagon",
+            "after": "part_engine"
+          },
+          {
+            "offset": 618,
+            "before": "\"back\"",
+            "after": "\"front\""
+          }
+        ],
+        "moved": [
+          {
+            "key": "lamp",
+            "delta": [
+              0,
+              0,
+              1.3333333333333335
+            ]
+          }
+        ],
+        "contacts": {
+          "total": 6,
+          "checked": 6,
+          "separatedByBounds": 0,
+          "unchecked": 0,
+          "counts": {
+            "touch": 3,
+            "gap": 3
+          }
+        },
+        "fingerprint": "f4628de98020b6e209e572fe9c2f011ff3db800b30ca8ac7f283ab2414979957",
+        "previewFingerprint": "0b191238ffb86bfb50a89f40270f84d067e525c6ef8796336b8590f0cd07b01f",
+        "changedPixels": [
+          2971,
+          8996,
+          7069,
+          2625
+        ],
+        "saved": "7ce4dbabc17b61994a240688c42794630fe966596b48e6104612eda087767077",
+        "draft": "5e13cb94cf5ee56ee3434614c909873c780e8dc77c51499e67598e50b9d9dc14"
+      },
+      "reference": "proposed",
+      "matches": true,
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "train-02",
+      "source": "5eca9d19afa31713d067fdf9284bfca8768f2192eae60f16167fc865ae9189ad",
+      "literal": null,
+      "selected": {
+        "child": "stack",
+        "support": "wagon",
+        "side": "above"
+      },
+      "move": {
+        "child": "stack",
+        "support": "wagon",
+        "side": "above",
+        "followers": [],
+        "edits": [
+          {
+            "offset": 432,
+            "before": "part_engine",
+            "after": "part_wagon"
+          }
+        ],
+        "moved": [
+          {
+            "key": "stack",
+            "delta": [
+              0,
+              0,
+              -0.5333333333333333
+            ]
+          }
+        ],
+        "contacts": {
+          "total": 6,
+          "checked": 6,
+          "separatedByBounds": 0,
+          "unchecked": 0,
+          "counts": {
+            "touch": 3,
+            "gap": 3
+          }
+        },
+        "fingerprint": "f4628de98020b6e209e572fe9c2f011ff3db800b30ca8ac7f283ab2414979957",
+        "previewFingerprint": "fb8b00a1abf392f1a5ba9acd2d52e599f7b0e79a044fa95dedc456d3c46583dd",
+        "changedPixels": [
+          903,
+          1968,
+          1457,
+          756
+        ],
+        "saved": "36a190fd98691b793197e3caddae9396c42ec24c82bf160368fac7f37cb3f43a",
+        "draft": "ab23ba8ce4fb1702e38a8817db1cbcbefddff80323bba4c0092322b5aa7c0c84"
+      },
+      "reference": "proposed",
+      "matches": true,
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "train-03",
+      "source": "5eca9d19afa31713d067fdf9284bfca8768f2192eae60f16167fc865ae9189ad",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "train-04",
+      "source": "5eca9d19afa31713d067fdf9284bfca8768f2192eae60f16167fc865ae9189ad",
+      "literal": null,
+      "selected": {
+        "child": "wagon",
+        "support": "engine",
+        "side": "left"
+      },
+      "move": {
+        "child": "wagon",
+        "support": "engine",
+        "side": "left",
+        "followers": [
+          "lamp"
+        ],
+        "edits": [
+          {
+            "offset": 264,
+            "before": "\"back\"",
+            "after": "\"left\""
+          }
+        ],
+        "moved": [
+          {
+            "key": "wagon",
+            "delta": [
+              -0.8,
+              0,
+              0.5333333333333333
+            ]
+          },
+          {
+            "key": "lamp",
+            "delta": [
+              -0.8,
+              0,
+              0.5333333333333333
+            ]
+          }
+        ],
+        "contacts": {
+          "total": 6,
+          "checked": 6,
+          "separatedByBounds": 0,
+          "unchecked": 0,
+          "counts": {
+            "touch": 3,
+            "gap": 3
+          }
+        },
+        "fingerprint": "f4628de98020b6e209e572fe9c2f011ff3db800b30ca8ac7f283ab2414979957",
+        "previewFingerprint": "ca7d6ed7588576172ca549aabb87a1f2a4f9066c8edb1592f37b5f5f4260f885",
+        "changedPixels": [
+          8642,
+          12040,
+          7610,
+          7950
+        ],
+        "saved": "7ce4dbabc17b61994a240688c42794630fe966596b48e6104612eda087767077",
+        "draft": "951d3ce4f8596967489499e6acb9af314beb1464d6bacbe67ca163bb11f91cda"
+      },
+      "reference": "proposed",
+      "matches": true,
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "train-05",
+      "source": "5eca9d19afa31713d067fdf9284bfca8768f2192eae60f16167fc865ae9189ad",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "train-06",
+      "source": "5eca9d19afa31713d067fdf9284bfca8768f2192eae60f16167fc865ae9189ad",
+      "literal": null,
+      "selected": {
+        "child": "lamp",
+        "support": "wagon",
+        "side": "below"
+      },
+      "declined": {
+        "reason": "A piece changed shape, size or attributes.",
+        "audit": {
+          "eligible": false,
+          "units": "m",
+          "moved": [
+            {
+              "key": "wagon",
+              "before": [
+                [
+                  -0.4,
+                  0.4
+                ],
+                [
+                  -0.26666666666666666,
+                  0.26666666666666666
+                ],
+                [
+                  -0.8,
+                  -0.26666666666666666
+                ]
+              ],
+              "after": [
+                [
+                  -0.30000000000000004,
+                  0.30000000000000004
+                ],
+                [
+                  -0.2,
+                  0.2
+                ],
+                [
+                  -0.6000000000000001,
+                  -0.2
+                ]
+              ],
+              "delta": [
+                0,
+                0,
+                0.1333333333333333
+              ]
+            },
+            {
+              "key": "stack",
+              "before": [
+                [
+                  -0.13333333333333333,
+                  0.13333333333333333
+                ],
+                [
+                  0.26666666666666666,
+                  0.5333333333333333
+                ],
+                [
+                  -0.13333333333333333,
+                  0.13333333333333333
+                ]
+              ],
+              "after": [
+                [
+                  -0.1,
+                  0.1
+                ],
+                [
+                  0.2,
+                  0.4
+                ],
+                [
+                  -0.1,
+                  0.1
+                ]
+              ],
+              "delta": [
+                0,
+                -0.09999999999999998,
+                0
+              ]
+            },
+            {
+              "key": "lamp",
+              "before": [
+                [
+                  -0.13333333333333333,
+                  0.13333333333333333
+                ],
+                [
+                  -0.13333333333333333,
+                  0.13333333333333333
+                ],
+                [
+                  -1.0666666666666667,
+                  -0.8
+                ]
+              ],
+              "after": [
+                [
+                  -0.1,
+                  0.1
+                ],
+                [
+                  -0.4,
+                  -0.2
+                ],
+                [
+                  -0.5,
+                  -0.30000000000000004
+                ]
+              ],
+              "delta": [
+                0,
+                -0.30000000000000004,
+                0.5333333333333333
+              ]
+            }
+          ],
+          "changed": [
+            "engine",
+            "wagon",
+            "stack",
+            "lamp"
+          ],
+          "unexpected": [
+            "engine",
+            "wagon",
+            "stack"
+          ],
+          "reasons": [
+            "A piece changed shape, size or attributes.",
+            "A follower shifted differently or another piece changed."
+          ],
+          "contact": {
+            "parts": [
+              "lamp",
+              "wagon"
+            ],
+            "tolerance": 3.46410161514e-8,
+            "distance": 0,
+            "point": [
+              0,
+              -0.2,
+              -0.4
+            ],
+            "touchAxes": [
+              "y"
+            ],
+            "kind": "touch"
+          },
+          "contacts": {
+            "total": 6,
+            "checked": 6,
+            "separatedByBounds": 0,
+            "unchecked": 0,
+            "counts": {
+              "touch": 3,
+              "gap": 3
+            }
+          }
+        }
+      },
+      "reference": "declined",
+      "matches": true,
+      "referenceReason": "A piece changed shape, size or attributes.",
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "train-07",
+      "source": "5eca9d19afa31713d067fdf9284bfca8768f2192eae60f16167fc865ae9189ad",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "train-08",
+      "source": "5eca9d19afa31713d067fdf9284bfca8768f2192eae60f16167fc865ae9189ad",
+      "literal": null,
+      "selected": {
+        "child": "stack",
+        "support": "engine",
+        "side": "right"
+      },
+      "declined": {
+        "reason": "A piece changed shape, size or attributes.",
+        "audit": {
+          "eligible": false,
+          "units": "m",
+          "moved": [
+            {
+              "key": "wagon",
+              "before": [
+                [
+                  -0.4,
+                  0.4
+                ],
+                [
+                  -0.26666666666666666,
+                  0.26666666666666666
+                ],
+                [
+                  -0.8,
+                  -0.26666666666666666
+                ]
+              ],
+              "after": [
+                [
+                  -0.6000000000000001,
+                  0.6000000000000001
+                ],
+                [
+                  -0.4,
+                  0.4
+                ],
+                [
+                  -1.2000000000000002,
+                  -0.4
+                ]
+              ],
+              "delta": [
+                0,
+                0,
+                -0.2666666666666667
+              ]
+            },
+            {
+              "key": "stack",
+              "before": [
+                [
+                  -0.13333333333333333,
+                  0.13333333333333333
+                ],
+                [
+                  0.26666666666666666,
+                  0.5333333333333333
+                ],
+                [
+                  -0.13333333333333333,
+                  0.13333333333333333
+                ]
+              ],
+              "after": [
+                [
+                  0.6000000000000001,
+                  1
+                ],
+                [
+                  -0.2,
+                  0.2
+                ],
+                [
+                  -0.2,
+                  0.2
+                ]
+              ],
+              "delta": [
+                0.8,
+                -0.4,
+                0
+              ]
+            },
+            {
+              "key": "lamp",
+              "before": [
+                [
+                  -0.13333333333333333,
+                  0.13333333333333333
+                ],
+                [
+                  -0.13333333333333333,
+                  0.13333333333333333
+                ],
+                [
+                  -1.0666666666666667,
+                  -0.8
+                ]
+              ],
+              "after": [
+                [
+                  -0.2,
+                  0.2
+                ],
+                [
+                  -0.2,
+                  0.2
+                ],
+                [
+                  -1.6,
+                  -1.2000000000000002
+                ]
+              ],
+              "delta": [
+                0,
+                0,
+                -0.4666666666666668
+              ]
+            }
+          ],
+          "changed": [
+            "engine",
+            "wagon",
+            "stack",
+            "lamp"
+          ],
+          "unexpected": [
+            "engine",
+            "wagon",
+            "lamp"
+          ],
+          "reasons": [
+            "A piece changed shape, size or attributes.",
+            "A follower shifted differently or another piece changed."
+          ],
+          "contact": {
+            "parts": [
+              "stack",
+              "engine"
+            ],
+            "tolerance": 6.92820323028e-8,
+            "distance": 0,
+            "point": [
+              0.6,
+              -0.2,
+              2.44929359829471e-17
+            ],
+            "touchAxes": [
+              "x"
+            ],
+            "kind": "touch"
+          },
+          "contacts": {
+            "total": 6,
+            "checked": 6,
+            "separatedByBounds": 0,
+            "unchecked": 0,
+            "counts": {
+              "touch": 3,
+              "gap": 3
+            }
+          }
+        }
+      },
+      "reference": "declined",
+      "matches": true,
+      "referenceReason": "A piece changed shape, size or attributes.",
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "train-09",
+      "source": "5eca9d19afa31713d067fdf9284bfca8768f2192eae60f16167fc865ae9189ad",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "train-10",
+      "source": "5eca9d19afa31713d067fdf9284bfca8768f2192eae60f16167fc865ae9189ad",
+      "literal": null,
+      "selected": {
+        "child": "lamp",
+        "support": "stack",
+        "side": "back"
+      },
+      "declined": {
+        "reason": "Another pair began touching.",
+        "audit": {
+          "eligible": false,
+          "units": "m",
+          "moved": [
+            {
+              "key": "lamp",
+              "before": [
+                [
+                  -0.13333333333333333,
+                  0.13333333333333333
+                ],
+                [
+                  -0.13333333333333333,
+                  0.13333333333333333
+                ],
+                [
+                  -1.0666666666666667,
+                  -0.8
+                ]
+              ],
+              "after": [
+                [
+                  -0.13333333333333333,
+                  0.13333333333333333
+                ],
+                [
+                  0.26666666666666666,
+                  0.5333333333333333
+                ],
+                [
+                  -0.4,
+                  -0.13333333333333333
+                ]
+              ],
+              "delta": [
+                0,
+                0.4,
+                0.6666666666666667
+              ]
+            }
+          ],
+          "changed": [],
+          "unexpected": [],
+          "reasons": [
+            "Another pair began touching."
+          ],
+          "contact": {
+            "parts": [
+              "lamp",
+              "stack"
+            ],
+            "tolerance": 4.61880215352e-8,
+            "distance": 5.56384370249e-19,
+            "point": [
+              8.16431199431569e-18,
+              0.4,
+              -0.133333333333333
+            ],
+            "delta": [
+              -5.56384370249e-19,
+              0,
+              0
+            ],
+            "touchAxes": [
+              "z"
+            ],
+            "kind": "touch"
+          },
+          "contacts": {
+            "total": 6,
+            "checked": 6,
+            "separatedByBounds": 0,
+            "unchecked": 0,
+            "counts": {
+              "touch": 5,
+              "gap": 1
+            }
+          },
+          "risk": {
+            "parts": [
+              "engine",
+              "lamp"
+            ],
+            "kind": "new-touch"
+          }
+        }
+      },
+      "reference": "declined",
+      "matches": true,
+      "referenceReason": "Another pair began touching.",
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "train-11",
+      "source": "5eca9d19afa31713d067fdf9284bfca8768f2192eae60f16167fc865ae9189ad",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "train-12",
+      "source": "5eca9d19afa31713d067fdf9284bfca8768f2192eae60f16167fc865ae9189ad",
+      "literal": null,
+      "selected": {
+        "child": "lamp",
+        "support": "wagon",
+        "side": "right"
+      },
+      "move": {
+        "child": "lamp",
+        "support": "wagon",
+        "side": "right",
+        "followers": [],
+        "edits": [
+          {
+            "offset": 618,
+            "before": "\"back\"",
+            "after": "\"right\""
+          }
+        ],
+        "moved": [
+          {
+            "key": "lamp",
+            "delta": [
+              0.5333333333333333,
+              0,
+              0.4
+            ]
+          }
+        ],
+        "contacts": {
+          "total": 6,
+          "checked": 6,
+          "separatedByBounds": 0,
+          "unchecked": 0,
+          "counts": {
+            "touch": 3,
+            "gap": 3
+          }
+        },
+        "fingerprint": "f4628de98020b6e209e572fe9c2f011ff3db800b30ca8ac7f283ab2414979957",
+        "previewFingerprint": "612f14d59f6800462a6448f99799b4ef77a390c0d51387583028bc443b55fbed",
+        "changedPixels": [
+          3679,
+          5159,
+          4812,
+          4745
+        ],
+        "saved": "7ce4dbabc17b61994a240688c42794630fe966596b48e6104612eda087767077",
+        "draft": "af4963b7d0aca07f1a0bf34c34f3bbdcf6b1be9e0d5af68df4e67ad6da0480f8"
+      },
+      "reference": "proposed",
+      "matches": true,
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "dispenser-01",
+      "source": "9cc32a17f3b33052a85ed58d95d03b5ce9a5a052305f4eb3991d899928801f06",
+      "literal": null,
+      "selected": {
+        "child": "nozzle",
+        "support": "tank",
+        "side": "front"
+      },
+      "declined": {
+        "reason": "A piece changed shape, size or attributes.",
+        "audit": {
+          "eligible": false,
+          "units": "m",
+          "moved": [
+            {
+              "key": "spout",
+              "before": [
+                [
+                  0.30000000000000004,
+                  1.5
+                ],
+                [
+                  -0.15000000000000002,
+                  0.15000000000000002
+                ],
+                [
+                  -0.25,
+                  0.25
+                ]
+              ],
+              "after": [
+                [
+                  0.4125000000000001,
+                  2.0625
+                ],
+                [
+                  -0.20625000000000002,
+                  0.20625000000000002
+                ],
+                [
+                  -0.34375,
+                  0.34375
+                ]
+              ],
+              "delta": [
+                0.3375,
+                0,
+                0
+              ]
+            },
+            {
+              "key": "nozzle",
+              "before": [
+                [
+                  0.8,
+                  1
+                ],
+                [
+                  -0.35000000000000003,
+                  -0.15000000000000002
+                ],
+                [
+                  -0.1,
+                  0.1
+                ]
+              ],
+              "after": [
+                [
+                  -0.1375,
+                  0.1375
+                ],
+                [
+                  -0.1375,
+                  0.1375
+                ],
+                [
+                  0.275,
+                  0.55
+                ]
+              ],
+              "delta": [
+                -0.9,
+                0.25,
+                0.41250000000000003
+              ]
+            }
+          ],
+          "changed": [
+            "tank",
+            "spout",
+            "nozzle"
+          ],
+          "unexpected": [
+            "tank",
+            "spout"
+          ],
+          "reasons": [
+            "A piece changed shape, size or attributes.",
+            "A follower shifted differently or another piece changed."
+          ],
+          "contact": {
+            "parts": [
+              "nozzle",
+              "tank"
+            ],
+            "tolerance": 4.76313972081e-8,
+            "distance": 0,
+            "point": [
+              -2.52583402324142e-17,
+              -0.1375,
+              0.275
+            ],
+            "touchAxes": [
+              "z"
+            ],
+            "kind": "touch"
+          },
+          "contacts": {
+            "total": 3,
+            "checked": 3,
+            "separatedByBounds": 0,
+            "unchecked": 0,
+            "counts": {
+              "touch": 2,
+              "gap": 1
+            }
+          }
+        }
+      },
+      "reference": "declined",
+      "matches": true,
+      "referenceReason": "A piece changed shape, size or attributes.",
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "dispenser-02",
+      "source": "9cc32a17f3b33052a85ed58d95d03b5ce9a5a052305f4eb3991d899928801f06",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "dispenser-03",
+      "source": "9cc32a17f3b33052a85ed58d95d03b5ce9a5a052305f4eb3991d899928801f06",
+      "literal": null,
+      "selected": {
+        "child": "spout",
+        "support": "tank",
+        "side": "left"
+      },
+      "move": {
+        "child": "spout",
+        "support": "tank",
+        "side": "left",
+        "followers": [
+          "nozzle"
+        ],
+        "edits": [
+          {
+            "offset": 255,
+            "before": "\"right\"",
+            "after": "\"left\""
+          }
+        ],
+        "moved": [
+          {
+            "key": "spout",
+            "delta": [
+              -1.8,
+              0,
+              0
+            ]
+          },
+          {
+            "key": "nozzle",
+            "delta": [
+              -1.8,
+              0,
+              0
+            ]
+          }
+        ],
+        "contacts": {
+          "total": 3,
+          "checked": 3,
+          "separatedByBounds": 0,
+          "unchecked": 0,
+          "counts": {
+            "touch": 2,
+            "gap": 1
+          }
+        },
+        "fingerprint": "e5bba68b8c8e84b88bc52712684c784a34b9dcb682e9d8d272bac93869f5df51",
+        "previewFingerprint": "4575bcec9ace7cc9c0923dbde7565ca76d054753776cfcf302e00e0b29ea6915",
+        "changedPixels": [
+          4464,
+          4892,
+          2376,
+          4464
+        ],
+        "saved": "664fce191399caa67dd156590923ddf200ddbbc4494db5c89d6b1b77b2ae5d9f",
+        "draft": "da9da02af24d2c0f048c21f3bb5f9fee43a95c888748a32407f736184a9647b1"
+      },
+      "reference": "proposed",
+      "matches": true,
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "dispenser-04",
+      "source": "9cc32a17f3b33052a85ed58d95d03b5ce9a5a052305f4eb3991d899928801f06",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "dispenser-05",
+      "source": "9cc32a17f3b33052a85ed58d95d03b5ce9a5a052305f4eb3991d899928801f06",
+      "literal": null,
+      "selected": {
+        "child": "nozzle",
+        "support": "spout",
+        "side": "above"
+      },
+      "move": {
+        "child": "nozzle",
+        "support": "spout",
+        "side": "above",
+        "followers": [],
+        "edits": [
+          {
+            "offset": 438,
+            "before": "\"below\"",
+            "after": "\"above\""
+          }
+        ],
+        "moved": [
+          {
+            "key": "nozzle",
+            "delta": [
+              0,
+              0.5,
+              0
+            ]
+          }
+        ],
+        "contacts": {
+          "total": 3,
+          "checked": 3,
+          "separatedByBounds": 0,
+          "unchecked": 0,
+          "counts": {
+            "touch": 2,
+            "gap": 1
+          }
+        },
+        "fingerprint": "e5bba68b8c8e84b88bc52712684c784a34b9dcb682e9d8d272bac93869f5df51",
+        "previewFingerprint": "0d0f844a758501c28eda2fec5a8aba102184454ad81467d0901e5787e7a5cb17",
+        "changedPixels": [
+          4472,
+          5373,
+          1872,
+          4472
+        ],
+        "saved": "4f5101a3d646322213da22234e817893cd470b2e01a28c7f07958062f5a04d23",
+        "draft": "cc64ebf1d120b73fe9f107c3a00b3efb29942b083338ca0a381baaae0814d483"
+      },
+      "reference": "proposed",
+      "matches": true,
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "dispenser-06",
+      "source": "9cc32a17f3b33052a85ed58d95d03b5ce9a5a052305f4eb3991d899928801f06",
+      "literal": null,
+      "selected": {
+        "child": "nozzle",
+        "support": "tank",
+        "side": "below"
+      },
+      "declined": {
+        "reason": "A piece changed shape, size or attributes.",
+        "audit": {
+          "eligible": false,
+          "units": "m",
+          "moved": [
+            {
+              "key": "spout",
+              "before": [
+                [
+                  0.30000000000000004,
+                  1.5
+                ],
+                [
+                  -0.15000000000000002,
+                  0.15000000000000002
+                ],
+                [
+                  -0.25,
+                  0.25
+                ]
+              ],
+              "after": [
+                [
+                  0.275,
+                  1.375
+                ],
+                [
+                  -0.1375,
+                  0.1375
+                ],
+                [
+                  -0.22916666666666669,
+                  0.22916666666666669
+                ]
+              ],
+              "delta": [
+                -0.07500000000000007,
+                0,
+                0
+              ]
+            },
+            {
+              "key": "nozzle",
+              "before": [
+                [
+                  0.8,
+                  1
+                ],
+                [
+                  -0.35000000000000003,
+                  -0.15000000000000002
+                ],
+                [
+                  -0.1,
+                  0.1
+                ]
+              ],
+              "after": [
+                [
+                  -0.09166666666666667,
+                  0.09166666666666667
+                ],
+                [
+                  -0.3666666666666667,
+                  -0.18333333333333335
+                ],
+                [
+                  -0.09166666666666667,
+                  0.09166666666666667
+                ]
+              ],
+              "delta": [
+                -0.9,
+                -0.025000000000000022,
+                0
+              ]
+            }
+          ],
+          "changed": [
+            "tank",
+            "spout",
+            "nozzle"
+          ],
+          "unexpected": [
+            "tank",
+            "spout"
+          ],
+          "reasons": [
+            "A piece changed shape, size or attributes.",
+            "A follower shifted differently or another piece changed."
+          ],
+          "contact": {
+            "parts": [
+              "nozzle",
+              "tank"
+            ],
+            "tolerance": 3.17542648054e-8,
+            "distance": 0,
+            "point": [
+              -0.0916666666666667,
+              -0.183333333333333,
+              1.12259289921841e-17
+            ],
+            "touchAxes": [
+              "y"
+            ],
+            "kind": "touch"
+          },
+          "contacts": {
+            "total": 3,
+            "checked": 3,
+            "separatedByBounds": 0,
+            "unchecked": 0,
+            "counts": {
+              "touch": 2,
+              "gap": 1
+            }
+          }
+        }
+      },
+      "reference": "declined",
+      "matches": true,
+      "referenceReason": "A piece changed shape, size or attributes.",
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "dispenser-07",
+      "source": "9cc32a17f3b33052a85ed58d95d03b5ce9a5a052305f4eb3991d899928801f06",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "dispenser-08",
+      "source": "9cc32a17f3b33052a85ed58d95d03b5ce9a5a052305f4eb3991d899928801f06",
+      "literal": null,
+      "selected": {
+        "child": "spout",
+        "support": "tank",
+        "side": "back"
+      },
+      "move": {
+        "child": "spout",
+        "support": "tank",
+        "side": "back",
+        "followers": [
+          "nozzle"
+        ],
+        "edits": [
+          {
+            "offset": 255,
+            "before": "\"right\"",
+            "after": "\"back\""
+          }
+        ],
+        "moved": [
+          {
+            "key": "spout",
+            "delta": [
+              -0.9,
+              0,
+              -0.45000000000000007
+            ]
+          },
+          {
+            "key": "nozzle",
+            "delta": [
+              -0.9,
+              0,
+              -0.45000000000000007
+            ]
+          }
+        ],
+        "contacts": {
+          "total": 3,
+          "checked": 3,
+          "separatedByBounds": 0,
+          "unchecked": 0,
+          "counts": {
+            "touch": 2,
+            "gap": 1
+          }
+        },
+        "fingerprint": "e5bba68b8c8e84b88bc52712684c784a34b9dcb682e9d8d272bac93869f5df51",
+        "previewFingerprint": "117efee51681a757062ba9f9163f53242a0eb23bf4a91c693861ba2b3dc78a15",
+        "changedPixels": [
+          5848,
+          6757,
+          4300,
+          4184
+        ],
+        "saved": "664fce191399caa67dd156590923ddf200ddbbc4494db5c89d6b1b77b2ae5d9f",
+        "draft": "dce9d69f9fdde1ce41922c816be98ed4f115472a721b7a86ed5be006249b9414"
+      },
+      "reference": "proposed",
+      "matches": true,
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "dispenser-09",
+      "source": "9cc32a17f3b33052a85ed58d95d03b5ce9a5a052305f4eb3991d899928801f06",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "dispenser-10",
+      "source": "9cc32a17f3b33052a85ed58d95d03b5ce9a5a052305f4eb3991d899928801f06",
+      "literal": null,
+      "selected": {
+        "child": "nozzle",
+        "support": "spout",
+        "side": "right"
+      },
+      "declined": {
+        "reason": "A piece changed shape, size or attributes.",
+        "audit": {
+          "eligible": false,
+          "units": "m",
+          "moved": [
+            {
+              "key": "spout",
+              "before": [
+                [
+                  0.30000000000000004,
+                  1.5
+                ],
+                [
+                  -0.15000000000000002,
+                  0.15000000000000002
+                ],
+                [
+                  -0.25,
+                  0.25
+                ]
+              ],
+              "after": [
+                [
+                  0.4125000000000001,
+                  2.0625
+                ],
+                [
+                  -0.20625000000000002,
+                  0.20625000000000002
+                ],
+                [
+                  -0.34375,
+                  0.34375
+                ]
+              ],
+              "delta": [
+                0.3375,
+                0,
+                0
+              ]
+            },
+            {
+              "key": "nozzle",
+              "before": [
+                [
+                  0.8,
+                  1
+                ],
+                [
+                  -0.35000000000000003,
+                  -0.15000000000000002
+                ],
+                [
+                  -0.1,
+                  0.1
+                ]
+              ],
+              "after": [
+                [
+                  2.0625,
+                  2.3375000000000004
+                ],
+                [
+                  -0.1375,
+                  0.1375
+                ],
+                [
+                  -0.1375,
+                  0.1375
+                ]
+              ],
+              "delta": [
+                1.3000000000000003,
+                0.25,
+                0
+              ]
+            }
+          ],
+          "changed": [
+            "tank",
+            "spout",
+            "nozzle"
+          ],
+          "unexpected": [
+            "tank",
+            "spout"
+          ],
+          "reasons": [
+            "A piece changed shape, size or attributes.",
+            "A follower shifted differently or another piece changed."
+          ],
+          "contact": {
+            "parts": [
+              "nozzle",
+              "spout"
+            ],
+            "tolerance": 4.76313972081e-8,
+            "distance": 0,
+            "point": [
+              2.0625,
+              -0.1375,
+              1.68388934882761e-17
+            ],
+            "touchAxes": [
+              "x"
+            ],
+            "kind": "touch"
+          },
+          "contacts": {
+            "total": 3,
+            "checked": 3,
+            "separatedByBounds": 0,
+            "unchecked": 0,
+            "counts": {
+              "touch": 2,
+              "gap": 1
+            }
+          }
+        }
+      },
+      "reference": "declined",
+      "matches": true,
+      "referenceReason": "A piece changed shape, size or attributes.",
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "dispenser-11",
+      "source": "9cc32a17f3b33052a85ed58d95d03b5ce9a5a052305f4eb3991d899928801f06",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "dispenser-12",
+      "source": "9cc32a17f3b33052a85ed58d95d03b5ce9a5a052305f4eb3991d899928801f06",
+      "literal": null,
+      "selected": {
+        "child": "nozzle",
+        "support": "spout",
+        "side": "back"
+      },
+      "declined": {
+        "reason": "A piece changed shape, size or attributes.",
+        "audit": {
+          "eligible": false,
+          "units": "m",
+          "moved": [
+            {
+              "key": "spout",
+              "before": [
+                [
+                  0.30000000000000004,
+                  1.5
+                ],
+                [
+                  -0.15000000000000002,
+                  0.15000000000000002
+                ],
+                [
+                  -0.25,
+                  0.25
+                ]
+              ],
+              "after": [
+                [
+                  0.4125000000000001,
+                  2.0625
+                ],
+                [
+                  -0.20625000000000002,
+                  0.20625000000000002
+                ],
+                [
+                  -0.34375,
+                  0.34375
+                ]
+              ],
+              "delta": [
+                0.3375,
+                0,
+                0
+              ]
+            },
+            {
+              "key": "nozzle",
+              "before": [
+                [
+                  0.8,
+                  1
+                ],
+                [
+                  -0.35000000000000003,
+                  -0.15000000000000002
+                ],
+                [
+                  -0.1,
+                  0.1
+                ]
+              ],
+              "after": [
+                [
+                  1.1,
+                  1.375
+                ],
+                [
+                  -0.1375,
+                  0.1375
+                ],
+                [
+                  -0.61875,
+                  -0.34375
+                ]
+              ],
+              "delta": [
+                0.3375,
+                0.25,
+                -0.48125
+              ]
+            }
+          ],
+          "changed": [
+            "tank",
+            "spout",
+            "nozzle"
+          ],
+          "unexpected": [
+            "tank",
+            "spout"
+          ],
+          "reasons": [
+            "A piece changed shape, size or attributes.",
+            "A follower shifted differently or another piece changed."
+          ],
+          "contact": {
+            "parts": [
+              "nozzle",
+              "spout"
+            ],
+            "tolerance": 4.76313972081e-8,
+            "distance": 0,
+            "point": [
+              1.2375,
+              -0.1375,
+              -0.34375
+            ],
+            "touchAxes": [
+              "z"
+            ],
+            "kind": "touch"
+          },
+          "contacts": {
+            "total": 3,
+            "checked": 3,
+            "separatedByBounds": 0,
+            "unchecked": 0,
+            "counts": {
+              "touch": 2,
+              "gap": 1
+            }
+          }
+        }
+      },
+      "reference": "declined",
+      "matches": true,
+      "referenceReason": "A piece changed shape, size or attributes.",
+      "unchanged": true,
+      "errors": []
+    }
+  ]
+}

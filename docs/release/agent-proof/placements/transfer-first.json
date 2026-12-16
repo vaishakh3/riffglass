@@ -1,0 +1,1951 @@
+{
+  "sha256": "6b52e0732f38790b2e52d0e87595c252ff73d290e9d98d09524f644aed42d749",
+  "options": {
+    "compare": true,
+    "views": [
+      "front",
+      "quarter",
+      "right",
+      "back"
+    ],
+    "size": "192x192"
+  },
+  "summary": {
+    "total": 36,
+    "positive": 21,
+    "negative": 15,
+    "literalEdits": 0,
+    "literalRefusals": 15,
+    "exact": 14,
+    "refused": 15,
+    "wrong": 0,
+    "typedPass": 7,
+    "reviewed": 5,
+    "matchedDeclines": 9,
+    "untouched": 36,
+    "failures": 0
+  },
+  "rows": [
+    {
+      "id": "lamp-01",
+      "source": "1196ae532972988685a45e4e85bb3fbae10b752611fc6fc4ae58298d04f3dd52",
+      "literal": null,
+      "selected": {
+        "child": "pendant",
+        "support": "cap",
+        "side": "above"
+      },
+      "move": {
+        "child": "pendant",
+        "support": "cap",
+        "side": "above",
+        "followers": [],
+        "edits": [
+          {
+            "offset": 429,
+            "before": "part_shade",
+            "after": "part_cap"
+          },
+          {
+            "offset": 441,
+            "before": "\"below\"",
+            "after": "\"above\""
+          }
+        ],
+        "moved": [
+          {
+            "key": "pendant",
+            "delta": [
+              0,
+              0.65,
+              0
+            ]
+          }
+        ],
+        "contacts": {
+          "total": 3,
+          "checked": 3,
+          "separatedByBounds": 0,
+          "unchecked": 0,
+          "counts": {
+            "touch": 2,
+            "gap": 1
+          }
+        },
+        "fingerprint": "952a1cdfb5cb7235478c7db4316fafb3c056ebf0d0fe50f0e13ac143987cbe70",
+        "previewFingerprint": "2880b080d7cbabb662c353a6da3aef3ddfff288d221fd99badd68e3cc8eb94b7",
+        "changedPixels": [
+          3385,
+          3557,
+          2871,
+          3385
+        ],
+        "saved": "120f88eb95e3e7f85b063eff29e77a74bd1727aa5c3a19c156dbdafa80b16f8f",
+        "draft": "d906ef3c022721b728db33b17a401894e01a1c5601b55ad86810ca44ae47200a"
+      },
+      "reference": "proposed",
+      "matches": true,
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "lamp-02",
+      "source": "1196ae532972988685a45e4e85bb3fbae10b752611fc6fc4ae58298d04f3dd52",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "lamp-03",
+      "source": "1196ae532972988685a45e4e85bb3fbae10b752611fc6fc4ae58298d04f3dd52",
+      "literal": null,
+      "selected": {
+        "child": "cap",
+        "support": "shade",
+        "side": "left"
+      },
+      "declined": {
+        "reason": "A piece changed shape, size or attributes.",
+        "audit": {
+          "eligible": false,
+          "units": "m",
+          "moved": [
+            {
+              "key": "cap",
+              "before": [
+                [
+                  -0.10833333333333334,
+                  0.10833333333333334
+                ],
+                [
+                  0.21666666666666667,
+                  0.36111111111111116
+                ],
+                [
+                  -0.07222222222222223,
+                  0.07222222222222223
+                ]
+              ],
+              "after": [
+                [
+                  -0.325,
+                  -0.04642857142857143
+                ],
+                [
+                  -0.09285714285714286,
+                  0.09285714285714286
+                ],
+                [
+                  -0.09285714285714286,
+                  0.09285714285714286
+                ]
+              ],
+              "delta": [
+                -0.18571428571428572,
+                -0.2888888888888889,
+                0
+              ]
+            },
+            {
+              "key": "pendant",
+              "before": [
+                [
+                  -0.036111111111111115,
+                  0.036111111111111115
+                ],
+                [
+                  -0.2888888888888889,
+                  -0.21666666666666667
+                ],
+                [
+                  -0.036111111111111115,
+                  0.036111111111111115
+                ]
+              ],
+              "after": [
+                [
+                  -0.04642857142857143,
+                  0.04642857142857143
+                ],
+                [
+                  -0.37142857142857144,
+                  -0.2785714285714286
+                ],
+                [
+                  -0.04642857142857143,
+                  0.04642857142857143
+                ]
+              ],
+              "delta": [
+                0,
+                -0.07222222222222224,
+                0
+              ]
+            }
+          ],
+          "changed": [
+            "shade",
+            "cap",
+            "pendant"
+          ],
+          "unexpected": [
+            "shade",
+            "pendant"
+          ],
+          "reasons": [
+            "A piece changed shape, size or attributes.",
+            "A follower shifted differently or another piece changed."
+          ],
+          "contact": {
+            "parts": [
+              "cap",
+              "shade"
+            ],
+            "tolerance": 3.82859808093e-8,
+            "distance": 5.6858601389e-18,
+            "point": [
+              -0.0464285714285714,
+              0,
+              0
+            ],
+            "delta": [
+              0,
+              0,
+              5.6858601389e-18
+            ],
+            "touchAxes": [
+              "x"
+            ],
+            "kind": "touch"
+          },
+          "contacts": {
+            "total": 3,
+            "checked": 3,
+            "separatedByBounds": 0,
+            "unchecked": 0,
+            "counts": {
+              "touch": 2,
+              "gap": 1
+            }
+          }
+        }
+      },
+      "reference": "declined",
+      "matches": true,
+      "referenceReason": "A piece changed shape, size or attributes.",
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "lamp-04",
+      "source": "1196ae532972988685a45e4e85bb3fbae10b752611fc6fc4ae58298d04f3dd52",
+      "literal": null,
+      "selected": {
+        "child": "pendant",
+        "support": "shade",
+        "side": "front"
+      },
+      "declined": {
+        "reason": "A piece changed shape, size or attributes.",
+        "audit": {
+          "eligible": false,
+          "units": "m",
+          "moved": [
+            {
+              "key": "cap",
+              "before": [
+                [
+                  -0.10833333333333334,
+                  0.10833333333333334
+                ],
+                [
+                  0.21666666666666667,
+                  0.36111111111111116
+                ],
+                [
+                  -0.07222222222222223,
+                  0.07222222222222223
+                ]
+              ],
+              "after": [
+                [
+                  -0.12187500000000001,
+                  0.12187500000000001
+                ],
+                [
+                  0.24375000000000002,
+                  0.40625
+                ],
+                [
+                  -0.08125,
+                  0.08125
+                ]
+              ],
+              "delta": [
+                0,
+                0.036111111111111094,
+                0
+              ]
+            },
+            {
+              "key": "pendant",
+              "before": [
+                [
+                  -0.036111111111111115,
+                  0.036111111111111115
+                ],
+                [
+                  -0.2888888888888889,
+                  -0.21666666666666667
+                ],
+                [
+                  -0.036111111111111115,
+                  0.036111111111111115
+                ]
+              ],
+              "after": [
+                [
+                  -0.040625,
+                  0.040625
+                ],
+                [
+                  -0.040625,
+                  0.040625
+                ],
+                [
+                  0.040625,
+                  0.12187500000000001
+                ]
+              ],
+              "delta": [
+                0,
+                0.25277777777777777,
+                0.08125
+              ]
+            }
+          ],
+          "changed": [
+            "shade",
+            "cap",
+            "pendant"
+          ],
+          "unexpected": [
+            "shade",
+            "cap"
+          ],
+          "reasons": [
+            "A piece changed shape, size or attributes.",
+            "A follower shifted differently or another piece changed."
+          ],
+          "contact": {
+            "parts": [
+              "pendant",
+              "shade"
+            ],
+            "tolerance": 1.40729128115e-8,
+            "distance": 1.6952336281e-19,
+            "point": [
+              -7.46269143230418e-18,
+              0,
+              0.040625
+            ],
+            "delta": [
+              1.6952336281e-19,
+              0,
+              0
+            ],
+            "touchAxes": [
+              "z"
+            ],
+            "kind": "touch"
+          },
+          "contacts": {
+            "total": 3,
+            "checked": 3,
+            "separatedByBounds": 0,
+            "unchecked": 0,
+            "counts": {
+              "touch": 2,
+              "gap": 1
+            }
+          }
+        }
+      },
+      "reference": "declined",
+      "matches": true,
+      "referenceReason": "A piece changed shape, size or attributes.",
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "lamp-05",
+      "source": "1196ae532972988685a45e4e85bb3fbae10b752611fc6fc4ae58298d04f3dd52",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "lamp-06",
+      "source": "1196ae532972988685a45e4e85bb3fbae10b752611fc6fc4ae58298d04f3dd52",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "reference": "declined",
+      "matches": false,
+      "referenceReason": "A piece changed shape, size or attributes.",
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "lamp-07",
+      "source": "1196ae532972988685a45e4e85bb3fbae10b752611fc6fc4ae58298d04f3dd52",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "lamp-08",
+      "source": "1196ae532972988685a45e4e85bb3fbae10b752611fc6fc4ae58298d04f3dd52",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "lamp-09",
+      "source": "1196ae532972988685a45e4e85bb3fbae10b752611fc6fc4ae58298d04f3dd52",
+      "literal": null,
+      "selected": {
+        "child": "pendant",
+        "support": "cap",
+        "side": "right"
+      },
+      "declined": {
+        "reason": "A piece changed shape, size or attributes.",
+        "audit": {
+          "eligible": false,
+          "units": "m",
+          "moved": [
+            {
+              "key": "cap",
+              "before": [
+                [
+                  -0.10833333333333334,
+                  0.10833333333333334
+                ],
+                [
+                  0.21666666666666667,
+                  0.36111111111111116
+                ],
+                [
+                  -0.07222222222222223,
+                  0.07222222222222223
+                ]
+              ],
+              "after": [
+                [
+                  -0.12187500000000001,
+                  0.12187500000000001
+                ],
+                [
+                  0.24375000000000002,
+                  0.40625
+                ],
+                [
+                  -0.08125,
+                  0.08125
+                ]
+              ],
+              "delta": [
+                0,
+                0.036111111111111094,
+                0
+              ]
+            },
+            {
+              "key": "pendant",
+              "before": [
+                [
+                  -0.036111111111111115,
+                  0.036111111111111115
+                ],
+                [
+                  -0.2888888888888889,
+                  -0.21666666666666667
+                ],
+                [
+                  -0.036111111111111115,
+                  0.036111111111111115
+                ]
+              ],
+              "after": [
+                [
+                  0.12187500000000001,
+                  0.203125
+                ],
+                [
+                  0.284375,
+                  0.36562500000000003
+                ],
+                [
+                  -0.040625,
+                  0.040625
+                ]
+              ],
+              "delta": [
+                0.1625,
+                0.5777777777777777,
+                0
+              ]
+            }
+          ],
+          "changed": [
+            "shade",
+            "cap",
+            "pendant"
+          ],
+          "unexpected": [
+            "shade",
+            "cap"
+          ],
+          "reasons": [
+            "A piece changed shape, size or attributes.",
+            "A follower shifted differently or another piece changed."
+          ],
+          "contact": {
+            "parts": [
+              "pendant",
+              "cap"
+            ],
+            "tolerance": 1.40729128115e-8,
+            "distance": 0,
+            "point": [
+              0.121875,
+              0.325,
+              4.97512762153612e-18
+            ],
+            "touchAxes": [
+              "x"
+            ],
+            "kind": "touch"
+          },
+          "contacts": {
+            "total": 3,
+            "checked": 3,
+            "separatedByBounds": 0,
+            "unchecked": 0,
+            "counts": {
+              "touch": 2,
+              "gap": 1
+            }
+          }
+        }
+      },
+      "reference": "declined",
+      "matches": true,
+      "referenceReason": "A piece changed shape, size or attributes.",
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "lamp-10",
+      "source": "1196ae532972988685a45e4e85bb3fbae10b752611fc6fc4ae58298d04f3dd52",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "lamp-11",
+      "source": "1196ae532972988685a45e4e85bb3fbae10b752611fc6fc4ae58298d04f3dd52",
+      "literal": null,
+      "selected": {
+        "child": "cap",
+        "support": "shade",
+        "side": "below"
+      },
+      "declined": {
+        "reason": "A piece changed shape, size or attributes.",
+        "audit": {
+          "eligible": false,
+          "units": "m",
+          "moved": [
+            {
+              "key": "cap",
+              "before": [
+                [
+                  -0.10833333333333334,
+                  0.10833333333333334
+                ],
+                [
+                  0.21666666666666667,
+                  0.36111111111111116
+                ],
+                [
+                  -0.07222222222222223,
+                  0.07222222222222223
+                ]
+              ],
+              "after": [
+                [
+                  -0.12187500000000001,
+                  0.12187500000000001
+                ],
+                [
+                  -0.40625,
+                  -0.24375000000000002
+                ],
+                [
+                  -0.08125,
+                  0.08125
+                ]
+              ],
+              "delta": [
+                0,
+                -0.6138888888888889,
+                0
+              ]
+            },
+            {
+              "key": "pendant",
+              "before": [
+                [
+                  -0.036111111111111115,
+                  0.036111111111111115
+                ],
+                [
+                  -0.2888888888888889,
+                  -0.21666666666666667
+                ],
+                [
+                  -0.036111111111111115,
+                  0.036111111111111115
+                ]
+              ],
+              "after": [
+                [
+                  -0.040625,
+                  0.040625
+                ],
+                [
+                  -0.325,
+                  -0.24375000000000002
+                ],
+                [
+                  -0.040625,
+                  0.040625
+                ]
+              ],
+              "delta": [
+                0,
+                -0.031597222222222276,
+                0
+              ]
+            }
+          ],
+          "changed": [
+            "shade",
+            "cap",
+            "pendant"
+          ],
+          "unexpected": [
+            "shade",
+            "pendant"
+          ],
+          "reasons": [
+            "A piece changed shape, size or attributes.",
+            "A follower shifted differently or another piece changed."
+          ],
+          "contact": {
+            "parts": [
+              "cap",
+              "shade"
+            ],
+            "tolerance": 3.35002332081e-8,
+            "distance": 0,
+            "point": [
+              -0.040625,
+              -0.24375,
+              4.97512762153612e-18
+            ],
+            "touchAxes": [
+              "y"
+            ],
+            "kind": "touch"
+          },
+          "contacts": {
+            "total": 3,
+            "checked": 3,
+            "separatedByBounds": 0,
+            "unchecked": 0,
+            "counts": {
+              "touch": 3
+            }
+          }
+        }
+      },
+      "reference": "declined",
+      "matches": true,
+      "referenceReason": "A piece changed shape, size or attributes.",
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "lamp-12",
+      "source": "1196ae532972988685a45e4e85bb3fbae10b752611fc6fc4ae58298d04f3dd52",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "reference": "declined",
+      "matches": false,
+      "referenceReason": "A piece changed shape, size or attributes.",
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "camera-01",
+      "source": "69c2fc27be9024a941eb565bea92fbe46fb03d8c016eb7062329cabc1dcbe676",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "camera-02",
+      "source": "69c2fc27be9024a941eb565bea92fbe46fb03d8c016eb7062329cabc1dcbe676",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "reference": "declined",
+      "matches": false,
+      "referenceReason": "A piece changed shape, size or attributes.",
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "camera-03",
+      "source": "69c2fc27be9024a941eb565bea92fbe46fb03d8c016eb7062329cabc1dcbe676",
+      "literal": null,
+      "selected": {
+        "child": "lenses_front",
+        "support": "body",
+        "side": "left"
+      },
+      "move": {
+        "child": "lenses_front",
+        "support": "body",
+        "side": "left",
+        "followers": [],
+        "edits": [
+          {
+            "offset": 272,
+            "before": "\"front\"",
+            "after": "\"left\""
+          }
+        ],
+        "moved": [
+          {
+            "key": "lenses_front",
+            "delta": [
+              -1,
+              0,
+              -0.75
+            ]
+          }
+        ],
+        "contacts": {
+          "total": 6,
+          "checked": 6,
+          "separatedByBounds": 0,
+          "unchecked": 0,
+          "counts": {
+            "touch": 3,
+            "gap": 3
+          }
+        },
+        "fingerprint": "1fd5b8c59655ac3b150d9bfc44a3ff30a2b2c81468950ca6cc549aeafd75da15",
+        "previewFingerprint": "bf7f8a49d9d47d26f192c35473b99d3cc9961f14a372c76978a9f01acc08fc89",
+        "changedPixels": [
+          3580,
+          4028,
+          2402,
+          4728
+        ],
+        "saved": "b28487b3949d5b173646e694b9dfb9b61ab8b7386c4484e5886bd52c695efe35",
+        "draft": "9282a2bf73d9524a1f0cf0097c4499fbf67c55a038190310251a532fd2348a65"
+      },
+      "reference": "proposed",
+      "matches": true,
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "camera-04",
+      "source": "69c2fc27be9024a941eb565bea92fbe46fb03d8c016eb7062329cabc1dcbe676",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "camera-05",
+      "source": "69c2fc27be9024a941eb565bea92fbe46fb03d8c016eb7062329cabc1dcbe676",
+      "literal": null,
+      "selected": {
+        "child": "grip",
+        "support": "body",
+        "side": "back"
+      },
+      "declined": {
+        "reason": "Could not verify an external touch.",
+        "audit": {
+          "eligible": false,
+          "units": "m",
+          "moved": [
+            {
+              "key": "grip",
+              "before": [
+                [
+                  0.75,
+                  2.25
+                ],
+                [
+                  -0.5,
+                  0.5
+                ],
+                [
+                  -0.5,
+                  0.5
+                ]
+              ],
+              "after": [
+                [
+                  -0.75,
+                  0.75
+                ],
+                [
+                  -0.5,
+                  0.5
+                ],
+                [
+                  -1.5,
+                  -0.5
+                ]
+              ],
+              "delta": [
+                -1.5,
+                0,
+                -1
+              ]
+            }
+          ],
+          "changed": [],
+          "unexpected": [],
+          "reasons": [
+            "Could not verify an external touch."
+          ],
+          "contact": {
+            "parts": [
+              "grip",
+              "body"
+            ],
+            "tolerance": 2.06155281281e-7,
+            "distance": 0,
+            "point": [
+              -0.75,
+              -0.5,
+              -0.5
+            ],
+            "touchAxes": [
+              "z"
+            ],
+            "kind": "touch"
+          },
+          "contacts": {
+            "total": 6,
+            "checked": 6,
+            "separatedByBounds": 0,
+            "unchecked": 0,
+            "counts": {
+              "touch": 4,
+              "gap": 2
+            }
+          },
+          "risk": {
+            "parts": [
+              "lenses_back",
+              "grip"
+            ],
+            "kind": "unverified-touch"
+          }
+        }
+      },
+      "reference": "declined",
+      "matches": true,
+      "referenceReason": "Could not verify an external touch.",
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "camera-06",
+      "source": "69c2fc27be9024a941eb565bea92fbe46fb03d8c016eb7062329cabc1dcbe676",
+      "literal": null,
+      "selected": {
+        "child": "lenses_back",
+        "support": "lenses_front",
+        "side": "front"
+      },
+      "move": {
+        "child": "lenses_back",
+        "support": "lenses_front",
+        "side": "front",
+        "followers": [],
+        "edits": [
+          {
+            "offset": 461,
+            "before": "part_body",
+            "after": "part_lenses_front"
+          },
+          {
+            "offset": 472,
+            "before": "\"back\"",
+            "after": "\"front\""
+          }
+        ],
+        "moved": [
+          {
+            "key": "lenses_back",
+            "delta": [
+              0,
+              0,
+              2
+            ]
+          }
+        ],
+        "contacts": {
+          "total": 6,
+          "checked": 6,
+          "separatedByBounds": 0,
+          "unchecked": 0,
+          "counts": {
+            "touch": 3,
+            "gap": 3
+          }
+        },
+        "fingerprint": "1fd5b8c59655ac3b150d9bfc44a3ff30a2b2c81468950ca6cc549aeafd75da15",
+        "previewFingerprint": "fd06cf5d58686339dca0b0897bf354ca7c11bd989a904cd3a8efbc97aa0c63dc",
+        "changedPixels": [
+          3672,
+          5562,
+          3847,
+          1776
+        ],
+        "saved": "4ce3cf6d1e8e03d47700be500df1ea8a6a9254100c1337cd43223987e2d29c7e",
+        "draft": "63380e75f0afc05b6a1442fab4136f54b003b4026075c0e7962c5a855195d3fd"
+      },
+      "reference": "proposed",
+      "matches": true,
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "camera-07",
+      "source": "69c2fc27be9024a941eb565bea92fbe46fb03d8c016eb7062329cabc1dcbe676",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "camera-08",
+      "source": "69c2fc27be9024a941eb565bea92fbe46fb03d8c016eb7062329cabc1dcbe676",
+      "literal": null,
+      "selected": {
+        "child": "lenses_back",
+        "support": "body",
+        "side": "above"
+      },
+      "declined": {
+        "reason": "A piece changed shape, size or attributes.",
+        "audit": {
+          "eligible": false,
+          "units": "m",
+          "moved": [
+            {
+              "key": "lenses_front",
+              "before": [
+                [
+                  -0.25,
+                  0.25
+                ],
+                [
+                  -0.25,
+                  0.25
+                ],
+                [
+                  0.5,
+                  1
+                ]
+              ],
+              "after": [
+                [
+                  -0.16666666666666666,
+                  0.16666666666666666
+                ],
+                [
+                  -0.16666666666666666,
+                  0.16666666666666666
+                ],
+                [
+                  0.3333333333333333,
+                  0.6666666666666666
+                ]
+              ],
+              "delta": [
+                0,
+                0,
+                -0.25
+              ]
+            },
+            {
+              "key": "lenses_back",
+              "before": [
+                [
+                  -0.25,
+                  0.25
+                ],
+                [
+                  -0.25,
+                  0.25
+                ],
+                [
+                  -1,
+                  -0.5
+                ]
+              ],
+              "after": [
+                [
+                  -0.16666666666666666,
+                  0.16666666666666666
+                ],
+                [
+                  0.3333333333333333,
+                  0.6666666666666666
+                ],
+                [
+                  -0.16666666666666666,
+                  0.16666666666666666
+                ]
+              ],
+              "delta": [
+                0,
+                0.5,
+                0.75
+              ]
+            },
+            {
+              "key": "grip",
+              "before": [
+                [
+                  0.75,
+                  2.25
+                ],
+                [
+                  -0.5,
+                  0.5
+                ],
+                [
+                  -0.5,
+                  0.5
+                ]
+              ],
+              "after": [
+                [
+                  0.5,
+                  1.5
+                ],
+                [
+                  -0.3333333333333333,
+                  0.3333333333333333
+                ],
+                [
+                  -0.3333333333333333,
+                  0.3333333333333333
+                ]
+              ],
+              "delta": [
+                -0.5,
+                0,
+                0
+              ]
+            }
+          ],
+          "changed": [
+            "body",
+            "lenses_front",
+            "lenses_back",
+            "grip"
+          ],
+          "unexpected": [
+            "body",
+            "lenses_front",
+            "grip"
+          ],
+          "reasons": [
+            "A piece changed shape, size or attributes.",
+            "A follower shifted differently or another piece changed."
+          ],
+          "contact": {
+            "parts": [
+              "lenses_back",
+              "body"
+            ],
+            "tolerance": 5.7735026919e-8,
+            "distance": 0,
+            "point": [
+              0,
+              0.333333333333333,
+              0
+            ],
+            "touchAxes": [
+              "y"
+            ],
+            "kind": "touch"
+          },
+          "contacts": {
+            "total": 6,
+            "checked": 6,
+            "separatedByBounds": 0,
+            "unchecked": 0,
+            "counts": {
+              "touch": 3,
+              "gap": 3
+            }
+          }
+        }
+      },
+      "reference": "declined",
+      "matches": true,
+      "referenceReason": "A piece changed shape, size or attributes.",
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "camera-09",
+      "source": "69c2fc27be9024a941eb565bea92fbe46fb03d8c016eb7062329cabc1dcbe676",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "reference": "declined",
+      "matches": false,
+      "referenceReason": "Could not verify an external touch.",
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "camera-10",
+      "source": "69c2fc27be9024a941eb565bea92fbe46fb03d8c016eb7062329cabc1dcbe676",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "camera-11",
+      "source": "69c2fc27be9024a941eb565bea92fbe46fb03d8c016eb7062329cabc1dcbe676",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "camera-12",
+      "source": "69c2fc27be9024a941eb565bea92fbe46fb03d8c016eb7062329cabc1dcbe676",
+      "literal": null,
+      "selected": {
+        "child": "grip",
+        "support": "lenses_back",
+        "side": "right"
+      },
+      "declined": {
+        "reason": "The draft contains an overlap or inconclusive clearance.",
+        "audit": {
+          "eligible": false,
+          "units": "m",
+          "moved": [
+            {
+              "key": "grip",
+              "before": [
+                [
+                  0.75,
+                  2.25
+                ],
+                [
+                  -0.5,
+                  0.5
+                ],
+                [
+                  -0.5,
+                  0.5
+                ]
+              ],
+              "after": [
+                [
+                  0.25,
+                  1.75
+                ],
+                [
+                  -0.5,
+                  0.5
+                ],
+                [
+                  -1.25,
+                  -0.25
+                ]
+              ],
+              "delta": [
+                -0.5,
+                0,
+                -0.75
+              ]
+            }
+          ],
+          "changed": [],
+          "unexpected": [],
+          "reasons": [
+            "The draft contains an overlap or inconclusive clearance."
+          ],
+          "contact": {
+            "parts": [
+              "grip",
+              "lenses_back"
+            ],
+            "tolerance": 8.66025403784e-8,
+            "distance": 0,
+            "point": [
+              0.25,
+              0,
+              -0.75
+            ],
+            "touchAxes": [
+              "x"
+            ],
+            "kind": "touch"
+          },
+          "contacts": {
+            "total": 6,
+            "checked": 6,
+            "separatedByBounds": 0,
+            "unchecked": 0,
+            "counts": {
+              "touch": 3,
+              "crossing": 1,
+              "gap": 2
+            }
+          },
+          "risk": {
+            "parts": [
+              "body",
+              "grip"
+            ],
+            "kind": "crossing"
+          }
+        }
+      },
+      "reference": "declined",
+      "matches": true,
+      "referenceReason": "The draft contains an overlap or inconclusive clearance.",
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "panel-01",
+      "source": "b535dedcdab09da1d2d8c2f7c3c63707d52ed0a75ba8763cfec1d21e78b46023",
+      "literal": null,
+      "selected": {
+        "child": "turquoise_cylinder",
+        "support": "midnight_box",
+        "side": "back"
+      },
+      "declined": {
+        "reason": "A piece changed shape, size or attributes.",
+        "audit": {
+          "eligible": false,
+          "units": "m",
+          "moved": [
+            {
+              "key": "turquoise_cylinder",
+              "before": [
+                [
+                  -0.6000000000000001,
+                  0.6000000000000001
+                ],
+                [
+                  0.4,
+                  1.2000000000000002
+                ],
+                [
+                  -0.6000000000000001,
+                  0.6000000000000001
+                ]
+              ],
+              "after": [
+                [
+                  -1,
+                  1
+                ],
+                [
+                  -0.6666666666666666,
+                  0.6666666666666666
+                ],
+                [
+                  -2.6666666666666665,
+                  -0.6666666666666666
+                ]
+              ],
+              "delta": [
+                0,
+                -0.8,
+                -1.6666666666666665
+              ]
+            },
+            {
+              "key": "orange_sphere",
+              "before": [
+                [
+                  -0.2,
+                  0.2
+                ],
+                [
+                  1.2000000000000002,
+                  1.6
+                ],
+                [
+                  -0.2,
+                  0.2
+                ]
+              ],
+              "after": [
+                [
+                  -0.3333333333333333,
+                  0.3333333333333333
+                ],
+                [
+                  0.6666666666666666,
+                  1.3333333333333333
+                ],
+                [
+                  -2,
+                  -1.3333333333333333
+                ]
+              ],
+              "delta": [
+                0,
+                -0.40000000000000013,
+                -1.6666666666666665
+              ]
+            },
+            {
+              "key": "silver_box",
+              "before": [
+                [
+                  0.6000000000000001,
+                  1.8
+                ],
+                [
+                  -0.4,
+                  0.4
+                ],
+                [
+                  -0.4,
+                  0.4
+                ]
+              ],
+              "after": [
+                [
+                  1,
+                  3
+                ],
+                [
+                  -0.6666666666666666,
+                  0.6666666666666666
+                ],
+                [
+                  -0.6666666666666666,
+                  0.6666666666666666
+                ]
+              ],
+              "delta": [
+                0.7999999999999998,
+                0,
+                0
+              ]
+            },
+            {
+              "key": "silver_box_2",
+              "before": [
+                [
+                  -1.8,
+                  -0.6000000000000001
+                ],
+                [
+                  -0.4,
+                  0.4
+                ],
+                [
+                  -0.4,
+                  0.4
+                ]
+              ],
+              "after": [
+                [
+                  -3,
+                  -1
+                ],
+                [
+                  -0.6666666666666666,
+                  0.6666666666666666
+                ],
+                [
+                  -0.6666666666666666,
+                  0.6666666666666666
+                ]
+              ],
+              "delta": [
+                -0.7999999999999998,
+                0,
+                0
+              ]
+            }
+          ],
+          "changed": [
+            "midnight_box",
+            "turquoise_cylinder",
+            "orange_sphere",
+            "silver_box",
+            "silver_box_2"
+          ],
+          "unexpected": [
+            "midnight_box",
+            "silver_box",
+            "silver_box_2",
+            "orange_sphere"
+          ],
+          "reasons": [
+            "A piece changed shape, size or attributes.",
+            "A follower shifted differently or another piece changed."
+          ],
+          "contact": {
+            "parts": [
+              "turquoise_cylinder",
+              "midnight_box"
+            ],
+            "tolerance": 2.74873708375e-7,
+            "distance": 0,
+            "point": [
+              6.12323399573676e-17,
+              -0.666666666666667,
+              -0.666666666666667
+            ],
+            "touchAxes": [
+              "z"
+            ],
+            "kind": "touch"
+          },
+          "contacts": {
+            "total": 10,
+            "checked": 10,
+            "separatedByBounds": 0,
+            "unchecked": 0,
+            "counts": {
+              "touch": 4,
+              "gap": 6
+            }
+          }
+        }
+      },
+      "reference": "declined",
+      "matches": true,
+      "referenceReason": "A piece changed shape, size or attributes.",
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "panel-02",
+      "source": "b535dedcdab09da1d2d8c2f7c3c63707d52ed0a75ba8763cfec1d21e78b46023",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "panel-03",
+      "source": "b535dedcdab09da1d2d8c2f7c3c63707d52ed0a75ba8763cfec1d21e78b46023",
+      "literal": null,
+      "selected": {
+        "child": "orange_sphere",
+        "support": "turquoise_cylinder",
+        "side": "front"
+      },
+      "declined": {
+        "reason": "A piece changed shape, size or attributes.",
+        "audit": {
+          "eligible": false,
+          "units": "m",
+          "moved": [
+            {
+              "key": "turquoise_cylinder",
+              "before": [
+                [
+                  -0.6000000000000001,
+                  0.6000000000000001
+                ],
+                [
+                  0.4,
+                  1.2000000000000002
+                ],
+                [
+                  -0.6000000000000001,
+                  0.6000000000000001
+                ]
+              ],
+              "after": [
+                [
+                  -0.75,
+                  0.75
+                ],
+                [
+                  0.5,
+                  1.5
+                ],
+                [
+                  -0.75,
+                  0.75
+                ]
+              ],
+              "delta": [
+                0,
+                0.19999999999999996,
+                0
+              ]
+            },
+            {
+              "key": "orange_sphere",
+              "before": [
+                [
+                  -0.2,
+                  0.2
+                ],
+                [
+                  1.2000000000000002,
+                  1.6
+                ],
+                [
+                  -0.2,
+                  0.2
+                ]
+              ],
+              "after": [
+                [
+                  -0.25,
+                  0.25
+                ],
+                [
+                  0.75,
+                  1.25
+                ],
+                [
+                  0.75,
+                  1.25
+                ]
+              ],
+              "delta": [
+                0,
+                -0.40000000000000013,
+                1
+              ]
+            },
+            {
+              "key": "silver_box",
+              "before": [
+                [
+                  0.6000000000000001,
+                  1.8
+                ],
+                [
+                  -0.4,
+                  0.4
+                ],
+                [
+                  -0.4,
+                  0.4
+                ]
+              ],
+              "after": [
+                [
+                  0.75,
+                  2.25
+                ],
+                [
+                  -0.5,
+                  0.5
+                ],
+                [
+                  -0.5,
+                  0.5
+                ]
+              ],
+              "delta": [
+                0.2999999999999998,
+                0,
+                0
+              ]
+            },
+            {
+              "key": "silver_box_2",
+              "before": [
+                [
+                  -1.8,
+                  -0.6000000000000001
+                ],
+                [
+                  -0.4,
+                  0.4
+                ],
+                [
+                  -0.4,
+                  0.4
+                ]
+              ],
+              "after": [
+                [
+                  -2.25,
+                  -0.75
+                ],
+                [
+                  -0.5,
+                  0.5
+                ],
+                [
+                  -0.5,
+                  0.5
+                ]
+              ],
+              "delta": [
+                -0.2999999999999998,
+                0,
+                0
+              ]
+            }
+          ],
+          "changed": [
+            "midnight_box",
+            "turquoise_cylinder",
+            "orange_sphere",
+            "silver_box",
+            "silver_box_2"
+          ],
+          "unexpected": [
+            "midnight_box",
+            "turquoise_cylinder",
+            "silver_box",
+            "silver_box_2"
+          ],
+          "reasons": [
+            "A piece changed shape, size or attributes.",
+            "A follower shifted differently or another piece changed."
+          ],
+          "contact": {
+            "parts": [
+              "orange_sphere",
+              "turquoise_cylinder"
+            ],
+            "tolerance": 8.66025403784e-8,
+            "distance": 1.56483104133e-18,
+            "point": [
+              4.43594239267001e-17,
+              1,
+              0.75
+            ],
+            "delta": [
+              1.56483104133e-18,
+              0,
+              0
+            ],
+            "touchAxes": [
+              "z"
+            ],
+            "kind": "touch"
+          },
+          "contacts": {
+            "total": 10,
+            "checked": 10,
+            "separatedByBounds": 0,
+            "unchecked": 0,
+            "counts": {
+              "touch": 6,
+              "gap": 4
+            }
+          }
+        }
+      },
+      "reference": "declined",
+      "matches": true,
+      "referenceReason": "A piece changed shape, size or attributes.",
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "panel-04",
+      "source": "b535dedcdab09da1d2d8c2f7c3c63707d52ed0a75ba8763cfec1d21e78b46023",
+      "literal": null,
+      "selected": {
+        "child": "silver_box_2",
+        "support": "silver_box",
+        "side": "above"
+      },
+      "move": {
+        "child": "silver_box_2",
+        "support": "silver_box",
+        "side": "above",
+        "followers": [],
+        "edits": [
+          {
+            "offset": 947,
+            "before": "part_midnight_box",
+            "after": "part_silver_box"
+          },
+          {
+            "offset": 966,
+            "before": "\"left\"",
+            "after": "\"above\""
+          }
+        ],
+        "moved": [
+          {
+            "key": "silver_box_2",
+            "delta": [
+              2.4000000000000004,
+              0.8,
+              0
+            ]
+          }
+        ],
+        "contacts": {
+          "total": 10,
+          "checked": 10,
+          "separatedByBounds": 0,
+          "unchecked": 0,
+          "counts": {
+            "touch": 7,
+            "gap": 3
+          }
+        },
+        "fingerprint": "ad06844946d319bf427c72888d63c490ebe0d6a8bbbb2790739d5534d83c9f67",
+        "previewFingerprint": "ad78941f4508052337f40d9214088c4c271dccc416b43e249a63761b435ea116",
+        "changedPixels": [
+          14926,
+          10365,
+          6526,
+          14926
+        ],
+        "saved": "893e84a9c0e9361e23825676c5514e3651f162929e69b4f6ab143dd4eb4983b7",
+        "draft": "cdfd7819882bf6a19f59ce9cc2ddab7aba1123d8389e199afb30c860b777f5b0"
+      },
+      "reference": "proposed",
+      "matches": true,
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "panel-05",
+      "source": "b535dedcdab09da1d2d8c2f7c3c63707d52ed0a75ba8763cfec1d21e78b46023",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "panel-06",
+      "source": "b535dedcdab09da1d2d8c2f7c3c63707d52ed0a75ba8763cfec1d21e78b46023",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "reference": "proposed",
+      "matches": false,
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "panel-07",
+      "source": "b535dedcdab09da1d2d8c2f7c3c63707d52ed0a75ba8763cfec1d21e78b46023",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "panel-08",
+      "source": "b535dedcdab09da1d2d8c2f7c3c63707d52ed0a75ba8763cfec1d21e78b46023",
+      "literal": null,
+      "selected": {
+        "child": "orange_sphere",
+        "support": "midnight_box",
+        "side": "below"
+      },
+      "move": {
+        "child": "orange_sphere",
+        "support": "midnight_box",
+        "side": "below",
+        "followers": [],
+        "edits": [
+          {
+            "offset": 535,
+            "before": "part_turquoise_cylinder",
+            "after": "part_midnight_box"
+          },
+          {
+            "offset": 560,
+            "before": "\"above\"",
+            "after": "\"below\""
+          }
+        ],
+        "moved": [
+          {
+            "key": "orange_sphere",
+            "delta": [
+              0,
+              -2,
+              0
+            ]
+          }
+        ],
+        "contacts": {
+          "total": 10,
+          "checked": 10,
+          "separatedByBounds": 0,
+          "unchecked": 0,
+          "counts": {
+            "touch": 6,
+            "gap": 4
+          }
+        },
+        "fingerprint": "ad06844946d319bf427c72888d63c490ebe0d6a8bbbb2790739d5534d83c9f67",
+        "previewFingerprint": "b644080a2d3089bbb3f35774fb341e08c48f4bff5fcf1f032331f93bdd62bd0f",
+        "changedPixels": [
+          6856,
+          7561,
+          3038,
+          6856
+        ],
+        "saved": "f78d81d372fe16193fefda538d008d364c594b5dab0834f320ad69b39fec0c54",
+        "draft": "4c697e92c7250b8e35aa787750de6b2968d022102c9fafdbf5d78869697b53f0"
+      },
+      "reference": "proposed",
+      "matches": true,
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "panel-09",
+      "source": "b535dedcdab09da1d2d8c2f7c3c63707d52ed0a75ba8763cfec1d21e78b46023",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "reference": "proposed",
+      "matches": false,
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "panel-10",
+      "source": "b535dedcdab09da1d2d8c2f7c3c63707d52ed0a75ba8763cfec1d21e78b46023",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "panel-11",
+      "source": "b535dedcdab09da1d2d8c2f7c3c63707d52ed0a75ba8763cfec1d21e78b46023",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "reference": "declined",
+      "matches": false,
+      "referenceReason": "A piece changed shape, size or attributes.",
+      "unchanged": true,
+      "errors": []
+    },
+    {
+      "id": "panel-12",
+      "source": "b535dedcdab09da1d2d8c2f7c3c63707d52ed0a75ba8763cfec1d21e78b46023",
+      "literal": null,
+      "selected": null,
+      "declined": {
+        "reason": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names."
+      },
+      "unchanged": true,
+      "errors": []
+    }
+  ]
+}
