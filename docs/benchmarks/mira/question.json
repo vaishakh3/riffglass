@@ -1,0 +1,242 @@
+{
+  "models": {
+    "face": {
+      "triangles": 8440,
+      "bytes": 2243788,
+      "sha256": "503a4c235839ad274ec9c8a8f8be253f2384be0cb6bcac61bcc1788c23186966"
+    },
+    "eyes": {
+      "triangles": 8664,
+      "bytes": 696544,
+      "sha256": "bc678a6fd4dff9137bb771090cccf13f1924ac153adcec8cd3ce5e31bb3494a5"
+    },
+    "oral": {
+      "triangles": 5832,
+      "bytes": 212180,
+      "sha256": "0fe22e894664f388e9f7743288612b8568ffd80efda0ef2953983f389ef3aeb3"
+    },
+    "hair": {
+      "triangles": 35132,
+      "bytes": 1823704,
+      "sha256": "ab7ff0f09ac2589472e0fc0a4a3a3087bcb68780558610252f026650eed5259d"
+    },
+    "brows": {
+      "triangles": 30400,
+      "bytes": 1192096,
+      "sha256": "fa5548f6415a269d599b56e7008b08a80b92fdd8006cd90d10fcc6586fd4db23"
+    },
+    "outfit": {
+      "triangles": 19316,
+      "bytes": 1406420,
+      "sha256": "85fbe9bcb2798c61928ad5825f59f448c6c9733d6514ecc081599264023f3dbb"
+    }
+  },
+  "fps": 24,
+  "frames": 120,
+  "keys": {
+    "open": 81,
+    "wide": 85,
+    "round": 76,
+    "seal": 49,
+    "smile": 56,
+    "yaw": 40,
+    "pitch": 60,
+    "roll": 24,
+    "look": 44,
+    "up": 62,
+    "breath": 32,
+    "brow": 38,
+    "blink": 18
+  },
+  "bilabialPhones": 3,
+  "closedLipFrames": [
+    10,
+    39,
+    40,
+    41,
+    76,
+    77,
+    78
+  ],
+  "fullBlinkFrames": [
+    5,
+    98
+  ],
+  "blinkFramesInSpeech": [],
+  "maxOpenEyeOffsetDegrees": 1.339,
+  "finalPose": {
+    "open": 0.1167,
+    "wide": 0.1041,
+    "round": 0.0,
+    "seal": 0.0,
+    "smile": 0.7075
+  },
+  "lipContact": {
+    "frames": 120,
+    "frameStepMm": 0.2,
+    "staticStepMm": 0.05,
+    "neutral": {
+      "centreGapMm": -0.0801,
+      "openingMm2": 0.0,
+      "teethMm2": 0.0,
+      "tongueMm2": 0.0,
+      "maxToothColumnMm": 0.0
+    },
+    "seal": {
+      "centreGapMm": -0.8541,
+      "openingMm2": 0.0,
+      "teethMm2": 0.0,
+      "tongueMm2": 0.0,
+      "maxToothColumnMm": 0.0
+    },
+    "open": {
+      "centreGapMm": 16.4539,
+      "openingMm2": 504.785,
+      "teethMm2": 137.1425,
+      "tongueMm2": 107.235,
+      "maxToothColumnMm": 6.1
+    },
+    "fullSeals": [
+      {
+        "frame": 10,
+        "centreGapMm": -0.7814,
+        "openingMm2": 0.0,
+        "teethMm2": 0.0,
+        "tongueMm2": 0.0,
+        "maxToothColumnMm": 0.0
+      },
+      {
+        "frame": 39,
+        "centreGapMm": -0.7493,
+        "openingMm2": 0.0,
+        "teethMm2": 0.0,
+        "tongueMm2": 0.0,
+        "maxToothColumnMm": 0.0
+      },
+      {
+        "frame": 40,
+        "centreGapMm": -0.757,
+        "openingMm2": 0.0,
+        "teethMm2": 0.0,
+        "tongueMm2": 0.0,
+        "maxToothColumnMm": 0.0
+      },
+      {
+        "frame": 41,
+        "centreGapMm": -0.7647,
+        "openingMm2": 0.0,
+        "teethMm2": 0.0,
+        "tongueMm2": 0.0,
+        "maxToothColumnMm": 0.0
+      },
+      {
+        "frame": 76,
+        "centreGapMm": -0.7659,
+        "openingMm2": 0.0,
+        "teethMm2": 0.0,
+        "tongueMm2": 0.0,
+        "maxToothColumnMm": 0.0
+      },
+      {
+        "frame": 77,
+        "centreGapMm": -0.7658,
+        "openingMm2": 0.0,
+        "teethMm2": 0.0,
+        "tongueMm2": 0.0,
+        "maxToothColumnMm": 0.0
+      },
+      {
+        "frame": 78,
+        "centreGapMm": -0.7618,
+        "openingMm2": 0.0,
+        "teethMm2": 0.0,
+        "tongueMm2": 0.0,
+        "maxToothColumnMm": 0.0
+      }
+    ],
+    "noOpeningFrames": [
+      9,
+      10,
+      39,
+      40,
+      41,
+      42,
+      76,
+      77,
+      78
+    ],
+    "widestOpening": {
+      "frame": 67,
+      "centreGapMm": 13.4772,
+      "openingMm2": 442.6,
+      "teethMm2": 193.08,
+      "tongueMm2": 120.24,
+      "maxToothColumnMm": 6.6
+    },
+    "mostTeeth": {
+      "frame": 67,
+      "centreGapMm": 13.4772,
+      "openingMm2": 442.6,
+      "teethMm2": 193.08,
+      "tongueMm2": 120.24,
+      "maxToothColumnMm": 6.6
+    },
+    "maxToothColumnMm": 6.6
+  },
+  "eyeGeometry": {
+    "frames": 120,
+    "EyeR": {
+      "openGapMm": [
+        7.937,
+        8.77
+      ],
+      "medianOpenAreaMm2": 163.009,
+      "minPupilClearanceMm": 3.356,
+      "blinks": [
+        {
+          "frame": 5,
+          "reopenedFrame": 8,
+          "signedGapMm": -1.281,
+          "peakGapMm": 0.211,
+          "areaReductionPercent": 99.894
+        },
+        {
+          "frame": 98,
+          "reopenedFrame": 101,
+          "signedGapMm": -1.647,
+          "peakGapMm": 0.162,
+          "areaReductionPercent": 99.935
+        }
+      ],
+      "maxGazeErrorDegrees": 0.79,
+      "maxGazeErrorFrame": 4
+    },
+    "EyeL": {
+      "openGapMm": [
+        7.679,
+        8.629
+      ],
+      "medianOpenAreaMm2": 160.646,
+      "minPupilClearanceMm": 3.129,
+      "blinks": [
+        {
+          "frame": 5,
+          "reopenedFrame": 8,
+          "signedGapMm": -1.366,
+          "peakGapMm": 0.21,
+          "areaReductionPercent": 99.896
+        },
+        {
+          "frame": 98,
+          "reopenedFrame": 101,
+          "signedGapMm": -1.714,
+          "peakGapMm": 0.158,
+          "areaReductionPercent": 99.936
+        }
+      ],
+      "maxGazeErrorDegrees": 0.788,
+      "maxGazeErrorFrame": 4
+    }
+  },
+  "audio": "bd7e2df240f3f4e9556188a014a49d008141fc98b213057f71c36e5ab83b9563"
+}

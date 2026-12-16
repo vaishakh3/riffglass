@@ -4,6 +4,31 @@ Can one small program direct a speaking human in a portrait video, change a perf
 
 [How we will judge realism](REALISM.md) covers close-ups, motion and a blinded comparison against filmed controls. No human-equivalence result is available.
 
+## Rebuild a take
+
+Run from the repository root. The recorded Linux build used Node 24.22.3, Python 3.12, NumPy 2.3.5, SciPy 1.17.0, Pillow 13.0.0, FFmpeg 7.1.5 and Debian’s `libflite1`. Install the Python packages in a virtual environment. The [head data](source/) is included. The build runs locally after dependency installation and requires a **new** output directory.
+
+```sh
+npm ci
+python3 -m pip install numpy scipy Pillow
+python3 -m unittest discover -s benchmarks/presenter
+python3 benchmarks/presenter/build.py ../mira --probe
+node --expose-gc --max-old-space-size=1768 benchmarks/presenter/check.mjs ../mira --preview
+```
+
+Inspect `../mira/main.rg`. It contains six mesh inputs, a neck weight field, facial tracks, a movable camera, panel lights and a synchronized narration. The controls adjust head sway, eye contact, smile amount and breath amplitude. The generator checks the project with the CLI before moving it into place. `--probe` also measures the animated lid and lip geometry. See the [first two takes](../../docs/benchmarks/mira/README.md) for measurements, a native render command and limitations.
+
+### Try a new line
+
+```sh
+python3 benchmarks/presenter/speech.py ../another-read \
+  --line "Be honest. Would you keep this take, or try one more?"
+python3 benchmarks/presenter/build.py ../another-mira --speech ../another-read --probe
+node --expose-gc --max-old-space-size=1768 benchmarks/presenter/check.mjs ../another-mira --preview
+```
+
+Keep each `speech.wav` with its own `speech.json`. The [voice guide](VOICE.md) explains the supported English text and duration. The [performance guide](CUES.md) explains how phonemes become facial poses. A different read generates a new media object and new animation keys. The six GLBs can stay identical.
+
 ## Baseline and experiment
 
 Riffglass already has [morphs and joint animation](../../docs/language.md), material maps, [shot controls](../../docs/scenes.md) and [audio](../../docs/media.md). The two-box [expression fixture](../../test/fixtures/expressions.mjs) proves combined playback. At [eded7a8](https://github.com/vaishakh3/riffglass/commit/eded7a8465f35e11e4ab3cf80bdb92b90b76c124) there was no speaking human example, checked facial rig, phone-to-mouth track, or human realism study. A green rig test cannot tell us whether someone looks alive.

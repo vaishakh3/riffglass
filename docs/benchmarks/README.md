@@ -4,6 +4,8 @@ Use the [revision map](../release/revision-map.tsv) to match a commit in a raw r
 
 [**Matched frames against Three.js r187**](stages.md) · Courtyard, 72 mantas and 72 moths on WebGL2 and WebGPU. The comparison includes the paired timing samples, pictures, geometric errors, asset sizes and reproduction commands.
 
+[**Mira**](mira/README.md) · Compare two speaking performances using the same six models, including measured lip seals, blinks and an SDK smile edit.
+
 [**Waymark**](../examples/waymark/README.md) · Hear the latch in Last Train and watch the moving light in Daybreak. Both 1080p masters have ordered frame and audio comparisons. The editable clock retained 35 named groups in Blender and Three.js.
 
 [**A closer look**](../release/agent-proof/README.md#put-one-part-in-frame) · A camera orbit frames a clock crown or a radio dial with 15–16 extra bytes of source. See paired pictures, occlusion counts and the unchanged model hashes.

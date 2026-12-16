@@ -8,7 +8,7 @@ Riffglass 0.1.0 is a prototype. All six [release gates](evidence.md) remain open
 
 **Test AI generation on unseen briefs first.** Compare [field constraints with ordinary JSON](../../benchmarks/authoring/typed-layout.md) on six new assemblies and two impossible requests. Give each model the same instructions, example, seed and budget in both runs. Check parts, contacts, repaint and exports. Score refusals separately.
 
-**Build a speaking presenter alongside the model trials.** [Mira](../../benchmarks/presenter/README.md) starts with one fictional adult and one five-second line. Keep the face rig, performance and camera editable. Check visible mouth contact and eye closure before evaluating realism with independent viewers.
+**Improve the speaking presenter alongside the model trials.** [Mira’s two scripts](../benchmarks/mira/README.md) share six byte-identical GLBs. Both preserve speech contacts through a smile edit. Check the same performance under other views and lighting, fix the brows, hairline, cheeks and neck, and review continuous motion. The [filmed comparison](../../benchmarks/presenter/REALISM.md) still needs consenting controls and independent viewers.
 
 ## Scorecard
 
