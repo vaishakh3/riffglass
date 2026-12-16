@@ -12,7 +12,7 @@ import numpy as np
 
 from bridge import Actor
 from render_log import Frames, MODELS
-from source_view import Inspection, Lens, POSES, arguments, validate
+from source_view import Inspection, Lens, POSES, arguments, validate, _aim
 
 
 def camera():
@@ -70,7 +70,7 @@ class InspectionTest(unittest.TestCase):
         self.src = SimpleNamespace(actors=actors, gltf={}, view=None, fps=24)
         self.cfg = SimpleNamespace(
             source_view=p, project=p, source_height=None, source_pose=list(POSES),
-            source_smooth=False, source_light_yaw=0,
+            source_smooth=False, source_light_yaw=0, source_fixate=False,
         )
 
     def test_project_pixel_centres(self):
@@ -150,6 +150,43 @@ class InspectionTest(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 Frames(folder, other, True)
+
+    def test_binocular_fixation_is_bounded(self):
+        pivot = np.array([[-0.03, 0.72, 0.12], [0.03, 0.72, 0.12]])
+        target = np.array([0.01, 0.69, 0.88])
+        move = np.broadcast_to(np.eye(3, 2) * 0.001, (2, 3, 2))
+        on_axis = pivot + (target - pivot) * 0.016
+        for weights in ([0.46, -0.72], [1.4, -0.3]):
+            apex = on_axis - move @ weights
+            solution = _aim(pivot, apex, move, target)
+            self.assertEqual(solution["limited"], weights[0] > 1)
+            w = list(solution["weights"].values())
+            self.assertLessEqual(max(map(abs, w)), 1)
+            for side in ("right", "left"):
+                self.assertLess(solution["correctedDegrees"][side], solution["neutralDegrees"][side])
+            if not solution["limited"]:
+                np.testing.assert_allclose(w, weights, atol=1e-11)
+        with self.assertRaises(ValueError):
+            _aim(pivot, apex, np.zeros_like(move), target)
+
+    def test_fixation_only_changes_eye_weights_and_survives_orbits(self):
+        from unittest.mock import patch
+
+        solution = dict(weights=dict(look=-0.43, up=0.51))
+        self.cfg.source_fixate = True
+        with patch("source_view._fixation", return_value=solution):
+            shot = Inspection(self.src, self.take, self.cfg)
+        for i, name in enumerate(shot.poses):
+            state = shot.at(i)
+            np.testing.assert_allclose(state.camera, shot.lens.camera)
+            state.camera[0, 3] += 0.04
+            eyes = state.poses["eyes"].weights
+            self.assertEqual(eyes["look"], -0.43)
+            self.assertEqual(eyes["up"], 0.51)
+            self.assertEqual(eyes["blink"], float(name == "blink"))
+            self.assertEqual(eyes["cheek"], float(name in ("smile", "cheek")))
+            self.assertEqual(state.poses["outfit"].weights["inhale"], 0)
+        self.assertEqual(shot.info["fixation"], solution)
 
     def test_default_flags_do_not_change_film(self):
         parser = argparse.ArgumentParser()

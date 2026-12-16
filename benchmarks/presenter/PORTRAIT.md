@@ -160,13 +160,15 @@ python3 -B "$p/validate_portrait.py" "$m/a/project" "$m/b/project" --identity "$
   --capture "$m/a540.bin" --other-capture "$m/b540.bin"
 blender --factory-startup -b --python-exit-code 1 --python "$c/look.py" -- \
   "$m/a540.bin" "$m/a/project" "$m/views" --source-view "$m/identity" \
-  --source-height 701 --source-pose neutral --source-pose blink --source-pose brow \
+  --source-height 701 --source-fixate --source-pose neutral --source-pose blink --source-pose brow \
   --source-pose seal --source-pose smile --source-pose open --detail --samples 16
 ```
 
 Inspection uses the fitted pinhole lens and neutral bind matrices. A neutral
 pose differs from an authored first frame. Add `--yaw 15` or `--yaw -15` for
-turns in new output folders. Rotate the studio emitters with `--source-light-yaw`.
+turns in new output folders. The optional `--source-fixate` adjusts the
+existing gaze channels to look at the fitted frontal lens, independent of
+turns. Omit it to inspect the exact neutral eyes from the chosen rig. Rotate the studio emitters with `--source-light-yaw`.
 `--source-smooth` includes production smoothing. Keep the original phone
 sensor option for film renders. The still sequence is deliberately ineligible
 for movie encoding.

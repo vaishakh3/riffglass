@@ -28,6 +28,10 @@ POSES = {
 def arguments(parser):
     group = parser.add_argument_group("diagnostic portrait stills")
     group.add_argument("--source-view", type=Path, metavar="IDENTITY", help="use the fitted portrait lens")
+    group.add_argument(
+        "--source-fixate", action="store_true",
+        help="aim the eye controls at the fitted lens and keep the target fixed during --yaw and --pitch",
+    )
     group.add_argument("--source-pose", action="append", choices=POSES, help="repeat in output order")
     group.add_argument("--source-height", type=int, help="scale the entire oriented raster to this height")
     group.add_argument(
@@ -41,7 +45,10 @@ def arguments(parser):
 
 def validate(parser, cfg):
     if not cfg.source_view:
-        if cfg.source_pose or cfg.source_height is not None or cfg.source_light_yaw or cfg.source_smooth:
+        if (
+            cfg.source_pose or cfg.source_height is not None or cfg.source_light_yaw
+            or cfg.source_smooth or cfg.source_fixate
+        ):
             parser.error("Diagnostic portrait options require --source-view")
         return
     cfg.source_pose = cfg.source_pose or ["neutral"]
@@ -154,10 +161,72 @@ class Lens:
         cam.dof.use_dof = False
 
 
-def _pose(actor, active):
+def _aim(pivot, apex, delta, target):
+    """Minimise the two optical axes' miss distances with one pair of SDK controls."""
+    ray = target - pivot
+    if not np.isfinite(ray).all() or (ray[:, 2] <= 0).any():
+        raise ValueError("Expected a gaze target in front of the eyes")
+    ray /= np.linalg.norm(ray, axis=1, keepdims=True)
+    axis = apex - pivot
+    # Project each axis and both morph vectors onto the plane normal to
+    # the desired gaze. The correction is linear in the two shape keys.
+    plane = np.eye(3) - ray[:, :, None] * ray[:, None, :]
+    a = (plane @ delta).reshape(-1, 2)
+    b = -(plane @ axis[:, :, None]).ravel()
+    if not np.isfinite(a).all() or not np.isfinite(b).all() or np.linalg.matrix_rank(a) != 2:
+        raise ValueError("Expected independent eye controls")
+    trial = np.linalg.solve(a.T @ a, a.T @ b)
+    # The constrained minimum lies in the interior or on one of four edges.
+    weights = trial
+    if np.max(abs(trial)) > 1:
+        edges = []
+        for i in range(2):
+            j = 1 - i
+            for value in (-1, 1):
+                w = np.zeros(2)
+                w[i] = value
+                residual = b - value * a[:, i]
+                w[j] = np.clip((a[:, j] @ residual) / (a[:, j] @ a[:, j]), -1, 1)
+                edges.append(w)
+        weights = min(edges, key=lambda w: np.linalg.norm(a @ w - b))
+
+    def degrees(v):
+        dist = np.linalg.norm(np.cross(v, ray), axis=1)
+        angle = np.degrees(np.arctan2(dist, np.sum(v * ray, axis=1)))
+        return dict(right=float(angle[0]), left=float(angle[1]))
+
+    return dict(
+        targetMetres=target.tolist(),
+        weights=dict(look=float(weights[0]), up=float(weights[1])),
+        limited=bool(np.max(abs(trial)) > 1),
+        neutralDegrees=degrees(axis),
+        correctedDegrees=degrees(axis + delta @ weights),
+    )
+
+
+def _fixation(actors, target):
+    from face_subdivision import FaceSubdivision
+    from tearfilm_soft import _grid, _pivot, _seams
+
+    # Recover the same native rest pivots and UV centres used by Cycles.
+    # Do this before any optional facial corrections or camera inspection orbit.
+    face, eyes = actors["face"], actors["eyes"]
+    archive = Path(__file__).resolve().parents[1] / "source" / "portrait.json.gz"
+    detail = FaceSubdivision(face, archive, strength=0, protected=False)
+    pivot = np.array([_pivot(face.vertices[row].astype(float)) for row in _seams(detail)])
+    parts = {p.name: p.faces for p in eyes.parts}
+    indices = [_grid(eyes, parts[k])[10, 24] for k in ("EyeR", "EyeL")]
+    moves = [eyes.deltas[eyes.shapes.index(k)][0][indices] for k in ("look", "up")]
+    return _aim(pivot, eyes.vertices[indices].astype(float), np.stack(moves, axis=-1), target)
+
+
+def _pose(actor, active, gaze=None):
     # Reuse SDK morph/skin evaluation with fresh node weights and the exact
     # bind world matrices. Even frame zero has head, gaze and breathing motion.
-    nodes = {actor.index: {"weights": [float(k in active) for k in actor.shapes]}}
+    controls = dict.fromkeys(active, 1.0)
+    if gaze:
+        controls.update(gaze)
+    nodes = {actor.index: {"weights": [controls.get(k, 0.0) for k in actor.shapes]}}
     world = {actor.index: np.eye(4)}
     if actor.joints:
         for index, inv in zip(actor.joints.values(), actor.inverse, strict=True):
@@ -183,11 +252,20 @@ class Inspection:
             smooth=cfg.source_smooth, poses=self.poses, targets=[POSES[name] for name in self.poses],
         )
 
+        self.gaze = None
+        if cfg.source_fixate:
+            target = self.lens.camera[:3, 3]
+            self.info["fixation"] = _fixation(self.actors, target)
+            self.gaze = self.info["fixation"]["weights"]
+
     def at(self, index):
         if not 0 <= index < self.frames or int(index) != index:
             raise ValueError("Expected an inspection pose index")
         active = POSES[self.poses[int(index)]]
-        poses = {name: _pose(actor, active) for name, actor in self.actors.items()}
+        poses = {
+            name: _pose(actor, active, self.gaze if name == "eyes" else None)
+            for name, actor in self.actors.items()
+        }
         return Frame(poses, self.lens.camera.copy(), self.lens.optics.copy())
 
     def record(self, recipe):
