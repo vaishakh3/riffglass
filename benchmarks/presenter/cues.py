@@ -14,21 +14,34 @@ RANGES.update(look=(-1, 1), up=(-1, 1), yaw=(-6, 6), pitch=(-4, 4), roll=(-2, 2)
 # Articulation targets in neutral rig units. The four columns control jaw
 # opening, retraction, pursing and lip pressure. Tongue stops keep a gap.
 _TARGETS = {
-    "aa": (.78, .13, .05, 0), "ae": (.69, .45, 0, 0),
-    "ah": (.55, .10, .04, 0), "ao": (.58, .02, .57, 0),
-    "ax axr": (.29, .09, .08, 0), "eh": (.46, .39, 0, 0),
-    "er": (.26, .03, .39, 0), "ih ix": (.31, .45, 0, 0),
-    "iy": (.23, .69, 0, 0), "uh": (.34, .02, .47, 0),
-    "uw ux": (.18, 0, .86, 0),
-    "aw": (.73, .13, .05, 0), "ay": (.81, .22, 0, 0),
-    "ey": (.48, .46, 0, 0), "ow": (.48, 0, .62, 0),
-    "oy": (.53, .01, .61, 0),
-    "m b p em": (0, 0, 0, 0), "f v": (.07, .18, 0, .36),
-    "dh th": (.16, .18, 0, 0), "s z": (.10, .33, 0, 0),
-    "sh zh ch jh": (.17, .04, .42, 0), "t d n en dx nx": (.13, .15, 0, 0),
-    "k g ng eng": (.21, .09, .03, 0), "l el": (.25, .18, 0, 0),
-    "w wh": (.15, 0, .82, 0), "y": (.20, .51, 0, 0),
-    "r": (.23, .03, .42, 0), "hh h q": (.35, .11, .04, 0),
+    "aa": (0.78, 0.13, 0.05, 0),
+    "ae": (0.69, 0.45, 0, 0),
+    "ah": (0.55, 0.10, 0.04, 0),
+    "ao": (0.58, 0.02, 0.57, 0),
+    "ax axr": (0.29, 0.09, 0.08, 0),
+    "eh": (0.46, 0.39, 0, 0),
+    "er": (0.26, 0.03, 0.39, 0),
+    "ih ix": (0.31, 0.45, 0, 0),
+    "iy": (0.23, 0.69, 0, 0),
+    "uh": (0.34, 0.02, 0.47, 0),
+    "uw ux": (0.18, 0, 0.86, 0),
+    "aw": (0.73, 0.13, 0.05, 0),
+    "ay": (0.81, 0.22, 0, 0),
+    "ey": (0.48, 0.46, 0, 0),
+    "ow": (0.48, 0, 0.62, 0),
+    "oy": (0.53, 0.01, 0.61, 0),
+    "m b p em": (0, 0, 0, 0),
+    "f v": (0.07, 0.18, 0, 0.36),
+    "dh th": (0.16, 0.18, 0, 0),
+    "s z": (0.10, 0.33, 0, 0),
+    "sh zh ch jh": (0.17, 0.04, 0.42, 0),
+    "t d n en dx nx": (0.13, 0.15, 0, 0),
+    "k g ng eng": (0.21, 0.09, 0.03, 0),
+    "l el": (0.25, 0.18, 0, 0),
+    "w wh": (0.15, 0, 0.82, 0),
+    "y": (0.20, 0.51, 0, 0),
+    "r": (0.23, 0.03, 0.42, 0),
+    "hh h q": (0.35, 0.11, 0.04, 0),
 }
 TARGET = {name: values for group, values in _TARGETS.items() for name in group.split()}
 GLIDE = {"aw": "uw", "ay": "iy", "ey": "iy", "ow": "uw", "oy": "iy"}
@@ -92,43 +105,51 @@ def _articulate(phones, contacts, t, smile, rest):
         lead = 58 if name in ("w", "ow", "uw", "r") else 48
         if pause > 120:
             lead = 92
-        weight = _ease(a - lead, a + min(17, .25 * span), t)
-        weight *= 1 - _ease(b - min(28, .32 * span), b + 26, t)
+        weight = _ease(a - lead, a + min(17, 0.25 * span), t)
+        weight *= 1 - _ease(b - min(28, 0.32 * span), b + 26, t)
         start, end = TARGET[name], TARGET[GLIDE.get(name, name)]
-        mix = _ease(.22, .85, (t + 7 - a) / span)
+        mix = _ease(0.22, 0.85, (t + 7 - a) / span)
         for i in range(4):
             sums[i] += weight * (start[i] + mix * (end[i] - start[i]))
         total += weight
-    idle = (.009 + .138 * rest, .026 + .10 * rest, 0, 0)
-    jaw, wide, purse, seal = [(s + v * max(0, 1 - total)) / max(1, total)
-                               for s, v in zip(sums, idle)]
+    idle = (0.009 + 0.138 * rest, 0.026 + 0.10 * rest, 0, 0)
+    jaw, wide, purse, seal = [(s + v * max(0, 1 - total)) / max(1, total) for s, v in zip(sums, idle)]
     # Override the overlap on both sides of a true lip closure.
-    contact = max((_ease(a - 55, a, t) * (1 - _ease(b, b + 48, t))
-                   for a, b in contacts), default=0)
+    contact = max((_ease(a - 55, a, t) * (1 - _ease(b, b + 48, t)) for a, b in contacts), default=0)
     free = 1 - contact
-    return (jaw * free, wide * free, purse * free, contact + seal * free,
-            smile * free * (1 - .87 * purse) * (1 - .40 * seal))
+    return (
+        jaw * free,
+        wide * free,
+        purse * free,
+        contact + seal * free,
+        smile * free * (1 - 0.87 * purse) * (1 - 0.40 * seal),
+    )
 
 
 def _beats(speech, phones):
     start, end = phones[0][1], phones[-1][2]
     span = end - start
     vowels = [((a + b) / 2, word) for name, a, b, word in phones if name[0] in "aeiou"]
-    first = min(start + .25 * span, vowels[0][0]) if vowels else start + .1 * span
-    last = max(end - .22 * span, vowels[-1][0]) if vowels else end - .1 * span
+    first = min(start + 0.25 * span, vowels[0][0]) if vowels else start + 0.1 * span
+    last = max(end - 0.22 * span, vowels[-1][0]) if vowels else end - 0.1 * span
     words = speech.get("words", [])
-    emphasis = [t for t, i in vowels if i is not None and i < len(words)
-                and words[i]["word"].lower() == "smile"]
-    focus = emphasis[0] if emphasis else min((t for t, _ in vowels),
-                                             key=lambda t: abs(t - start - .63 * span),
-                                             default=start + .63 * span)
-    focus = min(end - .22 * span, max(start + .50 * span, focus))
+    emphasis = [
+        t for t, i in vowels if i is not None and i < len(words) and words[i]["word"].lower() == "smile"
+    ]
+    focus = (
+        emphasis[0]
+        if emphasis
+        else min(
+            (t for t, _ in vowels), key=lambda t: abs(t - start - 0.63 * span), default=start + 0.63 * span
+        )
+    )
+    focus = min(end - 0.22 * span, max(start + 0.50 * span, focus))
     # Prefer a phrase break for the blink. With no pause, use the lead-in
     # or a nearby consonant. The second blink belongs to the release.
     gaps = [(p[2] + q[1]) / 2 for p, q in zip(phones, phones[1:]) if q[1] - p[2] >= 210]
-    pivot = start + .40 * span
+    pivot = start + 0.40 * span
     turn = min(gaps, key=lambda t: abs(t - pivot), default=pivot)
-    pivot = min(start + .5 * span, max(start + .24 * span, turn))
+    pivot = min(start + 0.5 * span, max(start + 0.24 * span, turn))
     muted = [(a + b) / 2 for name, a, b, _ in phones if name[0] not in "aeiou"]
     if gaps:
         blink = turn
@@ -136,10 +157,9 @@ def _beats(speech, phones):
         blink = start / 2
     else:
         blink = min(muted, key=lambda t: abs(t - turn), default=turn)
-    second = end + min(390, (DURATION - end) * .34)
+    second = end + min(390, (DURATION - end) * 0.34)
     # Leave room for both eyelids to reopen on an alternate, longer read.
-    return (start, first, pivot, focus, last, end,
-            max(125, min(4000, blink)), min(DURATION - 200, second))
+    return (start, first, pivot, focus, last, end, max(125, min(4000, blink)), min(DURATION - 200, second))
 
 
 def _blink_keys(one, two):
@@ -148,8 +168,16 @@ def _blink_keys(one, two):
     keys = [(0, 0)]
     for center, width in ((one, 1), (two, 1.23)):
         at = round(round(center * FPS / 1000) * 1000 / FPS)
-        for offset, weight in ((-72, 0), (-48, .18), (-19, .79), (-6, 1), (11, 1),
-                               (37, .66), (72, .17), (108, 0)):
+        for offset, weight in (
+            (-72, 0),
+            (-48, 0.18),
+            (-19, 0.79),
+            (-6, 1),
+            (11, 1),
+            (37, 0.66),
+            (72, 0.17),
+            (108, 0),
+        ):
             keys.append((at + round(width * offset), weight))
     return keys + [(DURATION, 0)]
 
@@ -165,31 +193,78 @@ def _pose(t, beats):
 
     # One greeting, a small head turn at the phrase break, and a nod
     # through the last vowel. Positive pitch lowers the nose.
-    yaw = (-1.9 + 3.45 * move(start - 290, first + 198) - 3.75 * move(turn - 515, turn + 118)
-           + 4.68 * move(turn + 60, focus + 245) - 3.75 * move(last - 405, end + 290)
-           + 1.66 * move(release, release + 824) - .19 * pulse(first + 457, 321, 421))
-    pitch = (.26 - 1.62 * pulse(start - 15, 344, 208) + 1.32 * pulse(first + 87, 165, 286)
-             + .69 * pulse(turn - 256, 183, 218) - 1.43 * pulse(turn + 118, 240, 316)
-             + .79 * pulse(focus + 76, 176, 223) - .84 * pulse(last - 219, 307, 178)
-             + 1.80 * pulse(last + 72, 181, 383) - .95 * pulse(release + 253, 372, 615))
-    roll = (.55 - 1.25 * move(start, first + 352) + 1.61 * move(turn - 358, turn + 342)
-            - 1.62 * move(focus - 140, last - 66) + 1.39 * move(end, release + 560))
+    yaw = (
+        -1.9
+        + 3.45 * move(start - 290, first + 198)
+        - 3.75 * move(turn - 515, turn + 118)
+        + 4.68 * move(turn + 60, focus + 245)
+        - 3.75 * move(last - 405, end + 290)
+        + 1.66 * move(release, release + 824)
+        - 0.19 * pulse(first + 457, 321, 421)
+    )
+    pitch = (
+        0.26
+        - 1.62 * pulse(start - 15, 344, 208)
+        + 1.32 * pulse(first + 87, 165, 286)
+        + 0.69 * pulse(turn - 256, 183, 218)
+        - 1.43 * pulse(turn + 118, 240, 316)
+        + 0.79 * pulse(focus + 76, 176, 223)
+        - 0.84 * pulse(last - 219, 307, 178)
+        + 1.80 * pulse(last + 72, 181, 383)
+        - 0.95 * pulse(release + 253, 372, 615)
+    )
+    roll = (
+        0.55
+        - 1.25 * move(start, first + 352)
+        + 1.61 * move(turn - 358, turn + 342)
+        - 1.62 * move(focus - 140, last - 66)
+        + 1.39 * move(end, release + 560)
+    )
     # Compensate head angles while making small independent changes of
     # fixation. Brief downward glances coincide with closing lids.
-    x = (-.29 + .61 * move(first + 96, first + 144) - .49 * move(focus - 96, focus - 38)
-         + .34 * move(last + 38, last + 86) - 1.42 * pulse(blink, 54, 114)
-         + 1.16 * pulse(release, 71, 145))
-    y = (.11 - .28 * move(turn + 162, turn + 222) + .30 * move(end - 144, end - 92)
-         - 1.11 * pulse(blink, 48, 105) - 1.33 * pulse(release, 62, 146))
-    breath = (.30 + .38 * pulse(start - 75, 358, 1027) + .22 * pulse(turn + 33, 236, 810)
-              - .16 * pulse(end - 38, 1137, 525) + .41 * pulse(release + 526, 775, 1070))
-    brow = (.14 + .40 * pulse(first - 122, 260, 378) + .23 * pulse(turn + 192, 198, 335)
-            + .14 * pulse(focus - 32, 205, 248) + .21 * pulse(last - 58, 301, 335)
-            + .10 * pulse(release + 300, 306, 635))
-    rest = move(end, end + 416) * (1 - .26 * move(release + 375, release + 1090))
-    smile = (.20 + .21 * pulse(first + 84, 420, 514) + .12 * pulse(turn - 216, 198, 390)
-             + .35 * pulse(focus + 74, 266, 512) + .57 * move(end - 82, release + 411)
-             - .08 * move(release + 472, release + 1074))
+    x = (
+        -0.29
+        + 0.61 * move(first + 96, first + 144)
+        - 0.49 * move(focus - 96, focus - 38)
+        + 0.34 * move(last + 38, last + 86)
+        - 1.42 * pulse(blink, 54, 114)
+        + 1.16 * pulse(release, 71, 145)
+    )
+    y = (
+        0.11
+        - 0.28 * move(turn + 162, turn + 222)
+        + 0.30 * move(end - 144, end - 92)
+        - 1.11 * pulse(blink, 48, 105)
+        - 1.33 * pulse(release, 62, 146)
+    )
+    breath = (
+        0.30
+        + 0.38 * pulse(start - 75, 358, 1027)
+        + 0.22 * pulse(turn + 33, 236, 810)
+        - 0.16 * pulse(end - 38, 1137, 525)
+        + 0.41 * pulse(release + 526, 775, 1070)
+    )
+    brow = (
+        0.14
+        + 0.40 * pulse(first - 122, 260, 378)
+        + 0.23 * pulse(turn + 192, 198, 335)
+        + 0.14 * pulse(focus - 32, 205, 248)
+        + 0.21 * pulse(last - 58, 301, 335)
+        + 0.10 * pulse(release + 300, 306, 635)
+    )
+    rest = move(end, end + 416) * (1 - 0.26 * move(release + 375, release + 1090))
+    smile = (
+        0.20
+        + 0.21 * pulse(first + 84, 420, 514)
+        + 0.12 * pulse(turn - 216, 198, 390)
+        + 0.35 * pulse(focus + 74, 266, 512)
+        + 0.57 * move(end - 82, release + 411)
+        - 0.08 * move(release + 472, release + 1074)
+    )
+    # Keep the torso and face on different axes while meeting the lens.
+    yaw = min(5.99, yaw + 3.2)
+    pitch = min(3.99, pitch + 1.35)
+    roll = min(1.97, roll + 0.86)
     return yaw, pitch, roll, (x - yaw) / 8, (y + pitch) / 6, breath, brow, smile, rest
 
 
@@ -205,7 +280,7 @@ def _fit(values, pins, error):
     def split(a, b):
         slope = (values[b] - values[a]) / (b - a)
         peak, index = error, None
-        for t in times[indices[a] + 1:indices[b]]:
+        for t in times[indices[a] + 1 : indices[b]]:
             delta = abs(values[t] - (values[a] + (t - a) * slope))
             if delta > peak:
                 peak, index = delta, t
@@ -238,9 +313,9 @@ def cues(speech):
             samples[name][t] = min(hi, max(lo, value))
     result = {}
     for name, values in samples.items():
-        tolerance = .016 if name in MOUTH else .008
+        tolerance = 0.016 if name in MOUTH else 0.008
         if name in ("yaw", "pitch", "roll"):
-            tolerance = .04
+            tolerance = 0.04
         result[name] = _fit(values, pins if name in MOUTH else set(), tolerance)
     result["blink"] = [[t / 1000, value] for t, value in _blink_keys(*beats[-2:])]
     return result
@@ -294,11 +369,17 @@ def metrics(speech, tracks):
         raise ValueError("Expected two distinct fully closed blink frames")
     # This angular proxy assumes forward-facing eyes and ignores camera
     # placement, convergence and head roll. It checks the counter-rotation.
-    off_axis = max(math.hypot(f["yaw"] + 8 * f["look"], -f["pitch"] + 6 * f["up"])
-                   for f in frames if f["blink"] < .5)
-    return dict(fps=FPS, frames=len(frames), keys={k: len(v) for k, v in tracks.items()},
-                bilabialPhones=count, closedLipFrames=contacts, fullBlinkFrames=blinks,
-                blinkFramesInSpeech=[i for i in blinks if any(
-                    a <= i * 1000 / FPS < b for _, a, b, _ in phones)],
-                maxOpenEyeOffsetDegrees=round(off_axis, 3),
-                finalPose={k: round(frames[-1][k], 4) for k in MOUTH})
+    off_axis = max(
+        math.hypot(f["yaw"] + 8 * f["look"], -f["pitch"] + 6 * f["up"]) for f in frames if f["blink"] < 0.5
+    )
+    return dict(
+        fps=FPS,
+        frames=len(frames),
+        keys={k: len(v) for k, v in tracks.items()},
+        bilabialPhones=count,
+        closedLipFrames=contacts,
+        fullBlinkFrames=blinks,
+        blinkFramesInSpeech=[i for i in blinks if any(a <= i * 1000 / FPS < b for _, a, b, _ in phones)],
+        maxOpenEyeOffsetDegrees=round(off_axis, 3),
+        finalPose={k: round(frames[-1][k], 4) for k in MOUTH},
+    )
