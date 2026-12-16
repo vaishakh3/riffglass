@@ -159,7 +159,12 @@ Render a full film on the software renderer. Change one camera in a [shot plan](
 
 A shot can move by a whole number of frames and keep its pictures. A fractional shift changes its local sample times. Changing a shared dependency such as the model can invalidate every shot. A new frame rate, engine or runtime also makes the previous index ineligible.
 
-This applies to full software PNG or movie renders of 2–32 separate named 3D clip constants in a literal sequence, up to 7,200 frames and 1 MiB of encoded source. Layers, captions, imported data, shaped lettering, baked textures, traced shots and partial deliveries skip this optimization. A successful full pass that started with no saved frames for that revision can publish one small index per export and profile under `build/_frames`. Missing or damaged data causes a redraw. Keep the cache local and trusted. Clear it when receiving a project from someone else.
+Eligible full software PNG and movie renders have 2–32 named shots, at most 7,200 frames and up to 1 MiB of encoded source. There are two supported forms.
+
+- An explicit sequence of named 3D clip constants. Changes to a constant invalidate the shots that depend on it.
+- [Recorded stage windows](../benchmarks/second-bell/REUSE.md) from one literal `takeFile` input. The windows may be composed or scored if each named shot still spans exactly one segment. Reuse checks the recording bytes, exact local sample times, selection, camera and lighting settings. Changing a recording at the same path invalidates every window. A sound-only edit can keep every picture. Excessively large time values and recipes fall back to ordinary rendering.
+
+Layers, captions, other imports, replacement meshes, shaped lettering, baked textures, traced shots and partial deliveries skip cross-revision reuse. A successful full pass that started with no saved frames for that revision can publish one small index per export and profile under `build/_frames`. Missing or damaged data causes a redraw. Keep the cache local and trusted. Clear it when receiving a project from someone else.
 
 ## Shutter angle by shot
 
