@@ -43,9 +43,10 @@ test('layout evidence preserves failures, checks every turn and excludes host da
         const text = i === 0 ? JSON.stringify(book.references.get('test-0').plan)
           : i === 2 ? '{ "raw": "untouched" }' : '{"decline":true}';
         const runtime = { usedInputTokens: 19, usedOutputTokens: 12 };
+        record({ contextMs: 1, promptTokens: 20, wrapper: 'Qwen' });
         record({ text, inferenceMs: 7, runtime });
         return { text, runtime, stop: 'eogToken', calls: 1, input: 20, output: 12, promptTokens: 20,
-          promptSha256: hash(request.prompt), contextMs: 1, inferenceMs: 7, inferenceCpuMs: 3,
+          promptSha256: hash(request.prompt), contextMs: 1, wrapper: 'Qwen', inferenceMs: 7, inferenceCpuMs: 3,
           maxRssKiB: 4, responseTokens: 11 };
       },
     }));

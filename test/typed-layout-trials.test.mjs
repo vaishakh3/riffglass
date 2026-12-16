@@ -75,9 +75,10 @@ test('replay charges partial, failed and capped turns once and detects a changed
       if (i === 4) throw Error('simulated failure');
       const text = i === 2 || i === 3 ? JSON.stringify(controls[1].layout) : '{"decline":true}';
       const runtime = { usedInputTokens: 19, usedOutputTokens: 4 };
+      record({ contextMs: 1, promptTokens: 20, wrapper: 'Qwen' });
       record({ text, inferenceMs: 6, runtime });
       return { text, runtime, promptSha256: hash(message.prompt), stop: i === 5 ? 'maxTokens' : 'eogToken',
-        calls: 1, input: 20, output: 4, inferenceMs: 6, inferenceCpuMs: 2, contextMs: 1,
+        calls: 1, input: 20, output: 4, inferenceMs: 6, inferenceCpuMs: 2, contextMs: 1, wrapper: 'Qwen',
         maxRssKiB: 5, responseTokens: 3, promptTokens: 20 };
     } });
   const resume = () => run(out, book, identity, load, { resume: true });

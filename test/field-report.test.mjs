@@ -51,9 +51,10 @@ test('field report replays both targets and three arms from journals or publishe
       info: { runtime: 'private-host' }, close: async () => {},
       async answer(message, record) {
         const text = replies.shift() ?? 'null', runtime = { usedInputTokens: 19, usedOutputTokens: 4 };
-        record({ text, runtime });
+        record({ contextMs: 2, promptTokens: 20, wrapper: 'Qwen' });
+        record({ text, runtime, inferenceMs: 2 });
         return { text, runtime, promptSha256: engine.hash(message.prompt), stop: 'eogToken', calls: 1, input: 20,
-          output: 4, inferenceMs: 2, inferenceCpuMs: 1, contextMs: 2, maxRssKiB: 1, responseTokens: 3, promptTokens: 20 };
+          output: 4, inferenceMs: 2, inferenceCpuMs: 1, contextMs: 2, wrapper: 'Qwen', maxRssKiB: 1, responseTokens: 3, promptTokens: 20 };
       },
     }));
   }

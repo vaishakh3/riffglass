@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { hash, revised, scene, slots, source, sourceNames, tools, validate } from '../benchmarks/authoring/literal/asset.mjs';
@@ -35,8 +35,15 @@ function book() {
 const encode = ([id, value]) => typeof value === 'number' ? '["' + id + '",' + value.toFixed(2) + ']' : JSON.stringify([id, value]);
 const generated = text => ({
   text, stop: 'eogToken', input: 41, output: 7, calls: 1, seed: 17, inferenceMs: 10,
-  runtime: { usedInputTokens: 40, usedOutputTokens: 7 },
+  contextMs: 1, promptTokens: 41, wrapper: 'Qwen', runtime: { usedInputTokens: 40, usedOutputTokens: 7 },
 });
+
+function emit(record, text) {
+  const answer = generated(text);
+  record({ contextMs: 1, promptTokens: 41, wrapper: 'Qwen' });
+  record({ text, runtime: answer.runtime, inferenceMs: 10 });
+  return answer;
+}
 
 test('syntax parity, neutral controls and no answer leakage in any arm', () => {
   const words = 'A private test sentence.';
@@ -192,8 +199,7 @@ test('one mocked matrix preserves failures, all token debits and the no-source d
         const wire = row.arm === 'three' && q.kind === 'paint' ? '["h","#111111"]' :
           row.arm === 'riffglass' && q.kind === 'blocked-pair' ? '["k",0.20]' :
           row.arm === 'unread' ? '["?",null]' : encode(q.expected);
-        record({ text: wire, runtime: generated(wire).runtime });
-        return generated(wire);
+        return emit(record, wire);
       },
     };
     const item = await turn(root, i, input, session);
@@ -268,7 +274,7 @@ test('missing input and corrupted committed response are never regenerated', asy
   const root = directory(t);
   const input = inputFor(schedule()[1], book().requests);
   let calls = 0;
-  const session = { answer() { calls++; return generated('["?",null]'); } };
+  const session = { answer(_input, record) { calls++; return emit(record, '["?",null]'); } };
   const initial = await turn(root, 1, input, session);
   assert.equal(initial.decision.status, 'abstained');
   const f = filesAt(root, 1);
@@ -287,7 +293,51 @@ test('budget and missing-meter setup failures retain a durable receipt', async t
   assert.equal(setup.answer.calls, null);
   assert.equal(setup.answer.wallMs, null);
   const budget = await turn(root, 1, input, {
-    answer() { return { ...generated('["?",null]'), stop: 'input_limit', calls: 0, promptTokens: 6123 }; },
+    answer(_input, record) {
+      const header = { contextMs: 1, wrapper: 'Qwen', promptTokens: 6123 };
+      record(header);
+      return { ...generated(''), ...header, stop: 'input_limit', calls: 0, input: 0, output: 0,
+        runtime: { usedInputTokens: 0, usedOutputTokens: 0 } };
+    },
   });
   assert.equal(budget.decision.status, 'budget');
+});
+
+test('recovering a completed generation checks its original stream before writing a receipt', async t => {
+  const root = directory(t);
+  const input = inputFor(schedule()[0], book().requests);
+  const { seed } = input, text = '["?",null]';
+  const header = { contextMs: 4, promptTokens: 41, wrapper: 'Qwen' };
+  const final = { ...generated(text), ...header, seed, wallMs: 20, promptSha256: hash(input.prompt) };
+  const chunks = [header,
+    { text: '["?"', inferenceMs: 6, runtime: { usedInputTokens: 40, usedOutputTokens: 2 } },
+    { text: ',null]', inferenceMs: 9, runtime: final.runtime },
+  ];
+  const f = filesAt(root, 0);
+  mkdirSync(f.folder);
+  save(f.started, { seed, time: 1 });
+  save(f.input, input);
+  const stream = events => writeFileSync(f.stream, events.map(event => JSON.stringify(event) + '\n').join(''));
+  stream(chunks);
+  const recover = () => turn(root, 0, input, { answer() { assert.fail('reserved turn must not run'); } });
+  for (const change of [
+    { text: '["a",1]' }, { promptTokens: 40 }, { wrapper: 'wrong' }, { contextMs: 9 },
+    { input: 99, runtime: { usedInputTokens: 98, usedOutputTokens: 7 } },
+    { output: 6, runtime: { usedInputTokens: 40, usedOutputTokens: 6 } },
+  ]) {
+    save(f.generation, { ...final, ...change }, true);
+    await assert.rejects(recover(), /stream/);
+    assert.equal(existsSync(f.turn), false);
+  }
+  save(f.generation, final, true);
+  for (const change of [
+    { inferenceMs: 12 }, { runtime: { usedInputTokens: 40, usedOutputTokens: 17 } },
+    { runtime: { usedInputTokens: -1, usedOutputTokens: 1 } },
+  ]) {
+    stream([header, { ...chunks[1], ...change }, chunks[2]]);
+    await assert.rejects(recover(), /stream/);
+    assert.equal(existsSync(f.turn), false);
+  }
+  stream(chunks);
+  assert.deepEqual((await recover()).answer, final);
 });

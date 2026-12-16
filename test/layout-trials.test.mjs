@@ -164,8 +164,9 @@ test('a partial reservation is spent once, residual meters survive and sealed re
       const runtime = { usedInputTokens: 17, usedOutputTokens: 12 };
       const answer = calls === 2 ? reply(JSON.stringify(controls[1].layout)) : calls === 3 ?
         reply(JSON.stringify({ ...controls[1].plan, parts: controls[1].plan.parts.toReversed() })) : decline;
+      record({ contextMs: 1, promptTokens: 18, wrapper: 'Qwen' });
       record({ text: answer.text, inferenceMs: 7, runtime });
-      return { ...answer, runtime, promptSha256: hash(request.prompt), contextMs: 1, inferenceMs: 7,
+      return { ...answer, runtime, promptSha256: hash(request.prompt), contextMs: 1, wrapper: 'Qwen', inferenceMs: 7,
         inferenceCpuMs: 3, maxRssKiB: 4, responseTokens: 11, promptTokens: 18 };
     } });
   const report = await run(out, book, identity, load, { resume: true });

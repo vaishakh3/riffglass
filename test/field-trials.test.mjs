@@ -148,9 +148,10 @@ test('resume spends a reserved turn once and replay checks original stream bytes
     assert.deepEqual(message, book.inputs[++calls]);
     if (calls === 1) throw Error('synthetic runtime failure');
     const runtime = { usedInputTokens: 19, usedOutputTokens: 4 };
+    record({ contextMs: 2, promptTokens: 20, wrapper: 'Qwen' });
     record({ text: 'null', runtime, inferenceMs: 2 });
     return { ...answer(null), runtime, promptSha256: hash(message.prompt), inferenceMs: 2, inferenceCpuMs: 1,
-      contextMs: 2, maxRssKiB: 1, responseTokens: 3, promptTokens: 20 };
+      contextMs: 2, wrapper: 'Qwen', maxRssKiB: 1, responseTokens: 3, promptTokens: 20 };
   } });
   const result = await run(root, book, identity, load, true);
   assert.ok(result.complete && result.summary.all.lowerBound);

@@ -68,6 +68,38 @@ export function filesAt(root, index) {
     generation: file('generation.json'), turn: file('turn.json') };
 }
 
+// A crash can leave a durable generation but no turn receipt. Compare the
+// two independent records before sealing either a fresh or a recovered
+// answer. The registered Qwen wrapper emits raw JSON without trimming.
+function checkStream(path, answer) {
+  const raw = new TextDecoder('utf-8', { fatal: true }).decode(bytes(path));
+  if (!raw && answer.stop === 'error' && !answer.calls && !answer.text) return;
+  assert.ok(raw.endsWith('\n'), 'Incomplete stream');
+  const [header, ...events] = raw.slice(0, -1).split('\n').map(s => JSON.parse(s));
+  const { contextMs, promptTokens, wrapper } = answer;
+  assert.deepEqual(header, { contextMs, promptTokens, wrapper }, 'Mismatch with stream header');
+  const count = n => Number.isSafeInteger(n) && n >= 0;
+  assert.ok(count(contextMs) && count(promptTokens) && typeof wrapper === 'string', 'Invalid stream header');
+  let input = 0, output = 0, elapsed = 0;
+  for (const { text, inferenceMs, runtime } of events) {
+    const { usedInputTokens: nextIn, usedOutputTokens: nextOut } = runtime;
+    assert.ok(typeof text === 'string' && count(inferenceMs) && elapsed <= inferenceMs &&
+      inferenceMs <= answer.inferenceMs && count(nextIn) && count(nextOut) &&
+      input <= nextIn && nextIn <= answer.runtime.usedInputTokens &&
+      output <= nextOut && nextOut <= answer.runtime.usedOutputTokens, 'Invalid stream counters');
+    input = nextIn;
+    output = nextOut;
+    elapsed = inferenceMs;
+  }
+  assert.equal(events.map(e => e.text).join(''), answer.text, 'Generation differs from stream text');
+  if (answer.stop === 'input_limit') assert.ok(!events.length && !answer.calls, 'Unexpected stream after input limit');
+  // A timeout may follow unstreamed work. For a normal non-empty response,
+  // the last emitted token meter must match the recorded final counters.
+  if (events.length && ['eogToken', 'stopGenerationTrigger'].includes(answer.stop)) {
+    assert.deepEqual(events.at(-1).runtime, answer.runtime, 'Mismatched final stream counters');
+  }
+}
+
 export function verifyTurn(root, index, input) {
   const f = filesAt(root, index);
   assert.deepEqual(read(f.input), input);
@@ -85,6 +117,7 @@ export function verifyTurn(root, index, input) {
     if (generation && answer.stop !== 'error') assert.equal(answer.calls, 1);
     for (const k of ['input', 'output', 'calls']) assert.ok(Number.isSafeInteger(answer[k]) && answer[k] >= 0);
     assert.ok(answer.calls <= 1 && (!generation || answer.runtime));
+    checkStream(f.stream, answer);
   }
   const evidence = {};
   for (const name of ['input', 'started', 'stream', 'generation']) {
