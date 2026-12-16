@@ -2,9 +2,9 @@
 // without a complete answer is never generated again, even on a later run.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { appendFileSync, closeSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync,
-  renameSync, unlinkSync } from 'node:fs';
-import { hostname } from 'node:os';
+import fs, { appendFileSync, closeSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync,
+  renameSync, rmdirSync, unlinkSync } from 'node:fs';
+import os, { hostname } from 'node:os';
 import { join } from 'node:path';
 import { hash } from '../../../src/project.mjs';
 import { bytes, clean, elapsed, read, save } from '../literal/records.mjs';
@@ -13,20 +13,37 @@ import { score } from './protocol.mjs';
 const nonnegative = n => Number.isSafeInteger(n) && n >= 0;
 const stamp = path => hash(bytes(path));
 
+function exited(pid) {
+  try { process.kill(pid, 0); }
+  catch (error) {
+    if (error.code === 'ESRCH') return true;
+    throw error;
+  }
+  // A zombie still answers signal zero. Its thread group may still have live workers.
+  if (os.platform() !== 'linux') return false;
+  const fields = fs.readFileSync(`/proc/${pid}/status`, 'utf8').split('\n')
+    .filter(line => /^(State|Tgid|Pid|Threads):/.test(line));
+  return fields.length === 4 && fields.includes('State:\tZ (zombie)') && fields.includes('Threads:\t1') &&
+    fields.includes(`Tgid:\t${pid}`) && fields.includes(`Pid:\t${pid}`);
+}
+
 export function acquire(root, resume) {
   if (!resume) mkdirSync(root, { mode: 0o700 });
   assert.ok(lstatSync(root).isDirectory());
   const lock = join(root, '.running');
-  if (existsSync(lock)) {
-    const { host, pid } = read(lock);
-    assert.ok(host === hostname() && Number.isSafeInteger(pid) && pid > 0, 'Cannot establish prior owner.');
+  if (resume && existsSync(lock)) {
+    const owner = read(lock), { host, pid } = owner;
+    assert.ok(host === hostname() && Number.isSafeInteger(pid) && pid > 0 && pid <= 0x7fffffff,
+      'Cannot establish prior owner.');
+    assert.ok(exited(pid), 'Already running.');
+    // Two resumers can see the same dead owner. Never archive the winner's new lock.
+    const guard = join(root, '.recovering');
+    mkdirSync(guard, { mode: 0o700 });
     try {
-      process.kill(pid, 0);
-      assert.fail('Already running.');
-    } catch (error) {
-      if (error.code !== 'ESRCH') throw error;
-    }
-    renameSync(lock, join(root, '.abandoned-' + randomUUID()));
+      assert.ok(exited(pid), 'Already running.');
+      assert.deepEqual(read(lock), owner, 'Study owner changed.');
+      renameSync(lock, join(root, '.abandoned-' + randomUUID()));
+    } finally { rmdirSync(guard); }
   }
   const fd = openSync(lock, 'wx', 0o600);
   try {

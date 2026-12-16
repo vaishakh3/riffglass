@@ -46,7 +46,7 @@ node "$SCRIPT" --starters --requests "$D3" --revision "$REV" --out "$ROOT/d3-sma
 node "$SCRIPT" --starters --requests "$D3" --revision "$REV" --out "$ROOT/d3-large" --verify
 ```
 
-Use `--resume` with the identical generation command after interruption. A new run refuses an existing directory. The plan and verifier never load weights. The verifier checks the recorded profile, frozen implementation, generated prompts, raw answers, meter arithmetic, evidence hashes, source overlays, summaries and report digest. It cannot authenticate a model or clock from logs alone. Keep the original `manifest.json`, all `turn-*` directories and `results.json`. Publicly released logs contain the requests and answers.
+Use `--resume` with the identical generation command after interruption. The current runner only recovers a local lock when its owner is gone or Linux confirms a zombie process with no remaining worker threads. A competing resume or ambiguous status stops the recovery. If the runner itself dies while archiving a stale lock, inspect the `.recovering` directory and establish that no process still owns the run before any further action. Keep the original frozen runner for an existing study. A new run refuses an existing directory. The plan and verifier never load weights. The verifier checks the recorded profile, frozen implementation, generated prompts, raw answers, meter arithmetic, evidence hashes, source overlays, summaries and report digest. It cannot authenticate a model or clock from logs alone. Keep the original `manifest.json`, all `turn-*` directories and `results.json`. Publicly released logs contain the requests and answers.
 
 ## Reading the report
 

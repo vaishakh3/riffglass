@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import fs, { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os, { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { hash, json } from '../src/project.mjs';
@@ -155,6 +155,71 @@ test('a reservation survives interruption and keeps partial tokens without a sec
   assert.equal(total.tokensPerStrictEdit, null);
   const release = acquire(out, true);
   try { assert.throws(() => acquire(out, true)); } finally { release(); }
+});
+
+test('only a confirmed local zombie with no remaining workers permits recovery', t => {
+  const out = folder(t), lock = join(out, '.running'), pid = process.pid + 1, host = hostname();
+  const zombie = `Name:\tnode\nState:\tZ (zombie)\nTgid:\t${pid}\nPid:\t${pid}\nThreads:\t1\n`;
+  let status = () => zombie, platform = 'linux';
+  t.mock.method(os, 'platform', () => platform);
+  const probe = t.mock.method(process, 'kill', (id, signal) => {
+    assert.deepEqual([id, signal], [pid, 0]);
+    return true;
+  });
+  t.mock.method(fs, 'readFileSync', (file, ...args) => {
+    if (file !== `/proc/${pid}/status`) return readFileSync(file, ...args);
+    return status();
+  });
+  function refuse(owner, pattern) {
+    save(lock, owner);
+    assert.throws(() => acquire(out, true), pattern);
+    assert.deepEqual(read(lock), owner);
+    assert.deepEqual(fs.readdirSync(out), ['.running']);
+  }
+  for (const invalid of [0, -1, 0.5, '42', 2 ** 31]) refuse({ host, pid: invalid }, /prior owner/);
+  refuse({ host: host + '-other', pid }, /prior owner/);
+  assert.equal(probe.mock.callCount(), 0);
+  const owner = { host, pid };
+  probe.mock.mockImplementationOnce(() => { throw Object.assign(Error('Denied'), { code: 'EPERM' }); });
+  refuse(owner, /Denied/);
+  for (const data of ['', zombie.replace('Z (zombie)', 'R (running)'), zombie + 'State:\tR (running)\n',
+    zombie.replace('Threads:\t1', 'Threads:\t2'), zombie.replace(`Pid:\t${pid}`, 'Pid:\t1')]) {
+    status = () => data;
+    refuse(owner, /Already running/);
+  }
+  status = () => { throw Object.assign(Error('Unreadable status'), { code: 'ESRCH' }); };
+  refuse(owner, /Unreadable status/);
+  status = () => zombie;
+  platform = 'darwin';
+  refuse(owner, /Already running/);
+  platform = 'linux';
+  status = () => { status = () => zombie.replace('Z (zombie)', 'S (sleeping)'); return zombie; };
+  refuse(owner, /Already running/);
+  status = () => zombie;
+  const release = acquire(out, true);
+  assert.deepEqual(read(lock), { host, pid: process.pid });
+  release();
+  const [archive] = fs.readdirSync(out);
+  assert.match(archive, /^\.abandoned-/);
+  assert.deepEqual(read(join(out, archive)), owner);
+});
+
+test('a competing resume cannot archive the winner after probing the same stale owner', t => {
+  const out = folder(t), lock = join(out, '.running'), owner = { host: hostname(), pid: process.pid + 1 };
+  save(lock, owner);
+  let winner, first = true;
+  t.mock.method(process, 'kill', () => {
+    if (first) { first = false; winner = acquire(out, true); }
+    throw Object.assign(Error('Gone'), { code: 'ESRCH' });
+  });
+  assert.throws(() => acquire(out, true), /Study owner changed/);
+  assert.deepEqual(read(lock), { host: hostname(), pid: process.pid });
+  winner();
+  assert.equal(fs.readdirSync(out).length, 1);
+  save(lock, owner);
+  mkdirSync(join(out, '.recovering'));
+  assert.throws(() => acquire(out, true), { code: 'EEXIST' });
+  assert.deepEqual(read(lock), owner);
 });
 
 test('runtime exceptions, invalid answers and SDK rejections stay in the original report', async t => {
