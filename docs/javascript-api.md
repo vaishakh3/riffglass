@@ -210,22 +210,27 @@ In [the train](https://github.com/vaishakh3/riffglass/blob/main/docs/release/age
 ```js
 const { sheetRevision, parts } = project.placementSheet('Model');
 console.table(parts);
-const move = project.previewPlacement('Model', {
-  sheetRevision, child: 'wagon', support: 'engine', side: 'right',
+const preview = project.previewPlacement('Model', {
+  sheetRevision, move: 'Could the wagon go to the right of the engine?',
 }, { compare: true, views: ['front', 'quarter', 'right', 'back'] });
-if (move.status === 'proposed') {
-  console.log(move.followers, move.affectedTargets, move.audit.moved);
-  console.log(move.comparison.changedPixels, move.edits);
+if (preview.status === 'proposed') {
+  console.log(preview.child, preview.support, preview.side);
+  console.log(preview.followers, preview.affectedTargets, preview.audit.moved);
+  console.log(preview.comparison.changedPixels, preview.edits);
 } else {
-  console.log(move.reason, move.audit?.risk);
+  console.log(preview.reason, preview.audit?.risk);
 }
 ```
+
+Check that the question resolves to `{ child: 'wagon', support: 'engine', side: 'right' }`. You can supply those three fields in place of `move`. Both forms require the current `sheetRevision` from this model’s placement sheet. After an edit or `RG411`, reopen the project and read the sheet again.
+
+Use `move` for one English instruction or question of up to 512 UTF-16 code units. A key such as `lampRear` can match “rear lamp”. If the names are ambiguous, use the typed fields with exact keys.
 
 Choose an existing child with a `support`, a single support key and one face (`left`, `right`, `below`, `above`, `back` or `front`). The support can change too. The child and its followers must translate together. A cycle, changed size, new secondary contact, overlap or inconclusive geometry declines the move. Use `preserveTargets` to protect up to 32 distinct exports. Protecting `Film` here would refuse the move because the film uses this model.
 
 Use a `merge` of named primitive constants from one local module, optionally followed by `fitSize`. Give each child an explicit `.place(anchor, "face")` without offsets, gap or alignment. Repeated rows can stay fixed as `passive` pieces. Both meshes must fit 24 named pieces and 65,536 triangles. The contact check is conservative. Some curved joints or high-detail meshes cannot be verified.
 
-The SDK draws the draft, focusing visibility measurements on the child unless you select another `part`. A proposal includes one or two substitutions at ascending UTF-16 offsets in the original source. No files change. Check all affected exports separately, especially animation and camera framing. The audit covers the selected mesh. To save, use the [MCP review flow](mcp.md#move-a-named-part).
+The SDK draws the draft, focusing visibility measurements on the child unless you select another `part`. A proposal includes one or two substitutions at ascending UTF-16 offsets in the original source. No files change. Check all affected exports separately, especially animation and camera framing. The audit covers the selected mesh. English is for preview only. To save the resolved move, use the [MCP review flow](mcp.md#move-a-named-part).
 
 ### Edit a portable amplifier
 

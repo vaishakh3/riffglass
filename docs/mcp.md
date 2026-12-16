@@ -193,22 +193,22 @@ To increase the diameter by 20 mm, send this to `riffglass_control_preview`. The
 
 #### Move a named part
 
-With `--control-sheet`, call `riffglass_check({"target":"Model","sheet":"placements"})`. Read the current supports and use its own revision in `riffglass_control_preview`. For [the train](javascript-api.md#move-a-named-part), pass
+With `--control-sheet`, call `riffglass_check({"target":"Model","sheet":"placements"})`. Read the current supports and copy the placement sheet’s `sheetRevision` into the request. For [the train](javascript-api.md#move-a-named-part), send this to `riffglass_control_preview`.
 
 ```json
 {
   "target": "Model",
   "request": {
     "sheetRevision": "<digest from the placement sheet>",
-    "child": "wagon",
-    "support": "engine",
-    "side": "right"
+    "move": "Could the wagon go to the right of the engine?"
   },
   "frame": 0
 }
 ```
 
-Omit `frame` to skip the PNG. Check `status`, `followers`, `affectedTargets`, `edits` and `audit`. A declined move returns no patch or save request. For a proposal, pass the returned `apply` object unchanged to `riffglass_control_apply` with writes enabled. The server reconstructs the substitutions and repeats the geometry check. It checks both render fingerprints and all source revisions. A second save needs a new preview. Use one import path per edited file so the overlay and saved module affect the same exports.
+Omit `frame` to skip the PNG. A `declined` move returns no patch or save request. For `proposed`, check `apply.placement`. Here `child` is `wagon`, `support` is `engine` and `side` is `right`. You can also preview those three fields in place of `move`. Check `followers` for the lamp, then review `affectedTargets`, `edits` and `audit`.
+
+With `--allow-write`, pass the returned `apply` object unchanged to `riffglass_control_apply`. Saving requires the typed placement. The server reconstructs the edits, checks the source revisions and both render fingerprints, and repeats the geometry check. After a save, `RG411` or `RG426`, read a fresh placement sheet and preview again. Use one import path per edited file so the overlay and saved module affect the same exports.
 
 #### Choose a discovery method
 
@@ -227,7 +227,9 @@ A sheet saves 76% over full preflight when exploring this project. Preflight als
 
 With named parts, `--control-sheet` adds [558 tokens or 1,898 UTF-8 bytes](https://github.com/vaishakh3/riffglass/blob/main/docs/benchmarks/authoring/directions/mcp-parts.json) to both catalogs on both protocols. This compares the compact JSON array of function names, descriptions and input schemas with and without the flag, using the same benchmark format with writes enabled and jobs disabled.
 
-With named moves, enabling `--control-sheet` adds [864 tokens or 3,025 bytes](https://github.com/vaishakh3/riffglass/blob/main/docs/benchmarks/authoring/directions/mcp-placements.json) to either catalog. The same Desk edit cost 9,365 tokens with standard preflight, 2,271 with a standard sheet, 1,839 with a focused sheet and 626 with focused search. This rerun measures the effect on an existing control task. Counts include changing source and render digests.
+With typed moves, enabling `--control-sheet` adds [864 tokens or 3,025 bytes](https://github.com/vaishakh3/riffglass/blob/main/docs/benchmarks/authoring/directions/mcp-placements.json) to either catalog. The same Desk edit cost 9,365 tokens with standard preflight, 2,271 with a standard sheet, 1,839 with a focused sheet and 626 with focused search. This rerun measures the effect on an existing control task. Counts include changing source and render digests.
+
+Adding the English `move` option increased that catalog difference to [964 tokens or 3,374 bytes](https://github.com/vaishakh3/riffglass/blob/main/docs/benchmarks/authoring/directions/mcp-move.json). This adds 100 tokens per copy of the sheet-enabled catalog. The repeated Desk edit measured 9,376, 2,281, 1,848 and 637 tokens respectively.
 
 ### Find a control without reading the entire target
 

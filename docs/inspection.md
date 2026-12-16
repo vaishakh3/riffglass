@@ -44,13 +44,24 @@ Read one request from stdin or a project-relative `.txt` file. The CLI writes th
 
 Read `status` before opening a file. A refusal returns `declined` with a reason and writes nothing. An earlier sheet may still exist. For `proposed`, check `affectedTargets`, `inspection.output` and, when requested, `comparison.saved.output` and `comparison.changedPixels`. The counts exclude the labels. Film comparisons use absolute frame numbers from the draft, so choose frames common to both cuts. See [the SDK](javascript-api.md#preview-before-saving) for details.
 
-For a [named move](javascript-api.md#move-a-named-part), run `riffglass check Model --sheet placements --json`. Copy the returned `sheetRevision` into a project-relative `move.json` alongside `child`, `support` and `side`. Use `inspect` to check the geometry before seeing a patch.
+For [the train](javascript-api.md#move-a-named-part), run `riffglass check Model --sheet placements --json`. Create `move.json` in the project, replacing the placeholder with the current `sheetRevision`.
+
+```json
+{
+  "sheetRevision": "<digest from the placement sheet>",
+  "move": "Could the wagon go to the right of the engine?"
+}
+```
+
+Use `inspect` to check the geometry and compare the draft with the saved model.
 
 ```sh
 riffglass inspect Model --input move.json --compare --views front,quarter,right,back --json
 ```
 
-The `audit` lists signed movement in metres, changed pieces and contact risks. `propose` only handles literal control changes.
+For `proposed`, confirm `child` is `wagon`, `support` is `engine` and `side` is `right`. You can also supply those three fields in place of `move`. Check `audit.moved` for the wagon and lamp. It gives each displacement in metres.
+
+Both forms need a JSON file and a current placement sheet revision. A `.txt` file or stdin supplies a control direction. `propose` only handles literal control changes.
 
 ## Measure a joint
 
