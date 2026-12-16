@@ -75,6 +75,7 @@ def construct(
     structure=False,
     proportions=False,
     mandible=False,
+    nasal_shape=False,
     incisor_contours=False,
     native_mouth=False,
     native_eyes=False,
@@ -157,6 +158,11 @@ def construct(
 
             head = soften_jaw(head, SOURCE, performer)
             performance["mandible"] = True
+        if nasal_shape:
+            from nasal_shape import sculpt as shape_nose
+
+            head = shape_nose(head, SOURCE, performer)
+            performance["nasalShape"] = True
         if incisor_contours:
             performance["incisorContours"] = True
         poses = expressions(head)
@@ -274,6 +280,11 @@ if __name__ == "__main__":
         help="round the lower cheeks and jaw and blend the upper neck (implies --proportions)",
     )
     parser.add_argument(
+        "--nasal-shape",
+        action="store_true",
+        help="shape the nasal tip, nostril rims and upper lip transition for each performer",
+    )
+    parser.add_argument(
         "--incisor-contours",
         action="store_true",
         help="soften the grooves between the four upper incisors",
@@ -308,6 +319,7 @@ if __name__ == "__main__":
         structure=args.structure,
         proportions=args.proportions,
         mandible=args.mandible,
+        nasal_shape=args.nasal_shape,
         incisor_contours=args.incisor_contours,
         native_mouth=args.native_mouth,
         native_eyes=args.native_eyes,
