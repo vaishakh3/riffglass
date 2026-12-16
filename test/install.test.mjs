@@ -47,6 +47,25 @@ test('the packed archive installs into an empty directory and builds a new proje
   const targets = JSON.parse(run(process.execPath, [join(site, 'targets.mjs'), project], site));
   assert.ok(targets.some(target => target.kind === 'game'), JSON.stringify(targets));
 
+  // A real installed move exercises the resolver and its geometry
+  // audit without any dependency on the checkout or a browser.
+  run(command, ['init', 'move', '--template', 'asset'], site);
+  writeFileSync(join(site, 'move/main.rg'), [
+    'const Base = box(1m,1m,1m).namedPart("base")',
+    'const Dial = box(0.5m,0.5m,0.5m).place(Base, "left").namedPart("dial")',
+    'const Model = merge([Base, Dial])',
+    'export Model to "model.glb"',
+  ].join('\n'));
+  const sheet = JSON.parse(run(command, ['check', 'Model', '--project', 'move', '--sheet', 'placements', '--json'], site));
+  writeFileSync(join(site, 'move/request.json'), JSON.stringify({
+    sheetRevision: sheet.sheetRevision, child: 'dial', support: 'base', side: 'right',
+  }));
+  const proposal = JSON.parse(run(command, ['inspect', 'Model', '--project', 'move', '--input', 'request.json',
+    '--views', 'front', '--size', '96x96', '--compare', '--json'], site));
+  assert.equal(proposal.status, 'proposed');
+  assert.deepEqual(proposal.audit.moved.map(({ key, delta }) => [key, delta]), [['dial', [1.5, 0, 0]]]);
+  assert.ok(proposal.comparison.changedPixels[0] > 0);
+
   // Exercise the installed examples without the repository, dev tools,
   // optional Playwright or a video encoder.
   run(process.execPath, [join(installed, 'docs/examples/zephyr/create.mjs'), 'post'], site);

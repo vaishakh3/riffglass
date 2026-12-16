@@ -205,7 +205,7 @@ Keep the part sheet revision in the host. It differs from the ID sheet revision.
 
 ### Move a named part
 
-In [the train](release/agent-proof/spatial/assets/recheck-t4a.rg), the lamp sits behind the wagon. Move the wagon to the engine’s right and the lamp follows. Keep them connected by changing just `"back"` to `"right"` in the wagon’s `.place(...)` call.
+In [the train](https://github.com/vaishakh3/riffglass/blob/main/docs/release/agent-proof/spatial/assets/recheck-t4a.rg), the lamp sits behind the wagon. Move the wagon to the engine’s right and the lamp follows. Keep them connected by changing just `"back"` to `"right"` in the wagon’s `.place(...)` call.
 
 ```js
 const { sheetRevision, parts } = project.placementSheet('Model');
