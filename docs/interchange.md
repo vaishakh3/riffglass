@@ -85,6 +85,35 @@ The last two numbers set image width and maximum samples per pixel. For a quick 
 
 If a blade or lever drifts between keys while its parent rotates, try `--glb-subdivisions 4`. This samples the source at the quarter points between displayed poses, retaining the hold on the last frame. [Breeze](examples/breeze/) shows how to export the film and both static props. Its [measured rotation error](https://github.com/vaishakh3/riffglass/tree/main/docs/release/agent-proof/glb-subframes) fell by a factor of 16 in both Blender and Three.js with 2.35% more bytes. A four-second film with 96 frames used 381 scene evaluations instead of 96. The `subframes` budget counts these evaluations.
 
+## Play tangent morphs in Three.js
+
+A changing expression can rotate the fine detail from a normal map. Three.js r187 loads the base tangent and plays the position and normal offsets. Its stock GLTFLoader skips the target `TANGENT` offsets, so that detail can point the wrong way even when the face moves correctly.
+
+Use [three-tangents.mjs](examples/three-tangents.mjs) with a trusted Riffglass GLB. Set it up once on the original load before rendering or cloning. Call the updater after every pose change, including a seek.
+
+```js
+import { AnimationMixer } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { morphTangents } from './three-tangents.mjs';
+
+const gltf = await new GLTFLoader().loadAsync('/assets/shot.glb');
+const updateTangents = await morphTangents(gltf);
+const mixer = new AnimationMixer(gltf.scene);
+mixer.clipAction(gltf.animations[0]).play();
+
+function draw(seconds) {
+  mixer.setTime(seconds);
+  updateTangents();
+  renderer.render(gltf.scene, gltf.cameras[0]);
+}
+```
+
+The helper adds the signed offsets in bind space, normalizes once and leaves handedness and skinning to Three.js. A collapsed sum uses the rest tangent. A missing offset contributes zero. Meshes without tangent targets stay unchanged. Each changed mesh uploads a float tangent buffer. Actors sharing one geometry can have different weights, so the helper clones that geometry for extra instances. To inspect results without attaching them, pass `{ attach: false }` at setup. The updater returns a map from affected meshes to their tangent attributes.
+
+This example expects up to eight relative targets per mesh and tightly packed float32 offsets in the embedded buffer. It allows 64 MiB of tangent offsets and output counted per draw, excluding geometry clones. It rejects invalid tangent data, missing weights and loaders that already expose tangent targets. Use the original loader only with trusted input. It runs before these checks.
+
+Your viewer supplies [Three.js r187](https://github.com/mrdoob/three.js/tree/r187), © 2010–2026 three.js authors, under the [MIT license](https://github.com/mrdoob/three.js/blob/r187/LICENSE). The helper is Riffglass example code under the [project’s current license status](../README.md). The GLB and its asset credits stay unchanged.
+
 ## Play zoom and light cues in Three.js
 
 ![Daybreak at frame 83. The stock loader crops the upper and lower petals at left. All petals fit at right.](benchmarks/demos/crown/zoom.jpg)

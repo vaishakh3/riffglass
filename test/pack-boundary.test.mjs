@@ -21,7 +21,7 @@ test('the package boundary lists files directly and keeps startup and reference 
     'docs/examples/zephyr/README.md', 'docs/examples/zephyr/title.jpg',
     'docs/examples/workshop/lib/finishes.rg', 'docs/examples/tools/to-obj.mjs',
     'docs/solstice-campaign.md', 'docs/examples/solstice.rg', 'docs/examples/solstice-campaign/create.mjs',
-    'docs/examples/three-scene.mjs', 'SECURITY.md', 'THIRD_PARTY_NOTICES.md',
+    'docs/examples/three-scene.mjs', 'docs/examples/three-tangents.mjs', 'SECURITY.md', 'THIRD_PARTY_NOTICES.md',
   ]) assert.ok(files.has(path), path);
   for (const pattern of ['src/*', 'docs/examples/**', '../secret', 'src/{x,*.mjs}', 'docs/{..,secret}']) {
     assert.throws(() => reviewedPaths([pattern]), /package/);

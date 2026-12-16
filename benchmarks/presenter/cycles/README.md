@@ -149,3 +149,11 @@ node --expose-gc --max-old-space-size=1768 "$c/portable.mjs" "$out/actor" "$out/
 [Check hairline coverage](check_hair_breakup.py) compares the fitted shaft widths before and after the pass on a groom with `--detail --parting --fine-locks`. It measures geometric coverage along the forehead. Inspect the images to judge the light transmitted through the hair and the stability of reflections after filtering.
 
 [Clearance](CLEARANCE.md) checks mouth geometry between keys. The mesh check inspects face subdivision and pinned points on the 120 displayed poses. The shutter test uses a small synthetic scene. The Three.js test compares skinning, normals and shape weights to independent static SDK exports at selected frame starts. It reports tangent discrepancies separately. None of these checks establishes photographic realism. The [evaluation plan](../REALISM.md) defines the human comparison still needed.
+
+### Check animated normal maps
+
+Append `--normal-map` to the `portable.mjs` command for a CPU estimate at visible pixel centers. The default comparison and its `tangents` results stay on stock Three.js r187. The [viewer helper](../../../docs/examples/three-tangents.mjs) supplies separate tangent buffers for this diagnostic and leaves the loaded geometry untouched.
+
+For each part with tangent targets, `normalMaps.parts` gives the assisted tangent error across all indexed corners and the number of visible samples. When a normal map is present, `stock` and `assisted` give angular errors in the resulting shading normal against the frozen SDK frame. A zero-length frame has no direction and counts as invalid. Means and maxima are null when there are no valid pixels.
+
+The [probe](normal-map.mjs) uses the frozen perspective camera, triangle positions and opaque depth for both cases. It interpolates the frame and UVs with perspective correction and samples the same loaded texture, transform and strength. All three cases use Three.js WebGL’s tangent-space convention. Riffglass projects the tangent onto the shading plane in its own renderer, so this comparison isolates playback in Three.js. It uses the base texture level and one sample per pixel, up to 2,097,152 pixels. It assumes the presenter stays between the near and far planes. It does not measure final pixel colors, mip filtering, lighting or GPU performance.

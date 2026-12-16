@@ -9,7 +9,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { openProject } from '../../../src/api.mjs';
 import { pngPixels } from '../../../src/png-input.mjs';
 
-const [project, capture] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const mapped = args.at(-1) === '--normal-map';
+if (mapped) args.pop();
+const [project, capture] = args;
 const film = openProject(resolve(project)).film('Mira');
 const report = JSON.parse(readFileSync(resolve(project, 'performance.json')));
 const frames = [...new Set([0, report.lipContact?.widestOpening?.frame ?? 14,
@@ -90,13 +93,16 @@ scene.traverse(mesh => {
   if (exported) tangentTargets[name] = { exported, loaded: mesh.geometry.morphAttributes.tangent?.length ?? 0 };
 });
 
+// Optional buffers stay detached from the stock loader's geometry.
+const inspect = mapped ? await import('./normal-map.mjs').then(m => m.normalMapAudit({ scene, parser })) : undefined;
+
 // Three exposes a posed-position method. For the other directions, combine
 // only attributes the loader kept, then use its bone transform with w=0.
 // This evaluates CPU data, not pixels from a GPU shader.
 const vec = new Vector3(), delta = new Vector3(), direction = new Vector4();
-function axis(mesh, index, name) {
+function axis(mesh, index, name, assisted) {
   const { attributes, morphAttributes } = mesh.geometry;
-  vec.fromBufferAttribute(attributes[name], index);
+  vec.fromBufferAttribute(assisted ?? attributes[name], index);
   const targets = morphAttributes[name];
   if (targets) for (let i = 0; i < targets.length; i++) {
     vec.addScaledVector(delta.fromBufferAttribute(targets[i], index), mesh.morphTargetInfluences[i]);
@@ -126,6 +132,7 @@ function compare(frame) {
   const ref = new Vector3(), point = new Vector3();
   let corners = 0, maxMetres = 0, maxNormalVector = 0, maxWeight = 0;
   const tangents = {};
+  const maps = inspect?.(reference.json, width, height, axis);
   for (const node of reference.json.nodes) {
     if (node.mesh === undefined) continue;
     assert.ok(node.skin === undefined && !node.matrix && reference.json.scenes[0].nodes.includes(reference.json.nodes.indexOf(node)));
@@ -161,6 +168,7 @@ function compare(frame) {
           t.corners++;
         }
       }
+      maps?.add(name, mesh, indices, world, pos, normal, tangent);
       corners += indices.length;
     }
   }
@@ -168,7 +176,7 @@ function compare(frame) {
   assert.ok(corners && maxMetres < .0001, 'Position error in metres: ' + maxMetres);
   assert.ok(maxNormalVector < .0001, 'Normal error: ' + maxNormalVector);
   assert.ok(maxWeight < .00002, 'Shape weight error: ' + maxWeight);
-  return { frame, corners, maxMetres, maxNormalVector, maxWeight, tangents };
+  return { frame, corners, maxMetres, maxNormalVector, maxWeight, tangents, ...(maps && { normalMaps: maps.report() }) };
 }
 
 const samples = [];
