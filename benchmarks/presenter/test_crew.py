@@ -1,0 +1,138 @@
+"""Checks at the jaw cut, the ribbed binding and every raglan seam."""
+
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+import numpy as np
+
+from cast import MIRA
+from complexion import face
+from costume import costume
+from cycles import fabric
+from head import SOURCE
+from inhale import add_inhale
+from mandible import neck
+from meshfile import tangent_frame
+from proportions import fit_neck
+from test_mandible import _heads
+from validate_portrait import inspect_part, inspect_targets
+
+
+def _actor(parts):
+    # Match the SDK's shared actor buffers in metres. Mirrored UV splits
+    # would also break the Cycles panel charts, so check before packing.
+    bases, normals, delta, turn, panels = [], [], [], [], []
+    offset = 0
+    for part in parts:
+        p, n = part["positions"], part["normals"]
+        name = part["name"]
+        order, tri, _, _ = tangent_frame(part["uv"], part["triangles"])
+        np.testing.assert_array_equal(order, np.arange(len(p)))
+        panels.append(SimpleNamespace(name=name, faces=tri + offset))
+        offset += len(p)
+        bases.append(p * 0.1)
+        normals.append(n)
+        delta.append((part["poses"]["inhale"] - p) * 0.1)
+        turn.append(part["poseNormals"]["inhale"] - n)
+        active = inspect_targets(name, bases[-1], {"inhale": {"POSITION": delta[-1], "NORMAL": turn[-1]}})
+        if active:
+            inspect_part(name, "inhale", bases[-1], delta[-1])
+
+    def pack(arrays):
+        return np.vstack(arrays).astype("f")
+
+    return SimpleNamespace(
+        parts=panels,
+        vertices=pack(bases),
+        normals=pack(normals),
+        shapes=["inhale"],
+        deltas=[(pack(delta), pack(turn))],
+    )
+
+
+class CrewTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        _, cls.head = _heads("mira", MIRA)
+        with patch("complexion.paint", return_value=(None, None, None)):
+            top = next(p for p in face(cls.head, {}, actor=MIRA) if p["name"] == "Neck")
+        (cls.upper,) = fit_neck([neck(top)], "mira")
+
+    def test_controls(self):
+        for key in ("rise", "band"):
+            for value in (-0.01, 1.01, np.nan, True, "1"):
+                with self.assertRaisesRegex(ValueError, key):
+                    costume(self.head, SOURCE["neck"], MIRA.skin, crew=True, **{key: value})
+            with self.assertRaisesRegex(ValueError, key):
+                costume(self.head, SOURCE["neck"], MIRA.skin, **{key: 0.2})
+        with self.assertRaisesRegex(ValueError, "crew"):
+            costume(self.head, SOURCE["neck"], MIRA.skin, crew=1)
+
+    def _seam(self, lower):
+        count = len(SOURCE["neck"]) + 1
+        cut = lower["positions"][:count]
+        ix = np.linalg.norm(cut[:, None] - self.upper["positions"], axis=2).argmin(axis=1)
+        for key in ("positions", "normals"):
+            np.testing.assert_allclose(lower[key][:count], self.upper[key][ix], rtol=0, atol=1e-10)
+        uv = lower["uv"][:count] - self.upper["uv"][ix]
+        np.testing.assert_allclose(uv - np.rint(uv), 0, atol=1e-9)
+        np.testing.assert_array_equal(lower["positions"], lower["poses"]["inhale"])
+        for key in ("texture", "normalMap"):
+            stop = int(np.ceil(lower["uv"][:count, 1].max() * len(lower[key]))) + 1
+            np.testing.assert_array_equal(lower[key][:stop], self.upper[key][:stop])
+
+    def _closed(self, actor):
+        # Weld coincident chart boundaries. Only two loops should remain
+        # open, the original head cut and the hem below camera.
+        f = np.vstack([p.faces for p in actor.parts])
+        dp, dn = actor.deltas[0]
+        p = actor.vertices
+        u, inverse = np.unique(p, axis=0, return_inverse=True)
+        inverse = inverse.reshape(-1)
+        ids = inverse[f]
+        edge = np.stack((ids, np.roll(ids, -1, axis=1)), axis=-1).reshape(-1, 2)
+        edges, counts = np.unique(np.sort(edge, axis=1), axis=0, return_counts=True)
+        self.assertEqual(counts.max(), 2)
+        self.assertEqual(len(u) - len(edges) + len(f), 0)
+        y = u[edges[counts == 1], 1]
+        self.assertEqual(np.sum(np.all(y > 0.60, axis=1)), len(SOURCE["neck"]))
+        self.assertTrue(np.all((y > 0.60) | (y < 0.30)))
+        for weight in (-1, 1):
+            v = p + weight * dp
+            n = actor.normals + weight * dn
+            # A pair of seams that met at rest must still coincide.
+            welded = np.empty_like(u)
+            welded[inverse] = v
+            np.testing.assert_array_equal(welded[inverse], v)
+            a, b, c = v[f].transpose(1, 0, 2)
+            area = np.cross(b - a, c - a)
+            self.assertGreater(np.linalg.norm(area, axis=1).min() * 5e5, 0.035)
+            self.assertGreater((n[f] * area[:, None]).sum(axis=2).min(), 0)
+
+    def test_fit_and_signed_breath(self):
+        height = {}
+        for rise, band in ((0, 0), (1, 0), (0, 1), (1, 1)):
+            with self.subTest(rise=rise, band=band):
+                pieces = costume(self.head, SOURCE["neck"], MIRA.skin, crew=True, rise=rise, band=band)
+                parts = fit_neck([neck(p) for p in add_inhale(pieces)], "mira")
+                self._seam(parts[0])
+                actor = _actor(parts)
+                tailored = fabric.tailor(SimpleNamespace(actors={"outfit": actor})).actors["outfit"]
+                fabric.fields(tailored)
+                self._closed(tailored)
+                # Front binding and outer shoulder in millimetres.
+                lip = parts[1]["positions"].reshape(29, -1, 3)[0]
+                shoulder = parts[3]["positions"]
+                height[rise, band] = 100 * np.array([lip[:, 1].min(), shoulder[:, 1].max()])
+        lift = height[1, 0] - height[0, 0]
+        self.assertGreater(lift[1], 12)
+        self.assertGreater(lift[0], 5)
+        for rise in (0, 1):
+            change = height[rise, 1] - height[rise, 0]
+            self.assertGreater(change[0], 9)
+            self.assertLess(abs(change[1]), 0.1)
+
+
+if __name__ == "__main__":
+    unittest.main()

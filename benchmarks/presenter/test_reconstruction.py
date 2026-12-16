@@ -80,6 +80,10 @@ class Annotation(unittest.TestCase):
             (("contours", "lips", 3), [8, 1401.3], "lips"),
             (("contours", "eyes", 1), [], "eyes"),
             (("groom",), "missing", "groom"),
+            (("crew",), True, "crew"),
+            (("crew",), {"raise": 1}, "crew"),
+            (("crew",), {"rise": True}, "crew"),
+            (("crew",), {"band": -1}, "crew"),
         ]:
             with self.subTest(path=path):
                 ann = deepcopy(self.ann)

@@ -43,6 +43,13 @@ def collar_lip(a):
     )
 
 
+def crew_lip(a, rise, band):
+    """Rest height of the crew neck binding. Keep clear of the jaw cut."""
+    s = np.sin(a)
+    front = np.maximum(0, np.cos(a)) ** 2
+    return 5.931 - (0.227 - 0.101 * band) * front + 0.016 * s + rise * (0.069 + 0.061 * s**2)
+
+
 def _section(a, y):
     # Intersect the same rays through the two meshes with an elliptical
     # throat. The nape inclines forwards and the head counters the turn
@@ -134,9 +141,9 @@ def _crease(a):
     return 5.875 + 0.036 * np.sin(1.76 * a + 0.15) - 0.023 * np.cos(2.18 * a) + 0.004 * np.sin(9 * a)
 
 
-@lru_cache(None)
-def _maps(skin):
-    # Same map bytes on both meshes. The irregular colour and microrelief
+@lru_cache(8)
+def _maps(skin, *, crew=None):
+    # Same map bytes along the cut. The irregular colour and microrelief
     # track the bind coordinates, including the exposed patch under the jaw.
     h, w = 128, 384
     v, u = np.mgrid[:h, :w].astype(float) + 0.5
@@ -161,6 +168,10 @@ def _maps(skin):
     furrow += 0.62 * _bell(band - 0.087 + 0.016 * np.sin(4 * a), 0.009) * _bell(a + 0.46, 0.49)
     # Collar occlusion follows the rolled edge and softens within a few mm.
     d = y - collar_lip(a)
+    if crew is not None:
+        # Preserve both maps, including the derivative stencil, above
+        # the 46-edge cut. Only the lower chart sees the shorter binding.
+        d += _smooth((6.008 - y) / 0.046) * (collar_lip(a) - crew_lip(a, *crew))
     contact = np.exp(-np.maximum(d, 0.0) / 0.039)
     collar = _bell(d - 0.032 - 0.004 * vein, 0.009) * _bell(a - 0.06, 0.947)
     line = furrow + 0.83 * collar

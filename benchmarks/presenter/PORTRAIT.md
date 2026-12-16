@@ -132,7 +132,10 @@ annotation before baking. A one-stop increase doubles the estimated linear
 skin reflectance, up to the display gamut. Range is −2 to +2. For direct
 control of the procedural base, use `"skin": "#af7154"` instead. Local
 pigment still transfers. Use `"sweater": "teal"` to change the default
-mulberry knit.
+mulberry knit. Omitting `crew` keeps the original high roll neck.
+Set `"crew": {}` for a ribbed crew neck, or `"crew": {"rise": 1, "band": 0.5}`
+to raise the shoulders and tighten the centre band. Each control accepts 0 to 1.
+These are manual garment choices. The neck and outfit are baked together.
 
 The `groom` setting defaults to `"knot"`. The other options are `"coil"`,
 `"textured"` and `"ponytail"`. The latter two [fit the root line](portrait/groom.py)

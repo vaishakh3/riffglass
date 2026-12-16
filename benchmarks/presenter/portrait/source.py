@@ -98,6 +98,19 @@ def image(data):
         return np.array(im.convert("RGB"), dtype=np.uint8), info
 
 
+def crew_fit(ann):
+    """Omission retains the high collar. Present values define the ribbed crew."""
+    if "crew" not in ann:
+        return None
+    spec = ann["crew"]
+    if not isinstance(spec, dict) or not spec.keys() <= {"rise", "band"}:
+        raise ValueError("Expected crew with optional rise and band")
+    fit = {"rise": 0.0, "band": 0.0, **spec}
+    if any(type(v) not in (int, float) or not 0 <= v <= 1 for v in fit.values()):
+        raise ValueError("Expected crew rise and band between 0 and 1")
+    return fit
+
+
 def validate(ann, im):
     if (
         not isinstance(ann, dict)
@@ -228,6 +241,7 @@ def validate(ann, im):
         raise ValueError("Choose skinExposureEV between -2 and 2 stops")
     if ann.get("sweater", "mulberry") not in ("mulberry", "teal"):
         raise ValueError("Choose a mulberry or teal sweater")
+    crew_fit(ann)
     ann.setdefault("groom", "knot")
     if ann["groom"] not in ("knot", "coil", "textured", "ponytail"):
         raise ValueError("Choose a knot, coil, textured or ponytail groom")

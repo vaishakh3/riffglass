@@ -82,7 +82,8 @@ def _fascia(a, y):
 
 def neck(part):
     """Adjust both charts identically before fit_neck. Positions here are dm."""
-    if part["name"] not in ("Face", "Neck", "OutfitNeck"):
+    # The fitted crew binding and shoulders share the neck's low return.
+    if part["name"] not in ("Face", "Neck", "OutfitNeck") and not part.get("crew"):
         return part
     p = part["positions"]
     a, y = _azimuth(p), p[:, 1]

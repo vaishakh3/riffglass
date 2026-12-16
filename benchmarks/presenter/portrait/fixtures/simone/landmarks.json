@@ -5,6 +5,7 @@
   "identity": "simone",
   "groom": "textured",
   "sweater": "teal",
+  "crew": {"rise": 1},
   "image": {
     "width": 1122,
     "height": 1402,

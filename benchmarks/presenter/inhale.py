@@ -8,14 +8,17 @@ def _smooth(t):
     return t * t * (3 - 2 * t)
 
 
-def _offset(points):
+def _offset(points, *, crew=False):
     """One smooth displacement in decimetres, at breathAmplitude = 0.003 m.
 
     All panels, welts and collar folds use the same function of rest position.
     The return under the jaw and the top of the collar move only with bodyRoot.
     """
     x, y, z = points.T
-    rise = _smooth((5.475 - y) / 0.52) * _smooth((y - 2.75) / 1.48)
+    # The crew's higher clavicle line carries a little motion up the front
+    # of the binding. The contact with the neck is still stationary.
+    start, span = (5.695, 0.740) if crew else (5.475, 0.52)
+    rise = _smooth((start - y) / span) * _smooth((y - 2.75) / 1.48)
     chest = np.exp(-(((y - 4.56) / 0.92) ** 2))
     clavicle = np.exp(-(((y - 5.04 + 0.034 * x) / 0.53) ** 2))
     center = np.exp(-(((x + 0.05) / 1.21) ** 2))
@@ -73,12 +76,12 @@ def _stance(points, jacket):
     return result
 
 
-def _frame(points, normals, jacket, *, inhale=False):
+def _frame(points, normals, jacket, *, inhale=False, crew=False):
     """Transport smooth normals, including duplicates along material seams."""
 
     def move(p):
         # Retain the original timing and expansion in rib-cage coordinates.
-        return _stance(p + _offset(p) if inhale else p, jacket)
+        return _stance(p + _offset(p, crew=crew) if inhale else p, jacket)
 
     p = np.asarray(points, dtype=float)
     n = np.asarray(normals, dtype=float)
@@ -101,7 +104,7 @@ def add_inhale(parts):
             raise ValueError("Duplicate inhale target")
         p, n = part["positions"], part["normals"]
         rest, normals = _frame(p, n, jacket)
-        raised, target = _frame(p, n, jacket, inhale=True)
+        raised, target = _frame(p, n, jacket, inhale=True, crew=part.get("crew", False))
         poses, directions = {"inhale": raised}, {"inhale": target}
         for key, points in part.get("poses", {}).items():
             original = part.get("poseNormals", {}).get(key)

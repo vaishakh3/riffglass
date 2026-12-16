@@ -5,6 +5,7 @@
   "identity": "nari",
   "groom": "ponytail",
   "sweater": "teal",
+  "crew": {"band": 1},
   "image": {
     "width": 1122,
     "height": 1402,

@@ -298,9 +298,13 @@ def _sections():
     return sections
 
 
-def _body(mulberry):
+def _body(mulberry, *, crew=False, rise=0.0, band=0.0):
     # Add contour samples around the clavicles and upper sleeve folds.
     sections = _sections()
+    if crew:
+        from crew import shoulders
+
+        shoulders(sections, rise, band)
     row = np.sort(np.r_[np.arange(len(sections)), 9.5, 12.5, 14.5, 16.5, 17.5, 18.5])
     width, front, back, yf, ys, yb, seam = [
         np.interp(row, np.arange(len(line)), line)[:, None] for line in sections.T
@@ -362,6 +366,10 @@ def _body(mulberry):
     fold += 0.007 * np.sin(7 * x - 4 * y) * _bell(y, 4.461, 0.51)
     z += fold * frontness
     p = _pose(np.stack((x, y, z), axis=-1))
+    if crew:
+        # Relax the upper torso near the opening, preserving the arm pose.
+        q = np.stack((x, y, z), axis=-1)
+        p = q + _smooth((5.59 - y) / 1.05)[..., None] * (p - q)
     n = _normals(p)
 
     # Use the very same vertices on the seam and the sleeve panels. The
@@ -384,7 +392,10 @@ def _body(mulberry):
     # sit above the much finer yarn scale.
     grade = 0.989 - 0.012 * np.cos(6 * x + 2 * y) - 0.007 * np.sin(12 * x - 3 * y)
     attach = 2.91 + 0.49 * np.sin(az + 0.18) + 0.33 * np.cos(2 * az + 0.52) + 0.12 * np.sin(5 * az - 0.29)
-    grade -= 0.177 * np.exp(-np.maximum(0.0, row[:, None] - attach - 0.18) / 1.127)
+    if crew:
+        grade -= 0.114 * np.exp(-row[:, None] / 0.65)
+    else:
+        grade -= 0.177 * np.exp(-np.maximum(0.0, row[:, None] - attach - 0.18) / 1.127)
     grade -= 0.065 * _bell(d, 0.018, 0.057) * _bell(y, 4.47, 0.73)
     grade -= 0.041 * _bell(d, -0.077, 0.06) * _bell(y, 4.62, 0.590)
     grade -= 0.078 * _bell(ax, seam, 0.175) * low
@@ -437,6 +448,17 @@ def _body(mulberry):
     return panels + welt
 
 
-def costume(head, neck, skin, *, mulberry=False):
+def costume(head, neck, skin, *, mulberry=False, crew=False, rise=0.0, band=0.0):
     """Return a fitted neck and full merino sweater. Units are decimetres."""
+    if type(crew) is not bool:
+        raise ValueError("Expected a boolean for crew")
+    for key, v in (("rise", rise), ("band", band)):
+        if type(v) not in (int, float) or not 0 <= v <= 1 or (v and not crew):
+            raise ValueError(f"Expected {key} between 0 and 1 on a crew neck")
+    if crew:
+        from crew import pullover
+
+        return pullover(
+            head, neck, skin, mulberry, _body(mulberry, crew=True, rise=rise, band=band), rise, band
+        )
     return [_throat(head, neck, skin), _collar(mulberry), *_body(mulberry)]

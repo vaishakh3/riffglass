@@ -37,6 +37,7 @@ class Appearance:
         )
         self.actor = replace(MIRA, skin=skin, iris_edge=edge, iris_inner=inner)
         self.sweater = annotation.get("sweater", "mulberry")
+        self.crew = source.crew_fit(annotation)
         self.coverage = None
         self.report = None
 
@@ -197,6 +198,7 @@ def bake(photo, landmarks, destination, *, size=1024, review=False, stock_pivots
                 ),
                 geometry="shared neutral in metres, eight additive face targets",
                 calibration={name: list(camera.eye) for name, camera in CAMERAS.items()},
+                **({"crew": portrait.crew} if portrait.crew is not None else {}),
                 **calibration,
             ),
         )

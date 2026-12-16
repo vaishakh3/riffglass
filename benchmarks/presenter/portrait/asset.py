@@ -8,7 +8,7 @@ import re
 import numpy as np
 
 from cast import CAMERAS, eye_lifts
-from .source import check_name, decode, read_bytes
+from .source import check_name, crew_fit, decode, read_bytes
 
 FORMAT = "riffglass.portrait/v1"
 NAMES = ("face", "eyes", "oral", "hair", "brows", "outfit")
@@ -68,6 +68,7 @@ def manifest(folder, expected):
         raise ValueError("Identity metadata has changed. Bake a fresh portrait.")
     info["sha256"] = digest
     eye_lifts(info)
+    crew_fit(info)
     if not all(_digest(info.get(k)) for k in ("neutralSha256", "guidesSha256", "template")):
         raise ValueError("Expected portrait geometry, guides and template hashes")
     if type(info.get("textureSize")) != int or info["textureSize"] not in (512, 1024):
