@@ -181,18 +181,55 @@ export function compile(entry, read, semantic, resolvePackage) {
   const checked = new Set();
   const checking = new Set();
   const owner = decl => modules.get(decl.loc.file);
-  if (semantic) {
-    for (const module of modules.values()) {
-      const visible = new Map(module.declarations);
-      const ambiguous = new Set();
-      for (const imported of module.imports) for (const [name, decl] of imported.declarations) {
-        if (!decl.pub || module.declarations.has(name)) continue;
-        if (visible.has(name)) ambiguous.add(name);
-        visible.set(name, decl);
-      }
-      for (const name of ambiguous) visible.delete(name);
-      semantic.visible(module.file, visible);
+  function visibleNames(module) {
+    const visible = new Map(module.declarations);
+    const ambiguous = new Set();
+    for (const imported of module.imports) for (const [name, decl] of imported.declarations) {
+      if (!decl.pub || module.declarations.has(name)) continue;
+      if (visible.has(name)) ambiguous.add(name);
+      visible.set(name, decl);
     }
+    for (const name of ambiguous) visible.delete(name);
+    return visible;
+  }
+  if (semantic) for (const module of modules.values()) semantic.visible(module.file, visibleNames(module));
+
+  // A checked const may call the function being checked. Recommending
+  // it back to that function would introduce a circular dependency.
+  function independent(decl) {
+    const stack = [decl], seen = new Set();
+    while (stack.length) {
+      const next = stack.pop();
+      if (seen.has(next)) continue;
+      if (!next || !checked.has(next.id) || seen.size >= 256) return false;
+      seen.add(next);
+      for (const id of next.refs) stack.push(declarations.get(id));
+    }
+    return true;
+  }
+
+  // Diagnostics only. Never type-check later declarations for a hint.
+  // An unchecked const may be another candidate unless the declared
+  // result of an unshadowed constructor already rules it out.
+  function candidate(ctx, type) {
+    let match;
+    for (const [name, actual] of ctx.locals) if (actual === type) {
+      if (match) return;
+      match = name;
+    }
+    for (const [name, decl] of visibleNames(ctx.module)) {
+      if (ctx.locals.has(name) || decl === ctx.decl) continue;
+      if (!decl.type && decl.kind === 'const') {
+        const callee = decl.value?.callee;
+        const id = callee?.kind === 'name' && callee.name;
+        const result = id && available(owner(decl), id) && own(builtins, id)?.result;
+        if (!result || result === type) return;
+      }
+      if (decl.type !== type) continue;
+      if (match || !independent(decl)) return;
+      match = name;
+    }
+    if (match && match.length <= 30 && match !== 'true' && match !== 'false') return match;
   }
 
   const nominal = (decl, args) => `${decl.kind === 'record' ? 'Record' : 'Enum'}<${decl.id}${args.length ? `;${args.join(',')}` : ''}>`;
@@ -324,7 +361,40 @@ export function compile(entry, read, semantic, resolvePackage) {
     if (decl.kind === 'const' && decl.annotation) decl.type = decl.annotation;
   }
 
-  function requireType(actual, expected, node, describe, parameter) {
+  function available(module, id) {
+    return !module.declarations.has(id) && !module.imports.some(m => m.declarations.get(id)?.pub);
+  }
+
+  function sceneNote(ctx, node, wanted, found) {
+    const name = node.kind === 'name' && node.name.length <= 30 ? node.name : undefined;
+    const unshadowed = id => !ctx.locals.has(id) && available(ctx.module, id);
+    if ((wanted === 'Node3D' && found === 'Mesh') ||
+        (wanted === 'List<Node3D>' && (found === 'Mesh' || found === 'List<Mesh>'))) {
+      const prefix = wanted === 'Node3D' ? '' : 'Build a list of nodes. ';
+      const mesh = found === 'Mesh' ? name ?? 'the mesh' : 'each mesh';
+      const point = candidate(ctx, 'Point3');
+      return unshadowed('object3d')
+        ? prefix + 'Call object3d with a unique quoted ID, then ' + mesh + ', then a Point3' +
+          (point ? ' such as ' + point : '') + '.'
+        : 'The built-in object3d is shadowed here. Each node needs a unique ID, a Mesh and a Point3.';
+    } else if (wanted === 'Point3' && (found === 'Mesh' || found === 'Node3D')) {
+      return unshadowed('point3') ? 'Give a position in metres. The origin is point3(0m, 0m, 0m).'
+        : 'Give a position in metres. The built-in point3 is shadowed here.';
+    } else if (wanted === 'Mesh' && found === 'List<Mesh>') {
+      const list = node.kind === 'list' && node.items.length <= 4 && node.items.every(x => x.kind === 'name' && x.name.length <= 24)
+        ? '[' + node.items.map(x => x.name).join(', ') + ']' : name;
+      return !unshadowed('merge') ? 'The built-in merge is shadowed here. Supply a single Mesh.'
+        : list && list.length <= 48 ? 'For a single mesh, use merge(' + list + ').'
+        : 'For a single mesh, pass this list to merge.';
+    } else if (wanted === 'Clip' && found === 'Scene3D') {
+      return unshadowed('sceneShot') ? 'Call sceneShot with ' + (name ?? 'the scene') + ' and the desired duration in seconds.'
+        : 'The built-in sceneShot is shadowed here. A clip needs a duration.';
+    } else if (wanted === 'Clip' && found === 'Mesh') {
+      return 'For a rotating view, call ' + (name ? name + '.turntable' : 'turntable on the mesh') + ' with a duration in seconds.';
+    }
+  }
+
+  function requireType(actual, expected, node, ctx, describe, parameter) {
     // Any record can be a component. The evaluator tags the value with its record so a store can find it by type.
     const record = expected === 'Component' && declarations.get(nominalId(actual, 'Record'));
     if (record) {
@@ -343,17 +413,9 @@ export function compile(entry, read, semantic, resolvePackage) {
       const unit = own({ Length: 'm', Time: 's', Angle: 'deg', Pixels: 'px', Fps: 'fps' }, wanted);
       if (unit && node.kind === 'number' && !node.unit) {
         details.suggestion = `If the number is in ${unit}, write ${node.value}${unit}.`;
-      } else if ((wanted === 'Node3D' && found === 'Mesh') ||
-                 (wanted === 'List<Node3D>' && (found === 'Mesh' || found === 'List<Mesh>'))) {
-        details.suggestion = 'Place each Mesh with object3d(id, mesh, at). Choose a unique String id and a Point3 position. See riffglass reference video.';
-      } else if (wanted === 'Point3' && (found === 'Mesh' || found === 'Node3D')) {
-        details.suggestion = 'Give a position in metres. For example, point3(0m, 0m, 0m) is the origin.';
-      } else if (wanted === 'Mesh' && found === 'List<Mesh>') {
-        details.suggestion = 'If the parts form one mesh, combine them with merge(parts).';
-      } else if (wanted === 'Clip' && found === 'Scene3D') {
-        details.suggestion = 'Give the scene a duration to make a Clip, for example sceneShot(scene, 2s).';
-      } else if (wanted === 'Clip' && found === 'Mesh') {
-        details.suggestion = 'For a rotating view of one mesh, use mesh.turntable(2s). See riffglass reference video for a custom camera.';
+      } else if (ctx) {
+        const advice = sceneNote(ctx, node, wanted, found);
+        if (advice) details.suggestion = advice;
       }
       if (details.suggestion) notes.push(details.suggestion);
       fail('RG204', `Expected ${wanted}, found ${found}.`, node, notes, details);
@@ -367,14 +429,19 @@ export function compile(entry, read, semantic, resolvePackage) {
     return matches[0];
   }
 
-  function resolve(name, module, node) {
+  function resolve(name, module, node, ctx, expected) {
     const decl = lookup(name, module, node);
-    if (!decl) fail('RG205', `Unknown name ${name}.`, node);
+    if (!decl) {
+      const choice = ctx && ['Mesh', 'List<Mesh>', 'Point3', 'Scene3D'].includes(expected) && candidate(ctx, expected);
+      const suggestion = choice && choice + ' has type ' + expected + '.';
+      fail('RG205', `Unknown name ${name}.`, node, suggestion ? [suggestion] : undefined,
+        suggestion ? { kind: 'unknown-name', expected, suggestion } : undefined);
+    }
     return decl;
   }
 
-  function reference(name, ctx, node) {
-    const decl = resolve(name, ctx.module, node);
+  function reference(name, ctx, node, expected) {
+    const decl = resolve(name, ctx.module, node, ctx, expected);
     ctx.decl.refs.add(decl.id);
     semantic?.reference(decl, node.genericLoc ?? node.nameLoc ?? node.loc);
     return decl;
@@ -442,12 +509,12 @@ export function compile(entry, read, semantic, resolvePackage) {
       used.add(index);
       if (nameLoc) semantic?.reference(parameter, nameLoc);
       if (!variables) {
-        requireType(expression(value, ctx, parameter.annotation), parameter.annotation, value, describe, parameter);
+        requireType(expression(value, ctx, parameter.annotation), parameter.annotation, value, ctx, describe, parameter);
       } else {
         const wanted = open(parameter.annotation) ? hinted(parameter.annotation) : substitute(parameter.annotation);
         const actual = expression(value, ctx, wanted.includes('Var<') ? undefined : wanted);
         unify(parameter.annotation, actual);
-        requireType(actual, substitute(parameter.annotation), value, describe, parameter);
+        requireType(actual, substitute(parameter.annotation), value, ctx, describe, parameter);
       }
       return { index, value };
     });
@@ -675,7 +742,7 @@ export function compile(entry, read, semantic, resolvePackage) {
         for (const value of node.items) {
           const actual = expression(value, ctx, item);
           if (actual === 'Float' && item === 'Int' && !expected) item = 'Float';
-          if (item) requireType(actual, item, value);
+          if (item) requireType(actual, item, value, ctx);
           else item = actual;
         }
         if (!item) fail('RG203', 'Give this empty list an explicit element type.', node, ['For example: var pieces: List<Mesh> = []']);
@@ -688,7 +755,7 @@ export function compile(entry, read, semantic, resolvePackage) {
           semantic?.reference(ctx.localSymbols.get(node.name), node.loc);
         }
         else {
-          const decl = reference(node.name, ctx, node);
+          const decl = reference(node.name, ctx, node, expected);
           if (!decl.type && decl.kind === 'const') check(decl);
           if (!decl.type && decl.kind === 'enum') {
             const bare = decl.variants.find(variant => !variant.params.length) ?? decl.variants[0];
@@ -790,7 +857,7 @@ export function compile(entry, read, semantic, resolvePackage) {
           if (locals.has(statement.name)) fail('RG202', `Repeated local ${statement.name}.`, statement);
           if (statement.annotation) statement.annotation = checkAnnotation(statement, 'annotation', ctx.decl);
           const actual = expression(statement.value, scope, statement.annotation);
-          if (statement.annotation) requireType(actual, statement.annotation, statement.value);
+          if (statement.annotation) requireType(actual, statement.annotation, statement.value, scope);
           locals.set(statement.name, statement.annotation ?? actual);
           semantic?.define(statement, statement.kind, locals.get(statement.name));
           localSymbols?.set(statement.name, statement);
@@ -801,7 +868,7 @@ export function compile(entry, read, semantic, resolvePackage) {
           if (!writable.has(statement.name)) fail('RG204', `${statement.name} is not a mutable local.`, statement);
           const type = locals.get(statement.name);
           semantic?.reference(localSymbols.get(statement.name), statement.loc, undefined, true);
-          requireType(expression(statement.value, scope, type), type, statement.value);
+          requireType(expression(statement.value, scope, type), type, statement.value, scope);
           break;
         }
         case 'if': {
@@ -889,7 +956,7 @@ export function compile(entry, read, semantic, resolvePackage) {
         }
         case 'return':
           if (!ctx.decl.result) fail('RG203', 'Only functions, asset recipes, and systems return values.', statement);
-          requireType(expression(statement.value, scope, ctx.decl.result), ctx.decl.result, statement.value);
+          requireType(expression(statement.value, scope, ctx.decl.result), ctx.decl.result, statement.value, scope);
           returns = true;
           break;
         case 'sequence':
@@ -1027,7 +1094,7 @@ export function compile(entry, read, semantic, resolvePackage) {
         fail('RG203', `Event field ${parameter.name} is reserved for capture timing.`, parameter);
       }
       if (parameter.fallback) {
-        requireType(expression(parameter.fallback, ctx, parameter.annotation), parameter.annotation, parameter.fallback);
+        requireType(expression(parameter.fallback, ctx, parameter.annotation), parameter.annotation, parameter.fallback, ctx);
       }
       ctx.locals.set(parameter.name, parameter.annotation);
       ctx.localSymbols?.set(parameter.name, parameter);
@@ -1037,8 +1104,8 @@ export function compile(entry, read, semantic, resolvePackage) {
     } else if (decl.value) {
       const expected = decl.annotation ?? decl.type;
       const actual = expression(decl.value, ctx, expected);
-      if (decl.type) requireType(actual, decl.type, decl.value);
-      if (decl.annotation) requireType(actual, decl.annotation, decl.value);
+      if (decl.type) requireType(actual, decl.type, decl.value, ctx);
+      if (decl.annotation) requireType(actual, decl.annotation, decl.value, ctx);
       decl.type ??= actual;
     }
     if (decl.grid) checkGameLayout(decl, ctx);

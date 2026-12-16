@@ -1,0 +1,1562 @@
+{
+  "baseline": "b7bbd563e5a3560f1c5c371918dc2bed7cda511d",
+  "tokenizer": "js-tiktoken@1.0.21/o200k_base",
+  "valid": [
+    {
+      "id": "dial",
+      "programSha256": "a2c86815c14d9a82ec0b28aadc87a44fda9329e9b80e144cd30960c3b7ccfe73"
+    },
+    {
+      "id": "stamp",
+      "programSha256": "876c5461a8c68138c5ec4d93d2a74ad9ab6d937d51d70f02b5fec07997bbbe66"
+    },
+    {
+      "id": "vane",
+      "programSha256": "791fa5f71c47aa04050fb7dec21e2b80552d8c3ffa26865cf27d07a594cf8147"
+    },
+    {
+      "id": "cabin",
+      "programSha256": "667d3b54179a479405f4113af75bff265da6e2fcd2b1fab0dc2ca147889ce60e"
+    },
+    {
+      "id": "flag",
+      "programSha256": "b6785bfec4fe4772eaec90e55fe276138515cf7045ee38eb118aa61f44843179"
+    },
+    {
+      "id": "case",
+      "programSha256": "989aec8bd5761637c3e0cb9e258f95b6af41e6fa6255f865973fc296ed198fc0"
+    }
+  ],
+  "groups": {
+    "direct": {
+      "cases": 9,
+      "changed": 5,
+      "before": {
+        "note": {
+          "bytes": 481,
+          "tokens": 135
+        },
+        "formatted": {
+          "bytes": 1682,
+          "tokens": 555
+        },
+        "json": {
+          "bytes": 2720,
+          "tokens": 751
+        }
+      },
+      "after": {
+        "note": {
+          "bytes": 368,
+          "tokens": 123
+        },
+        "formatted": {
+          "bytes": 1569,
+          "tokens": 543
+        },
+        "json": {
+          "bytes": 2494,
+          "tokens": 727
+        }
+      },
+      "rows": [
+        {
+          "id": "buoy-17",
+          "code": "RG101",
+          "before": "",
+          "after": "",
+          "old": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 97,
+              "tokens": 29
+            },
+            "json": {
+              "bytes": 184,
+              "tokens": 51
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 97,
+              "tokens": 29
+            },
+            "json": {
+              "bytes": 184,
+              "tokens": 51
+            }
+          }
+        },
+        {
+          "id": "buoy-43",
+          "code": "RG101",
+          "before": "Use let for a local binding, for example let radius = 1m. Module-level declarations use const.",
+          "after": "Use let tealCylinder here. Keep const at module level.",
+          "old": {
+            "note": {
+              "bytes": 94,
+              "tokens": 22
+            },
+            "formatted": {
+              "bytes": 203,
+              "tokens": 61
+            },
+            "json": {
+              "bytes": 400,
+              "tokens": 98
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 54,
+              "tokens": 12
+            },
+            "formatted": {
+              "bytes": 163,
+              "tokens": 51
+            },
+            "json": {
+              "bytes": 320,
+              "tokens": 78
+            }
+          }
+        },
+        {
+          "id": "buoy-83",
+          "code": "RG203",
+          "before": "",
+          "after": "",
+          "old": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 270,
+              "tokens": 98
+            },
+            "json": {
+              "bytes": 164,
+              "tokens": 46
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 270,
+              "tokens": 98
+            },
+            "json": {
+              "bytes": 164,
+              "tokens": 46
+            }
+          }
+        },
+        {
+          "id": "stool-17",
+          "code": "RG101",
+          "before": "",
+          "after": "",
+          "old": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 79,
+              "tokens": 23
+            },
+            "json": {
+              "bytes": 183,
+              "tokens": 52
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 79,
+              "tokens": 23
+            },
+            "json": {
+              "bytes": 183,
+              "tokens": 52
+            }
+          }
+        },
+        {
+          "id": "stool-43",
+          "code": "RG204",
+          "before": "If the parts form one mesh, combine them with merge(parts).",
+          "after": "For a single mesh, use merge(supports).",
+          "old": {
+            "note": {
+              "bytes": 59,
+              "tokens": 13
+            },
+            "formatted": {
+              "bytes": 145,
+              "tokens": 41
+            },
+            "json": {
+              "bytes": 336,
+              "tokens": 86
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 39,
+              "tokens": 11
+            },
+            "formatted": {
+              "bytes": 125,
+              "tokens": 39
+            },
+            "json": {
+              "bytes": 296,
+              "tokens": 82
+            }
+          }
+        },
+        {
+          "id": "stool-83",
+          "code": "RG204",
+          "before": "Place each Mesh with object3d(id, mesh, at). Choose a unique String id and a Point3 position. See riffglass reference video.",
+          "after": "Call object3d with a unique quoted ID, then Model, then a Point3.",
+          "old": {
+            "note": {
+              "bytes": 124,
+              "tokens": 30
+            },
+            "formatted": {
+              "bytes": 288,
+              "tokens": 87
+            },
+            "json": {
+              "bytes": 459,
+              "tokens": 119
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 65,
+              "tokens": 18
+            },
+            "formatted": {
+              "bytes": 229,
+              "tokens": 75
+            },
+            "json": {
+              "bytes": 341,
+              "tokens": 95
+            }
+          }
+        },
+        {
+          "id": "signal-17",
+          "code": "RG100",
+          "before": "",
+          "after": "",
+          "old": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 64,
+              "tokens": 22
+            },
+            "json": {
+              "bytes": 128,
+              "tokens": 37
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 64,
+              "tokens": 22
+            },
+            "json": {
+              "bytes": 128,
+              "tokens": 37
+            }
+          }
+        },
+        {
+          "id": "signal-43",
+          "code": "RG101",
+          "before": "Pass name = value, as in box(width = 1m, height = 2m, depth = 0.5m). Only declarations use name: Type.",
+          "after": "Calls use name = value, e.g. width = 1.5m, height = 2m, depth = 0.5m. Declarations use name: Type.",
+          "old": {
+            "note": {
+              "bytes": 102,
+              "tokens": 35
+            },
+            "formatted": {
+              "bytes": 261,
+              "tokens": 98
+            },
+            "json": {
+              "bytes": 433,
+              "tokens": 131
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 98,
+              "tokens": 38
+            },
+            "formatted": {
+              "bytes": 257,
+              "tokens": 101
+            },
+            "json": {
+              "bytes": 425,
+              "tokens": 137
+            }
+          }
+        },
+        {
+          "id": "signal-83",
+          "code": "RG101",
+          "before": "Pass name = value, as in box(width = 1m, height = 2m, depth = 0.5m). Only declarations use name: Type.",
+          "after": "Omit types. Calls use name = value, e.g. width = 1.5m, height = 0.8m, depth = 0.1m. Declarations use name: Type.",
+          "old": {
+            "note": {
+              "bytes": 102,
+              "tokens": 35
+            },
+            "formatted": {
+              "bytes": 275,
+              "tokens": 96
+            },
+            "json": {
+              "bytes": 433,
+              "tokens": 131
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 112,
+              "tokens": 44
+            },
+            "formatted": {
+              "bytes": 285,
+              "tokens": 105
+            },
+            "json": {
+              "bytes": 453,
+              "tokens": 149
+            }
+          }
+        }
+      ]
+    },
+    "calls": {
+      "cases": 6,
+      "changed": 6,
+      "before": {
+        "note": {
+          "bytes": 556,
+          "tokens": 155
+        },
+        "formatted": {
+          "bytes": 1273,
+          "tokens": 378
+        },
+        "json": {
+          "bytes": 2422,
+          "tokens": 665
+        }
+      },
+      "after": {
+        "note": {
+          "bytes": 434,
+          "tokens": 129
+        },
+        "formatted": {
+          "bytes": 1151,
+          "tokens": 352
+        },
+        "json": {
+          "bytes": 2178,
+          "tokens": 612
+        }
+      },
+      "rows": [
+        {
+          "id": "dial",
+          "code": "RG101",
+          "before": "Pass name = value, as in box(width = 1m, height = 2m, depth = 0.5m). Only declarations use name: Type.",
+          "after": "Calls use name = value, e.g. radius = 0.22m, height = 0.08m, sides = 16. Declarations use name: Type.",
+          "old": {
+            "note": {
+              "bytes": 102,
+              "tokens": 35
+            },
+            "formatted": {
+              "bytes": 240,
+              "tokens": 77
+            },
+            "json": {
+              "bytes": 433,
+              "tokens": 131
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 101,
+              "tokens": 37
+            },
+            "formatted": {
+              "bytes": 239,
+              "tokens": 79
+            },
+            "json": {
+              "bytes": 431,
+              "tokens": 135
+            }
+          }
+        },
+        {
+          "id": "stamp",
+          "code": "RG101",
+          "before": "Use let for a local binding, for example let radius = 1m. Module-level declarations use const.",
+          "after": "Use let handle here. Keep const at module level.",
+          "old": {
+            "note": {
+              "bytes": 94,
+              "tokens": 22
+            },
+            "formatted": {
+              "bytes": 200,
+              "tokens": 61
+            },
+            "json": {
+              "bytes": 400,
+              "tokens": 98
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 48,
+              "tokens": 11
+            },
+            "formatted": {
+              "bytes": 154,
+              "tokens": 50
+            },
+            "json": {
+              "bytes": 308,
+              "tokens": 76
+            }
+          }
+        },
+        {
+          "id": "vane",
+          "code": "RG101",
+          "before": "Pass name = value, as in box(width = 1m, height = 2m, depth = 0.5m). Only declarations use name: Type.",
+          "after": "Omit types. Calls use name = value, e.g. height = 0.16m, span = 0.64m. Declarations use name: Type.",
+          "old": {
+            "note": {
+              "bytes": 102,
+              "tokens": 35
+            },
+            "formatted": {
+              "bytes": 238,
+              "tokens": 79
+            },
+            "json": {
+              "bytes": 433,
+              "tokens": 131
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 99,
+              "tokens": 36
+            },
+            "formatted": {
+              "bytes": 235,
+              "tokens": 80
+            },
+            "json": {
+              "bytes": 427,
+              "tokens": 133
+            }
+          }
+        },
+        {
+          "id": "cabin",
+          "code": "RG204",
+          "before": "If the parts form one mesh, combine them with merge(parts).",
+          "after": "For a single mesh, use merge([shell, roof]).",
+          "old": {
+            "note": {
+              "bytes": 59,
+              "tokens": 13
+            },
+            "formatted": {
+              "bytes": 175,
+              "tokens": 45
+            },
+            "json": {
+              "bytes": 336,
+              "tokens": 86
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 44,
+              "tokens": 12
+            },
+            "formatted": {
+              "bytes": 160,
+              "tokens": 44
+            },
+            "json": {
+              "bytes": 306,
+              "tokens": 84
+            }
+          }
+        },
+        {
+          "id": "flag",
+          "code": "RG204",
+          "before": "Place each Mesh with object3d(id, mesh, at). Choose a unique String id and a Point3 position. See riffglass reference video.",
+          "after": "Call object3d with a unique quoted ID, then Model, then a Point3 such as center.",
+          "old": {
+            "note": {
+              "bytes": 124,
+              "tokens": 30
+            },
+            "formatted": {
+              "bytes": 234,
+              "tokens": 64
+            },
+            "json": {
+              "bytes": 458,
+              "tokens": 119
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 80,
+              "tokens": 21
+            },
+            "formatted": {
+              "bytes": 190,
+              "tokens": 55
+            },
+            "json": {
+              "bytes": 370,
+              "tokens": 101
+            }
+          }
+        },
+        {
+          "id": "case",
+          "code": "RG204",
+          "before": "Give the scene a duration to make a Clip, for example sceneShot(scene, 2s).",
+          "after": "Call sceneShot with stage and the desired duration in seconds.",
+          "old": {
+            "note": {
+              "bytes": 75,
+              "tokens": 20
+            },
+            "formatted": {
+              "bytes": 186,
+              "tokens": 52
+            },
+            "json": {
+              "bytes": 362,
+              "tokens": 100
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 62,
+              "tokens": 12
+            },
+            "formatted": {
+              "bytes": 173,
+              "tokens": 44
+            },
+            "json": {
+              "bytes": 336,
+              "tokens": 83
+            }
+          }
+        }
+      ]
+    },
+    "context": {
+      "cases": 14,
+      "changed": 14,
+      "before": {
+        "note": {
+          "bytes": 911,
+          "tokens": 241
+        },
+        "formatted": {
+          "bytes": 2953,
+          "tokens": 810
+        },
+        "json": {
+          "bytes": 4356,
+          "tokens": 1186
+        }
+      },
+      "after": {
+        "note": {
+          "bytes": 770,
+          "tokens": 231
+        },
+        "formatted": {
+          "bytes": 2827,
+          "tokens": 808
+        },
+        "json": {
+          "bytes": 4437,
+          "tokens": 1248
+        }
+      },
+      "rows": [
+        {
+          "id": "mixed",
+          "code": "RG101",
+          "before": "Pass name = value, as in box(width = 1m, height = 2m, depth = 0.5m). Only declarations use name: Type.",
+          "after": "Calls use name = value, e.g. width = 0.41m, height = 0.3m, depth = 0.1m. Declarations use name: Type.",
+          "old": {
+            "note": {
+              "bytes": 102,
+              "tokens": 35
+            },
+            "formatted": {
+              "bytes": 235,
+              "tokens": 81
+            },
+            "json": {
+              "bytes": 432,
+              "tokens": 131
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 101,
+              "tokens": 40
+            },
+            "formatted": {
+              "bytes": 234,
+              "tokens": 86
+            },
+            "json": {
+              "bytes": 430,
+              "tokens": 141
+            }
+          }
+        },
+        {
+          "id": "typed",
+          "code": "RG101",
+          "before": "Pass name = value, as in box(width = 1m, height = 2m, depth = 0.5m). Only declarations use name: Type.",
+          "after": "Omit types. Calls use name = value, e.g. sides = 6, height = 0.2m, radius = 0.1m. Declarations use name: Type.",
+          "old": {
+            "note": {
+              "bytes": 102,
+              "tokens": 35
+            },
+            "formatted": {
+              "bytes": 262,
+              "tokens": 86
+            },
+            "json": {
+              "bytes": 432,
+              "tokens": 132
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 110,
+              "tokens": 41
+            },
+            "formatted": {
+              "bytes": 270,
+              "tokens": 92
+            },
+            "json": {
+              "bytes": 448,
+              "tokens": 144
+            }
+          }
+        },
+        {
+          "id": "local",
+          "code": "RG101",
+          "before": "Use let for a local binding, for example let radius = 1m. Module-level declarations use const.",
+          "after": "Use let swoop here. Keep const at module level.",
+          "old": {
+            "note": {
+              "bytes": 94,
+              "tokens": 22
+            },
+            "formatted": {
+              "bytes": 261,
+              "tokens": 63
+            },
+            "json": {
+              "bytes": 401,
+              "tokens": 98
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 47,
+              "tokens": 12
+            },
+            "formatted": {
+              "bytes": 214,
+              "tokens": 53
+            },
+            "json": {
+              "bytes": 307,
+              "tokens": 78
+            }
+          }
+        },
+        {
+          "id": "merge",
+          "code": "RG204",
+          "before": "If the parts form one mesh, combine them with merge(parts).",
+          "after": "For a single mesh, use merge([Petal, Petal]).",
+          "old": {
+            "note": {
+              "bytes": 59,
+              "tokens": 13
+            },
+            "formatted": {
+              "bytes": 174,
+              "tokens": 47
+            },
+            "json": {
+              "bytes": 336,
+              "tokens": 86
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 45,
+              "tokens": 14
+            },
+            "formatted": {
+              "bytes": 160,
+              "tokens": 48
+            },
+            "json": {
+              "bytes": 308,
+              "tokens": 88
+            }
+          }
+        },
+        {
+          "id": "scene",
+          "code": "RG204",
+          "before": "Give the scene a duration to make a Clip, for example sceneShot(scene, 2s).",
+          "after": "Call sceneShot with view and the desired duration in seconds.",
+          "old": {
+            "note": {
+              "bytes": 75,
+              "tokens": 20
+            },
+            "formatted": {
+              "bytes": 184,
+              "tokens": 53
+            },
+            "json": {
+              "bytes": 362,
+              "tokens": 100
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 61,
+              "tokens": 12
+            },
+            "formatted": {
+              "bytes": 170,
+              "tokens": 45
+            },
+            "json": {
+              "bytes": 334,
+              "tokens": 83
+            }
+          }
+        },
+        {
+          "id": "spin",
+          "code": "RG204",
+          "before": "For a rotating view of one mesh, use mesh.turntable(2s). See riffglass reference video for a custom camera.",
+          "after": "For a rotating view, call Petal.turntable with a duration in seconds.",
+          "old": {
+            "note": {
+              "bytes": 107,
+              "tokens": 26
+            },
+            "formatted": {
+              "bytes": 224,
+              "tokens": 58
+            },
+            "json": {
+              "bytes": 420,
+              "tokens": 107
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 69,
+              "tokens": 16
+            },
+            "formatted": {
+              "bytes": 186,
+              "tokens": 48
+            },
+            "json": {
+              "bytes": 344,
+              "tokens": 87
+            }
+          }
+        },
+        {
+          "id": "node",
+          "code": "RG204",
+          "before": "Place each Mesh with object3d(id, mesh, at). Choose a unique String id and a Point3 position. See riffglass reference video.",
+          "after": "Call object3d with a unique quoted ID, then Petal, then a Point3 such as mooring.",
+          "old": {
+            "note": {
+              "bytes": 124,
+              "tokens": 30
+            },
+            "formatted": {
+              "bytes": 236,
+              "tokens": 65
+            },
+            "json": {
+              "bytes": 458,
+              "tokens": 119
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 81,
+              "tokens": 23
+            },
+            "formatted": {
+              "bytes": 193,
+              "tokens": 58
+            },
+            "json": {
+              "bytes": 372,
+              "tokens": 105
+            }
+          }
+        },
+        {
+          "id": "inferred",
+          "code": "RG205",
+          "before": "",
+          "after": "mooring has type Point3.",
+          "old": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 128,
+              "tokens": 33
+            },
+            "json": {
+              "bytes": 118,
+              "tokens": 35
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 24,
+              "tokens": 7
+            },
+            "formatted": {
+              "bytes": 155,
+              "tokens": 42
+            },
+            "json": {
+              "bytes": 238,
+              "tokens": 65
+            }
+          }
+        },
+        {
+          "id": "param",
+          "code": "RG205",
+          "before": "",
+          "after": "bloom has type Mesh.",
+          "old": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 197,
+              "tokens": 49
+            },
+            "json": {
+              "bytes": 120,
+              "tokens": 35
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 20,
+              "tokens": 6
+            },
+            "formatted": {
+              "bytes": 220,
+              "tokens": 56
+            },
+            "json": {
+              "bytes": 230,
+              "tokens": 62
+            }
+          }
+        },
+        {
+          "id": "loop",
+          "code": "RG205",
+          "before": "",
+          "after": "pos has type Point3.",
+          "old": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 263,
+              "tokens": 66
+            },
+            "json": {
+              "bytes": 119,
+              "tokens": 35
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 20,
+              "tokens": 6
+            },
+            "formatted": {
+              "bytes": 286,
+              "tokens": 74
+            },
+            "json": {
+              "bytes": 231,
+              "tokens": 63
+            }
+          }
+        },
+        {
+          "id": "sceneName",
+          "code": "RG205",
+          "before": "",
+          "after": "view has type Scene3D.",
+          "old": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 110,
+              "tokens": 30
+            },
+            "json": {
+              "bytes": 121,
+              "tokens": 35
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 22,
+              "tokens": 7
+            },
+            "formatted": {
+              "bytes": 135,
+              "tokens": 39
+            },
+            "json": {
+              "bytes": 238,
+              "tokens": 66
+            }
+          }
+        },
+        {
+          "id": "meshList",
+          "code": "RG205",
+          "before": "",
+          "after": "leaves has type List<Mesh>.",
+          "old": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 95,
+              "tokens": 25
+            },
+            "json": {
+              "bytes": 121,
+              "tokens": 35
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 27,
+              "tokens": 7
+            },
+            "formatted": {
+              "bytes": 125,
+              "tokens": 33
+            },
+            "json": {
+              "bytes": 251,
+              "tokens": 68
+            }
+          }
+        },
+        {
+          "id": "nested",
+          "code": "RG204",
+          "before": "Place each Mesh with object3d(id, mesh, at). Choose a unique String id and a Point3 position. See riffglass reference video.",
+          "after": "Call object3d with a unique quoted ID, then Petal, then a Point3.",
+          "old": {
+            "note": {
+              "bytes": 124,
+              "tokens": 30
+            },
+            "formatted": {
+              "bytes": 246,
+              "tokens": 67
+            },
+            "json": {
+              "bytes": 458,
+              "tokens": 119
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 65,
+              "tokens": 19
+            },
+            "formatted": {
+              "bytes": 187,
+              "tokens": 56
+            },
+            "json": {
+              "bytes": 340,
+              "tokens": 97
+            }
+          }
+        },
+        {
+          "id": "localPoint",
+          "code": "RG204",
+          "before": "Place each Mesh with object3d(id, mesh, at). Choose a unique String id and a Point3 position. See riffglass reference video.",
+          "after": "Call object3d with a unique quoted ID, then seed, then a Point3 such as pivot.",
+          "old": {
+            "note": {
+              "bytes": 124,
+              "tokens": 30
+            },
+            "formatted": {
+              "bytes": 338,
+              "tokens": 87
+            },
+            "json": {
+              "bytes": 458,
+              "tokens": 119
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 78,
+              "tokens": 21
+            },
+            "formatted": {
+              "bytes": 292,
+              "tokens": 78
+            },
+            "json": {
+              "bytes": 366,
+              "tokens": 101
+            }
+          }
+        }
+      ]
+    },
+    "absent": {
+      "cases": 12,
+      "changed": 0,
+      "before": {
+        "note": {
+          "bytes": 0,
+          "tokens": 0
+        },
+        "formatted": {
+          "bytes": 1611,
+          "tokens": 425
+        },
+        "json": {
+          "bytes": 1430,
+          "tokens": 423
+        }
+      },
+      "after": {
+        "note": {
+          "bytes": 0,
+          "tokens": 0
+        },
+        "formatted": {
+          "bytes": 1611,
+          "tokens": 425
+        },
+        "json": {
+          "bytes": 1430,
+          "tokens": 423
+        }
+      },
+      "rows": [
+        {
+          "id": "multiple",
+          "code": "RG205",
+          "before": "",
+          "after": "",
+          "old": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 128,
+              "tokens": 33
+            },
+            "json": {
+              "bytes": 118,
+              "tokens": 35
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 128,
+              "tokens": 33
+            },
+            "json": {
+              "bytes": 118,
+              "tokens": 35
+            }
+          }
+        },
+        {
+          "id": "absent",
+          "code": "RG205",
+          "before": "",
+          "after": "",
+          "old": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 128,
+              "tokens": 33
+            },
+            "json": {
+              "bytes": 118,
+              "tokens": 35
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 128,
+              "tokens": 33
+            },
+            "json": {
+              "bytes": 118,
+              "tokens": 35
+            }
+          }
+        },
+        {
+          "id": "wrongType",
+          "code": "RG205",
+          "before": "",
+          "after": "",
+          "old": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 128,
+              "tokens": 33
+            },
+            "json": {
+              "bytes": 118,
+              "tokens": 35
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 128,
+              "tokens": 33
+            },
+            "json": {
+              "bytes": 118,
+              "tokens": 35
+            }
+          }
+        },
+        {
+          "id": "later",
+          "code": "RG205",
+          "before": "",
+          "after": "",
+          "old": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 128,
+              "tokens": 33
+            },
+            "json": {
+              "bytes": 118,
+              "tokens": 35
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 128,
+              "tokens": 33
+            },
+            "json": {
+              "bytes": 118,
+              "tokens": 35
+            }
+          }
+        },
+        {
+          "id": "typedLater",
+          "code": "RG205",
+          "before": "",
+          "after": "",
+          "old": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 128,
+              "tokens": 33
+            },
+            "json": {
+              "bytes": 118,
+              "tokens": 35
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 128,
+              "tokens": 33
+            },
+            "json": {
+              "bytes": 118,
+              "tokens": 35
+            }
+          }
+        },
+        {
+          "id": "shadow",
+          "code": "RG205",
+          "before": "",
+          "after": "",
+          "old": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 200,
+              "tokens": 49
+            },
+            "json": {
+              "bytes": 118,
+              "tokens": 35
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 200,
+              "tokens": 49
+            },
+            "json": {
+              "bytes": 118,
+              "tokens": 35
+            }
+          }
+        },
+        {
+          "id": "outside",
+          "code": "RG205",
+          "before": "",
+          "after": "",
+          "old": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 253,
+              "tokens": 63
+            },
+            "json": {
+              "bytes": 119,
+              "tokens": 35
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 253,
+              "tokens": 63
+            },
+            "json": {
+              "bytes": 119,
+              "tokens": 35
+            }
+          }
+        },
+        {
+          "id": "neverID",
+          "code": "RG205",
+          "before": "",
+          "after": "",
+          "old": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 106,
+              "tokens": 32
+            },
+            "json": {
+              "bytes": 118,
+              "tokens": 35
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 106,
+              "tokens": 32
+            },
+            "json": {
+              "bytes": 118,
+              "tokens": 35
+            }
+          }
+        },
+        {
+          "id": "unknownCall",
+          "code": "RG205",
+          "before": "",
+          "after": "",
+          "old": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 94,
+              "tokens": 28
+            },
+            "json": {
+              "bytes": 121,
+              "tokens": 36
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 94,
+              "tokens": 28
+            },
+            "json": {
+              "bytes": 121,
+              "tokens": 36
+            }
+          }
+        },
+        {
+          "id": "untyped",
+          "code": "RG205",
+          "before": "",
+          "after": "",
+          "old": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 86,
+              "tokens": 25
+            },
+            "json": {
+              "bytes": 123,
+              "tokens": 35
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 86,
+              "tokens": 25
+            },
+            "json": {
+              "bytes": 123,
+              "tokens": 35
+            }
+          }
+        },
+        {
+          "id": "wide",
+          "code": "RG205",
+          "before": "",
+          "after": "",
+          "old": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 128,
+              "tokens": 33
+            },
+            "json": {
+              "bytes": 118,
+              "tokens": 35
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 128,
+              "tokens": 33
+            },
+            "json": {
+              "bytes": 118,
+              "tokens": 35
+            }
+          }
+        },
+        {
+          "id": "unknownField",
+          "code": "RG205",
+          "before": "",
+          "after": "",
+          "old": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 104,
+              "tokens": 30
+            },
+            "json": {
+              "bytes": 123,
+              "tokens": 37
+            }
+          },
+          "current": {
+            "note": {
+              "bytes": 0,
+              "tokens": 0
+            },
+            "formatted": {
+              "bytes": 104,
+              "tokens": 30
+            },
+            "json": {
+              "bytes": 123,
+              "tokens": 37
+            }
+          }
+        }
+      ]
+    }
+  }
+}

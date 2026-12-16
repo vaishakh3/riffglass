@@ -102,11 +102,35 @@ export function parse(file, source, onDeclaration) {
     return parameter;
   }
 
+  // A whole, short list of numeric labels demonstrates the call syntax.
+  // Never copy strings or the beginning of a longer expression into a note.
+  function callNote() {
+    const labels = new Map();
+    let at = index, example = '', typed = is('name', 2) && is('=', 3);
+    while (tokens[index - 1]?.kind === '(' && labels.size < 4) {
+      const key = tokens[at++], op = tokens[at++];
+      if (key?.kind !== 'name' || ![':', '='].includes(op?.kind) || labels.has(key.value)) break;
+      if (op.kind === ':' && tokens[at]?.kind === 'name' && tokens[at + 1]?.kind === '=') {
+        typed = true;
+        at += 2;
+      }
+      const value = tokens[at++], end = tokens[at++];
+      if (value?.kind !== 'number' || key.value.length + value.value.length > 40) break;
+      labels.set(key.value, value.value);
+      if (end?.kind === ')') {
+        const list = [...labels].map(([name, number]) => name + ' = ' + number).join(', ');
+        if (list.length <= 52) example = ', e.g. ' + list;
+      }
+      if (end?.kind !== ',') break;
+    }
+    return (typed ? 'Omit types. ' : '') + 'Calls use name = value' + example + '. Declarations use name: Type.';
+  }
+
   function args() {
     return commaList(')', () => {
       if (is('name') && is(':', 1)) {
         const parameter = current().value.slice(0, 120);
-        const suggestion = 'Pass name = value, as in box(width = 1m, height = 2m, depth = 0.5m). Only declarations use name: Type.';
+        const suggestion = callNote();
         throw new Diagnostic('RG101', 'Expected ), found ":".', tokens[index + 1].loc, [suggestion],
           { kind: 'argument-label', parameter, actual: ':', expected: '=', suggestion });
       }
@@ -250,7 +274,9 @@ export function parse(file, source, onDeclaration) {
         }
         default:
           if (word === 'const' && is('name') && (is('=', 1) || is(':', 1))) {
-            const suggestion = 'Use let for a local binding, for example let radius = 1m. Module-level declarations use const.';
+            const name = current().value;
+            const start = name.length <= 30 ? 'let ' + name : 'let';
+            const suggestion = 'Use ' + start + ' here. Keep const at module level.';
             throw new Diagnostic('RG101', 'Unknown statement const.', loc, [suggestion],
               { kind: 'local-binding', actual: word, expected: 'let', suggestion });
           }

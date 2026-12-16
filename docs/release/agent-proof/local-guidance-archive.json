@@ -1,0 +1,207 @@
+{
+  "archiveSha256": "4e5e86f2d8bd9e7902710a939d82fbb2d53da11ec5c30342f9b46f48df36efd3",
+  "archived": {
+    "count": 9,
+    "compiled": 0,
+    "guided": 5,
+    "offered": 0,
+    "oneStep": 0,
+    "rows": [
+      {
+        "name": "buoy-17",
+        "code": "RG101",
+        "compiled": false,
+        "message": "Expected (, found \"to\".",
+        "offered": 0,
+        "checked": []
+      },
+      {
+        "name": "buoy-43",
+        "code": "RG101",
+        "compiled": false,
+        "message": "Unknown statement const.",
+        "suggestion": "Use let tealCylinder here. Keep const at module level.",
+        "offered": 0,
+        "checked": []
+      },
+      {
+        "name": "buoy-83",
+        "code": "RG203",
+        "compiled": false,
+        "message": "ceramicHarborFloat needs a call or a typed event query here.",
+        "offered": 0,
+        "checked": []
+      },
+      {
+        "name": "stool-17",
+        "code": "RG101",
+        "compiled": false,
+        "message": "Expected ], found \"[\".",
+        "offered": 0,
+        "checked": []
+      },
+      {
+        "name": "stool-43",
+        "code": "RG204",
+        "compiled": false,
+        "message": "Expected Mesh, found List<Mesh>.",
+        "suggestion": "For a single mesh, use merge(supports).",
+        "offered": 0,
+        "checked": []
+      },
+      {
+        "name": "stool-83",
+        "code": "RG204",
+        "compiled": false,
+        "message": "Expected Node3D, found Mesh.",
+        "suggestion": "Call object3d with a unique quoted ID, then Model, then a Point3.",
+        "offered": 0,
+        "checked": []
+      },
+      {
+        "name": "signal-17",
+        "code": "RG100",
+        "compiled": false,
+        "message": "Unexpected character \"`\".",
+        "offered": 0,
+        "checked": []
+      },
+      {
+        "name": "signal-43",
+        "code": "RG101",
+        "compiled": false,
+        "message": "Expected ), found \":\".",
+        "suggestion": "Calls use name = value, e.g. width = 1.5m, height = 2m, depth = 0.5m. Declarations use name: Type.",
+        "offered": 0,
+        "checked": []
+      },
+      {
+        "name": "signal-83",
+        "code": "RG101",
+        "compiled": false,
+        "message": "Expected ), found \":\".",
+        "suggestion": "Omit types. Calls use name = value, e.g. width = 1.5m, height = 0.8m, depth = 0.1m. Declarations use name: Type.",
+        "offered": 0,
+        "checked": []
+      }
+    ]
+  },
+  "isolated": {
+    "count": 5,
+    "compiled": 0,
+    "guided": 5,
+    "offered": 5,
+    "oneStep": 5,
+    "rows": [
+      {
+        "name": "local",
+        "code": "RG101",
+        "compiled": false,
+        "message": "Unknown statement const.",
+        "suggestion": "Use let raw here. Keep const at module level.",
+        "offered": 1,
+        "checked": [
+          "Use let for a local binding"
+        ]
+      },
+      {
+        "name": "primitive",
+        "code": "RG101",
+        "compiled": false,
+        "message": "Expected ), found \":\".",
+        "suggestion": "Calls use name = value. Declarations use name: Type.",
+        "offered": 1,
+        "checked": [
+          "Use = for named arguments"
+        ]
+      },
+      {
+        "name": "paint",
+        "code": "RG101",
+        "compiled": false,
+        "message": "Expected ), found \":\".",
+        "suggestion": "Calls use name = value. Declarations use name: Type.",
+        "offered": 1,
+        "checked": [
+          "Use = for named arguments"
+        ]
+      },
+      {
+        "name": "userFunction",
+        "code": "RG101",
+        "compiled": false,
+        "message": "Expected ), found \":\".",
+        "suggestion": "Calls use name = value, e.g. span = 1.5m. Declarations use name: Type.",
+        "offered": 1,
+        "checked": [
+          "Use = for named arguments"
+        ]
+      },
+      {
+        "name": "turntable",
+        "code": "RG101",
+        "compiled": false,
+        "message": "Expected ), found \":\".",
+        "suggestion": "Calls use name = value, e.g. duration = 2s, yaw = 360deg. Declarations use name: Type.",
+        "offered": 1,
+        "checked": [
+          "Use = for named arguments"
+        ]
+      }
+    ]
+  },
+  "withheld": {
+    "count": 5,
+    "compiled": 0,
+    "guided": 5,
+    "offered": 0,
+    "oneStep": 0,
+    "rows": [
+      {
+        "name": "span:Length = 1.5m",
+        "code": "RG101",
+        "compiled": false,
+        "message": "Expected ), found \":\".",
+        "suggestion": "Omit types. Calls use name = value, e.g. span = 1.5m. Declarations use name: Type.",
+        "offered": 0,
+        "checked": []
+      },
+      {
+        "name": "span:Time = 1.5m",
+        "code": "RG101",
+        "compiled": false,
+        "message": "Expected ), found \":\".",
+        "suggestion": "Omit types. Calls use name = value, e.g. span = 1.5m. Declarations use name: Type.",
+        "offered": 0,
+        "checked": []
+      },
+      {
+        "name": "spna:1.5m",
+        "code": "RG101",
+        "compiled": false,
+        "message": "Expected ), found \":\".",
+        "suggestion": "Calls use name = value, e.g. spna = 1.5m. Declarations use name: Type.",
+        "offered": 0,
+        "checked": []
+      },
+      {
+        "name": "span:2s",
+        "code": "RG101",
+        "compiled": false,
+        "message": "Expected ), found \":\".",
+        "suggestion": "Calls use name = value, e.g. span = 2s. Declarations use name: Type.",
+        "offered": 0,
+        "checked": []
+      },
+      {
+        "name": "span:1.5m, span:1m",
+        "code": "RG101",
+        "compiled": false,
+        "message": "Expected ), found \":\".",
+        "suggestion": "Calls use name = value. Declarations use name: Type.",
+        "offered": 0,
+        "checked": []
+      }
+    ]
+  }
+}
