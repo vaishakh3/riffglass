@@ -6,6 +6,12 @@ export function createSkinMotion({ createGraphics, weights, skinPoint, solid, cr
   const motionRows = createMotionSampler?.();
   const surfaces = new WeakMap(), poses = new WeakMap(), clips = new WeakMap();
   let nextClip = 0;
+  // A solid stores points relative to its center. Reconstruct them in
+  // the same order as graphics.faces(), without keeping another copy of
+  // the entire surface for every shaped rest mesh.
+  function atCenter(point, center) {
+    return [point[0] + center[0], point[1] + center[1], point[2] + center[2]];
+  }
   function prepare(mesh) {
     if (surfaces.has(mesh)) return surfaces.get(mesh);
     graphics ??= createGraphics();
@@ -18,6 +24,10 @@ export function createSkinMotion({ createGraphics, weights, skinPoint, solid, cr
     }
     const geometry = mesh.map(part => {
       const { skin, smooth, bind, normals, ...base } = part;
+      if (part.kind === 'solid' && normals && (part.uvs || !graphics.needsUVs(part))) {
+        const mapping = bind ?? part.polygons.map(row => row.map(point => influence(atCenter(point, part.center))));
+        return { ...base, bind: mapping, normals };
+      }
       const faces = graphics.faces(part);
       const surface = normals ?? faces.map(face => face.normals ?? face.points.map(() => face.normal));
       const mapping = bind ?? faces.map(face => face.points.map(influence));
@@ -51,11 +61,25 @@ export function createSkinMotion({ createGraphics, weights, skinPoint, solid, cr
       const { bind, normals, tangents, uvs, uvs1, colors, polygons, ...base } = part;
       const triangles = [];
       const attributes = { normals: [], ...(colors && { colors: [] }), ...(tangents && { tangents: [] }), ...(uvs && { uvs: [] }), ...(uvs1 && { uvs1: [] }) };
-      for (const [face, polygon] of graphics.faces(part).entries()) {
+      const center = part.kind === 'solid' && part.center;
+      const rows = center ? polygons : graphics.faces(part);
+      for (const [face, polygon] of rows.entries()) {
         const influences = bind[face];
-        const moved = polygon.points.map((point, i) => skinPoint(point, influences[i], transforms));
+        const points = center ? polygon : polygon.points;
+        const moved = points.map((point, i) => skinPoint(center ? atCenter(point, center) : point, influences[i], transforms));
         const lean = normals[face].map((v, i) => direction(v, influences[i], transforms));
         const along = tangents?.[face].map((v, i) => direction(v, influences[i], transforms));
+        // Imported triangles already have the final corner order. Keep
+        // their immutable colors and UV sets, including seams.
+        if (moved.length === 3) {
+          triangles.push(moved);
+          attributes.normals.push(lean);
+          if (along) attributes.tangents.push(along);
+          if (uvs) attributes.uvs.push(uvs[face]);
+          if (colors) attributes.colors.push(colors[face]);
+          if (uvs1) attributes.uvs1.push(uvs1[face]);
+          continue;
+        }
         for (let i = 1; i + 1 < moved.length; i++) {
           triangles.push([moved[0], moved[i], moved[i + 1]]);
           attributes.normals.push([lean[0], lean[i], lean[i + 1]]);

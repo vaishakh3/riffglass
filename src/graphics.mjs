@@ -384,6 +384,11 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     }
   }
 
+  function needsUVs(part) {
+    return Boolean(part.material?.anisotropy || part.uvs1 || part.fields || part.texture ||
+      part.normalMap || part.surfaceMap || part.glowMap || part.shadeMap);
+  }
+
   const faceCache = new WeakMap();
   function faces(part, includeUVs = false) {
     const saved = faceCache.get(part);
@@ -417,7 +422,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         normal, color,
         ...(part.colors && { colors: part.colors[index] }),
         ...(part.tangents && { tangents: part.tangents[index] }),
-        ...((includeUVs || part.material?.anisotropy || part.uvs1 || part.fields || part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.shadeMap) &&
+        ...((includeUVs || needsUVs(part)) &&
           layouts(part, index, part.uvs?.[index] ?? faceUvs(kind, size, sides, index, normal, points))),
       };
     });
@@ -3768,6 +3773,6 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
-  return { fields, underwater, panels, thinFilm, mist, brushing, sphereShadows, emitted, sampleMap, toLinear, faces, primaryUVs, bounds, frustum, shadowFrustum, shadowRange, shadowTriangle: nearest, shadowMaps, raster, atlas, chaseCamera, ghostOutline, cameraBasis, mirrorPlane, reflectedView, mirrorKernel, apertureViews, depthProbe, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, paneSpans, stageGeometry, compactSkin, skinBuffers, unlitMesh, drawBuffers, skinBoxes, stageInstances, stageSkins, targets, topMetrics, texturePixels, mipLevels, skyLevels,
+  return { fields, underwater, panels, thinFilm, mist, brushing, sphereShadows, emitted, sampleMap, toLinear, faces, needsUVs, primaryUVs, bounds, frustum, shadowFrustum, shadowRange, shadowTriangle: nearest, shadowMaps, raster, atlas, chaseCamera, ghostOutline, cameraBasis, mirrorPlane, reflectedView, mirrorKernel, apertureViews, depthProbe, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, paneSpans, stageGeometry, compactSkin, skinBuffers, unlitMesh, drawBuffers, skinBoxes, stageInstances, stageSkins, targets, topMetrics, texturePixels, mipLevels, skyLevels,
     requiresSoftwareRace, skyReflectance, skyGlow, drawCaption, shapedCaption, draw, rayTools, layerBounds, measureSceneText, exposure, linear, srgb };
 }
