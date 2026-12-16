@@ -139,10 +139,10 @@ const decline = (reason, candidates = []) => ({ reason, candidates });
 
 const storedField = field => field === 'diameter' ? 'radius' : field;
 
-function partChoice(program, target, controls, selection) {
+function partChoice(fields, controls, selection) {
   const [part, field] = selection, by = selection.length === 4;
   const diameter = field === 'diameter';
-  const binding = partFields(program, target).find(row =>
+  const binding = fields.find(row =>
     row.part === part && row.field === storedField(field));
   if (!binding) return decline('Choose a part and field from this sheet. A radius also accepts diameter.');
   const control = controls.find(c => c.id === binding.id);
@@ -175,6 +175,7 @@ function plain(object, array, fields = ['sheetRevision', 'selection', 'part', 'p
   });
 }
 
+const shapes = ['box', 'roundedBox', 'cylinder', 'sphere', 'cone'];
 const extremes = new Map([
   ['leftmost', [0, -1]], ['rightmost', [0, 1]], ['lowest', [1, -1]],
   ['highest', [1, 1]], ['backmost', [2, -1]], ['frontmost', [2, 1]],
@@ -192,7 +193,7 @@ function partRequirement(input, byPart) {
   const result = Object.create(null);
   for (const key of keys) {
     const value = rule[key];
-    if (key === 'shape' && !['box', 'roundedBox', 'cylinder', 'sphere', 'cone'].includes(value)) invalid();
+    if (key === 'shape' && !shapes.includes(value)) invalid();
     if (key === 'paint' && value !== null && !isHex6(value)) invalid();
     if (key === 'extreme' && !extremes.has(value)) invalid();
     result[key] = key === 'paint' && value !== null ? value.toLowerCase() : value;
@@ -227,12 +228,16 @@ function checkPart(project, sources, target, key, { shape, paint, extreme }) {
   }
 }
 
+function validChange(rule) {
+  return plain(rule, true) && rule.length >= 1 && rule.length <= 3 && rule.every(v => typeof v === 'string') &&
+    ['width', 'height', 'depth', 'radius', 'diameter', 'x', 'y', 'z', 'color'].includes(rule[0]) &&
+    (rule.length !== 3 || (rule[1] === 'by' && rule[0] !== 'color'));
+}
+
 function changeRequirement(input, byPart) {
   if (!Object.hasOwn(input, 'requireChange')) return;
   const rule = input.requireChange;
-  if (!byPart || !plain(rule, true) || rule.length < 1 || rule.length > 3 || rule.some(v => typeof v !== 'string') ||
-      !['width', 'height', 'depth', 'radius', 'diameter', 'x', 'y', 'z', 'color'].includes(rule[0]) ||
-      (rule.length === 3 && (rule[1] !== 'by' || rule[0] === 'color'))) {
+  if (!byPart || !validChange(rule)) {
     throw new Diagnostic('RG429', 'Use requireChange with a part tuple. Give [field], [field, value] or [lengthField, "by", signedDelta].');
   }
   return rule;
@@ -250,6 +255,17 @@ function matchesChange(rule, field, { control, value }) {
   });
 }
 
+function checkSheet(project, sources, target, input, byPart, invalid) {
+  const revision = input.sheetRevision;
+  const preserve = Object.hasOwn(input, 'preserveTargets') ? input.preserveTargets : [];
+  if (typeof revision !== 'string' || !/^[0-9a-f]{64}$/.test(revision) || !plain(preserve, true) ||
+      preserve.some(name => typeof name !== 'string')) invalid();
+  if (sheetRevision(project, sources, target, byPart ? partVersion : undefined) !== revision) {
+    throw new Diagnostic('RG411', 'The control sheet changed. Reopen the project and review the new sheet.');
+  }
+  return preserve;
+}
+
 function selectControl(project, sources, target, controls, input) {
   const invalid = () => {
     throw new Diagnostic('RG429', 'Supply sheetRevision with one selection or part tuple (or null) and optional preserveTargets.');
@@ -259,13 +275,7 @@ function selectControl(project, sources, target, controls, input) {
   if (byPart === Object.hasOwn(input, 'selection')) invalid();
   const requirement = partRequirement(input, byPart);
   const change = changeRequirement(input, byPart);
-  const revision = input.sheetRevision;
-  const preserve = Object.hasOwn(input, 'preserveTargets') ? input.preserveTargets : [];
-  if (typeof revision !== 'string' || !/^[0-9a-f]{64}$/.test(revision) || !plain(preserve, true) ||
-      preserve.some(name => typeof name !== 'string')) invalid();
-  if (sheetRevision(project, sources, target, byPart ? partVersion : undefined) !== revision) {
-    throw new Diagnostic('RG411', 'The control sheet changed. Reopen the project and review the new sheet.');
-  }
+  const preserve = checkSheet(project, sources, target, input, byPart, invalid);
   const selection = byPart ? input.part : input.selection;
   if (selection === null) return decline('No control selected.');
   if (!plain(selection, true)) invalid();
@@ -277,7 +287,7 @@ function selectControl(project, sources, target, controls, input) {
       const refusal = checkPart(project, sources, target, selection[0], requirement);
       if (refusal) return refusal;
     }
-    const result = partChoice(project.program, target, controls, selection);
+    const result = partChoice(partFields(project.program, target), controls, selection);
     if (change && !matchesChange(change, selection[1], result)) {
       return decline('The proposed field or value does not match requireChange.');
     }
@@ -290,6 +300,10 @@ function selectControl(project, sources, target, controls, input) {
     if (!control) return decline('Choose an exact ID from this control sheet.');
     value = selection[1];
   }
+  return checkedChoice(project, control, value, preserve);
+}
+
+function checkedChoice(project, control, value, preserve) {
   const { id } = control;
   if (typeof value === 'string' && (value.length > 4096 || /[\p{Bidi_Control}\p{Cs}\p{Cc}]/u.test(value))) {
     return decline('Use up to 4096 characters without control characters.', [id]);
@@ -303,6 +317,22 @@ function selectControl(project, sources, target, controls, input) {
     return decline('An export marked for preservation is unknown or depends on this control.', [id]);
   }
   return { control, value, affected };
+}
+
+function controlEdit(project, sources, { id, path, readOnly }, value) {
+  if (readOnly) return decline('This control belongs to a locked package.');
+  const source = sources.get(path);
+  let patch;
+  try {
+    patch = controlPatch(source, project.program.declarations.get(id), value);
+  } catch (error) {
+    if (!(error instanceof Diagnostic)) throw error;
+    return decline(error.message);
+  }
+  const { offset, before, after } = patch;
+  if (before === after) return decline('The value is already set.');
+  if (Buffer.byteLength(applyControlPatch(source, patch)) > 256_000) return decline('The edited module would exceed 256,000 bytes.');
+  return { offset, before, after };
 }
 
 export function proposeControl(project, sources, target, request) {
@@ -319,19 +349,60 @@ export function proposeControl(project, sources, target, request) {
   const decline = reason => guarded
     ? { target, status: 'declined', reason: 'Cannot propose the required change.', candidates: [] }
     : { target, status: 'declined', reason, candidates: [id] };
-  if (control.readOnly) return decline('This control belongs to a locked package.');
-  const source = sources.get(path);
-  let patch;
-  try {
-    patch = controlPatch(source, project.program.declarations.get(id), value);
-  } catch (error) {
-    if (!(error instanceof Diagnostic)) throw error;
-    return decline(error.message);
-  }
-  const { offset, before, after } = patch;
-  if (before === after) return decline('The value is already set.');
-  if (Buffer.byteLength(applyControlPatch(source, patch)) > 256_000) return decline('The edited module would exceed 256,000 bytes.');
+  const edit = controlEdit(project, sources, control, value);
+  if (edit.reason) return decline(edit.reason);
+  const { offset, before, after } = edit;
   return { status: 'proposed', target, id, name, path, type, value, expectedSha256,
     revision: controlRevision(project, sources, target, id, value), offset, before, after,
     affectedTargets: decision.affected ?? affected ?? affectedTargets(project.program, id) };
+}
+
+// Match the entire saved assembly before looking for editable bindings.
+// In particular an extra fixed piece cannot be silently excluded.
+export function proposePartSet(project, sources, target, input) {
+  const invalid = () => {
+    throw new Diagnostic('RG429', 'Supply a part sheetRevision, shape, current paint, count from 2 to 8 and a change with a value.');
+  };
+  const required = ['sheetRevision', 'shape', 'paint', 'count', 'change'];
+  if (!plain(input, false, [...required, 'preserveTargets']) || !required.every(key => Object.hasOwn(input, key))) invalid();
+  const { shape, paint, count, change } = input;
+  if (!shapes.includes(shape) || (paint !== null && !isHex6(paint)) || !Number.isInteger(count) || count < 2 || count > 8 ||
+      !validChange(change) || change.length < 2) invalid();
+  const preserve = checkSheet(project, sources, target, input, true, invalid);
+  const refuse = reason => ({ status: 'declined', target, reason });
+  const space = partSpace(project, sources, target);
+  if (!space.rows) return refuse(space.reason);
+  const savedPaint = paint === null ? null : paint.toLowerCase();
+  const matches = space.rows.filter(row => row[1] === shape && row[4] === savedPaint);
+  if (matches.length !== count) return refuse('The number of parts with this shape and paint differs from count.');
+
+  const controls = targetControls(project, sources, target);
+  const fields = partFields(project.program, target);
+  const affected = new Set(), edits = [];
+  let path, expectedSha256;
+  for (const [part] of matches) {
+    const { control, value, reason } = partChoice(fields, controls, [part, ...change]);
+    if (!control) return refuse(reason);
+    const choice = checkedChoice(project, control, value, preserve);
+    if (choice.reason) return refuse(choice.reason);
+    if (path && control.path !== path) return refuse('All controls must be in one local module.');
+    path = control.path;
+    expectedSha256 = control.sha256;
+    const edit = controlEdit(project, sources, control, value);
+    if (edit.reason) return refuse(edit.reason);
+    for (const name of choice.affected) affected.add(name);
+    edits.push({ part, field: storedField(change[0]), value, declaration: control.name, ...edit });
+  }
+  edits.sort((a, b) => a.offset - b.offset);
+  const source = sources.get(path);
+  const bytes = edits.reduce((n, e) => n + Buffer.byteLength(e.after) - Buffer.byteLength(e.before), Buffer.byteLength(source));
+  if (bytes > 256_000) return refuse('The edited module would exceed 256,000 bytes.');
+  return { status: 'proposed', target, sheetRevision: input.sheetRevision, path, expectedSha256, edits,
+    affectedTargets: Array.from(affected) };
+}
+
+// The checked controls are distinct literals. Apply from the end so a
+// change in the spelling of one number leaves all earlier offsets valid.
+export function applyPartSetPatch(source, { edits }) {
+  return edits.reduceRight((text, edit) => applyControlPatch(text, edit), source);
 }

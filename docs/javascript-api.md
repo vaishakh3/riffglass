@@ -205,6 +205,36 @@ Rows require a uniquely named primitive in this mesh export. The control must be
 
 Keep the part sheet revision in the host. It differs from the ID sheet revision. The same `preserveTargets`, preview and stale-input checks apply. Inspect the picture and actual patch before saving. A valid choice can still address the wrong part.
 
+### Change all matching parts in one preview
+
+To repaint **both** grilles on the [published stereo](release/agent-proof/space/), use the `FieldStereo` model’s `source` from [bundle.json](release/agent-proof/space/bundle.json) as `main.rg` in a new asset project named `stereo`. Have the designer confirm the current shape, paint, count and intended change.
+
+```js
+import { openProject } from 'riffglass';
+
+const stereo = openProject('stereo');
+const { sheetRevision } = stereo.partSheet('FieldStereo');
+const draft = stereo.previewPartSet('FieldStereo', {
+  sheetRevision, shape: 'box', paint: '#19344c', count: 2,
+  change: ['color', '#8743c5'],
+}, { compare: true, views: ['front', 'quarter'], size: '256x200' });
+
+if (draft.status === 'proposed') {
+  console.log(draft.edits.map(edit => edit.part)); // ['zefin', 'calvo']
+  console.log(draft.affectedTargets); // ['FieldStereo', 'Orrin']
+  console.log(draft.comparison.changedPixels); // [8432, 4131]
+  // Display draft.comparison.saved.png and draft.inspection.png together.
+} else {
+  console.log(draft.reason);
+}
+```
+
+`previewPartSet` matches **every** [spatial row](#find-a-part-by-position) with that shape and current paint, including fixed pieces. Use a six-digit hex color or `null` for no explicit paint. Supply an exact count from 2 to 8. Each match must expose its own editable field in the same local module. A different count, missing field, unchanged value, invalid measurement or lock on any member declines the whole set. Here `preserveTargets: ['Orrin']` would protect the right grille. Malformed requests raise `RG429`. For `RG411`, reopen the project and review the current sheet.
+
+Use [the same measurements](#edit-one-named-part-with-a-measurement) as for one part. For example, `change: ['width', 'by', '+5cm']` adds 5 cm to **each** saved width. The edits report stored fields, so a diameter change reports radii in metres. The one-part API still requires a unique match for `requirePart`.
+
+This SDK preview writes no files. Inspect the pictures and every affected export. To review a [local MCP patch](mcp.md#local-source-edits), use one `replace` with `also` for the remaining edits. Each `declaration` must contain the corresponding `before` fragment exactly once. Use it as `find` and `after` as `text`. Keep the original `path` and `expectedSha256`. The patch tool checks the file revision. It cannot recheck the set or export locks. If any input changed, repeat the SDK preview before saving.
+
 ### Move a named part
 
 In [the train](https://github.com/vaishakh3/riffglass/blob/main/docs/release/agent-proof/spatial/assets/recheck-t4a.rg), the lamp sits behind the wagon. Move the wagon to the engine’s right and the lamp follows. Keep them connected by changing just `"back"` to `"right"` in the wagon’s `.place(...)` call.

@@ -6,7 +6,7 @@ import { Diagnostic } from './diagnostic.mjs';
 import { applyControlPatch } from './control-value.mjs';
 import { inspectTarget } from './inspection.mjs';
 import { checkEditPath, hash, inputsMatch, loadProject } from './project.mjs';
-import { proposeControl } from './project-controls.mjs';
+import { applyPartSetPatch, proposeControl, proposePartSet } from './project-controls.mjs';
 import { applyPlacementPatch, proposePlacement, selectPlacement } from './part-placement.mjs';
 import { previewOrbit } from './orbit-preview.mjs';
 import { auditPlacement } from './placement-audit.mjs';
@@ -100,7 +100,8 @@ export function openForPreview(directory, sources, { sourceBudget, fileBudget } 
   opening = false;
   let last;
 
-  function previewChange(name, request, options = {}, placement = false) {
+  function previewChange(name, request, options = {}, kind = 'control') {
+    const placement = kind === 'placement';
     if (!options || typeof options !== 'object' || Array.isArray(options)) {
       throw new Diagnostic('RG405', placement ? 'Give placement preview options as an object.' : 'Give control preview options as an object.');
     }
@@ -113,13 +114,19 @@ export function openForPreview(directory, sources, { sourceBudget, fileBudget } 
       request = choice.request;
     }
     const { withinBudget, savedPlan, draftFor, verify } = reviewInputs(project, sources, initial, name);
-    let baseline;
-    const proposal = placement
-      ? proposePlacement(project, sources, name, request, () => (baseline ??= savedPlan()).plan)
-      : proposeControl(project, sources, name, request);
+    let baseline, proposal, patch;
+    if (placement) {
+      proposal = proposePlacement(project, sources, name, request, () => (baseline ??= savedPlan()).plan);
+      patch = applyPlacementPatch;
+    } else if (kind === 'set') {
+      proposal = proposePartSet(project, sources, name, request);
+      patch = applyPartSetPatch;
+    } else {
+      proposal = proposeControl(project, sources, name, request);
+    }
     if (proposal.status === 'declined') return proposal;
 
-    const draft = draftFor(proposal, placement ? applyPlacementPatch : applyControlPatch);
+    const draft = draftFor(proposal, patch);
     const item = draft.target(name);
     let evaluated, movement;
     if (placement) {
@@ -181,6 +188,7 @@ export function openForPreview(directory, sources, { sourceBudget, fileBudget } 
     previewOrbit: (name, request) => previewOrbit(project, sources, name, request,
       reviewInputs(project, sources, initial, name), previewChange),
     previewControl: (name, request, options) => previewChange(name, request, options),
-    previewPlacement: (name, request, options) => previewChange(name, request, options, true),
+    previewPartSet: (name, request, options) => previewChange(name, request, options, 'set'),
+    previewPlacement: (name, request, options) => previewChange(name, request, options, 'placement'),
   };
 }

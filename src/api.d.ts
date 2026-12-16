@@ -590,6 +590,36 @@ export interface PartSelection {
   readonly preserveTargets?: readonly string[];
 }
 
+/** Apply the same measurement to every matching primitive on the saved sheet. */
+export interface PartSetRequest {
+  readonly sheetRevision: string;
+  readonly shape: PartCriteria['shape'];
+  /** Current #RRGGBB, or null for no explicit paint. */
+  readonly paint: string | null;
+  /** Exact number of matches, including fixed parts. */
+  readonly count: 2 | 3 | 4 | 5 | 6 | 7 | 8;
+  readonly change: Exclude<PartChangeRequirement, readonly [string]>;
+  readonly preserveTargets?: readonly string[];
+}
+
+export type PartSetPreview = {
+  readonly status: 'declined'; readonly target: string; readonly reason: string;
+} | {
+  readonly status: 'proposed';
+  readonly target: string;
+  readonly sheetRevision: string;
+  readonly path: string;
+  readonly expectedSha256: string;
+  readonly affectedTargets: readonly string[];
+  /** Stored fields in ascending UTF-16 offset order. Diameters update radii in metres. */
+  readonly edits: readonly ({
+    readonly part: string; readonly declaration: string;
+    readonly offset: number; readonly before: string; readonly after: string;
+  } & ({ readonly field: PartLengthField; readonly value: number } | { readonly field: 'color'; readonly value: string }))[];
+  readonly inspection: Inspection;
+  readonly comparison?: NonNullable<Extract<ControlPreview, { status: 'proposed' }>['comparison']>;
+};
+
 export interface ControlPreviewOptions extends InspectionOptions {
   /** Also inspect the saved values at the same angles or absolute frames. */
   compare?: boolean;
@@ -726,6 +756,9 @@ export interface Project {
   placementSheet(name: string): PlacementSheet;
   /** Search a blocked product detail shot for a better start. No file writes. */
   previewOrbit(name: string, request: OrbitRequest): OrbitPreview;
+  /** Inspect one complete set of matching parts in a single module. No source writes. */
+  previewPartSet(name: string, request: PartSetRequest,
+    options?: Pick<ControlPreviewOptions, 'compare' | 'size' | 'views' | 'part' | 'contacts'>): PartSetPreview;
   /** Verify contact and motion in both meshes before inspecting a draft. No source writes. */
   previewPlacement(name: string, request: (PlacementRequest & { move?: never }) | PlacementDirection,
     options?: Pick<ControlPreviewOptions, 'compare' | 'size' | 'views' | 'part' | 'contacts'>): PlacementPreview;

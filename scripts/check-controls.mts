@@ -1,6 +1,6 @@
 // Type-check the public package entry and its discriminated unions without emitting JavaScript.
 import { composeModel, draftLayout, layoutModel, openProject } from 'riffglass';
-import type { ControlPreview, ControlProposal, PartChangeRequirement, PartRequirement, PartSelection, Project, ProjectControl } from 'riffglass';
+import type { ControlPreview, ControlProposal, PartChangeRequirement, PartRequirement, PartSelection, PartSetPreview, PartSetRequest, Project, ProjectControl } from 'riffglass';
 
 export function checkMeasurements(project: Project) {
   const sheetRevision = project.partSheet('Model').sheetRevision;
@@ -185,4 +185,31 @@ export function guardPart(project: Project) {
   project.proposeControl('Model', { sheetRevision, selection: ['main.rg#a', 0.1], requirePart });
   // @ts-expect-error Unknown nested fields.
   project.previewControl('Model', { sheetRevision, part, requirePart: { shape: 'box', key: 'left' } });
+}
+
+export function checkPartSet(project: Project) {
+  const { sheetRevision } = project.partSheet('Model');
+  const request = { sheetRevision, shape: 'box', paint: '#19344c', count: 2,
+    change: ['height', 'by', '+5cm'] } as const satisfies PartSetRequest;
+  const draft: PartSetPreview = project.previewPartSet('Model', request, { compare: true, views: ['front'] });
+  if (draft.status === 'proposed') {
+    for (const edit of draft.edits) {
+      if (edit.field === 'color') edit.value.toUpperCase();
+      else edit.value.toFixed(4);
+    }
+    draft.comparison?.changedPixels[0]?.toFixed();
+  } else {
+    draft.reason.toLowerCase();
+    // @ts-expect-error A declined set exposes no partial edits.
+    draft.edits;
+  }
+  project.previewPartSet('Model', { ...request, change: ['color', '#8743c5'], preserveTargets: ['Film'] });
+  // @ts-expect-error A count of one belongs to the individual edit workflow.
+  project.previewPartSet('Model', { ...request, count: 1 });
+  // @ts-expect-error Relative color edits are unsupported.
+  project.previewPartSet('Model', { ...request, change: ['color', 'by', '#222222'] });
+  // @ts-expect-error A set needs a value.
+  project.previewPartSet('Model', { ...request, change: ['width'] });
+  // @ts-expect-error A selection cannot be mixed into a whole-set change.
+  project.previewPartSet('Model', { ...request, part: ['dial', 'radius', '30mm'] });
 }

@@ -60,7 +60,7 @@ const kinds = { Mesh: 'model', Game: 'game', Video: 'film' };
 // Reads the project in a folder. A source error is thrown as a Diagnostic, with code, message, location and notes.
 export function openProject(directory) {
   const sources = new Map();
-  const { project, previewControl, previewOrbit, previewPlacement } = openForPreview(directory, sources);
+  const { project, previewControl, previewOrbit, previewPartSet, previewPlacement } = openForPreview(directory, sources);
   const item = name => project.target(name);
   return {
     root: project.root,
@@ -71,6 +71,7 @@ export function openProject(directory) {
     partSheet(name, options) { return partSheet(project, sources, name, Infinity, options); },
     placementSheet(name) { return placementSheet(project, sources, name); },
     previewOrbit,
+    previewPartSet,
     previewPlacement,
     proposeControl(name, request) { return proposeControl(project, sources, name, request); },
     previewControl,
