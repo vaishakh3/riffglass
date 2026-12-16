@@ -8,6 +8,11 @@ export interface DiagnosticContext {
   actual?: string;
   call?: string;
   parameter?: string;
+  /** Named layout diagnostics. An empty axes list means omit the field. */
+  part?: string;
+  support?: string;
+  axes?: ('x' | 'y' | 'z')[];
+  cycle?: string[];
   signature?: string;
   reference?: string;
   /** A built-in that a placeholder cannot safely call in this scope. */
@@ -841,6 +846,38 @@ export interface ModelLayout {
 }
 /** Arrange bounding boxes by face for composeModel. Check actual contact and overlap separately. */
 export declare function layoutModel(layout: ModelLayout): ModelPlan & { height: number; parts: ModelPart[] };
+
+export interface LayoutCheckPart {
+  /** Original layout group and exact fitted mesh key, including any copy prefix. */
+  id: string;
+  key: string;
+  on?: string;
+  side?: PlacementSide;
+  axis?: 'x' | 'y' | 'z';
+}
+export interface LayoutIssue {
+  kind: 'shared-center' | 'overlap' | 'support-gap' | 'support-axis' | 'unverified';
+  parts: [LayoutCheckPart, LayoutCheckPart];
+  /** 'separated' is a bounds result. Only measured distances are reported. */
+  contact: ContactKind | 'separated' | 'unchecked';
+  center?: Vector3;
+  distance?: number;
+  expectedAxis?: 'x' | 'y' | 'z';
+  touchAxes?: ('x' | 'y' | 'z')[];
+}
+export type LayoutPreflight = { status: 'invalid'; diagnostic: DiagnosticJSON } | {
+  status: 'clear' | 'review' | 'incomplete';
+  units: 'm';
+  attachments: { total: number; verified: number };
+  otherTouches: number;
+  contacts: Pick<PartContactReport, 'total' | 'checked' | 'separatedByBounds' | 'unchecked' | 'tests'>;
+  totalIssues: number;
+  /** At most six findings. A shared bounds center alone does not establish overlap. */
+  issues: LayoutIssue[];
+  hint?: string;
+};
+/** Check a parsed ModelLayout in memory. Never edits the input or infers the author's intent. */
+export declare function preflightLayout(layout: unknown): LayoutPreflight;
 
 export interface ModelDraft {
   /** Offsets are zero-based UTF-16 code units, as in brief.slice(start, end).

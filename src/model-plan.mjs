@@ -4,10 +4,11 @@ import { compile, reachable } from './compiler.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { arrange, proportions, readBrief, refuse } from './brief.mjs';
 import { core } from './project.mjs';
+import { auditLayout } from './placement-audit.mjs';
 import { recipe, recipeNames, recipeSource } from './recipes.mjs';
 
-function issue(path, message) {
-  throw new Diagnostic('RG446', `${path} ${message}`, undefined, [], { kind: 'model-plan', parameter: path });
+function issue(path, message, detail) {
+  throw new Diagnostic('RG446', `${path} ${message}`, undefined, [], { kind: 'model-plan', parameter: path, ...detail });
 }
 
 function record(value, path, keys) {
@@ -234,7 +235,7 @@ function groupId(part, path, names) {
   if (typeof id !== 'string' || !/^[a-z][a-z0-9_]{0,39}$/.test(id)) {
     issue(path + '.id', 'needs a lowercase letter followed by up to 39 lowercase letters, digits or underscores.');
   }
-  if (names.has(id)) issue(path + '.id', 'must be unique.');
+  if (names.has(id)) issue(path + '.id', 'must be unique.', { part: id });
   return id;
 }
 
@@ -265,6 +266,21 @@ export function draftLayout(brief) {
 // Arrange bounding boxes by face without assigning dimensions or numbering
 // supports. Keep source generation and all downstream edits on the normal plan.
 export function layoutModel(layout) {
+  return resolveLayout(layout, false);
+}
+
+// Return the same validation diagnostic without asking a tool caller to
+// parse an exception. Never reinterpret a request or choose a repair.
+export function preflightLayout(layout) {
+  try {
+    return resolveLayout(layout, true);
+  } catch (error) {
+    if (!(error instanceof Diagnostic) || !['RG446', 'RG448'].includes(error.code)) throw error;
+    return { status: 'invalid', diagnostic: error.toJSON() };
+  }
+}
+
+function resolveLayout(layout, inspect) {
   record(layout, 'layout', ['height', 'parts']);
   const height = optional(layout, 'height', 1);
   number(height, 'height', 0.001, 100);
@@ -288,16 +304,17 @@ export function layoutModel(layout) {
     const on = optional(item, 'on'), side = optional(item, 'side'), axis = optional(item, 'axis');
     if (!Object.hasOwn(item, 'on')) {
       if (Object.hasOwn(item, 'side') || count > 1 || ++roots > 1) {
-        issue(path, 'use one single part without on or side as the root.');
+        issue(path, 'use one single part without on or side as the root.', { part: id });
       }
     } else {
-      if (typeof on !== 'string') issue(path + '.on', 'needs a support ID.');
-      if (!sides.includes(side) || side === 'center') issue(path + '.side', 'needs above, below, front, back, left or right.');
+      if (typeof on !== 'string') issue(path + '.on', 'needs a support ID.', { part: id });
+      if (!sides.includes(side) || side === 'center') issue(path + '.side', 'needs above, below, front, back, left or right.', { part: id });
     }
     if (count === 1) {
-      if (Object.hasOwn(item, 'axis')) issue(path + '.axis', 'is only for a repeated part.');
-    } else if (!['x', 'y', 'z'].includes(axis) || axis === 'xyz'[Math.floor(sides.indexOf(side) / 2)]) {
-      issue(path + '.axis', 'choose x, y or z along the support face.');
+      if (Object.hasOwn(item, 'axis')) issue(path + '.axis', 'is only for a repeated part.', { part: id, axes: [] });
+    } else {
+      const axes = ['x', 'y', 'z'].filter((_, i) => i !== Math.floor(sides.indexOf(side) / 2));
+      if (!axes.includes(axis)) issue(path + '.axis', 'choose ' + axes.join(' or ') + ' along the support face.', { part: id, axes });
     }
     waiting.set(id, { path, on, side, proportion, row: { id, shape, color: swatch, count, relation: { axis } } });
   }
@@ -305,16 +322,24 @@ export function layoutModel(layout) {
   // Take the earliest ready part, repeating at most 24 times. Siblings
   // retain author order, including those listed ahead of their support.
   const rows = [], hints = [], positions = new Map();
-  for (const { path, on } of waiting.values()) {
-    if (on !== undefined && !waiting.has(on)) issue(path + '.on', 'must name a part in this layout.');
+  for (const { path, on, row } of waiting.values()) {
+    if (on !== undefined && !waiting.has(on)) issue(path + '.on', 'must name a part in this layout.', { part: row.id });
   }
   while (waiting.size) {
     const next = [...waiting.values()].find(p => p.on === undefined || positions.has(p.on));
-    if (!next) issue('parts', 'contains a support cycle. Attach every part back to one root.');
+    if (!next) {
+      const trail = [];
+      let id = waiting.keys().next().value;
+      while (!trail.includes(id)) {
+        trail.push(id);
+        id = waiting.get(id).on;
+      }
+      issue('parts', 'contains a support cycle. Attach every part back to one root.', { cycle: trail.slice(trail.indexOf(id)) });
+    }
     const { path, on, side, proportion, row } = next;
     const target = positions.get(on), anchor = rows[target];
-    if (anchor?.count > 1) issue(path + '.on', 'must name a single support.');
-    if (row.count > 1 && anchor.shape !== 'box') issue(path + '.on', 'a row needs one box as its support.');
+    if (anchor?.count > 1) issue(path + '.on', 'must name a single support.', { part: row.id, support: on });
+    if (row.count > 1 && anchor.shape !== 'box') issue(path + '.on', 'a row needs one box as its support.', { part: row.id, support: on });
     waiting.delete(row.id);
     positions.set(row.id, rows.length);
     rows.push(row);
@@ -327,13 +352,15 @@ export function layoutModel(layout) {
   const source = composeModel(plan);
   const program = compile('main.rg', () => source);
   const { id } = program.exports.get('Film');
+  const evaluator = core.createEvaluator([...reachable(program, id)]);
   try {
-    core.createEvaluator([...reachable(program, id)]).evaluate(id);
+    evaluator.evaluate(id);
   } catch (error) {
     if (!['RG302', 'RG308'].includes(error?.code)) throw error;
     issue('height', `is outside the usable range for these proportions. ${error.message}`);
   }
-  return plan;
+  // Film already evaluated Model. Reuse its cached fitted geometry.
+  return inspect ? auditLayout(evaluator.evaluate(program.exports.get('Model').id), plan) : plan;
 }
 
 export function composeModel(plan) {

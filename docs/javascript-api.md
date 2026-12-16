@@ -400,6 +400,37 @@ Placement aligns bounding boxes. A sphere can float over the hole of a ring, and
 
 At the command line, save the layout as JSON and pipe `riffglass layout parts.json | riffglass compose -`. See [eight pictured assemblies](https://github.com/vaishakh3/riffglass/tree/main/docs/release/agent-proof/layout) and [draft review over MCP](mcp.md).
 
+### Check a layout before generating source
+
+Use `preflightLayout` on the parsed layout to get a short list of joints to inspect. It runs in memory and leaves the input unchanged. Two controls can have different names and colors yet occupy the same space.
+
+```js
+import { preflightLayout } from 'riffglass';
+
+const plate = { id: 'plate', shape: 'box', color: '#145577', proportion: 'small' };
+const knob = { ...plate, id: 'knob', shape: 'cylinder', on: 'plate', side: 'above' };
+const cap = { ...knob, id: 'cap', color: '#9ff816' };
+const check = preflightLayout({ parts: [plate, knob, cap] });
+
+if (check.status === 'invalid') console.log(check.diagnostic);
+else console.log(check.issues, check.hint);
+```
+
+The example reports `shared-center` with `contact: 'coincident'`. Both cylinders touch the plate. If the cap belongs on top of the knob, give it `on: 'knob'` and check the revised layout. If the two controls belong alongside each other, use a numeric plan with explicit offsets.
+
+| Status | What to do |
+| --- | --- |
+| `invalid` | Correct the first `layoutModel` error and retry. The diagnostic includes its original code and context. For a row axis error, `context.axes` lists legal axes. An empty list means omit the axis. A cycle lists only the IDs in the loop. |
+| `review` | Check the indicated supports or shapes against the design. A shared bounding-box center can be intentional, such as a button inside an open ring. Read the measured `contact` before assuming an overlap. |
+| `incomplete` | Resolve uncertain or unmeasured pairs before relying on the result. A report can include confirmed problems as well. Use a [focused contact query](part-contacts.md) on the two exact keys for more detail. |
+| `clear` | Every declared mount was verified and no issue was found under these checks. Confirm the intended support, proportion, axis and look separately. Two plausible arrangements can both be clear. |
+
+For a valid layout, `attachments` counts physical mounts and verified contacts on the requested face. `otherTouches` counts external contact between other neighbors, including legal shared edges. Each issue carries both layout IDs and exact mesh keys, such as `copy2/stud`, with the authored support, face and row axis where present. Use the ID to edit a group and the key to inspect one copy. The optional hint never changes the layout. The report shows up to six issues and gives the full count in `totalIssues`.
+
+A `support-gap` means the mounted surfaces are apart. A `support-axis` means a measured touch did not verify the requested face. An `overlap` flags a crossing, a coincident patch or an inside witness. An `unverified` pair has no reliable classification. A shared center takes priority over other labels for the same pair. Measured distances and centers use metres.
+
+This opt-in call evaluates the fitted assembly and turntable once, then runs one bounded [surface check](part-contacts.md) across the pieces. It renders no frames and writes no files. At 24 pieces there are 276 pairs, with at most 128 pair measurements and 120,000 triangle tests across the model. `contacts` separates measured pairs, separations proven by bounds, and unchecked pairs. Dense or curved assemblies can exhaust the budget.
+
 ## Repaint one group
 
 `repaintModel(plan, request)` selects one primitive in a valid model plan. It returns a new plan plus the group ID and both swatches. The original plan stays unchanged. A plan is required because the editor uses group IDs and attachments to identify the control.

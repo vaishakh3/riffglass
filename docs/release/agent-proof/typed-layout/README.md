@@ -32,7 +32,13 @@ Tokens and summed wall times include all eight turns in each row. Inputs use the
 
 No pair was pending and no JSON-only success was lost. On the two refusal cases, every constrained answer passed the schema but attempted the build. The stage needed a marquee resting on a row, which cannot act as a single support. The counter required 25 pieces under a limit of 24.
 
-All four pencil answers attach the eraser and the band to the bottom of the barrel. The brief puts the eraser below the **band**. Checking the overlap and returning both part IDs could help the author fix that mistake. A syntax guarantee alone cannot decide which ID the author intended.
+All four pencil answers attach the eraser and the band to the bottom of the barrel. The brief puts the eraser below the **band**. A syntax guarantee alone cannot decide which ID the author intended.
+
+## What can a geometry check catch?
+
+After the study, [preflightLayout](../../../javascript-api.md) examined the same 24 answers to the supported briefs (12 distinct parsed layouts). It returned a shared centre and coincident contact for the eraser and band in all four wrong pencil answers. It left all 14 successful submissions clear, rejected three malformed layouts and a duplicate ID, and **missed both marbling-rake errors**. Those handles had the wrong dimensions but made physically valid attachments. A renderer or a person still needs to check the result against the brief.
+
+Run `node benchmarks/authoring/layout-preflight-replay.mjs` from the new checkout to reproduce these observations. This is a retrospective diagnostic. No model saw this feedback during the trial and no scores changed.
 
 These requests were authored by a separate agent after the freeze. They were not human-reviewed. Do not compare pass rates with earlier trials as a trend. Those trials changed the questions as well as the interface.
 

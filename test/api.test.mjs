@@ -20,7 +20,7 @@ function project(t) {
 }
 
 test('the package exports only its supported interface', () => {
-  assert.deepEqual(Object.keys(api).sort(), ['Diagnostic', 'checkSource', 'composeModel', 'draftLayout', 'draftModel', 'formatSource', 'language', 'layoutModel', 'openProject', 'packTakeStorage', 'repaintModel', 'unpackTakeStorage', 'verifyFilm', 'version']);
+  assert.deepEqual(Object.keys(api).sort(), ['Diagnostic', 'checkSource', 'composeModel', 'draftLayout', 'draftModel', 'formatSource', 'language', 'layoutModel', 'openProject', 'packTakeStorage', 'preflightLayout', 'repaintModel', 'unpackTakeStorage', 'verifyFilm', 'version']);
   assert.equal(api.version, JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).version);
   assert.throws(() => import.meta.resolve('riffglass/src/core.mjs'), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
 });

@@ -323,7 +323,7 @@ export function partContacts(mesh, request) {
 
 // Placement checks need every measured pair, including those omitted
 // from the compact, byte-limited inspection report.
-export function measurePartContacts(mesh, request) {
+export function measurePartContacts(mesh, request, { includePending = false } = {}) {
   const { names, pairs, total } = selection(mesh, request);
   const rows = [], limited = new Set(), budget = { ...limits };
   // A positive distance between world boxes proves separation beyond
@@ -332,7 +332,8 @@ export function measurePartContacts(mesh, request) {
   const counts = {};
   if (total > pairs.length) limited.add('parts');
   if (pairs.length > 128) limited.add('pairs');
-  for (const { a, b, eps, tolerance, separated } of pairs.slice(0, 128)) {
+  for (const pair of pairs.slice(0, 128)) {
+    const { a, b, eps, tolerance, separated } = pair;
     if (!budget.nodes || !budget.tests) { limited.add('work'); break; }
     const needed = (a.tree ? 0 : a.count) + (b.tree ? 0 : b.count);
     if (needed > budget.triangles) { limited.add('triangles'); continue; }
@@ -350,6 +351,7 @@ export function measurePartContacts(mesh, request) {
     budget.tests -= allowance - local.tests;
     const row = best && relation(a, b, best, tolerance, budget);
     if (!row) { limited.add('work'); continue; }
+    if (includePending) pair.measured = true;
     if (separated) separatedByBounds--;
     rows.push(row);
     counts[row.kind] = (counts[row.kind] ?? 0) + 1;
@@ -365,6 +367,12 @@ export function measurePartContacts(mesh, request) {
     bytes += JSON.stringify(row).length + 1;
     if (bytes > 4800) break;
     report.shown.push(row);
+  }
+  // A layout audit needs the exact keys that may still intersect. Omit
+  // pairs already proved apart, even when no distance was measured.
+  if (includePending) {
+    const pending = pairs.filter(p => !p.separated && !p.measured).map(p => [p.a.name, p.b.name]);
+    return { report, rows, pending };
   }
   return { report, rows };
 }

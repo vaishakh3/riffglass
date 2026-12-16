@@ -47,6 +47,15 @@ function external(a, b, state) {
   return a[state].some(([lo, hi], i) => hi <= b[state][i][0] + eps || b[state][i][1] <= lo + eps);
 }
 
+// The contact tolerance admits small positive gaps. Penetration on the
+// requested face can be no larger than coordinate roundoff.
+function touchesFace(hit, subject, anchor, face) {
+  const axis = face >> 1, positive = face % 2;
+  const gap = (positive ? 1 : -1) * (subject.after[axis][1 - positive] - anchor.after[axis][positive]);
+  return hit.kind === 'touch' && hit.touchAxes?.length === 1 && hit.touchAxes[0] === 'xyz'[axis] &&
+    gap >= -Math.max(subject.eps, anchor.eps) && gap <= hit.tolerance;
+}
+
 // An internal tangency also has zero surface distance. Require opposite
 // world bounds to meet for every draft touch. For contacts across the
 // moving boundary, verify that each secondary pair already touched.
@@ -114,12 +123,7 @@ export function auditPlacement(savedMesh, draftMesh, { child, support, side, fol
   const focused = partContacts(draftMesh, pair);
   const hit = focused.shown[0] ?? { parts: pair, kind: focused.separatedByBounds ? 'separated' : 'unchecked' };
   audit.contact = hit;
-  const axis = face >> 1, positive = face % 2, anchor = rows.get(support);
-  // The contact tolerance admits small positive gaps. Penetration on
-  // the requested face can be no larger than coordinate roundoff.
-  const gap = (positive ? 1 : -1) * (subject.after[axis][1 - positive] - anchor.after[axis][positive]);
-  if (hit.kind !== 'touch' || hit.touchAxes?.length !== 1 || hit.touchAxes[0] !== 'xyz'[axis] ||
-      gap < -Math.max(subject.eps, anchor.eps) || gap > hit.tolerance) {
+  if (!touchesFace(hit, subject, rows.get(support), face)) {
     reasons.push('Could not verify a touch on the requested support face.');
   }
 
@@ -143,4 +147,79 @@ export function auditPlacement(savedMesh, draftMesh, { child, support, side, fol
   }
   audit.eligible = reasons.length === 0;
   return audit;
+}
+
+// Named layouts are single-support trees, up to 24 physical pieces. A
+// repeated group has one editable ID and a different key for every copy.
+export function auditLayout(mesh, plan) {
+  const pieces = new Map();
+  for (const { id, place, row } of plan.parts) {
+    for (let i = 1; i <= (row?.count ?? 1); i++) {
+      const key = row ? 'copy' + i + '/' + id : id;
+      pieces.set(key, { id, key, ...(place && { on: place.part, side: place.side }),
+        ...(row && { axis: row.axis ?? 'x' }) });
+    }
+  }
+  // Keep the measurement budget and finding order independent of input order.
+  const [root, ...others] = pieces.keys();
+  const keys = [root, ...others.sort()];
+  const parts = new Map(mesh.map(part => [part.key, part]));
+  const ordered = keys.map(key => parts.get(key));
+  const bounds = ordered.map(part => {
+    const box = graphics.bounds([part]);
+    return { after: box, center: box.map(([lo, hi]) => (lo + hi) / 2),
+      eps: Math.max(1e-14, 64 * Number.EPSILON * Math.max(...box.flat().map(Math.abs))) };
+  });
+  const { report, rows, pending } = measurePartContacts(ordered, true, { includePending: true });
+  const { total, checked, separatedByBounds, unchecked, tests } = report;
+  const pair = ([a, b]) => a + ':' + b; // Layout IDs cannot contain a colon.
+  const measured = new Map(rows.map(row => [pair(row.parts), row]));
+  const unknown = new Set(pending.map(pair));
+  const issues = [];
+  let verified = 0, otherTouches = 0, incomplete = false;
+  for (let i = 0; i < keys.length; i++) for (let j = i + 1; j < keys.length; j++) {
+    const a = pieces.get(keys[i]), b = pieces.get(keys[j]);
+    const id = pair([a.key, b.key]);
+    const hit = measured.get(id);
+    const contact = hit?.kind ?? (unknown.has(id) ? 'unchecked' : 'separated');
+    const same = close(bounds[i].center, bounds[j].center, Math.max(bounds[i].eps, bounds[j].eps));
+    const child = a.on === b.key ? a : b.on === a.key ? b : null;
+    const face = child && sides.indexOf(child.side);
+    const axes = hit?.touchAxes ?? [];
+    const outside = axes.length && external(bounds[i], bounds[j], 'after');
+    let kind;
+    if (contact === 'unchecked' || contact === 'clearance' || (contact === 'touch' && !outside)) {
+      incomplete = true;
+      kind = 'unverified';
+    } else if (['coincident', 'crossing', 'inside'].includes(contact)) kind = 'overlap';
+    else if (child) {
+      if (contact !== 'touch') kind = 'support-gap';
+      else if (!touchesFace(hit, bounds[child === a ? i : j], bounds[child === a ? j : i], face)) {
+        incomplete = true;
+        kind = 'support-axis';
+      } else verified++;
+    } else if (contact === 'touch') otherTouches++; // A neighboring edge may legally meet.
+    if (same) kind = 'shared-center'; // A shared center alone does not establish overlap.
+    if (kind) issues.push({ kind, parts: [a, b], contact,
+      ...(same && { center: bounds[i].center.map(n => Number(n.toPrecision(12))) }),
+      ...(child && { expectedAxis: 'xyz'[face >> 1] }),
+      ...(axes.length && { touchAxes: axes }),
+      ...(hit?.distance > 0 && { distance: hit.distance }) });
+  }
+  const hints = {
+    'shared-center': 'Check on and side for both IDs. If stacked, attach the outer piece to the nearer one.',
+    overlap: 'Check both supports, faces and proportions. Check the axis of any row.',
+    'support-gap': 'The surfaces miss. Check the support shape and the face named by side.',
+    'support-axis': 'Compare the measured axes with the requested support face.',
+    unverified: 'Inspect the two exact mesh keys together with a focused contact query.',
+  };
+  const priority = Object.keys(hints);
+  issues.sort((a, b) => priority.indexOf(a.kind) - priority.indexOf(b.kind));
+  return {
+    status: incomplete ? 'incomplete' : issues.length ? 'review' : 'clear',
+    units: 'm', attachments: { total: keys.length - 1, verified }, otherTouches,
+    contacts: { total, checked, separatedByBounds, unchecked, tests },
+    totalIssues: issues.length, issues: issues.slice(0, 6),
+    ...(issues.length && { hint: hints[issues[0].kind] }),
+  };
 }
