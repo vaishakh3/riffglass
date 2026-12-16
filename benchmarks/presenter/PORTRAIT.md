@@ -177,7 +177,12 @@ pigment still transfers. Choose `"teal"`, `"forest"` or `"slate"` for `sweater`
 to change the default mulberry knit. Omitting `crew` keeps the original high roll neck.
 Set `"crew": {}` for a ribbed crew neck, or `"crew": {"rise": 1, "band": 0.5}`
 to raise the shoulders and tighten the centre band. Each control accepts 0 to 1.
-These are manual garment choices. The neck and outfit are baked together.
+Add `"neckSpreadMm": 4` inside `crew` for a broader neck. Values from 0 to 6
+set the approximate extra width on **each** side in millimetres. The offset
+tapers into the jaw and shoulders. This is manual art direction on the
+assembled body. It changes the face and outfit GLBs together after fitting,
+so the pre-rig neutral hash stays the same and the baked asset hash changes.
+The default of zero preserves the existing fit.
 
 The `groom` setting defaults to `"knot"`. Alongside `"coil"`, three styles
 are available for a measured hairline. `"loose-knot"`, `"textured"` and

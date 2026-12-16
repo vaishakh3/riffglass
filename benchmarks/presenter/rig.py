@@ -105,11 +105,14 @@ def assemble(head, poses, performer, camera, performance, *, portrait=None):
     proportions = performance.get("proportions", False)
     native_mouth = performance.get("nativeShade", {}).get("mouth", False)
     native_eyes = performance.get("nativeShade", {}).get("eyes", False)
+    spread = 0
     if actor == INES:
         clothes = jacket(head, SOURCE["neck"], actor.skin)
     else:
         yarn = portrait.sweater if portrait else "mulberry"
-        crew = portrait.crew if portrait else None
+        crew = portrait.crew.copy() if portrait and portrait.crew is not None else None
+        if crew is not None:
+            spread = crew.pop("neckSpreadMm", 0)
         clothes = costume(
             head, SOURCE["neck"], actor.skin, yarn=yarn, crew=crew is not None, **(crew or {})
         )
@@ -140,6 +143,11 @@ def assemble(head, poses, performer, camera, performance, *, portrait=None):
             if mandible:
                 kits[key] = [neck(part) for part in kits[key]]
             kits[key] = fit_neck(kits[key], performer)
+    if spread:
+        from portrait.neckline import adjust
+
+        for key in ("face", "outfit"):
+            kits[key] = [adjust(part, spread) for part in kits[key]]
     if portrait is not None:
         portrait.paint(kits["face"][0])
     if native_mouth or native_eyes:

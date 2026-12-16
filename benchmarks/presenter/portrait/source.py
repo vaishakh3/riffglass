@@ -104,10 +104,13 @@ def crew_fit(ann):
     if "crew" not in ann:
         return None
     spec = ann["crew"]
-    if not isinstance(spec, dict) or not spec.keys() <= {"rise", "band"}:
-        raise ValueError("Expected crew with optional rise and band")
+    if not isinstance(spec, dict) or not spec.keys() <= {"rise", "band", "neckSpreadMm"}:
+        raise ValueError("Expected crew with optional rise, band and neckSpreadMm")
     fit = {"rise": 0.0, "band": 0.0, **spec}
-    if any(type(v) not in (int, float) or not 0 <= v <= 1 for v in fit.values()):
+    spread = fit.get("neckSpreadMm", 0)
+    if type(spread) not in (int, float) or not 0 <= spread <= 6:
+        raise ValueError("Expected crew neckSpreadMm between 0 and 6")
+    if any(type(fit[k]) not in (int, float) or not 0 <= fit[k] <= 1 for k in ("rise", "band")):
         raise ValueError("Expected crew rise and band between 0 and 1")
     return fit
 
