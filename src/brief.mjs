@@ -218,6 +218,8 @@ function heightRange(tokens) {
       refuse('Use a single overall height in m, cm or mm.', tokens[i]);
     }
     set(low / (u ?? v), high / v, i);
+    // Other lengths are never implicit requests to resize the assembly.
+    for (let k = i + 1; k < j; k++) tokens[k].overall = true;
     i = j - 1;
   }
   // Prevent 'high', 'tall', 'bottom' or 'top' in a global size from
@@ -232,6 +234,26 @@ const has = (list, words) => list.some(w => words.includes(w));
 export const shapeOf = w => shapes.get(w);
 export const quantity = w => w === 'pair' ? 2 : amounts.includes(w) ? amounts.indexOf(w) :
   isNumber(w) ? Number(w) : undefined;
+
+function afterSwatch(words, i) {
+  if (words[i] === '(' && isColor(words[i + 1]) && words[i + 2] === ')') return i + 3;
+  return isColor(words[i]) ? i + 1 : i;
+}
+
+// Recognize a label only in the name slot next to the noun or its color.
+// Leave swatches, directions and ordinary modifiers to their own readers.
+function parenthesizedName(tokens, words, i) {
+  if (words[i] !== '(') return;
+  const token = tokens[i + 1], name = token?.word;
+  const next = words[i + 2];
+  if (stop.has(name) || aliases.has(name) || (['x', 'y', 'z'].includes(name) && next === 'axis') ||
+      (quantity(name) !== undefined && (Object.hasOwn(units, next) || next === 'copies'))) return;
+  if (!key(name) || connectors.has(name) || ordinal.includes(name) || next !== ')' ||
+      words[i + 3] === ')' || token.end - token.start !== name.length) {
+    refuse('Use one simple part name in parentheses.', token ?? tokens[i]);
+  }
+  return token;
+}
 
 function phrases(tokens) {
   const rows = [], words = tokens.map(t => t.word);
@@ -248,19 +270,39 @@ function phrases(tokens) {
       if (['a', 'an', 'the', 'these', 'those', 'this', 'that'].includes(before)) break;
     }
     const before = words.slice(left, pos);
-    let labelPos = pos + 1;
-    if (words[labelPos] === '(' && isColor(words[labelPos + 1]) && words[labelPos + 2] === ')') labelPos += 3;
-    else if (isColor(words[labelPos])) labelPos++;
-    const named = ['named', 'called'].includes(words[labelPos]);
+    let labelPos = afterSwatch(words, pos + 1);
+    const naming = i => ['named', 'called'].includes(words[i]);
+    if (words[labelPos] === 'is' && naming(labelPos + 1)) labelPos++;
+    const named = naming(labelPos);
     if (named) labelPos++;
+    const nameToken = parenthesizedName(tokens, words, labelPos);
     const next = words[labelPos] ?? '';
     const bound = before.some(isColor) || labelPos > pos + 1 || isColor(words[labelPos + 1]) ||
       (words[labelPos + 1] === '(' && isColor(words[labelPos + 2]));
     const explicit = named || (bound && ['stack', 'mount', 'stand', 'set'].includes(next));
-    const label = ((key(next) && !connectors.has(next)) ||
-      (explicit && /^[a-z][a-z0-9]{0,27}$/.test(next))) ? next : null;
-    const end = label ? labelPos : pos;
-    rows.push({ pos, start: left, end, shape: shapes.get(word), before,
+    const plain = (key(next) && !connectors.has(next)) ||
+      (explicit && /^[a-z][a-z0-9]{0,27}$/.test(next));
+    const label = nameToken?.word ?? (plain ? next : null);
+    if (named && !nameToken) {
+      const word = tokens[labelPos], adjacent = tokens[labelPos + 1];
+      if (!plain || word.end - word.start !== next.length ||
+          (adjacent?.start === word.end && !punctuation(adjacent.word) &&
+            adjacent.word !== '(' && !isColor(adjacent.word))) {
+        refuse('Give the piece one simple name after named or called.', word ?? tokens[labelPos - 1]);
+      }
+    }
+    const end = nameToken ? afterSwatch(words, labelPos + 3) - 1 : plain ? labelPos : pos;
+    if (label) {
+      const after = afterSwatch(words, end + 1);
+      // A word in parentheses after an already named part may be a
+      // material note, e.g. "box named cabinet (oak)".
+      const another = key(words[after]) && (!words[after + 1] || punctuation(words[after + 1]));
+      if (naming(after) || (words[after] === 'is' && naming(after + 1)) ||
+          (nameToken && (another || parenthesizedName(tokens, words, after)))) {
+        refuse('Give the piece only one name.', tokens[after]);
+      }
+    }
+    rows.push({ pos, start: left, end, shape: shapes.get(word), before, nameToken,
       palette: before.filter(key).slice(-2), label });
     start = Math.max(pos + 1, end + 1);
   }
@@ -369,6 +411,11 @@ function inventoryOf(tokens) {
     rows.push(row);
     if (rows.length > 24) refuse('Use at most 24 pieces.', token);
   }
+  for (const row of rows) {
+    if (row.nameToken && rows.some(other => other !== row && other.label === row.label)) {
+      refuse('Use a distinct name for this group.', row.nameToken);
+    }
+  }
   const total = rows.reduce((sum, r) => sum + r.count, 0);
   if (total > 24) refuse('Use at most 24 pieces including repeats.');
   for (let i = 0; i < tokens.length; i++) {
@@ -420,6 +467,21 @@ function anchor(words, rows, self, token) {
   const names = keys.filter(w => others.some(r => r.label === w));
   const shape = keys.find(w => shapes.has(w));
   const palette = keys.filter(w => others.some(r => r.palette.includes(w)));
+  // "Above post and roof" cannot resolve to post just because roof is
+  // unknown. "Above them" is meaningful for one preceding repeated group.
+  const joined = words.findIndex(w => w === 'and');
+  const second = joined + (words[joined + 1] === 'the' ? 2 : 1);
+  if (joined > 0 && prefixOfAnchor(words.slice(0, joined), rows, self) &&
+      role(words[second]) && !connectors.has(words[second])) {
+    refuse('Name one attachment group. Use a plan for separate supports.', token);
+  }
+  if (!names.length && !shape && !palette.length && has(words, ['them', 'their', 'both'])) {
+    const prior = others.findLast(r => r.pos < self.pos);
+    if (!prior || prior.count < 2 || (words.includes('both') && prior.count !== 2)) {
+      refuse('Name one group as the support instead of a plural reference.', token);
+    }
+    return prior;
+  }
   let options = others.filter(r => names.every(w => r.label === w) && (!shape || r.shape === shapes.get(shape))
     && palette.every(w => r.palette.includes(w)));
   if (shape && words.includes('the') && keys.some(w => !shapes.has(w) && !names.includes(w) && !palette.includes(w))) {
@@ -430,7 +492,7 @@ function anchor(words, rows, self, token) {
   const earlier = options.filter(r => r.pos < self.pos);
   if (earlier.length) options = earlier;
   if (!names.length && !shape && !palette.length) {
-    if (words.includes('it') || words.includes('its') || words.includes('them') || words.includes('their')) return;
+    if (words.includes('it') || words.includes('its')) return;
     if (words.at(-1) === 'top' && has(words, ['above', 'below', 'behind'])) {
       refuse('Use a unique group name instead of a face direction.', token);
     }
@@ -463,6 +525,13 @@ function checkDetails(rows, tokens) {
       if (n && (separation(next) || (unit && ['apart', 'between'].includes(next)) ||
           (previous >= 0 && before.slice(previous + 1).every(t => ['of', 'is', 'at', 'exactly', '='].includes(t))))) {
         refuse('Give a single contact rule. Use an explicit plan for a measured gap.', tokens[i]);
+      }
+      // Feet can also name a group of supports. Require a dimension cue
+      // for that ambiguous unit. Height ranges were consumed above.
+      const feet = ['foot', 'feet'].includes(words[i + 1]);
+      const size = ['wide', 'long', 'deep', 'tall', 'high', 'thick', 'across', 'width', 'height', 'depth', 'radius', 'diameter'];
+      if (unit && !tokens[i].overall && (!feet || size.includes(next) || has(before, size))) {
+        refuse('Use a numeric plan for individual dimensions. Only the overall height can be measured here.', tokens[i]);
       }
     }
     if (rows.some(r => i >= r.start && i <= r.end)) continue;
@@ -679,6 +748,9 @@ function relation(row, i, rows, tokens) {
     : local === leading ? row.start - (beforeCommand ? prefix.length : leading.length)
     : row.start;
   const support = tokens.slice(start, start + local.length).find(t => t.support);
+  if ((local.includes('side') && !labels.length) || local.includes('beside')) {
+    refuse('Name the attachment face explicitly, such as the left or the right side.', pos);
+  }
   if (support && labels.some(side => side !== directions[support.word])) {
     refuse('A support needs one clear face. Specify above, below, left, right, front or back.', support);
   }
@@ -747,7 +819,8 @@ function relation(row, i, rows, tokens) {
     else if (normal !== 'y' && has(local, ['face', 'against', 'on'])) hint.axis = 'face';
   }
   if (['above', 'below', 'front', 'back'].includes(side)) {
-    const relative = after.slice(0, 22);
+    // A shift in the following sentence belongs to that command.
+    const relative = after.slice(0, last < 0 ? 22 : Math.min(22, last));
     const offset = relative.findIndex(w => shiftWords.includes(w));
     if (offset >= 0) {
       const end = relative.indexOf(',', offset);
@@ -956,10 +1029,11 @@ export function arrange(rows, hints, height, original = []) {
     if (i === 0) part.at = [0, 0, 0];
     else {
       part.place = { part: anchor.id, side };
-      if (bias) part.place.offset = [rounded((bias === 'right' ? 0.3 : -0.3) * width), 0, 0];
       const align = old?.place.align?.[0];
+      const oldShift = align ?? old?.place.offset?.[0];
       shifts[i] = ['front', 'back'].includes(side) ?
-        row.relation?.bias ?? (align && (align < 0 ? 'left' : 'right')) : bias;
+        row.relation?.bias ?? (oldShift && (oldShift < 0 ? 'left' : 'right')) : bias;
+      if (shifts[i]) part.place.offset = [rounded((shifts[i] === 'right' ? 0.3 : -0.3) * width), 0, 0];
       if (shifts[i] && (row.relation?.edge || Math.abs(align) === 1)) {
         if (anchor.shape !== 'box' || anchor.row || width >= anchor.size[0]) {
           refuse('Use one wider box as the support for an edge placement.');

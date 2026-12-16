@@ -126,6 +126,20 @@ test('keep free rows, unqualified siblings, different faces and single offsets u
   assert.deepEqual(split.parts[2].place.offset, [0.6, 0, 0]);
 });
 
+test('one shifted badge keeps the requested offset and surface contact on a vertical face', () => {
+  for (const side of ['front', 'back']) for (const [shift, sign] of [['left', -1], ['right', 1]]) {
+    const plan = review(base + pin + ' on the ' + side + ' of base, shifted ' + shift + '.');
+    assert.deepEqual(plan.parts[1].place, { part: 'base', side, offset: [0.6 * sign, 0, 0] });
+    const mesh = evaluate(plan);
+    const bounds = mesh.map(piece => graphics.bounds([piece]));
+    const centers = bounds.map(box => (box[0][0] + box[0][1]) / 2);
+    near(centers[1] - centers[0], 0.3 * sign * (bounds[1][0][1] - bounds[1][0][0]));
+    const [hit] = partContacts(mesh, true).shown;
+    assert.equal(hit.kind, 'touch');
+    assert.deepEqual(hit.touchAxes, ['z']);
+  }
+});
+
 test('an orphaned row, conflicting directions and unsupported contact layouts stop before lowering', () => {
   for (const text of [
     rungs + ' in a vertical row on the right face.',
