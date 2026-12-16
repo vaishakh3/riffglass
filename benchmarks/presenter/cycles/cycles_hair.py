@@ -953,7 +953,7 @@ def _brushed_turns(batches):
     return turns
 
 
-def _interlace(batches, skin, rng, density, turns=_TURNS):
+def _interlace(batches, skin, rng, density, turns=_TURNS, *, radial=False):
     """Fine split locks with independently twisting fibres and staggered crests."""
     t = np.linspace(0.0, 1.0, 25)[None, :]
     arch = np.sin(np.pi * t)
@@ -1019,6 +1019,10 @@ def _interlace(batches, skin, rng, density, turns=_TURNS):
                 up = axis_n[:, 0]
                 root = knots[0] + across[:, 0] * (0.69 * drift[:, 0:1] + hair(-0.00058, 0.00058))
                 root += np.cross(up, across[:, 0]) * (lock(-0.00143, 0.00171) + hair(-0.00055, 0.00055))
+                if radial:
+                    # Near the ear a lateral shift can cross the helix or
+                    # a triangle boundary. Use each new root's own ray.
+                    up = _unit((root - center) / axis)
                 depth = _in_skin(root, up, skin)
                 valid = np.isfinite(depth)
                 root += up * (np.where(valid, depth, 0.0)[:, None] - hair(0.00021, 0.00045))
@@ -1362,7 +1366,7 @@ def strand_data(path, *, density=1.0, seed=461017, skin=None, pigment=None):
         else:
             turns = _brushed_turns(batches) if brushed else _TURNS
             amount = density
-        for p, r, shade in _interlace(batches, skin, rng, amount, turns):
+        for p, r, shade in _interlace(batches, skin, rng, amount, turns, radial=closed):
             if closed and style == "textured":
                 # Keep a thin, taut core under each twist and a separately
                 # sampled set of finer shafts that wrap back around it.
