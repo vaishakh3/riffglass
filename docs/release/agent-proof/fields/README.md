@@ -55,4 +55,4 @@ node benchmarks/authoring/field-report.mjs --engine "$engine" \
   --requests "$trial/requests.json" --verify "$trial/answers.json"
 ```
 
-See the [original protocol](../../../../benchmarks/authoring/field-trials/PROTOCOL.md#reproduce-and-audit) for generation settings and the [report adapter](../../../../benchmarks/authoring/field-report.mjs) for engine, freeze, request and plan hashes. These examples are now exposed. The [next test](../../../../benchmarks/authoring/field-choice-trials/PROTOCOL.md) generates two new replies per request to isolate the effect of a restricted grammar.
+See the [original protocol](../../../../benchmarks/authoring/field-trials/PROTOCOL.md#reproduce-and-audit) for generation settings and the [report adapter](../../../../benchmarks/authoring/field-report.mjs) for engine, freeze, request and plan hashes. These examples are now exposed. The [next test](../../../../benchmarks/authoring/field-choice-trials/PROTOCOL.md) generates two new replies per request to isolate the effect of a restricted grammar. Separately, [replacing source with a spatial table](../space/) reduced accuracy on two new assets.

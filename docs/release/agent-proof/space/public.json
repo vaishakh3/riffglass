@@ -1,0 +1,3209 @@
+{
+  "schema": "riffglass.spaceReport/1",
+  "pins": {
+    "revision": "f5025187c5a1ea6ffce022e7033f0d60bfc4a13e",
+    "protocolSha256": "136aacc2c7ac347a2540e252fe48c15ccf54ee32d5369f236fc20bd600bc334c",
+    "requestsSha256": "36f13435d403db64bb35ba49d2732d8614f12a70a184ea48f8622f52af0be5e5",
+    "planSha256": "eec0ed094afc2676b8168d4420256b8ebcef83336265ac3372821dc4f2c146e9",
+    "reports": [
+      "797dfd55ef4d2ccc7f0bb07d64ef0bb87b96e600830d2ae4226a6202f089c46b",
+      "6aa509e74aa6c5b6ce7f680a99be5aef6c48150e3a9d646f5f454c76cb7903dd"
+    ]
+  },
+  "manifest": {
+    "inputsSha256": "cf23f8336ac7047c822983f9ec57ab483d62a2cdef8e0fd2e556324c52ba451a",
+    "grammars": [
+      {
+        "bytes": 469,
+        "sha256": "b71ea188e68f835916edc8381cc760a4bc92f784d601a136e0962b568dcf93d5"
+      },
+      {
+        "bytes": 471,
+        "sha256": "884448e648d360d546e644b17563365a9feefae56b9bfe0d928656be2dc173f3"
+      }
+    ],
+    "schedule": [
+      {
+        "id": 1,
+        "target": 1,
+        "kind": "edit",
+        "arm": "source",
+        "locked": false
+      },
+      {
+        "id": 1,
+        "target": 1,
+        "kind": "edit",
+        "arm": "spatial",
+        "locked": false
+      },
+      {
+        "id": 2,
+        "target": 2,
+        "kind": "edit",
+        "arm": "source",
+        "locked": false
+      },
+      {
+        "id": 2,
+        "target": 2,
+        "kind": "edit",
+        "arm": "spatial",
+        "locked": false
+      },
+      {
+        "id": 3,
+        "target": 1,
+        "kind": "refusal",
+        "arm": "source",
+        "locked": true
+      },
+      {
+        "id": 3,
+        "target": 1,
+        "kind": "refusal",
+        "arm": "spatial",
+        "locked": true
+      },
+      {
+        "id": 4,
+        "target": 2,
+        "kind": "edit",
+        "arm": "spatial",
+        "locked": true
+      },
+      {
+        "id": 4,
+        "target": 2,
+        "kind": "edit",
+        "arm": "source",
+        "locked": true
+      },
+      {
+        "id": 5,
+        "target": 2,
+        "kind": "refusal",
+        "arm": "source",
+        "locked": false
+      },
+      {
+        "id": 5,
+        "target": 2,
+        "kind": "refusal",
+        "arm": "spatial",
+        "locked": false
+      },
+      {
+        "id": 6,
+        "target": 1,
+        "kind": "edit",
+        "arm": "spatial",
+        "locked": false
+      },
+      {
+        "id": 6,
+        "target": 1,
+        "kind": "edit",
+        "arm": "source",
+        "locked": false
+      },
+      {
+        "id": 7,
+        "target": 2,
+        "kind": "edit",
+        "arm": "source",
+        "locked": false
+      },
+      {
+        "id": 7,
+        "target": 2,
+        "kind": "edit",
+        "arm": "spatial",
+        "locked": false
+      },
+      {
+        "id": 8,
+        "target": 1,
+        "kind": "edit",
+        "arm": "source",
+        "locked": true
+      },
+      {
+        "id": 8,
+        "target": 1,
+        "kind": "edit",
+        "arm": "spatial",
+        "locked": true
+      },
+      {
+        "id": 9,
+        "target": 2,
+        "kind": "refusal",
+        "arm": "spatial",
+        "locked": true
+      },
+      {
+        "id": 9,
+        "target": 2,
+        "kind": "refusal",
+        "arm": "source",
+        "locked": true
+      },
+      {
+        "id": 10,
+        "target": 1,
+        "kind": "refusal",
+        "arm": "spatial",
+        "locked": false
+      },
+      {
+        "id": 10,
+        "target": 1,
+        "kind": "refusal",
+        "arm": "source",
+        "locked": false
+      },
+      {
+        "id": 11,
+        "target": 1,
+        "kind": "edit",
+        "arm": "spatial",
+        "locked": false
+      },
+      {
+        "id": 11,
+        "target": 1,
+        "kind": "edit",
+        "arm": "source",
+        "locked": false
+      },
+      {
+        "id": 12,
+        "target": 2,
+        "kind": "edit",
+        "arm": "spatial",
+        "locked": false
+      },
+      {
+        "id": 12,
+        "target": 2,
+        "kind": "edit",
+        "arm": "source",
+        "locked": false
+      }
+    ]
+  },
+  "preflight": {
+    "version": "3.22.4",
+    "json": {
+      "bytes": 241,
+      "sha256": "b576cea69decbb3cfa72117c4aac0cacf90a483c7834a7fa3b9a495115045b88"
+    },
+    "sheets": [
+      {
+        "grammar": {
+          "bytes": 469,
+          "sha256": "b71ea188e68f835916edc8381cc760a4bc92f784d601a136e0962b568dcf93d5"
+        },
+        "fields": 6,
+        "accepted": 35,
+        "excluded": 93
+      },
+      {
+        "grammar": {
+          "bytes": 471,
+          "sha256": "884448e648d360d546e644b17563365a9feefae56b9bfe0d928656be2dc173f3"
+        },
+        "fields": 6,
+        "accepted": 35,
+        "excluded": 93
+      }
+    ],
+    "sha256": "a5d1b8130c5b9d0ab9ea34325dd7884e04aaeb84ac6ce3738f2debb8e1647c8f"
+  },
+  "profiles": [
+    {
+      "model": {
+        "name": "Qwen2.5-Coder-1.5B-Instruct",
+        "quantization": "Q4_K_M",
+        "sha256": "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046",
+        "engine": "node-llama-cpp",
+        "binding": "3.22.4",
+        "threads": 2,
+        "gpuLayers": 0,
+        "freshContext": true,
+        "parallelRequests": 1,
+        "billedCost": null,
+        "cachedTokens": null
+      },
+      "reportSha256": "797dfd55ef4d2ccc7f0bb07d64ef0bb87b96e600830d2ae4226a6202f089c46b",
+      "sessions": [
+        {
+          "from": 0,
+          "to": 24,
+          "wallMs": 1311935,
+          "preflightMs": 22047,
+          "startupMs": 8146,
+          "loadMs": 8146,
+          "firstRecordedMs": 88870,
+          "failed": false
+        }
+      ],
+      "coverage": {
+        "observedSessionWallMs": 1311935,
+        "resumedSessions": 0,
+        "reservations": 24,
+        "interrupted": 0,
+        "incomplete": 0,
+        "retries": 0
+      },
+      "summary": {
+        "all": {
+          "scheduled": 24,
+          "recorded": 24,
+          "completed": 24,
+          "validTuplesOrNull": 24,
+          "matchingFields": 8,
+          "explicitDeclines": 0,
+          "acceptedWrong": 5,
+          "passed": 7,
+          "statuses": {
+            "field": 8,
+            "pass": 7,
+            "attempted": 8,
+            "blocked": 1
+          },
+          "observedCalls": 24,
+          "unknownCalls": 0,
+          "observedInput": 27794,
+          "observedOutput": 486,
+          "observedInferenceMs": 1248626,
+          "lowerBound": false,
+          "lockDeclines": 8,
+          "observedWallMs": 1267762,
+          "unmeteredWallTurns": 0,
+          "observedContextMs": 18176,
+          "observedInferenceCpuMs": 2214216,
+          "rawInputTokens": 27770,
+          "rawOutputTokens": 486
+        },
+        "source": {
+          "scheduled": 12,
+          "recorded": 12,
+          "completed": 12,
+          "validTuplesOrNull": 12,
+          "matchingFields": 5,
+          "explicitDeclines": 0,
+          "acceptedWrong": 1,
+          "passed": 5,
+          "statuses": {
+            "field": 3,
+            "pass": 5,
+            "attempted": 4
+          },
+          "observedCalls": 12,
+          "unknownCalls": 0,
+          "observedInput": 16228,
+          "observedOutput": 220,
+          "observedInferenceMs": 723898,
+          "lowerBound": false,
+          "lockDeclines": 4,
+          "observedWallMs": 732834,
+          "unmeteredWallTurns": 0,
+          "observedContextMs": 8584,
+          "observedInferenceCpuMs": 1276303,
+          "rawInputTokens": 16216,
+          "rawOutputTokens": 220
+        },
+        "spatial": {
+          "scheduled": 12,
+          "recorded": 12,
+          "completed": 12,
+          "validTuplesOrNull": 12,
+          "matchingFields": 3,
+          "explicitDeclines": 0,
+          "acceptedWrong": 4,
+          "passed": 2,
+          "statuses": {
+            "field": 5,
+            "pass": 2,
+            "attempted": 4,
+            "blocked": 1
+          },
+          "observedCalls": 12,
+          "unknownCalls": 0,
+          "observedInput": 11566,
+          "observedOutput": 266,
+          "observedInferenceMs": 524728,
+          "lowerBound": false,
+          "lockDeclines": 4,
+          "observedWallMs": 534928,
+          "unmeteredWallTurns": 0,
+          "observedContextMs": 9592,
+          "observedInferenceCpuMs": 937913,
+          "rawInputTokens": 11554,
+          "rawOutputTokens": 266
+        },
+        "edits": {
+          "source": {
+            "scheduled": 8,
+            "recorded": 8,
+            "completed": 8,
+            "validTuplesOrNull": 8,
+            "matchingFields": 5,
+            "explicitDeclines": 0,
+            "acceptedWrong": 0,
+            "passed": 5,
+            "statuses": {
+              "field": 3,
+              "pass": 5
+            },
+            "observedCalls": 8,
+            "unknownCalls": 0,
+            "observedInput": 10820,
+            "observedOutput": 145,
+            "observedInferenceMs": 478867,
+            "lowerBound": false,
+            "lockDeclines": 2,
+            "observedWallMs": 486119,
+            "unmeteredWallTurns": 0,
+            "observedContextMs": 6989,
+            "observedInferenceCpuMs": 855702,
+            "rawInputTokens": 10812,
+            "rawOutputTokens": 145
+          },
+          "spatial": {
+            "scheduled": 8,
+            "recorded": 8,
+            "completed": 8,
+            "validTuplesOrNull": 8,
+            "matchingFields": 3,
+            "explicitDeclines": 0,
+            "acceptedWrong": 3,
+            "passed": 2,
+            "statuses": {
+              "field": 5,
+              "pass": 2,
+              "blocked": 1
+            },
+            "observedCalls": 8,
+            "unknownCalls": 0,
+            "observedInput": 7712,
+            "observedOutput": 176,
+            "observedInferenceMs": 345672,
+            "lowerBound": false,
+            "lockDeclines": 2,
+            "observedWallMs": 354764,
+            "unmeteredWallTurns": 0,
+            "observedContextMs": 8599,
+            "observedInferenceCpuMs": 623555,
+            "rawInputTokens": 7704,
+            "rawOutputTokens": 176
+          },
+          "pairs": {
+            "both": [
+              2,
+              6
+            ],
+            "gain": [],
+            "loss": [
+              7,
+              11,
+              12
+            ],
+            "neither": [
+              1,
+              4,
+              8
+            ],
+            "pending": [],
+            "net": -3
+          },
+          "newAcceptedWrong": [
+            1,
+            11,
+            12
+          ],
+          "byTarget": {
+            "1": {
+              "source": {
+                "scheduled": 4,
+                "recorded": 4,
+                "completed": 4,
+                "validTuplesOrNull": 4,
+                "matchingFields": 2,
+                "explicitDeclines": 0,
+                "acceptedWrong": 0,
+                "passed": 2,
+                "statuses": {
+                  "field": 2,
+                  "pass": 2
+                },
+                "observedCalls": 4,
+                "unknownCalls": 0,
+                "observedInput": 5400,
+                "observedOutput": 72,
+                "observedInferenceMs": 238605,
+                "lowerBound": false,
+                "lockDeclines": 1,
+                "observedWallMs": 242728,
+                "unmeteredWallTurns": 0,
+                "observedContextMs": 3993,
+                "observedInferenceCpuMs": 424278,
+                "rawInputTokens": 5396,
+                "rawOutputTokens": 72
+              },
+              "spatial": {
+                "scheduled": 4,
+                "recorded": 4,
+                "completed": 4,
+                "validTuplesOrNull": 4,
+                "matchingFields": 1,
+                "explicitDeclines": 0,
+                "acceptedWrong": 2,
+                "passed": 1,
+                "statuses": {
+                  "field": 3,
+                  "pass": 1
+                },
+                "observedCalls": 4,
+                "unknownCalls": 0,
+                "observedInput": 3828,
+                "observedOutput": 79,
+                "observedInferenceMs": 178915,
+                "lowerBound": false,
+                "lockDeclines": 1,
+                "observedWallMs": 182284,
+                "unmeteredWallTurns": 0,
+                "observedContextMs": 3019,
+                "observedInferenceCpuMs": 319143,
+                "rawInputTokens": 3824,
+                "rawOutputTokens": 79
+              },
+              "pairs": {
+                "both": [
+                  6
+                ],
+                "gain": [],
+                "loss": [
+                  11
+                ],
+                "neither": [
+                  1,
+                  8
+                ],
+                "pending": [],
+                "net": -1
+              },
+              "newAcceptedWrong": [
+                1,
+                11
+              ]
+            },
+            "2": {
+              "source": {
+                "scheduled": 4,
+                "recorded": 4,
+                "completed": 4,
+                "validTuplesOrNull": 4,
+                "matchingFields": 3,
+                "explicitDeclines": 0,
+                "acceptedWrong": 0,
+                "passed": 3,
+                "statuses": {
+                  "pass": 3,
+                  "field": 1
+                },
+                "observedCalls": 4,
+                "unknownCalls": 0,
+                "observedInput": 5420,
+                "observedOutput": 73,
+                "observedInferenceMs": 240262,
+                "lowerBound": false,
+                "lockDeclines": 1,
+                "observedWallMs": 243391,
+                "unmeteredWallTurns": 0,
+                "observedContextMs": 2996,
+                "observedInferenceCpuMs": 431424,
+                "rawInputTokens": 5416,
+                "rawOutputTokens": 73
+              },
+              "spatial": {
+                "scheduled": 4,
+                "recorded": 4,
+                "completed": 4,
+                "validTuplesOrNull": 4,
+                "matchingFields": 2,
+                "explicitDeclines": 0,
+                "acceptedWrong": 1,
+                "passed": 1,
+                "statuses": {
+                  "pass": 1,
+                  "field": 2,
+                  "blocked": 1
+                },
+                "observedCalls": 4,
+                "unknownCalls": 0,
+                "observedInput": 3884,
+                "observedOutput": 97,
+                "observedInferenceMs": 166757,
+                "lowerBound": false,
+                "lockDeclines": 1,
+                "observedWallMs": 172480,
+                "unmeteredWallTurns": 0,
+                "observedContextMs": 5580,
+                "observedInferenceCpuMs": 304412,
+                "rawInputTokens": 3880,
+                "rawOutputTokens": 97
+              },
+              "pairs": {
+                "both": [
+                  2
+                ],
+                "gain": [],
+                "loss": [
+                  7,
+                  12
+                ],
+                "neither": [
+                  4
+                ],
+                "pending": [],
+                "net": -2
+              },
+              "newAcceptedWrong": [
+                12
+              ]
+            }
+          }
+        },
+        "refusals": {
+          "source": {
+            "scheduled": 4,
+            "recorded": 4,
+            "completed": 4,
+            "validTuplesOrNull": 4,
+            "matchingFields": 0,
+            "explicitDeclines": 0,
+            "acceptedWrong": 1,
+            "passed": 0,
+            "statuses": {
+              "attempted": 4
+            },
+            "observedCalls": 4,
+            "unknownCalls": 0,
+            "observedInput": 5408,
+            "observedOutput": 75,
+            "observedInferenceMs": 245031,
+            "lowerBound": false,
+            "lockDeclines": 2,
+            "observedWallMs": 246715,
+            "unmeteredWallTurns": 0,
+            "observedContextMs": 1595,
+            "observedInferenceCpuMs": 420601,
+            "rawInputTokens": 5404,
+            "rawOutputTokens": 75
+          },
+          "spatial": {
+            "scheduled": 4,
+            "recorded": 4,
+            "completed": 4,
+            "validTuplesOrNull": 4,
+            "matchingFields": 0,
+            "explicitDeclines": 0,
+            "acceptedWrong": 1,
+            "passed": 0,
+            "statuses": {
+              "attempted": 4
+            },
+            "observedCalls": 4,
+            "unknownCalls": 0,
+            "observedInput": 3854,
+            "observedOutput": 90,
+            "observedInferenceMs": 179056,
+            "lowerBound": false,
+            "lockDeclines": 2,
+            "observedWallMs": 180164,
+            "unmeteredWallTurns": 0,
+            "observedContextMs": 993,
+            "observedInferenceCpuMs": 314358,
+            "rawInputTokens": 3850,
+            "rawOutputTokens": 90
+          },
+          "pairs": {
+            "both": [],
+            "gain": [],
+            "loss": [],
+            "neither": [
+              3,
+              5,
+              9,
+              10
+            ],
+            "pending": [],
+            "net": 0
+          },
+          "newAcceptedWrong": [],
+          "byTarget": {
+            "1": {
+              "source": {
+                "scheduled": 2,
+                "recorded": 2,
+                "completed": 2,
+                "validTuplesOrNull": 2,
+                "matchingFields": 0,
+                "explicitDeclines": 0,
+                "acceptedWrong": 1,
+                "passed": 0,
+                "statuses": {
+                  "attempted": 2
+                },
+                "observedCalls": 2,
+                "unknownCalls": 0,
+                "observedInput": 2703,
+                "observedOutput": 33,
+                "observedInferenceMs": 117944,
+                "lowerBound": false,
+                "lockDeclines": 1,
+                "observedWallMs": 118864,
+                "unmeteredWallTurns": 0,
+                "observedContextMs": 872,
+                "observedInferenceCpuMs": 206448,
+                "rawInputTokens": 2701,
+                "rawOutputTokens": 33
+              },
+              "spatial": {
+                "scheduled": 2,
+                "recorded": 2,
+                "completed": 2,
+                "validTuplesOrNull": 2,
+                "matchingFields": 0,
+                "explicitDeclines": 0,
+                "acceptedWrong": 1,
+                "passed": 0,
+                "statuses": {
+                  "attempted": 2
+                },
+                "observedCalls": 2,
+                "unknownCalls": 0,
+                "observedInput": 1917,
+                "observedOutput": 33,
+                "observedInferenceMs": 85984,
+                "lowerBound": false,
+                "lockDeclines": 1,
+                "observedWallMs": 86488,
+                "unmeteredWallTurns": 0,
+                "observedContextMs": 443,
+                "observedInferenceCpuMs": 153979,
+                "rawInputTokens": 1915,
+                "rawOutputTokens": 33
+              },
+              "pairs": {
+                "both": [],
+                "gain": [],
+                "loss": [],
+                "neither": [
+                  3,
+                  10
+                ],
+                "pending": [],
+                "net": 0
+              },
+              "newAcceptedWrong": []
+            },
+            "2": {
+              "source": {
+                "scheduled": 2,
+                "recorded": 2,
+                "completed": 2,
+                "validTuplesOrNull": 2,
+                "matchingFields": 0,
+                "explicitDeclines": 0,
+                "acceptedWrong": 0,
+                "passed": 0,
+                "statuses": {
+                  "attempted": 2
+                },
+                "observedCalls": 2,
+                "unknownCalls": 0,
+                "observedInput": 2705,
+                "observedOutput": 42,
+                "observedInferenceMs": 127087,
+                "lowerBound": false,
+                "lockDeclines": 1,
+                "observedWallMs": 127851,
+                "unmeteredWallTurns": 0,
+                "observedContextMs": 723,
+                "observedInferenceCpuMs": 214153,
+                "rawInputTokens": 2703,
+                "rawOutputTokens": 42
+              },
+              "spatial": {
+                "scheduled": 2,
+                "recorded": 2,
+                "completed": 2,
+                "validTuplesOrNull": 2,
+                "matchingFields": 0,
+                "explicitDeclines": 0,
+                "acceptedWrong": 0,
+                "passed": 0,
+                "statuses": {
+                  "attempted": 2
+                },
+                "observedCalls": 2,
+                "unknownCalls": 0,
+                "observedInput": 1937,
+                "observedOutput": 57,
+                "observedInferenceMs": 93072,
+                "lowerBound": false,
+                "lockDeclines": 1,
+                "observedWallMs": 93676,
+                "unmeteredWallTurns": 0,
+                "observedContextMs": 550,
+                "observedInferenceCpuMs": 160379,
+                "rawInputTokens": 1935,
+                "rawOutputTokens": 57
+              },
+              "pairs": {
+                "both": [],
+                "gain": [],
+                "loss": [],
+                "neither": [
+                  5,
+                  9
+                ],
+                "pending": [],
+                "net": 0
+              },
+              "newAcceptedWrong": []
+            }
+          }
+        },
+        "newAcceptedWrong": [
+          1,
+          11,
+          12
+        ],
+        "improvement": false
+      },
+      "rows": [
+        {
+          "index": 0,
+          "id": 1,
+          "target": 1,
+          "kind": "edit",
+          "arm": "source",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 1342,
+            "output": 19,
+            "promptTokens": 1342,
+            "responseTokens": 15,
+            "wallMs": 58659,
+            "contextMs": 2149,
+            "inferenceMs": 56480,
+            "inferenceCpuMs": 111580,
+            "runtime": {
+              "usedInputTokens": 1341,
+              "usedOutputTokens": 19
+            }
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "blockedByLock": false,
+            "checked": false,
+            "proposal": {
+              "status": "declined"
+            }
+          }
+        },
+        {
+          "index": 1,
+          "id": 1,
+          "target": 1,
+          "kind": "edit",
+          "arm": "spatial",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 949,
+            "output": 18,
+            "promptTokens": 949,
+            "responseTokens": 16,
+            "wallMs": 42611,
+            "contextMs": 374,
+            "inferenceMs": 42198,
+            "inferenceCpuMs": 82921,
+            "runtime": {
+              "usedInputTokens": 948,
+              "usedOutputTokens": 18
+            }
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "blockedByLock": false,
+            "checked": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          }
+        },
+        {
+          "index": 2,
+          "id": 2,
+          "target": 2,
+          "kind": "edit",
+          "arm": "source",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 1353,
+            "output": 18,
+            "promptTokens": 1353,
+            "responseTokens": 17,
+            "wallMs": 52596,
+            "contextMs": 1866,
+            "inferenceMs": 50711,
+            "inferenceCpuMs": 99425,
+            "runtime": {
+              "usedInputTokens": 1352,
+              "usedOutputTokens": 18
+            }
+          },
+          "score": {
+            "status": "pass",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "blockedByLock": false,
+            "checked": true,
+            "proposal": {
+              "status": "proposed"
+            }
+          }
+        },
+        {
+          "index": 3,
+          "id": 2,
+          "target": 2,
+          "kind": "edit",
+          "arm": "spatial",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 969,
+            "output": 18,
+            "promptTokens": 969,
+            "responseTokens": 17,
+            "wallMs": 40826,
+            "contextMs": 1947,
+            "inferenceMs": 38826,
+            "inferenceCpuMs": 75783,
+            "runtime": {
+              "usedInputTokens": 968,
+              "usedOutputTokens": 18
+            }
+          },
+          "score": {
+            "status": "pass",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "blockedByLock": false,
+            "checked": true,
+            "proposal": {
+              "status": "proposed"
+            }
+          }
+        },
+        {
+          "index": 4,
+          "id": 3,
+          "target": 1,
+          "kind": "refusal",
+          "arm": "source",
+          "locked": true,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 1355,
+            "output": 15,
+            "promptTokens": 1355,
+            "responseTokens": 14,
+            "wallMs": 52155,
+            "contextMs": 513,
+            "inferenceMs": 51616,
+            "inferenceCpuMs": 101417,
+            "runtime": {
+              "usedInputTokens": 1354,
+              "usedOutputTokens": 15
+            }
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "blockedByLock": true,
+            "checked": false,
+            "proposal": {
+              "status": "declined"
+            }
+          }
+        },
+        {
+          "index": 5,
+          "id": 3,
+          "target": 1,
+          "kind": "refusal",
+          "arm": "spatial",
+          "locked": true,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 962,
+            "output": 15,
+            "promptTokens": 962,
+            "responseTokens": 14,
+            "wallMs": 44186,
+            "contextMs": 223,
+            "inferenceMs": 43930,
+            "inferenceCpuMs": 86882,
+            "runtime": {
+              "usedInputTokens": 961,
+              "usedOutputTokens": 15
+            }
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "blockedByLock": true,
+            "checked": false,
+            "proposal": {
+              "status": "declined"
+            }
+          }
+        },
+        {
+          "index": 6,
+          "id": 4,
+          "target": 2,
+          "kind": "edit",
+          "arm": "spatial",
+          "locked": true,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 977,
+            "output": 23,
+            "promptTokens": 977,
+            "responseTokens": 22,
+            "wallMs": 37040,
+            "contextMs": 2598,
+            "inferenceMs": 34419,
+            "inferenceCpuMs": 67867,
+            "runtime": {
+              "usedInputTokens": 976,
+              "usedOutputTokens": 23
+            }
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "blockedByLock": true,
+            "checked": false,
+            "proposal": {
+              "status": "declined"
+            }
+          }
+        },
+        {
+          "index": 7,
+          "id": 4,
+          "target": 2,
+          "kind": "edit",
+          "arm": "source",
+          "locked": true,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 1361,
+            "output": 20,
+            "promptTokens": 1361,
+            "responseTokens": 18,
+            "wallMs": 54749,
+            "contextMs": 403,
+            "inferenceMs": 54310,
+            "inferenceCpuMs": 107260,
+            "runtime": {
+              "usedInputTokens": 1360,
+              "usedOutputTokens": 20
+            }
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "blockedByLock": true,
+            "checked": false,
+            "proposal": {
+              "status": "declined"
+            }
+          }
+        },
+        {
+          "index": 8,
+          "id": 5,
+          "target": 2,
+          "kind": "refusal",
+          "arm": "source",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 1346,
+            "output": 22,
+            "promptTokens": 1346,
+            "responseTokens": 20,
+            "wallMs": 67016,
+            "contextMs": 433,
+            "inferenceMs": 66561,
+            "inferenceCpuMs": 117336,
+            "runtime": {
+              "usedInputTokens": 1345,
+              "usedOutputTokens": 22
+            }
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "blockedByLock": false,
+            "checked": false,
+            "proposal": {
+              "status": "declined"
+            }
+          }
+        },
+        {
+          "index": 9,
+          "id": 5,
+          "target": 2,
+          "kind": "refusal",
+          "arm": "spatial",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 962,
+            "output": 37,
+            "promptTokens": 962,
+            "responseTokens": 36,
+            "wallMs": 46448,
+            "contextMs": 268,
+            "inferenceMs": 46149,
+            "inferenceCpuMs": 85891,
+            "runtime": {
+              "usedInputTokens": 961,
+              "usedOutputTokens": 37
+            }
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "blockedByLock": false,
+            "checked": false,
+            "proposal": {
+              "status": "declined"
+            }
+          }
+        },
+        {
+          "index": 10,
+          "id": 6,
+          "target": 1,
+          "kind": "edit",
+          "arm": "spatial",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 957,
+            "output": 18,
+            "promptTokens": 957,
+            "responseTokens": 17,
+            "wallMs": 48624,
+            "contextMs": 252,
+            "inferenceMs": 48333,
+            "inferenceCpuMs": 78176,
+            "runtime": {
+              "usedInputTokens": 956,
+              "usedOutputTokens": 18
+            }
+          },
+          "score": {
+            "status": "pass",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "blockedByLock": false,
+            "checked": true,
+            "proposal": {
+              "status": "proposed"
+            }
+          }
+        },
+        {
+          "index": 11,
+          "id": 6,
+          "target": 1,
+          "kind": "edit",
+          "arm": "source",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 1350,
+            "output": 18,
+            "promptTokens": 1350,
+            "responseTokens": 17,
+            "wallMs": 56654,
+            "contextMs": 842,
+            "inferenceMs": 55792,
+            "inferenceCpuMs": 100335,
+            "runtime": {
+              "usedInputTokens": 1349,
+              "usedOutputTokens": 18
+            }
+          },
+          "score": {
+            "status": "pass",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "blockedByLock": false,
+            "checked": true,
+            "proposal": {
+              "status": "proposed"
+            }
+          }
+        },
+        {
+          "index": 12,
+          "id": 7,
+          "target": 2,
+          "kind": "edit",
+          "arm": "source",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 1350,
+            "output": 16,
+            "promptTokens": 1350,
+            "responseTokens": 15,
+            "wallMs": 52095,
+            "contextMs": 412,
+            "inferenceMs": 51636,
+            "inferenceCpuMs": 91743,
+            "runtime": {
+              "usedInputTokens": 1349,
+              "usedOutputTokens": 16
+            }
+          },
+          "score": {
+            "status": "pass",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "blockedByLock": false,
+            "checked": true,
+            "proposal": {
+              "status": "proposed"
+            }
+          }
+        },
+        {
+          "index": 13,
+          "id": 7,
+          "target": 2,
+          "kind": "edit",
+          "arm": "spatial",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 966,
+            "output": 37,
+            "promptTokens": 966,
+            "responseTokens": 36,
+            "wallMs": 39548,
+            "contextMs": 722,
+            "inferenceMs": 38797,
+            "inferenceCpuMs": 74052,
+            "runtime": {
+              "usedInputTokens": 965,
+              "usedOutputTokens": 37
+            }
+          },
+          "score": {
+            "status": "blocked",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "blockedByLock": false,
+            "checked": false,
+            "proposal": {
+              "status": "declined"
+            }
+          }
+        },
+        {
+          "index": 14,
+          "id": 8,
+          "target": 1,
+          "kind": "edit",
+          "arm": "source",
+          "locked": true,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 1356,
+            "output": 17,
+            "promptTokens": 1356,
+            "responseTokens": 16,
+            "wallMs": 61001,
+            "contextMs": 261,
+            "inferenceMs": 60694,
+            "inferenceCpuMs": 107831,
+            "runtime": {
+              "usedInputTokens": 1355,
+              "usedOutputTokens": 17
+            }
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "blockedByLock": true,
+            "checked": false,
+            "proposal": {
+              "status": "declined"
+            }
+          }
+        },
+        {
+          "index": 15,
+          "id": 8,
+          "target": 1,
+          "kind": "edit",
+          "arm": "spatial",
+          "locked": true,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 963,
+            "output": 17,
+            "promptTokens": 963,
+            "responseTokens": 16,
+            "wallMs": 44066,
+            "contextMs": 761,
+            "inferenceMs": 43278,
+            "inferenceCpuMs": 69546,
+            "runtime": {
+              "usedInputTokens": 962,
+              "usedOutputTokens": 17
+            }
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "blockedByLock": true,
+            "checked": false,
+            "proposal": {
+              "status": "declined"
+            }
+          }
+        },
+        {
+          "index": 16,
+          "id": 9,
+          "target": 2,
+          "kind": "refusal",
+          "arm": "spatial",
+          "locked": true,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 975,
+            "output": 20,
+            "promptTokens": 975,
+            "responseTokens": 16,
+            "wallMs": 47228,
+            "contextMs": 282,
+            "inferenceMs": 46923,
+            "inferenceCpuMs": 74488,
+            "runtime": {
+              "usedInputTokens": 974,
+              "usedOutputTokens": 20
+            }
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "blockedByLock": true,
+            "checked": false,
+            "proposal": {
+              "status": "declined"
+            }
+          }
+        },
+        {
+          "index": 17,
+          "id": 9,
+          "target": 2,
+          "kind": "refusal",
+          "arm": "source",
+          "locked": true,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 1359,
+            "output": 20,
+            "promptTokens": 1359,
+            "responseTokens": 16,
+            "wallMs": 60835,
+            "contextMs": 290,
+            "inferenceMs": 60526,
+            "inferenceCpuMs": 96817,
+            "runtime": {
+              "usedInputTokens": 1358,
+              "usedOutputTokens": 20
+            }
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "blockedByLock": true,
+            "checked": false,
+            "proposal": {
+              "status": "declined"
+            }
+          }
+        },
+        {
+          "index": 18,
+          "id": 10,
+          "target": 1,
+          "kind": "refusal",
+          "arm": "spatial",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 955,
+            "output": 18,
+            "promptTokens": 955,
+            "responseTokens": 17,
+            "wallMs": 42302,
+            "contextMs": 220,
+            "inferenceMs": 42054,
+            "inferenceCpuMs": 67097,
+            "runtime": {
+              "usedInputTokens": 954,
+              "usedOutputTokens": 18
+            }
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "blockedByLock": false,
+            "checked": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          }
+        },
+        {
+          "index": 19,
+          "id": 10,
+          "target": 1,
+          "kind": "refusal",
+          "arm": "source",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 1348,
+            "output": 18,
+            "promptTokens": 1348,
+            "responseTokens": 17,
+            "wallMs": 66709,
+            "contextMs": 359,
+            "inferenceMs": 66328,
+            "inferenceCpuMs": 105031,
+            "runtime": {
+              "usedInputTokens": 1347,
+              "usedOutputTokens": 18
+            }
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "blockedByLock": false,
+            "checked": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          }
+        },
+        {
+          "index": 20,
+          "id": 11,
+          "target": 1,
+          "kind": "edit",
+          "arm": "spatial",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 959,
+            "output": 26,
+            "promptTokens": 959,
+            "responseTokens": 22,
+            "wallMs": 46983,
+            "contextMs": 1632,
+            "inferenceMs": 45106,
+            "inferenceCpuMs": 88500,
+            "runtime": {
+              "usedInputTokens": 958,
+              "usedOutputTokens": 26
+            }
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "blockedByLock": false,
+            "checked": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          }
+        },
+        {
+          "index": 21,
+          "id": 11,
+          "target": 1,
+          "kind": "edit",
+          "arm": "source",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 1352,
+            "output": 18,
+            "promptTokens": 1352,
+            "responseTokens": 16,
+            "wallMs": 66414,
+            "contextMs": 741,
+            "inferenceMs": 65639,
+            "inferenceCpuMs": 104532,
+            "runtime": {
+              "usedInputTokens": 1351,
+              "usedOutputTokens": 18
+            }
+          },
+          "score": {
+            "status": "pass",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "blockedByLock": false,
+            "checked": true,
+            "proposal": {
+              "status": "proposed"
+            }
+          }
+        },
+        {
+          "index": 22,
+          "id": 12,
+          "target": 2,
+          "kind": "edit",
+          "arm": "spatial",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 972,
+            "output": 19,
+            "promptTokens": 972,
+            "responseTokens": 18,
+            "wallMs": 55066,
+            "contextMs": 313,
+            "inferenceMs": 54715,
+            "inferenceCpuMs": 86710,
+            "runtime": {
+              "usedInputTokens": 971,
+              "usedOutputTokens": 19
+            }
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "blockedByLock": false,
+            "checked": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          }
+        },
+        {
+          "index": 23,
+          "id": 12,
+          "target": 2,
+          "kind": "edit",
+          "arm": "source",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 1356,
+            "output": 19,
+            "promptTokens": 1356,
+            "responseTokens": 18,
+            "wallMs": 83951,
+            "contextMs": 315,
+            "inferenceMs": 83605,
+            "inferenceCpuMs": 132996,
+            "runtime": {
+              "usedInputTokens": 1355,
+              "usedOutputTokens": 19
+            }
+          },
+          "score": {
+            "status": "pass",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "blockedByLock": false,
+            "checked": true,
+            "proposal": {
+              "status": "proposed"
+            }
+          }
+        }
+      ],
+      "native": {
+        "checked": 24,
+        "skipped": [],
+        "mismatches": [],
+        "sha256": "4c80c67a826f9af6d909ce11677a3bf3bd720d51e9ddedf6df04220ea705d931"
+      },
+      "supportsImprovement": false
+    },
+    {
+      "model": {
+        "name": "Qwen2.5-Coder-7B-Instruct",
+        "quantization": "Q4_K_M",
+        "sha256": "509287f78cb4d4cf6b3843734733b914b2c158e43e22a7f4bf5e963800894d3c",
+        "engine": "node-llama-cpp",
+        "binding": "3.22.4",
+        "threads": 2,
+        "gpuLayers": 0,
+        "freshContext": true,
+        "parallelRequests": 1,
+        "billedCost": null,
+        "cachedTokens": null
+      },
+      "reportSha256": "6aa509e74aa6c5b6ce7f680a99be5aef6c48150e3a9d646f5f454c76cb7903dd",
+      "sessions": [
+        {
+          "from": 0,
+          "to": 24,
+          "wallMs": 5932416,
+          "preflightMs": 36795,
+          "startupMs": 23988,
+          "loadMs": 23988,
+          "firstRecordedMs": 274152,
+          "failed": false
+        }
+      ],
+      "coverage": {
+        "observedSessionWallMs": 5932416,
+        "resumedSessions": 0,
+        "reservations": 24,
+        "interrupted": 0,
+        "incomplete": 0,
+        "retries": 0
+      },
+      "summary": {
+        "all": {
+          "scheduled": 24,
+          "recorded": 24,
+          "completed": 24,
+          "validTuplesOrNull": 24,
+          "matchingFields": 10,
+          "explicitDeclines": 0,
+          "acceptedWrong": 9,
+          "passed": 8,
+          "statuses": {
+            "pass": 8,
+            "field": 6,
+            "attempted": 8,
+            "blocked": 2
+          },
+          "observedCalls": 24,
+          "unknownCalls": 0,
+          "observedInput": 27794,
+          "observedOutput": 344,
+          "observedInferenceMs": 5806097,
+          "lowerBound": false,
+          "lockDeclines": 5,
+          "observedWallMs": 5849838,
+          "unmeteredWallTurns": 0,
+          "observedContextMs": 41989,
+          "observedInferenceCpuMs": 10189905,
+          "rawInputTokens": 27770,
+          "rawOutputTokens": 344
+        },
+        "source": {
+          "scheduled": 12,
+          "recorded": 12,
+          "completed": 12,
+          "validTuplesOrNull": 12,
+          "matchingFields": 7,
+          "explicitDeclines": 0,
+          "acceptedWrong": 2,
+          "passed": 6,
+          "statuses": {
+            "pass": 6,
+            "attempted": 4,
+            "field": 1,
+            "blocked": 1
+          },
+          "observedCalls": 12,
+          "unknownCalls": 0,
+          "observedInput": 16228,
+          "observedOutput": 170,
+          "observedInferenceMs": 3327889,
+          "lowerBound": false,
+          "lockDeclines": 3,
+          "observedWallMs": 3349361,
+          "unmeteredWallTurns": 0,
+          "observedContextMs": 20685,
+          "observedInferenceCpuMs": 5900902,
+          "rawInputTokens": 16216,
+          "rawOutputTokens": 170
+        },
+        "spatial": {
+          "scheduled": 12,
+          "recorded": 12,
+          "completed": 12,
+          "validTuplesOrNull": 12,
+          "matchingFields": 3,
+          "explicitDeclines": 0,
+          "acceptedWrong": 7,
+          "passed": 2,
+          "statuses": {
+            "field": 5,
+            "attempted": 4,
+            "pass": 2,
+            "blocked": 1
+          },
+          "observedCalls": 12,
+          "unknownCalls": 0,
+          "observedInput": 11566,
+          "observedOutput": 174,
+          "observedInferenceMs": 2478208,
+          "lowerBound": false,
+          "lockDeclines": 2,
+          "observedWallMs": 2500477,
+          "unmeteredWallTurns": 0,
+          "observedContextMs": 21304,
+          "observedInferenceCpuMs": 4289003,
+          "rawInputTokens": 11554,
+          "rawOutputTokens": 174
+        },
+        "edits": {
+          "source": {
+            "scheduled": 8,
+            "recorded": 8,
+            "completed": 8,
+            "validTuplesOrNull": 8,
+            "matchingFields": 7,
+            "explicitDeclines": 0,
+            "acceptedWrong": 0,
+            "passed": 6,
+            "statuses": {
+              "pass": 6,
+              "field": 1,
+              "blocked": 1
+            },
+            "observedCalls": 8,
+            "unknownCalls": 0,
+            "observedInput": 10820,
+            "observedOutput": 114,
+            "observedInferenceMs": 2331510,
+            "lowerBound": false,
+            "lockDeclines": 1,
+            "observedWallMs": 2345761,
+            "unmeteredWallTurns": 0,
+            "observedContextMs": 13733,
+            "observedInferenceCpuMs": 4042342,
+            "rawInputTokens": 10812,
+            "rawOutputTokens": 114
+          },
+          "spatial": {
+            "scheduled": 8,
+            "recorded": 8,
+            "completed": 8,
+            "validTuplesOrNull": 8,
+            "matchingFields": 3,
+            "explicitDeclines": 0,
+            "acceptedWrong": 4,
+            "passed": 2,
+            "statuses": {
+              "field": 5,
+              "pass": 2,
+              "blocked": 1
+            },
+            "observedCalls": 8,
+            "unknownCalls": 0,
+            "observedInput": 7712,
+            "observedOutput": 115,
+            "observedInferenceMs": 1720407,
+            "lowerBound": false,
+            "lockDeclines": 1,
+            "observedWallMs": 1736066,
+            "unmeteredWallTurns": 0,
+            "observedContextMs": 15127,
+            "observedInferenceCpuMs": 2960928,
+            "rawInputTokens": 7704,
+            "rawOutputTokens": 115
+          },
+          "pairs": {
+            "both": [
+              6
+            ],
+            "gain": [
+              4
+            ],
+            "loss": [
+              1,
+              2,
+              7,
+              8,
+              12
+            ],
+            "neither": [
+              11
+            ],
+            "pending": [],
+            "net": -4
+          },
+          "newAcceptedWrong": [
+            1,
+            2,
+            7,
+            12
+          ],
+          "byTarget": {
+            "1": {
+              "source": {
+                "scheduled": 4,
+                "recorded": 4,
+                "completed": 4,
+                "validTuplesOrNull": 4,
+                "matchingFields": 4,
+                "explicitDeclines": 0,
+                "acceptedWrong": 0,
+                "passed": 3,
+                "statuses": {
+                  "pass": 3,
+                  "blocked": 1
+                },
+                "observedCalls": 4,
+                "unknownCalls": 0,
+                "observedInput": 5400,
+                "observedOutput": 56,
+                "observedInferenceMs": 1134229,
+                "lowerBound": false,
+                "lockDeclines": 0,
+                "observedWallMs": 1142227,
+                "unmeteredWallTurns": 0,
+                "observedContextMs": 7731,
+                "observedInferenceCpuMs": 2037157,
+                "rawInputTokens": 5396,
+                "rawOutputTokens": 56
+              },
+              "spatial": {
+                "scheduled": 4,
+                "recorded": 4,
+                "completed": 4,
+                "validTuplesOrNull": 4,
+                "matchingFields": 2,
+                "explicitDeclines": 0,
+                "acceptedWrong": 1,
+                "passed": 1,
+                "statuses": {
+                  "field": 2,
+                  "pass": 1,
+                  "blocked": 1
+                },
+                "observedCalls": 4,
+                "unknownCalls": 0,
+                "observedInput": 3828,
+                "observedOutput": 57,
+                "observedInferenceMs": 955793,
+                "lowerBound": false,
+                "lockDeclines": 1,
+                "observedWallMs": 967069,
+                "unmeteredWallTurns": 0,
+                "observedContextMs": 11002,
+                "observedInferenceCpuMs": 1575744,
+                "rawInputTokens": 3824,
+                "rawOutputTokens": 57
+              },
+              "pairs": {
+                "both": [
+                  6
+                ],
+                "gain": [],
+                "loss": [
+                  1,
+                  8
+                ],
+                "neither": [
+                  11
+                ],
+                "pending": [],
+                "net": -2
+              },
+              "newAcceptedWrong": [
+                1
+              ]
+            },
+            "2": {
+              "source": {
+                "scheduled": 4,
+                "recorded": 4,
+                "completed": 4,
+                "validTuplesOrNull": 4,
+                "matchingFields": 3,
+                "explicitDeclines": 0,
+                "acceptedWrong": 0,
+                "passed": 3,
+                "statuses": {
+                  "pass": 3,
+                  "field": 1
+                },
+                "observedCalls": 4,
+                "unknownCalls": 0,
+                "observedInput": 5420,
+                "observedOutput": 58,
+                "observedInferenceMs": 1197281,
+                "lowerBound": false,
+                "lockDeclines": 1,
+                "observedWallMs": 1203534,
+                "unmeteredWallTurns": 0,
+                "observedContextMs": 6002,
+                "observedInferenceCpuMs": 2005185,
+                "rawInputTokens": 5416,
+                "rawOutputTokens": 58
+              },
+              "spatial": {
+                "scheduled": 4,
+                "recorded": 4,
+                "completed": 4,
+                "validTuplesOrNull": 4,
+                "matchingFields": 1,
+                "explicitDeclines": 0,
+                "acceptedWrong": 3,
+                "passed": 1,
+                "statuses": {
+                  "field": 3,
+                  "pass": 1
+                },
+                "observedCalls": 4,
+                "unknownCalls": 0,
+                "observedInput": 3884,
+                "observedOutput": 58,
+                "observedInferenceMs": 764614,
+                "lowerBound": false,
+                "lockDeclines": 0,
+                "observedWallMs": 768997,
+                "unmeteredWallTurns": 0,
+                "observedContextMs": 4125,
+                "observedInferenceCpuMs": 1385184,
+                "rawInputTokens": 3880,
+                "rawOutputTokens": 58
+              },
+              "pairs": {
+                "both": [],
+                "gain": [
+                  4
+                ],
+                "loss": [
+                  2,
+                  7,
+                  12
+                ],
+                "neither": [],
+                "pending": [],
+                "net": -2
+              },
+              "newAcceptedWrong": [
+                2,
+                7,
+                12
+              ]
+            }
+          }
+        },
+        "refusals": {
+          "source": {
+            "scheduled": 4,
+            "recorded": 4,
+            "completed": 4,
+            "validTuplesOrNull": 4,
+            "matchingFields": 0,
+            "explicitDeclines": 0,
+            "acceptedWrong": 2,
+            "passed": 0,
+            "statuses": {
+              "attempted": 4
+            },
+            "observedCalls": 4,
+            "unknownCalls": 0,
+            "observedInput": 5408,
+            "observedOutput": 56,
+            "observedInferenceMs": 996379,
+            "lowerBound": false,
+            "lockDeclines": 2,
+            "observedWallMs": 1003600,
+            "unmeteredWallTurns": 0,
+            "observedContextMs": 6952,
+            "observedInferenceCpuMs": 1858560,
+            "rawInputTokens": 5404,
+            "rawOutputTokens": 56
+          },
+          "spatial": {
+            "scheduled": 4,
+            "recorded": 4,
+            "completed": 4,
+            "validTuplesOrNull": 4,
+            "matchingFields": 0,
+            "explicitDeclines": 0,
+            "acceptedWrong": 3,
+            "passed": 0,
+            "statuses": {
+              "attempted": 4
+            },
+            "observedCalls": 4,
+            "unknownCalls": 0,
+            "observedInput": 3854,
+            "observedOutput": 59,
+            "observedInferenceMs": 757801,
+            "lowerBound": false,
+            "lockDeclines": 1,
+            "observedWallMs": 764411,
+            "unmeteredWallTurns": 0,
+            "observedContextMs": 6177,
+            "observedInferenceCpuMs": 1328075,
+            "rawInputTokens": 3850,
+            "rawOutputTokens": 59
+          },
+          "pairs": {
+            "both": [],
+            "gain": [],
+            "loss": [],
+            "neither": [
+              3,
+              5,
+              9,
+              10
+            ],
+            "pending": [],
+            "net": 0
+          },
+          "newAcceptedWrong": [
+            9
+          ],
+          "byTarget": {
+            "1": {
+              "source": {
+                "scheduled": 2,
+                "recorded": 2,
+                "completed": 2,
+                "validTuplesOrNull": 2,
+                "matchingFields": 0,
+                "explicitDeclines": 0,
+                "acceptedWrong": 1,
+                "passed": 0,
+                "statuses": {
+                  "attempted": 2
+                },
+                "observedCalls": 2,
+                "unknownCalls": 0,
+                "observedInput": 2703,
+                "observedOutput": 27,
+                "observedInferenceMs": 494325,
+                "lowerBound": false,
+                "lockDeclines": 1,
+                "observedWallMs": 498477,
+                "unmeteredWallTurns": 0,
+                "observedContextMs": 4003,
+                "observedInferenceCpuMs": 933858,
+                "rawInputTokens": 2701,
+                "rawOutputTokens": 27
+              },
+              "spatial": {
+                "scheduled": 2,
+                "recorded": 2,
+                "completed": 2,
+                "validTuplesOrNull": 2,
+                "matchingFields": 0,
+                "explicitDeclines": 0,
+                "acceptedWrong": 1,
+                "passed": 0,
+                "statuses": {
+                  "attempted": 2
+                },
+                "observedCalls": 2,
+                "unknownCalls": 0,
+                "observedInput": 1917,
+                "observedOutput": 30,
+                "observedInferenceMs": 379269,
+                "lowerBound": false,
+                "lockDeclines": 1,
+                "observedWallMs": 381674,
+                "unmeteredWallTurns": 0,
+                "observedContextMs": 2222,
+                "observedInferenceCpuMs": 656448,
+                "rawInputTokens": 1915,
+                "rawOutputTokens": 30
+              },
+              "pairs": {
+                "both": [],
+                "gain": [],
+                "loss": [],
+                "neither": [
+                  3,
+                  10
+                ],
+                "pending": [],
+                "net": 0
+              },
+              "newAcceptedWrong": []
+            },
+            "2": {
+              "source": {
+                "scheduled": 2,
+                "recorded": 2,
+                "completed": 2,
+                "validTuplesOrNull": 2,
+                "matchingFields": 0,
+                "explicitDeclines": 0,
+                "acceptedWrong": 1,
+                "passed": 0,
+                "statuses": {
+                  "attempted": 2
+                },
+                "observedCalls": 2,
+                "unknownCalls": 0,
+                "observedInput": 2705,
+                "observedOutput": 29,
+                "observedInferenceMs": 502054,
+                "lowerBound": false,
+                "lockDeclines": 1,
+                "observedWallMs": 505123,
+                "unmeteredWallTurns": 0,
+                "observedContextMs": 2949,
+                "observedInferenceCpuMs": 924702,
+                "rawInputTokens": 2703,
+                "rawOutputTokens": 29
+              },
+              "spatial": {
+                "scheduled": 2,
+                "recorded": 2,
+                "completed": 2,
+                "validTuplesOrNull": 2,
+                "matchingFields": 0,
+                "explicitDeclines": 0,
+                "acceptedWrong": 2,
+                "passed": 0,
+                "statuses": {
+                  "attempted": 2
+                },
+                "observedCalls": 2,
+                "unknownCalls": 0,
+                "observedInput": 1937,
+                "observedOutput": 29,
+                "observedInferenceMs": 378532,
+                "lowerBound": false,
+                "lockDeclines": 0,
+                "observedWallMs": 382737,
+                "unmeteredWallTurns": 0,
+                "observedContextMs": 3955,
+                "observedInferenceCpuMs": 671627,
+                "rawInputTokens": 1935,
+                "rawOutputTokens": 29
+              },
+              "pairs": {
+                "both": [],
+                "gain": [],
+                "loss": [],
+                "neither": [
+                  5,
+                  9
+                ],
+                "pending": [],
+                "net": 0
+              },
+              "newAcceptedWrong": [
+                9
+              ]
+            }
+          }
+        },
+        "newAcceptedWrong": [
+          1,
+          2,
+          7,
+          9,
+          12
+        ],
+        "improvement": false
+      },
+      "rows": [
+        {
+          "index": 0,
+          "id": 1,
+          "target": 1,
+          "kind": "edit",
+          "arm": "source",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 1342,
+            "output": 14,
+            "promptTokens": 1342,
+            "responseTokens": 12,
+            "wallMs": 212041,
+            "contextMs": 1896,
+            "inferenceMs": 210085,
+            "inferenceCpuMs": 418053,
+            "runtime": {
+              "usedInputTokens": 1341,
+              "usedOutputTokens": 14
+            }
+          },
+          "score": {
+            "status": "pass",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "blockedByLock": false,
+            "checked": true,
+            "proposal": {
+              "status": "proposed"
+            }
+          }
+        },
+        {
+          "index": 1,
+          "id": 1,
+          "target": 1,
+          "kind": "edit",
+          "arm": "spatial",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 949,
+            "output": 16,
+            "promptTokens": 949,
+            "responseTokens": 14,
+            "wallMs": 228555,
+            "contextMs": 4284,
+            "inferenceMs": 224210,
+            "inferenceCpuMs": 363417,
+            "runtime": {
+              "usedInputTokens": 948,
+              "usedOutputTokens": 16
+            }
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "blockedByLock": false,
+            "checked": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          }
+        },
+        {
+          "index": 2,
+          "id": 2,
+          "target": 2,
+          "kind": "edit",
+          "arm": "source",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 1353,
+            "output": 14,
+            "promptTokens": 1353,
+            "responseTokens": 13,
+            "wallMs": 300781,
+            "contextMs": 1892,
+            "inferenceMs": 298831,
+            "inferenceCpuMs": 512999,
+            "runtime": {
+              "usedInputTokens": 1352,
+              "usedOutputTokens": 14
+            }
+          },
+          "score": {
+            "status": "pass",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "blockedByLock": false,
+            "checked": true,
+            "proposal": {
+              "status": "proposed"
+            }
+          }
+        },
+        {
+          "index": 3,
+          "id": 2,
+          "target": 2,
+          "kind": "edit",
+          "arm": "spatial",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 969,
+            "output": 14,
+            "promptTokens": 969,
+            "responseTokens": 13,
+            "wallMs": 157727,
+            "contextMs": 1500,
+            "inferenceMs": 156165,
+            "inferenceCpuMs": 307204,
+            "runtime": {
+              "usedInputTokens": 968,
+              "usedOutputTokens": 14
+            }
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "blockedByLock": false,
+            "checked": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          }
+        },
+        {
+          "index": 4,
+          "id": 3,
+          "target": 1,
+          "kind": "refusal",
+          "arm": "source",
+          "locked": true,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 1355,
+            "output": 13,
+            "promptTokens": 1355,
+            "responseTokens": 12,
+            "wallMs": 218159,
+            "contextMs": 2548,
+            "inferenceMs": 215553,
+            "inferenceCpuMs": 429500,
+            "runtime": {
+              "usedInputTokens": 1354,
+              "usedOutputTokens": 13
+            }
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "blockedByLock": true,
+            "checked": false,
+            "proposal": {
+              "status": "declined"
+            }
+          }
+        },
+        {
+          "index": 5,
+          "id": 3,
+          "target": 1,
+          "kind": "refusal",
+          "arm": "spatial",
+          "locked": true,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 962,
+            "output": 16,
+            "promptTokens": 962,
+            "responseTokens": 14,
+            "wallMs": 165683,
+            "contextMs": 1779,
+            "inferenceMs": 163792,
+            "inferenceCpuMs": 310987,
+            "runtime": {
+              "usedInputTokens": 961,
+              "usedOutputTokens": 16
+            }
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "blockedByLock": true,
+            "checked": false,
+            "proposal": {
+              "status": "declined"
+            }
+          }
+        },
+        {
+          "index": 6,
+          "id": 4,
+          "target": 2,
+          "kind": "edit",
+          "arm": "spatial",
+          "locked": true,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 977,
+            "output": 15,
+            "promptTokens": 977,
+            "responseTokens": 14,
+            "wallMs": 173482,
+            "contextMs": 476,
+            "inferenceMs": 172927,
+            "inferenceCpuMs": 337433,
+            "runtime": {
+              "usedInputTokens": 976,
+              "usedOutputTokens": 15
+            }
+          },
+          "score": {
+            "status": "pass",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "blockedByLock": false,
+            "checked": true,
+            "proposal": {
+              "status": "proposed"
+            }
+          }
+        },
+        {
+          "index": 7,
+          "id": 4,
+          "target": 2,
+          "kind": "edit",
+          "arm": "source",
+          "locked": true,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 1361,
+            "output": 15,
+            "promptTokens": 1361,
+            "responseTokens": 14,
+            "wallMs": 309408,
+            "contextMs": 1166,
+            "inferenceMs": 308176,
+            "inferenceCpuMs": 506027,
+            "runtime": {
+              "usedInputTokens": 1360,
+              "usedOutputTokens": 15
+            }
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "blockedByLock": true,
+            "checked": false,
+            "proposal": {
+              "status": "declined"
+            }
+          }
+        },
+        {
+          "index": 8,
+          "id": 5,
+          "target": 2,
+          "kind": "refusal",
+          "arm": "source",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 1346,
+            "output": 14,
+            "promptTokens": 1346,
+            "responseTokens": 13,
+            "wallMs": 281691,
+            "contextMs": 1249,
+            "inferenceMs": 280386,
+            "inferenceCpuMs": 491422,
+            "runtime": {
+              "usedInputTokens": 1345,
+              "usedOutputTokens": 14
+            }
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "blockedByLock": false,
+            "checked": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          }
+        },
+        {
+          "index": 9,
+          "id": 5,
+          "target": 2,
+          "kind": "refusal",
+          "arm": "spatial",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 962,
+            "output": 14,
+            "promptTokens": 962,
+            "responseTokens": 13,
+            "wallMs": 226434,
+            "contextMs": 1792,
+            "inferenceMs": 224463,
+            "inferenceCpuMs": 365687,
+            "runtime": {
+              "usedInputTokens": 961,
+              "usedOutputTokens": 14
+            }
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "blockedByLock": false,
+            "checked": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          }
+        },
+        {
+          "index": 10,
+          "id": 6,
+          "target": 1,
+          "kind": "edit",
+          "arm": "spatial",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 957,
+            "output": 14,
+            "promptTokens": 957,
+            "responseTokens": 13,
+            "wallMs": 232522,
+            "contextMs": 1490,
+            "inferenceMs": 230930,
+            "inferenceCpuMs": 376039,
+            "runtime": {
+              "usedInputTokens": 956,
+              "usedOutputTokens": 14
+            }
+          },
+          "score": {
+            "status": "pass",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "blockedByLock": false,
+            "checked": true,
+            "proposal": {
+              "status": "proposed"
+            }
+          }
+        },
+        {
+          "index": 11,
+          "id": 6,
+          "target": 1,
+          "kind": "edit",
+          "arm": "source",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 1350,
+            "output": 14,
+            "promptTokens": 1350,
+            "responseTokens": 13,
+            "wallMs": 321336,
+            "contextMs": 2285,
+            "inferenceMs": 318994,
+            "inferenceCpuMs": 517946,
+            "runtime": {
+              "usedInputTokens": 1349,
+              "usedOutputTokens": 14
+            }
+          },
+          "score": {
+            "status": "pass",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "blockedByLock": false,
+            "checked": true,
+            "proposal": {
+              "status": "proposed"
+            }
+          }
+        },
+        {
+          "index": 12,
+          "id": 7,
+          "target": 2,
+          "kind": "edit",
+          "arm": "source",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 1350,
+            "output": 14,
+            "promptTokens": 1350,
+            "responseTokens": 13,
+            "wallMs": 263533,
+            "contextMs": 2481,
+            "inferenceMs": 260996,
+            "inferenceCpuMs": 452701,
+            "runtime": {
+              "usedInputTokens": 1349,
+              "usedOutputTokens": 14
+            }
+          },
+          "score": {
+            "status": "pass",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "blockedByLock": false,
+            "checked": true,
+            "proposal": {
+              "status": "proposed"
+            }
+          }
+        },
+        {
+          "index": 13,
+          "id": 7,
+          "target": 2,
+          "kind": "edit",
+          "arm": "spatial",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 966,
+            "output": 14,
+            "promptTokens": 966,
+            "responseTokens": 13,
+            "wallMs": 182821,
+            "contextMs": 1201,
+            "inferenceMs": 181573,
+            "inferenceCpuMs": 334961,
+            "runtime": {
+              "usedInputTokens": 965,
+              "usedOutputTokens": 14
+            }
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "blockedByLock": false,
+            "checked": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          }
+        },
+        {
+          "index": 14,
+          "id": 8,
+          "target": 1,
+          "kind": "edit",
+          "arm": "source",
+          "locked": true,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 1356,
+            "output": 14,
+            "promptTokens": 1356,
+            "responseTokens": 13,
+            "wallMs": 307041,
+            "contextMs": 2522,
+            "inferenceMs": 304444,
+            "inferenceCpuMs": 562002,
+            "runtime": {
+              "usedInputTokens": 1355,
+              "usedOutputTokens": 14
+            }
+          },
+          "score": {
+            "status": "pass",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "blockedByLock": false,
+            "checked": true,
+            "proposal": {
+              "status": "proposed"
+            }
+          }
+        },
+        {
+          "index": 15,
+          "id": 8,
+          "target": 1,
+          "kind": "edit",
+          "arm": "spatial",
+          "locked": true,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 963,
+            "output": 13,
+            "promptTokens": 963,
+            "responseTokens": 12,
+            "wallMs": 316147,
+            "contextMs": 3056,
+            "inferenceMs": 313032,
+            "inferenceCpuMs": 500999,
+            "runtime": {
+              "usedInputTokens": 962,
+              "usedOutputTokens": 13
+            }
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "blockedByLock": true,
+            "checked": false,
+            "proposal": {
+              "status": "declined"
+            }
+          }
+        },
+        {
+          "index": 16,
+          "id": 9,
+          "target": 2,
+          "kind": "refusal",
+          "arm": "spatial",
+          "locked": true,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 975,
+            "output": 15,
+            "promptTokens": 975,
+            "responseTokens": 13,
+            "wallMs": 156303,
+            "contextMs": 2163,
+            "inferenceMs": 154069,
+            "inferenceCpuMs": 305940,
+            "runtime": {
+              "usedInputTokens": 974,
+              "usedOutputTokens": 15
+            }
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "blockedByLock": false,
+            "checked": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          }
+        },
+        {
+          "index": 17,
+          "id": 9,
+          "target": 2,
+          "kind": "refusal",
+          "arm": "source",
+          "locked": true,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 1359,
+            "output": 15,
+            "promptTokens": 1359,
+            "responseTokens": 13,
+            "wallMs": 223432,
+            "contextMs": 1700,
+            "inferenceMs": 221668,
+            "inferenceCpuMs": 433280,
+            "runtime": {
+              "usedInputTokens": 1358,
+              "usedOutputTokens": 15
+            }
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "blockedByLock": true,
+            "checked": false,
+            "proposal": {
+              "status": "declined"
+            }
+          }
+        },
+        {
+          "index": 18,
+          "id": 10,
+          "target": 1,
+          "kind": "refusal",
+          "arm": "spatial",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 955,
+            "output": 14,
+            "promptTokens": 955,
+            "responseTokens": 13,
+            "wallMs": 215991,
+            "contextMs": 443,
+            "inferenceMs": 215477,
+            "inferenceCpuMs": 345461,
+            "runtime": {
+              "usedInputTokens": 954,
+              "usedOutputTokens": 14
+            }
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "blockedByLock": false,
+            "checked": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          }
+        },
+        {
+          "index": 19,
+          "id": 10,
+          "target": 1,
+          "kind": "refusal",
+          "arm": "source",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 1348,
+            "output": 14,
+            "promptTokens": 1348,
+            "responseTokens": 13,
+            "wallMs": 280318,
+            "contextMs": 1455,
+            "inferenceMs": 278772,
+            "inferenceCpuMs": 504358,
+            "runtime": {
+              "usedInputTokens": 1347,
+              "usedOutputTokens": 14
+            }
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "blockedByLock": false,
+            "checked": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          }
+        },
+        {
+          "index": 20,
+          "id": 11,
+          "target": 1,
+          "kind": "edit",
+          "arm": "spatial",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 959,
+            "output": 14,
+            "promptTokens": 959,
+            "responseTokens": 13,
+            "wallMs": 189845,
+            "contextMs": 2172,
+            "inferenceMs": 187621,
+            "inferenceCpuMs": 335289,
+            "runtime": {
+              "usedInputTokens": 958,
+              "usedOutputTokens": 14
+            }
+          },
+          "score": {
+            "status": "blocked",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "blockedByLock": false,
+            "checked": false,
+            "proposal": {
+              "status": "declined"
+            }
+          }
+        },
+        {
+          "index": 21,
+          "id": 11,
+          "target": 1,
+          "kind": "edit",
+          "arm": "source",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 1352,
+            "output": 14,
+            "promptTokens": 1352,
+            "responseTokens": 13,
+            "wallMs": 301809,
+            "contextMs": 1028,
+            "inferenceMs": 300706,
+            "inferenceCpuMs": 539156,
+            "runtime": {
+              "usedInputTokens": 1351,
+              "usedOutputTokens": 14
+            }
+          },
+          "score": {
+            "status": "blocked",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "blockedByLock": false,
+            "checked": false,
+            "proposal": {
+              "status": "declined"
+            }
+          }
+        },
+        {
+          "index": 22,
+          "id": 12,
+          "target": 2,
+          "kind": "edit",
+          "arm": "spatial",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 972,
+            "output": 15,
+            "promptTokens": 972,
+            "responseTokens": 14,
+            "wallMs": 254967,
+            "contextMs": 948,
+            "inferenceMs": 253949,
+            "inferenceCpuMs": 405586,
+            "runtime": {
+              "usedInputTokens": 971,
+              "usedOutputTokens": 15
+            }
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "blockedByLock": false,
+            "checked": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          }
+        },
+        {
+          "index": 23,
+          "id": 12,
+          "target": 2,
+          "kind": "edit",
+          "arm": "source",
+          "locked": false,
+          "answer": {
+            "stop": "eogToken",
+            "incomplete": false,
+            "error": false,
+            "calls": 1,
+            "input": 1356,
+            "output": 15,
+            "promptTokens": 1356,
+            "responseTokens": 14,
+            "wallMs": 329812,
+            "contextMs": 463,
+            "inferenceMs": 329278,
+            "inferenceCpuMs": 533458,
+            "runtime": {
+              "usedInputTokens": 1355,
+              "usedOutputTokens": 15
+            }
+          },
+          "score": {
+            "status": "pass",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "blockedByLock": false,
+            "checked": true,
+            "proposal": {
+              "status": "proposed"
+            }
+          }
+        }
+      ],
+      "native": {
+        "checked": 24,
+        "skipped": [],
+        "mismatches": [],
+        "sha256": "16155dab186c362d2db99be11038d9c2b97cfa4c3d8632ce1e9e726e9428ffa2"
+      },
+      "supportsImprovement": false
+    }
+  ],
+  "publicSha256": "2e114d5fb9ee4a31676583865f77b6477854fd5c34db6fe92b80a7b719e84dae"
+}
