@@ -76,3 +76,13 @@ The animation is an explicit direction. It cannot infer sarcasm, listen to a rep
 
 To change lip anticipation independently of the jaw, compare matched takes
 with the [rounding and spreading experiment](LIP-TIMING.md).
+
+## Rescuing a vowel between two closures
+
+Try `--short-vowels` on `read.py` or `build.py` when the teeth flash for a single frame in rapid speech. Leave the flag off for the original curves. The option records `shortVowels: true` in `performance.json` even if no phone qualifies.
+
+In “Maybe Bob prefers blue.” the /iy/ between the first two B sounds spans two frame starts. By the second, the normal approach to closure has nearly sealed the lips. Changing the lead of rounding or spreading alone leaves a single glimpse of the teeth. This separate experiment redistributes the excursion on the five mouth tracks across both frames. Compare frames 15–18 with the same voice, lens and lighting.
+
+The solver runs after curve fitting. It considers only a steady vowel touching a bilabial on both sides with exactly two frame starts available at 24 fps. It keeps existing sampled seals, needs 12 ms of clearance at each end and skips any gap, diphthong or longer vowel. The original approach must reach full closure within 12 ms after the second picture. The new approach ends at least 2 ms before the next consonant.
+
+Two shoulders and an intervening peak 20% higher preserve the integral of each linear curve relative to the closed pose, up to key rounding. If a track would exceed its original peak or 128 keys, the entire adjustment for this vowel is skipped. Contact timing inside the consonants, speech, cheeks, eyes and head movement stay fixed. Run `python3 -m unittest test_short_vowels` from this folder. Inspect lip speed and teeth in a shaded render before adopting the trial for another voice.

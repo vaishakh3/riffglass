@@ -588,6 +588,63 @@ def _jaw_path(values, contacts):
     return result
 
 
+def _short_vowels(tracks, phones, contacts):
+    """Spread a short vowel's opening over both available display instants.
+
+    A strong preparatory seal can obscure the second picture of a vowel
+    between two bilabials. Keep the acoustic contacts, existing sealed frames
+    and each mouth curve's integral up to four-place key rounding.
+    Other channels, longer vowels and intervals too short to open stay put.
+    """
+    # Keep a diphthong's two distinct targets and all syllabic consonants.
+    steady = {"aa", "ae", "ah", "ao", "ax", "axr", "eh", "er", "ih", "ix", "iy", "uh", "uw", "ux"}
+    for before, vowel, after in zip(phones, phones[1:], phones[2:]):
+        name, a, b, _ = vowel
+        if before[0] not in BILABIAL or after[0] not in BILABIAL or name not in steady:
+            continue
+        if before[2] != a or after[1] != b:
+            continue
+        # Integer key times are in milliseconds. Only work inside unbroken
+        # vowels with room for at least 12 ms to open and close on each side.
+        first, stop = math.ceil(a * FPS / 1000), math.ceil(b * FPS / 1000)
+        if stop - first != 2:
+            continue
+        u = math.floor(first * 1000 / FPS)
+        v = math.ceil((first + 1) * 1000 / FPS)
+        end = math.floor(b - 2)  # Leave two milliseconds of contact before the next consonant.
+        left = next(hi for lo, hi in contacts if lo <= a <= hi)
+        right = next(lo for lo, hi in contacts if lo <= b <= hi)
+        # Never re-open a previously sampled seal. Never change the approach
+        # to a consonant unless that approach overlaps this vowel's last frame.
+        if not (left + 12 <= u < v < right <= v + 12 and v + 12 <= end):
+            continue
+        mid = round((u + v) / 2)
+        # One small apex between the two frame starts avoids a flat hold.
+        # The area of this five-key pulse at unit shoulder height is
+        # (end - left + peak * (v - u)) / 2.
+        peak = 1.2
+        response = {}
+        for channel in MOUTH:
+            curve = tracks[channel]
+            base = int(channel == "seal")
+            span = [(round(t * 1000), abs(y - base)) for t, y in curve if left <= round(t * 1000) <= right]
+            area = sum((q - p) * (x + y) / 2 for (p, x), (q, y) in zip(span, span[1:]))
+            if not area:
+                continue
+            h = 2 * area / (end - left + peak * (v - u))
+            if peak * h > max(y for _, y in span):
+                break
+            pulse = ((u, h), (mid, h * peak), (v, h), (end, 0))
+            changed = [key for key in curve if round(key[0] * 1000) <= left]
+            changed.extend([[t / 1000, round(abs(base - y), 4)] for t, y in pulse])
+            changed.extend(key for key in curve if round(key[0] * 1000) > end)
+            if len(changed) > LIMIT:
+                break
+            response[channel] = changed
+        else:
+            tracks.update(response)
+
+
 def cues(
     speech,
     *,
@@ -597,6 +654,7 @@ def cues(
     independent_cheeks=False,
     jaw_inertia=False,
     lip_timing=None,
+    short_vowels=False,
     attitude="presenting",
 ):
     """Return {channel: [[seconds, value], ...]} with linear interpolation."""
@@ -654,6 +712,8 @@ def cues(
         if intention:
             cheeks = _carry_cheeks(cheeks)
         result["cheek"] = _fit(cheeks, set(), 0.003)
+    if short_vowels:
+        _short_vowels(result, phones, contacts)
     return result
 
 

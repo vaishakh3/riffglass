@@ -76,6 +76,7 @@ def construct(
     independent_cheeks=False,
     jaw_inertia=False,
     lip_timing=None,
+    short_vowels=False,
     handheld=False,
     refocus=False,
     fixation=False,
@@ -133,6 +134,7 @@ def construct(
             independent_cheeks=independent_cheeks,
             jaw_inertia=jaw_inertia,
             lip_timing=lip_timing,
+            short_vowels=short_vowels,
             attitude=attitude,
         )
         viewpoint = lens.eye
@@ -156,6 +158,8 @@ def construct(
         performance = metrics(timing, tracks)
         if attitude != "presenting":
             performance["attitude"] = attitude
+        if short_vowels:
+            performance["shortVowels"] = True
         if lip_timing is not None:
             performance["lipTimingMs"] = dict(round=lip_timing.round_ms, wide=lip_timing.wide_ms)
         if jaw_inertia:
@@ -380,6 +384,9 @@ if __name__ == "__main__":
     parser.add_argument(
         "--labiodental", action="store_true", help="roll the fitted lower lip inward on F/V (implies --probe)"
     )
+    parser.add_argument(
+        "--short-vowels", action="store_true", help="preserve two-frame vowels between bilabial closures"
+    )
     args = parser.parse_args()
     try:
         offsets = LipTiming(*args.lip_timing) if args.lip_timing else None
@@ -411,6 +418,7 @@ if __name__ == "__main__":
         independent_cheeks=args.independent_cheeks,
         jaw_inertia=args.jaw_inertia,
         lip_timing=offsets,
+        short_vowels=args.short_vowels,
         handheld=args.handheld,
         refocus=args.refocus,
         fixation=args.fixation,
