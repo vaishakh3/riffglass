@@ -1,0 +1,29 @@
+{
+  "commands": [
+    {"ticks":18,"keys":["up"]},
+    {"ticks":21,"keys":["up","action"]},
+    {"ticks":12,"keys":["up","left"]},
+    {"ticks":11,"keys":["down"]},
+    {"ticks":35,"keys":["up"]},
+    {"ticks":29,"keys":["up","right"]},
+    {"ticks":22,"keys":["action"]},
+    {"ticks":14,"keys":["left"]},
+    {"ticks":23,"keys":["up"]},
+    {"ticks":19,"keys":["up","left","action"]},
+    {"ticks":8,"keys":["down","left"]},
+    {"ticks":15,"keys":["down"]},
+    {"ticks":19,"keys":["up","right"]},
+    {"ticks":30,"keys":["up","action"]},
+    {"ticks":10,"keys":["up","left"]},
+    {"ticks":18,"keys":["up"]},
+    {"ticks":12,"keys":["up","left"]},
+    {"ticks":14,"keys":["down","right"]},
+    {"ticks":25,"keys":["up"]},
+    {"ticks":8,"keys":["up","right"]},
+    {"ticks":38,"keys":["action"]},
+    {"ticks":22,"keys":["up","left"]},
+    {"ticks":17,"keys":["up","right"]},
+    {"ticks":30,"keys":["up"]},
+    {"ticks":16,"keys":[]}
+  ]
+}
