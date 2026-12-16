@@ -53,6 +53,42 @@ function sheetKey({ target, tile, tiles }, fingerprint) {
 
 const sheetLimit = 2 * 1024 * 1024;
 
+// Each review follows all reads from its saved plan and each temporary
+// overlay. One review can compare several alternatives for the same edit.
+function reviewInputs(project, sources, initial, name) {
+  const { root } = project;
+  const files = new Map(initial);
+  const settings = {
+    sourceBudget: 4 * 1024 * 1024, fileBudget: 512,
+    observeRead(path, bytes) { track(files, path, bytes); },
+  };
+  // A fresh plan checks saved-only assets, even if a change hides them.
+  // Keep comparisons on the original source and file-count budgets.
+  const withinBudget = sources.size <= settings.fileBudget && project.sourceBytes <= settings.sourceBudget;
+  function savedPlan() {
+    if (!inputsMatch(root, initial)) throw stale();
+    const original = withinBudget ? project : loadProject(root, new Map(), settings);
+    const target = original.target(name);
+    const plan = original.plan(target, withinBudget ? settings.observeRead : undefined);
+    return { original, target, plan };
+  }
+
+  function draftFor(proposal, patch = applyControlPatch) {
+    const { path, expectedSha256 } = proposal;
+    if (initial.get(path)?.sha256 !== expectedSha256) throw stale();
+    verify(path);
+    const overlay = new Map([[path, patch(sources.get(path), proposal)]]);
+    return loadProject(root, new Map(), { ...settings, overlay });
+  }
+
+  function verify(path) {
+    if (!inputsMatch(root, files)) throw stale();
+    if (path) checkEditPath(root, path, files);
+  }
+
+  return { withinBudget, savedPlan, draftFor, verify };
+}
+
 export function openForPreview(directory, sources) {
   const initial = new Map();
   let opening = true;
@@ -74,33 +110,13 @@ export function openForPreview(directory, sources) {
       if (choice.status === 'declined') return choice;
       request = choice.request;
     }
+    const { withinBudget, savedPlan, draftFor, verify } = reviewInputs(project, sources, initial, name);
     const propose = placement ? proposePlacement : proposeControl;
     const patch = placement ? applyPlacementPatch : applyControlPatch;
     const proposal = propose(project, sources, name, request);
     if (proposal.status === 'declined') return proposal;
 
-    const { root } = project;
-    const files = new Map(initial);
-    const settings = {
-      sourceBudget: 4 * 1024 * 1024, fileBudget: 512,
-      observeRead(path, bytes) { track(files, path, bytes); },
-    };
-    const source = sources.get(proposal.path);
-    const overlay = new Map([[proposal.path, patch(source, proposal)]]);
-    if (initial.get(proposal.path)?.sha256 !== proposal.expectedSha256 || !inputsMatch(root, initial)) throw stale();
-    checkEditPath(root, proposal.path, initial);
-    const draft = loadProject(root, new Map(), { ...settings, overlay });
-    // A fresh plan checks saved-only assets, even if a change hides them.
-    // Keep comparisons on the original source and file-count budgets.
-    const withinBudget = sources.size <= settings.fileBudget && project.sourceBytes <= settings.sourceBudget;
-    function savedPlan() {
-      if (!inputsMatch(root, initial)) throw stale();
-      const original = withinBudget ? project : loadProject(root, new Map(), settings);
-      const target = original.target(name);
-      const plan = original.plan(target, withinBudget ? settings.observeRead : undefined);
-      return { original, target, plan };
-    }
-
+    const draft = draftFor(proposal, patch);
     const item = draft.target(name);
     let baseline, evaluated, movement;
     if (placement) {
@@ -109,7 +125,7 @@ export function openForPreview(directory, sources) {
       baseline = savedPlan();
       evaluated = draft.plan(item);
       const audit = auditPlacement(baseline.plan.value, evaluated.value, proposal);
-      if (!inputsMatch(root, files)) throw stale();
+      verify();
       if (!audit.eligible) return { status: 'declined', target: name, reason: audit.reasons[0], audit };
       movement = { audit, fingerprint: baseline.plan.fingerprint, previewFingerprint: evaluated.fingerprint };
       if (inspectionOptions.part === undefined) inspectionOptions.part = proposal.child;
@@ -152,8 +168,7 @@ export function openForPreview(directory, sources) {
         }
       }
     }
-    if (!inputsMatch(root, files)) throw stale();
-    checkEditPath(root, proposal.path, files);
+    verify(proposal.path);
     if (next) last = next;
     return result;
   }
