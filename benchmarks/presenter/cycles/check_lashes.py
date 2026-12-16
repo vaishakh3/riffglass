@@ -2,7 +2,7 @@
 
 Run with python3 check_lashes.py CAPTURE.bin TAKE/project
 Replicates --portrait-surface --lash-fan --lid-fit. Checks displayed
-frames, optionally every extra SDK key. Three chords per Catmull-Rom span
+frames, optionally extra SDK keys and shutter taps. Three chords per span
 approximate each centre line. This does not certify continuous motion or
 clearance for the full thickness of the fibres.
 """
@@ -27,6 +27,7 @@ from lashes import _Groom
 from lid_follow import LidFollow
 from orbit import Tissue
 from render_log import verify_models
+from shutter import schedule
 import tearfilm_soft as film
 from vellus import Groom as Down
 
@@ -113,7 +114,25 @@ def _check(lines, skin, globes, frame):
         )
 
 
-def check(capture, project, *, keys=False):
+def _times(src, keys, taps):
+    frames = np.arange(src.frames, dtype=float)
+    if keys:
+        # Exclude the terminal hold. Source validates that the SDK time
+        # grid already includes every displayed frame.
+        if src.grid is None:
+            raise ValueError("Missing SDK keys")
+        frames = src.grid[:-1].astype(float) * src.fps
+    if taps == 1:
+        return frames
+    # Sample count only splits the ray budget. The exposure instants depend
+    # on tap count. Deduplicate by the same float32 seconds as Source.at.
+    times = [t for i in range(src.frames) for t, _, _ in schedule(i, src.frames, taps, taps)]
+    all_times = np.concatenate((frames, times))
+    _, first = np.unique((all_times / src.fps).astype(np.float32), return_index=True)
+    return all_times[first]
+
+
+def check(capture, project, *, keys=False, taps=1):
     stream = capture.read_bytes()
     seal = hashlib.sha256()
     for name in ("performance.json", "main.rg", "guides.npz"):
@@ -143,13 +162,7 @@ def check(capture, project, *, keys=False):
     triangles = detail.faces[detail.slots == skin.slot]
     globe = np.concatenate(eyeballs)
     src.actors = dict(face=face, eyes=eyes)
-    frames = np.arange(src.frames, dtype=float)
-    if keys:
-        # Exclude the terminal hold key. The SDK time grid already includes
-        # every displayed frame, plus the authored subframe samples.
-        if src.grid is None:
-            raise ValueError("Missing SDK keys")
-        frames = src.grid[:-1].astype(float) * src.fps
+    frames = _times(src, keys, taps)
     for i in frames:
         pose = follow(src.at(i))
         lines = _chords(groom.positions(pose) * 1000)
@@ -171,5 +184,8 @@ if __name__ == "__main__":
     parser.add_argument("capture", type=Path)
     parser.add_argument("project", type=Path)
     parser.add_argument("--keys", action="store_true", help="include every nonterminal SDK key")
+    parser.add_argument(
+        "--taps", type=int, choices=(1, 3, 4, 5), default=1, help="also check Cycles shutter instants"
+    )
     args = parser.parse_args()
-    print(json.dumps(check(args.capture, args.project, keys=args.keys)))
+    print(json.dumps(check(args.capture, args.project, keys=args.keys, taps=args.taps)))

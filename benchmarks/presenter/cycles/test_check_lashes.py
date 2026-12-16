@@ -2,12 +2,13 @@
 
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 import unittest
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_lashes import STEPS, _chords, _check, _hits
+from check_lashes import STEPS, _chords, _check, _hits, _times
 from lashes import _Row
 
 
@@ -44,6 +45,25 @@ class LashCheck(unittest.TestCase):
         p = row.curves(v, np.eye(3), 1)[:1]
         curve = _chords(1000 * (p - p[:, :1]))
         self.assertEqual(_hits(curve, fold[tri])[0].sum(), 0)
+
+    def test_shutter_keys_and_display_use_one_timeline(self):
+        frames = 120
+        grid = np.arange(frames + 1)
+        grid = np.sort(np.r_[grid, 12 + 1 / 6, 43.32])
+        src = SimpleNamespace(frames=frames, fps=24, grid=(grid / 24).astype(np.float32))
+        np.testing.assert_array_equal(_times(src, False, 1), np.arange(frames))
+        shutter = _times(src, False, 3)
+        self.assertEqual(len(shutter), 358)
+        self.assertAlmostEqual(shutter[1], 1 / 6)
+        self.assertAlmostEqual(shutter[-2], 119 - 1 / 6)
+        joint = _times(src, True, 3)
+        self.assertEqual(len(joint), 359)
+        self.assertTrue((np.diff(joint) > 0).all())
+        self.assertTrue((np.abs(joint - 43.32) < 1e-5).any())
+        self.assertLessEqual(joint[-1], 119 + 1e-5)
+        self.assertEqual(len(_times(src, False, 4)), 596)
+        with self.assertRaises(ValueError):
+            _times(src, False, 2)
 
     def test_control_stations_and_outward_exit(self):
         p = self.shaft([-0.046, 0.23, 0.61, 1.05])
