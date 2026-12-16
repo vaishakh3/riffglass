@@ -30,9 +30,13 @@ assert.equal(sha(asset('take.bin')), cfg.takeSha256);
 const short = execFileSync('ffmpeg', ['-v', 'error', '-nostdin', '-xerror', '-threads', '1',
   '-protocol_whitelist', 'file', '-f', 'mov', '-i', join(site, cfg.studio.src), '-t', '2', '-c', 'copy',
   '-movflags', '+frag_keyframe+empty_moov+default_base_moof', '-f', 'mp4', 'pipe:1'], { maxBuffer: 32 << 20 });
+// Read through the fragmented file. A metadata-only probe can close stdin
+// while Node is still writing larger clips and raise EPIPE.
 const probe = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-protocol_whitelist', 'pipe', '-f', 'mov',
-  '-show_entries', 'stream=width,height,duration', '-of', 'json', 'pipe:0'], { input: short }));
-const [picture] = probe.streams;
+  '-count_packets', '-show_entries', 'stream=codec_type,width,height,duration,nb_read_packets', '-of', 'json', 'pipe:0'], { input: short }));
+const picture = probe.streams.find(s => s.codec_type === 'video');
+const audio = probe.streams.find(s => s.codec_type === 'audio');
+assert.ok(Number(picture?.nb_read_packets) > 0 && Number(audio?.nb_read_packets) > 0);
 assert.deepEqual([picture.width, picture.height], [cfg.studio.width, cfg.studio.height]);
 assert.ok(Number(picture.duration) > 1 && Number(picture.duration) < 3);
 
