@@ -147,6 +147,21 @@ Keep `presenter.rg` beside the scripts. The actual curl pattern and the bun
 or tail behind the head are generated, including in regions the picture
 cannot show.
 
+Run `python3 -B "$p/check_portrait_groom.py" "$ref/simone.png" "$ref/landmarks.json" --density 0.68`
+with `ref=$p/portrait/fixtures/simone` or substitute Nari's directory and filename.
+The diagnostic measures the nearest visible hair edge at the traced hairline
+on the neutral fit. Mean distances in original pixels at half-resolution rasterization
+on the two examples follow. The reference knot and each new groom use the same head.
+
+| Subject | Dense panels, knot → fitted | With fine wisps, knot → fitted | Native triangles, fitted |
+| --- | ---: | ---: | ---: |
+| Simone | 7.18 → 8.74 | 6.29 → 3.17 | 38,182 |
+| Nari | 24.31 → 5.00 | 24.60 → 2.86 | 37,776 |
+
+These are in-sample fitting checks. The dense cover alone got worse on Simone.
+A small distance to a single strand does not establish convincing curl density,
+shape or shading in a rendered movie.
+
 The [iris sampler](portrait/iris.py) searches for the limbus in both
 annotated apertures. It excludes the pupil, lids and bright reflections,
 samples two bands of the lower iris, then adjusts exposure with a bounded
