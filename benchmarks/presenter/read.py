@@ -10,6 +10,7 @@ import sys
 import tempfile
 
 import delivery
+from speech import _words
 
 HERE = Path(__file__).resolve().parent
 
@@ -25,6 +26,21 @@ def bounded(path, limit):
     return data
 
 
+def pitch_args(take):
+    """Resolve written selectors before synthesis. Phone and pulse checks need the actual take."""
+    words = _words(take["line"])
+    seen, args = set(), []
+    for target in take["pitch"]:
+        word = delivery._select(words, target["word"]) + 1
+        vowel = target["vowel"]
+        if (word, vowel) in seen:
+            raise ValueError(f"Choose word {word}, vowel {vowel} only once")
+        seen.add((word, vowel))
+        flag = {"accent": "--pitch", "turn": "--turn"}[target["shape"]]
+        args.extend([flag, f"{word}.{vowel}={target['semitones']}"])
+    return args
+
+
 def resolve(script, supplied=None):
     if script.suffix != ".rg":
         raise ValueError("Expected a .rg reading")
@@ -37,9 +53,11 @@ def resolve(script, supplied=None):
     take = json.loads(result.stdout)
     if supplied is None:
         delivery._plan(take["line"], take["emphasis"], take["pause_after"])
+        if take.get("pitch"):
+            pitch_args(take)
     else:
-        if take["emphasis"] is not None or take["pause_after"] is not None:
-            raise ValueError("Omit emphasis and pause controls when supplying speech")
+        if take["emphasis"] is not None or take["pause_after"] is not None or take.get("pitch"):
+            raise ValueError("Omit emphasis, pause and pitch controls when supplying speech")
         metadata = json.loads(bounded(supplied / "speech.json", 524288))
         if not isinstance(metadata, dict) or metadata.get("line") != take["line"]:
             raise ValueError("Reading text differs from speech.json")
@@ -47,6 +65,20 @@ def resolve(script, supplied=None):
         if hashlib.sha256(audio).hexdigest() != metadata.get("sha256"):
             raise ValueError("Speech files do not match")
     return source, take
+
+
+def stock_voice(work, take):
+    stock = work / "voice"
+    delivery.generate(stock, take["line"], emphasis=take["emphasis"], pause_after=take["pause_after"])
+    if not take.get("pitch"):
+        return stock
+    # Release NumPy before building the rig. Only pass resolved numeric positions.
+    edited = work / "phrased"
+    subprocess.run(
+        [sys.executable, "-B", str(HERE / "phrasing.py"), str(stock), str(edited), *pitch_args(take)],
+        check=True,
+    )
+    return edited
 
 
 def fresh(path):
@@ -65,12 +97,7 @@ def render(script, destination, *, supplied=None, player=True):
         (folder / "line.rg").write_bytes(source)
         (folder / "presenter.rg").write_bytes((HERE / "lines" / "presenter.rg").read_bytes())
         project = folder / "project"
-        speech = supplied
-        if speech is None:
-            speech = Path(work) / "voice"
-            delivery.generate(
-                speech, take["line"], emphasis=take["emphasis"], pause_after=take["pause_after"]
-            )
+        speech = stock_voice(Path(work), take) if supplied is None else supplied
 
         # Run memory-heavy stages separately and release each before the next.
         build = [

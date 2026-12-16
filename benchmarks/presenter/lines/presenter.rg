@@ -3,6 +3,10 @@ pub enum Presenter { Mira, Ines }
 pub enum Framing { Studio, Phone, Handheld }
 pub enum Delivery { Measured, Casual, Candid }
 pub enum Attitude { Presenting, Curious, Reflective, Warm }
+pub enum Pitch {
+    Accent(word: String, vowel: Int, semitones: Float),
+    Turn(word: String, vowel: Int, semitones: Float)
+}
 
 pub record Reading(
     actor: Presenter, line: String,
@@ -12,5 +16,6 @@ pub record Reading(
     pauseAfter: String = "",
     extraPause: Time = 0ms,
     captions: Bool = true,
-    attitude: Attitude = Attitude.Presenting()
+    attitude: Attitude = Attitude.Presenting(),
+    pitch: List<Pitch> = []
 )

@@ -59,6 +59,42 @@ class ReadingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "reading"):
             read.resolve(dest)
 
+    def test_pitch_check_binds_words_without_audio_and_refuses_supplied_speech(self):
+        script = read.HERE / "lines/lift.rg"
+        with mock.patch.object(read.delivery, "generate", side_effect=AssertionError):
+            raw, take = read.resolve(script)
+            self.assertEqual(raw, script.read_bytes())
+            self.assertEqual(read.pitch_args(take), [
+                "--turn", "5.1=0.6", "--turn", "7.1=-0.8", "--pitch", "9.1=1.45", "--turn", "11.1=1.1",
+            ])
+            self.script.write_text('use "presenter.rg"\nconst Shot = Reading('
+                                   'Presenter.Mira(), "Hi!", pitch = [Pitch.Turn("Hi", 1, 1)])')
+            with self.assertRaisesRegex(ValueError, "pitch"):
+                read.resolve(self.script, self.root)
+
+    def test_pitch_rejects_unknown_words_and_duplicate_nuclei(self):
+        def turn(word, vowel=1):
+            return dict(shape="turn", word=word, vowel=vowel, semitones=-0.5)
+
+        for invalid in [[turn("no")], [turn("Hi")], [turn("Mira"), turn("2")]]:
+            with self.assertRaises(ValueError):
+                read.pitch_args(dict(line="Hi Mira. Hi.", pitch=invalid))
+        args = read.pitch_args(dict(line="Hi Mira. Hi.", pitch=[turn("1"), turn("Mira"), turn("2", 2)]))
+        self.assertEqual(args, ["--turn", "1.1=-0.5", "--turn", "2.1=-0.5", "--turn", "2.2=-0.5"])
+
+    def test_stock_pitch_follows_delivery_only_when_requested(self):
+        base = dict(line="Hi!", emphasis=None, pause_after=None)
+        with mock.patch.object(read.delivery, "generate") as generate, mock.patch.object(read.subprocess, "run") as run:
+            self.assertEqual(read.stock_voice(self.root, base), self.root / "voice")
+            run.assert_not_called()
+            base["pitch"] = [dict(shape="turn", word="Hi", vowel=1, semitones=0.8)]
+            edited = read.stock_voice(self.root, base)
+            generate.assert_called_with(self.root / "voice", "Hi!", emphasis=None, pause_after=None)
+            run.assert_called_once_with([
+                read.sys.executable, "-B", str(read.HERE / "phrasing.py"), str(self.root / "voice"),
+                str(edited), "--turn", "1.1=0.8",
+            ], check=True)
+
     def test_recording_requires_exact_transcript_and_audio(self):
         with self.assertRaisesRegex(ValueError, "Omit emphasis"):
             read.resolve(self.script, self.root)

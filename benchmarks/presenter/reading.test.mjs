@@ -61,3 +61,35 @@ test('reject imports, aliases, nonliteral expressions, wrong types, duplicates a
   ];
   for (const source of cases) assert.throws(() => reading(source), /./, source.slice(0, 180));
 });
+
+test('typed vowel directions compose with attitude and stock timing', () => {
+  assert.deepEqual(reading(sample('lift')), {
+    ...reading(sample('question')),
+    pitch: [
+      { shape: 'turn', word: 'keep', vowel: 1, semitones: 0.6 },
+      { shape: 'turn', word: 'take', vowel: 1, semitones: -0.8 },
+      { shape: 'accent', word: 'try', vowel: 1, semitones: 1.45 },
+      { shape: 'turn', word: 'more', vowel: 1, semitones: 1.1 },
+    ],
+  });
+  assert.deepEqual(reading(recipe(', pitch = []')), reading(recipe()));
+  const p = reading(recipe(', pitch = [Pitch.Accent(vowel = 2, semitones = -2.2, word = "1"), '
+    + 'Pitch.Turn("More", 1, 1)]'));
+  assert.deepEqual(p.pitch, [
+    { shape: 'accent', word: '1', vowel: 2, semitones: -2.2 },
+    { shape: 'turn', word: 'More', vowel: 1, semitones: 1 },
+  ]);
+});
+
+test('pitch accepts a bounded list of literal constructors only', () => {
+  for (const value of [
+    '"More=0.3"', 'Pitch.Turn("One", 1, 1)', '[Delivery.Candid()]', '[Pitch.Drop("One", 1, 1)]',
+    '[Pitch.Turn(1, 1, 1)]', '[Pitch.Accent("One", 1.0, 1)]', '[Pitch.Turn("One", 1, "1")]',
+    '[Pitch.Turn("", 1, 1)]', '[Pitch.Accent("One", 0, 1)]', '[Pitch.Turn("One", 100, 1)]',
+    '[Pitch.Accent("One", 1, 2.21)]', '[Pitch.Turn("One", 1, -1.21)]', '[Pitch.Turn("One", 1, 0.09)]',
+    '[Pitch.Turn("One", 1, 0.100)]', '[Pitch.Turn("One", 1, 1ms)]', '[Pitch.Turn("One", 1, -(-1))]',
+    '[Pitch.Turn("One", 1, 1 / 2)]', '[Pitch.Turn("One", 1, effect())]', '[Pitch.Turn<Int>("One", 1, 1)]',
+    '[Pitch.Turn("One", 1, 1)].map(x => x)', '[[Pitch.Turn("One", 1, 1)]]',
+    '[' + Array(25).fill('Pitch.Turn("One", 1, 1)').join(',') + ']',
+  ]) assert.throws(() => reading(recipe(', pitch = ' + value)), /./, value);
+});

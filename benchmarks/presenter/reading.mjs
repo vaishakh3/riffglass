@@ -10,8 +10,31 @@ const library = readFileSync(new URL('./lines/presenter.rg', import.meta.url), '
 const root = 'line.rg';
 const schema = 'presenter.rg';
 
+// A pitch target is one constructor with three leaves. No expressions,
+// references or further calls get through to the evaluator.
+function pitchLiteral(node) {
+  return node.kind === 'method' && node.target.kind === 'name' && node.target.name === 'Pitch'
+    && !node.generics && !node.generic && ['Accent', 'Turn'].includes(node.name)
+    && node.args.length === 3 && node.args.every(({ value }) => {
+      if (value.kind === 'string') return true;
+      const n = value.kind === 'unary' && value.op === '-' ? value.value : value;
+      return n.kind === 'number' && !n.unit && /^\d{1,2}(?:\.\d{1,2})?$/.test(n.value);
+    });
+}
+
+function pitchTarget({ variant, values: [word, vowel, semitones] }) {
+  const limit = variant === 'Accent' ? 2.2 : 1.2;
+  if (!word || word.length > 30 || vowel < 1 || vowel > 99) throw Error('Choose a word and a one-based vowel.');
+  if (Math.abs(semitones) < 0.1 || Math.abs(semitones) > limit) {
+    throw Error(variant + ' needs 0.1–' + limit + ' semitones up or down.');
+  }
+  return { shape: variant.toLowerCase(), word, vowel, semitones };
+}
+
 function literal(node) {
   switch (node.kind) {
+    case 'list':
+      return node.items.length <= 24 && node.items.every(pitchLiteral);
     case 'method':
       return node.target.kind === 'name' && ['Presenter', 'Framing', 'Delivery', 'Attitude'].includes(node.target.name)
         && !node.args.length;
@@ -34,8 +57,8 @@ export function reading(text) {
   }
   const call = shot.value;
   if (call.kind !== 'call' || call.callee.kind !== 'name' || call.callee.name !== 'Reading'
-      || call.args.length > 9 || !call.args.every(arg => literal(arg.value))) {
-    throw Error('Use Reading with literal strings, booleans, times and presenter enum values.');
+      || call.args.length > 10 || !call.args.every(arg => literal(arg.value))) {
+    throw Error('Use literal Reading fields and up to 24 Pitch.Accent or Pitch.Turn targets with at most two decimal places.');
   }
   const { declarations } = compile(root, path => {
     if (path === root) return text;
@@ -51,6 +74,7 @@ export function reading(text) {
     throw Error('Pair pauseAfter with extraPause of 1–400 whole milliseconds or omit both.');
   }
   return {
+    ...(take.pitch.length ? { pitch: take.pitch.map(pitchTarget) } : {}),
     performer: take.actor.variant.toLowerCase(), line: take.line,
     camera: take.camera.variant === 'Studio' ? 'studio' : 'phone',
     handheld: take.camera.variant === 'Handheld', delivery: take.delivery.variant.toLowerCase(),
