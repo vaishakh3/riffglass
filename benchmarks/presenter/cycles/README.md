@@ -58,6 +58,7 @@ The [encoder](ENCODING.md) checks the render record, frame receipts, decoded vid
 | `--compare` | Also keep the guide-filtered image with suffix `.png.rg.png`. Requires a nonzero filter and the optional denoiser. |
 | `--detail` | Attach regional pore relief and oil to the moving face, shape orbital tissue, reflect the window through the cornea and add fine hair at the roots. A positive hair density enables the fibre pass. |
 | `--lid-follow` | Move the upper and lower eyelids over each eye as fixation changes. Full blinks keep their original vertices. The animated GLB is untouched. |
+| `--lip-film` | Let the wet band move as the lips part. Lip creases respond to local stretch. Keep checking the lower lip for flashes in oblique views. |
 | `--eye-glint` | Vary the reflected window with viewing angle, soften the sclera and integrate the reflected light over the wet lower lid. This affects camera rays at the rim. Check a blink and a change of gaze for flashes. |
 | `--parting` | Comb the roots to either side of a fitted line on the scalp before the hair starts moving. Requires positive `--density`. Inspect under side light for a bright gap or a ridge at the first bend. |
 | `--dentine` | Vary reflectance, roughness and scattering across each crown and its cutting edge. |
@@ -98,7 +99,7 @@ Choose a fresh directory for **every** new recipe. When changing the renderer co
 
 ```sh
 python3 -B -m unittest discover -s "$c"
-for name in atelier hero_skin groom parting eye_glint
+for name in atelier hero_skin groom parting eye_glint lip_film
 do
   blender --factory-startup -b -t 1 --python-exit-code 1 --python "$c/test_$name.py"
 done

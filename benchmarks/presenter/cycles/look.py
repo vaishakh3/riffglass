@@ -254,6 +254,11 @@ def shoot(cfg):
     jawline.apply(rig)
     enamel.bind(rig, dentine=cfg.dentine)
     folds = Folds(rig)
+    lips = None
+    if cfg.lip_film:
+        from lip_film import LipFilm
+
+        lips = LipFilm(rig, seed=CAST[take["performer"]].seed)
     rig.camera.data.dof.use_dof = True
     rig.camera.data.dof.focus_distance = 0.678 if take["camera"] == "phone" else 1.18
     rig.camera.data.dof.aperture_fstop = cfg.fstop
@@ -294,6 +299,8 @@ def shoot(cfg):
         if orbital:
             orbital.apply(snapshot)
         folds.apply(snapshot)
+        if lips:
+            lips.apply(snapshot)
         if cfg.yaw or cfg.pitch:
             examine(rig, cfg.yaw, cfg.pitch)
         down.apply()
@@ -338,6 +345,11 @@ if __name__ == "__main__":
     parser.add_argument("--density", type=float, default=0.45)
     parser.add_argument("--fstop", type=float, default=7.1)
     parser.add_argument("--filter", type=float, default=0.79)
+    parser.add_argument(
+        "--lip-film",
+        action="store_true",
+        help="let lip creases and surface sheen respond to the shape of the mouth",
+    )
     parser.add_argument(
         "--eye-glint",
         action="store_true",
