@@ -309,6 +309,10 @@ def shoot(cfg):
         from hair_locks import finish as finish_locks
 
         finish_locks(fibre, rig, cfg.project / "guides.npz", bob=bob)
+    if fibre and cfg.hair_breakup:
+        from hair_breakup import finish as finish_hair
+
+        finish_hair(fibre, rig, bob=bob)
     flex = WaveMotion(rig, fibre) if fibre and bob else None
 
     adjust = None
@@ -404,6 +408,11 @@ if __name__ == "__main__":
         help="vary reflected sky light and integrate reflections on the lower tear rim",
     )
     parser.add_argument(
+        "--hair-breakup",
+        action="store_true",
+        help="vary cuticle highlights by tuft and thin the fitted hairline",
+    )
+    parser.add_argument(
         "--fine-locks",
         action="store_true",
         help="separate light and dark locks, lift short wisps and break up the part",
@@ -479,4 +488,6 @@ if __name__ == "__main__":
         parser.error("--parting requires positive hair density")
     if cfg.fine_locks and not cfg.density:
         parser.error("--fine-locks requires positive hair density")
+    if cfg.hair_breakup and not cfg.density:
+        parser.error("--hair-breakup requires positive hair density")
     shoot(cfg)

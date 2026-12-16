@@ -67,6 +67,7 @@ The [encoder](ENCODING.md) checks the render record, frame receipts, decoded vid
 | `--soft-limbus` | Soften the dark iris border with four extra taps on each globe texture. The pupil, transparent opening and recessed pigment remain fixed. Check for a pale halo on an open eye. |
 | `--eye-glint` | Vary the reflected window with viewing angle, soften the sclera and integrate the reflected light over the wet lower lid. This affects camera rays at the rim. Check a blink and a change of gaze for flashes. |
 | `--parting` | Comb the roots to either side of a fitted line on the scalp before the hair starts moving. Requires positive `--density`. Inspect under side light for a bright gap or a ridge at the first bend. |
+| `--hair-breakup` | Vary cuticle tilt and roughness in small groups and thin selected hairs as they emerge along the fitted hairline. Requires positive `--density`. The original anchors, pigment and lighting stay fixed. Check the hairline and grazing reflections during a turn. |
 | `--fine-locks` | Gather small groups along the existing shafts, vary their pigment and lift short curls. Requires positive `--density`. With `--parting`, this runs after the roots have been combed. Check the bright rim, the part and the tips during a turn. |
 | `--dentine` | Vary reflectance, roughness and scattering across each crown and its cutting edge. |
 | `--atelier` | Use the afternoon apartment with side light, a chair and leaf shadows. |
@@ -116,15 +117,18 @@ Choose a fresh directory for **every** new recipe. When changing the renderer co
 ```sh
 python3 -B -m unittest discover -s "$c"
 node "$c/check-recover.mjs"
-for name in atelier hero_skin groom parting hair_locks brow_fibres eye_glint limbus lip_film perfusion fabric
+for name in atelier hero_skin groom parting hair_locks hair_breakup brow_fibres eye_glint limbus lip_film perfusion fabric
 do
   blender --factory-startup -b -t 1 --python-exit-code 1 --python "$c/test_$name.py"
 done
 python3 -B "$c/check_mesh.py" "$out/shot.bin"
 python3 -B "$c/check_clearance.py" "$out/shot.bin"
 python3 -B "$c/check_hair_locks.py" "$out/shot.bin" "$out/actor" --density 0.58
+python3 -B "$c/check_hair_breakup.py" "$out/shot.bin" "$out/actor" --density 0.58
 blender --factory-startup -b -t 1 --python-exit-code 1 --python "$c/check_shutter.py"
 node --expose-gc --max-old-space-size=1768 "$c/portable.mjs" "$out/actor" "$out/shot.bin"
 ```
+
+[Check hairline coverage](check_hair_breakup.py) compares the fitted shaft widths before and after the pass on a groom with `--detail --parting --fine-locks`. It measures geometric coverage along the forehead. Inspect the images to judge the light transmitted through the hair and the stability of reflections after filtering.
 
 [Clearance](CLEARANCE.md) checks mouth geometry between keys. The mesh check inspects face subdivision and pinned points on the 120 displayed poses. The shutter test uses a small synthetic scene. The Three.js test compares skinning, normals and shape weights to independent static SDK exports at selected frame starts. It reports tangent discrepancies separately. None of these checks establishes photographic realism. The [evaluation plan](../REALISM.md) defines the human comparison still needed.

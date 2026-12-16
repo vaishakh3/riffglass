@@ -54,6 +54,7 @@ class RestartTest(unittest.TestCase):
             "brow_fibres",
             "parting",
             "fine_locks",
+            "hair_breakup",
             "eye_glint",
             "soft_limbus",
             "lip_film",

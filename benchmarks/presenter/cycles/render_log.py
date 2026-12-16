@@ -55,6 +55,7 @@ def recipe(cfg, stream, header, blender):
         "brow_fibres",
         "parting",
         "fine_locks",
+        "hair_breakup",
         "eye_glint",
         "soft_limbus",
         "lip_film",
