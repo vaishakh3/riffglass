@@ -29,12 +29,18 @@ class OrbitTest(unittest.TestCase):
         (mask, distance, confidence), coords = self.fields(self.folds)
         for ids in (d.faces[d.slots != self.slot], d.cut, d.rings["l-eye"][:4], d.rings["r-eye"][:4]):
             self.assertFalse(mask[ids].any())
+            self.assertFalse(confidence[ids].any())
         p = d.evaluate(before) * 1000
         height = p[:, 1] - orbit._margins(d, p)[0]
         for side, target, strength in ((-1, 2, 0.65), (1, 3, 0.9)):
             ids = (mask > 0.5) & (side * p[:, 0] > 0)
             self.assertGreater(np.count_nonzero(ids), 20)
-            np.testing.assert_allclose(confidence[ids], mask[ids] * strength, atol=1e-7)
+            # Skin starts feathering inward while the measured crease keeps its full contrast.
+            self.assertTrue(np.all(confidence[ids] <= strength + 1e-7))
+            self.assertGreater(np.count_nonzero(confidence[ids] > mask[ids] * strength + 0.04), 4)
+            core = ids & (mask == 1.0)
+            self.assertTrue(core.any())
+            np.testing.assert_allclose(confidence[core], strength, atol=1e-7)
             np.testing.assert_allclose(distance[ids], height[ids] - target, atol=1e-6)
         closed = d.evaluate(before + a.deltas[0][0]) * 1000
         np.testing.assert_allclose(coords[:, 1], (closed[:, 1] - 730) * 1.65, atol=2e-5)

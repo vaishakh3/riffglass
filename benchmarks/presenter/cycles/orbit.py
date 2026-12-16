@@ -175,18 +175,23 @@ def _plate(detail, actor, slot, folds):
     mask[detail.children.reshape(-1, 4, 4)[inside[detail.quads].all(1)]] = 0
     distance = np.zeros_like(x)
     cover = np.zeros_like(x)
+    relaxed = np.zeros_like(x)
     for k, (side, pair) in enumerate(zip((-1, 1), SEAMS)):
         endpoints = np.asarray(pair[0])[[0, -1]]
         inner, outer = side * p[np.searchsorted(detail.ids, endpoints), 0]
         t = (side * x - inner) / (outer - inner)
         span = _ramp((t + 0.02) / 0.19) * _ramp((1.05 - t) / 0.23)
         cover += span * mask
+        # Start blending back to unmodified skin before the rim curves
+        # away. Feather farther inward at the canthi on a relaxed lid.
+        taper = _ramp((t + 0.04) / 0.30) * _ramp((1.02 - t) / 0.30)
+        relaxed += taper * mask * _ramp((6.25 - u) / 3.8)
         if folds:
             ids = side * x > 0
             height = np.interp(t[ids], [0.3, 0.5, 0.7], folds["heightMm"][k])
             distance[ids] = u[ids] - height
     strength = np.where(x < 0, *folds["confidence"]) if folds else 0.0
-    fields = np.column_stack((cover, np.clip(distance, -12, 12), cover * strength)).astype("f")
+    fields = np.column_stack((relaxed, np.clip(distance, -12, 12), cover * strength)).astype("f")
     # Lay out texture with the eyelid extended. Its skin folds up as
     # the eye opens instead of smearing the texture over a blink.
     blink = actor.deltas[actor.shapes.index("blink")][0]
