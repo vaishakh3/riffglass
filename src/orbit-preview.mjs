@@ -5,6 +5,7 @@ import { Diagnostic } from './diagnostic.mjs';
 import { framing } from './framing.mjs';
 import { prepareTimeline } from './jobs.mjs';
 import { orbitSource } from './orbit-source.mjs';
+import { offsetDegrees } from './part-units.mjs';
 import { core } from './project.mjs';
 import { controlSheet, proposeControl } from './project-controls.mjs';
 
@@ -27,8 +28,8 @@ function valid(request) {
 function* turns({ start, min, max }, limit) {
   for (let step = 30; step <= limit; step += 30) {
     for (const offset of [-step, step]) {
-      const next = start + offset;
-      if (next < min || next > max) continue;
+      const next = offsetDegrees(start, offset);
+      if (next === undefined || next < min || next > max) continue;
       yield { start: next, offset };
       if (step === 180) return; // only one physical bearing, even across the range boundary
     }
@@ -44,10 +45,12 @@ function measure(prepared, { shot, part }, margin, trial) {
   // orbitSource admits one fixed mesh and a moving camera. Inspect the
   // whole mesh, including anything in front of the selected part.
   const objects = timeline.sceneAt(core.frameTime(first, fps))?.objects;
-  const mesh = objects?.length === 1 && objects[0].id === subject && objects[0].mesh;
+  const product = objects?.length === 1 && objects[0];
+  // Reading mesh can trigger a lazy wave simulation.
+  const mesh = product?.id === subject && !product.waved && product.drift === undefined && product.mesh;
   if (!mesh || mesh.length > 128 || core.triangleCount(mesh) > 65_536 ||
-      mesh.some(piece => piece.opacity < 1 || piece.material?.glass?.amount > 0)) {
-    trial.reason = 'Use one opaque product with at most 128 pieces and 65,536 triangles.';
+      mesh.some(piece => piece.opacity < 1 || piece.material?.glass?.amount > 0 || piece.mirror?.clear)) {
+    trial.reason = 'Use one static opaque product with at most 128 pieces and 65,536 triangles.';
     return;
   }
   const { samples } = framing(prepared, { subject, part, margin, clearance: 0.05 });
@@ -132,10 +135,19 @@ export function previewOrbit(project, sources, target, request, review, preview)
         return decline(trial.reason);
       }
       const draft = review.draftFor(edit);
-      const item = draft.target(target), plan = draft.plan(item);
-      const prepared = prepareTimeline(draft, item, { shot, size }, plan);
-      if (prepared.first !== first || prepared.last !== last) return decline('The angle changed the shot range.');
-      const rank = measure(prepared, request, orbit.padding, trial);
+      const item = draft.target(target);
+      let plan, rank;
+      try {
+        plan = draft.plan(item);
+        const prepared = prepareTimeline(draft, item, { shot, size }, plan);
+        if (prepared.first !== first || prepared.last !== last) return decline('The angle changed the shot range.');
+        rank = measure(prepared, request, orbit.padding, trial);
+      } catch (error) {
+        // A fitted camera can exceed the world boundary on only one side.
+        // Never continue after a stale input or budget failure.
+        if (error.code !== 'RG308') throw error;
+        trial.reason = error.message;
+      }
       review.verify(path);
       if (!rank) continue;
       const reason = reject(rank, score);
@@ -160,7 +172,8 @@ export function previewOrbit(project, sources, target, request, review, preview)
         result.inspection.report.fingerprint !== best.fingerprint) return decline('The reviewed shot changed during preview.');
     return { ...result, search: { trials, winner: best.index } };
   } catch (error) {
-    if (!(error instanceof Diagnostic)) throw error;
+    // The shared evaluator also raises coded faults in the web runtime.
+    if (!(error instanceof Diagnostic) && !(error instanceof Error && /^RG\d{3}$/.test(error.code))) throw error;
     return decline(error.message);
   }
 }

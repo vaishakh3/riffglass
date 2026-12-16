@@ -1,4 +1,4 @@
-// Length controls write the shortest decimal spelling of a Number. Keep
+// Numeric controls write the shortest decimal spelling of a Number. Keep
 // its digits exact, including the exponent of a small existing control.
 function decimal(text) {
   const [mantissa, exponent = 0] = text.split('e');
@@ -26,7 +26,18 @@ export function partMetres(text, options = {}) {
     delta.digits *= 5n;
     delta.places++;
   }
-  const places = Math.max(base.places, delta.places);
+  return exactSum(base, delta);
+}
+
+// Start angles also need an exact decimal sum, even at an inclusive bound.
+// Reject any value that would lose a degree or a fractional digit on write.
+export function offsetDegrees(from, degrees) {
+  if (!safe(from) || !Number.isSafeInteger(degrees)) return;
+  return exactSum(decimal(String(from)), decimal(String(degrees)));
+}
+
+function exactSum(base, delta) {
+  const places = Math.max(0, base.places, delta.places);
   const sum = atScale(base, places) + atScale(delta, places);
   const result = Number(`${sum}e-${places}`);
   if (!safe(result)) return;

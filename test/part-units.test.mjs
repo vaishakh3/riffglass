@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { partMetres } from '../src/part-units.mjs';
+import { offsetDegrees, partMetres } from '../src/part-units.mjs';
 
 test('one signed or unsigned measurement converts to canonical metres', () => {
   for (const [text, expected] of [
@@ -41,4 +41,17 @@ test('rejects overlong, ambiguous or non-ASCII input without coercion', () => {
     ' 1m', '1m ', '1  mm', '1\tmm', '1m\n', '1\u00a0m', '−1m', '１m', '1MM', '1metre', '1in', '10ms',
     '1e-3m', '0x10m', 'Infinitym', 'NaNm', '2,5m', '2+3m', '2m 3cm', '1m//x', '1m\0', '0'.repeat(63) + '1m',
   ]) assert.equal(partMetres(text), undefined);
+});
+
+test('whole degree offsets preserve every digit of the start angle and the exact limit', () => {
+  assert.equal(offsetDegrees(-16.4, 30), 13.6);
+  assert.equal(offsetDegrees(13.6, -30), -16.4);
+  assert.equal(offsetDegrees(-30.000001, 30), -0.000001);
+  assert.equal(offsetDegrees(1e-7, 120), 120.0000001);
+  assert.equal(offsetDegrees(0.1, -180), -179.9);
+  assert.equal(offsetDegrees(30, -30), 0);
+  for (const start of [NaN, Infinity, 3.6e16, 1e-19, 0.1000000000000002, Number.MAX_SAFE_INTEGER]) {
+    assert.equal(offsetDegrees(start, 30), undefined);
+  }
+  for (const delta of [NaN, -Infinity, 0.1, '30']) assert.equal(offsetDegrees(0, delta), undefined);
 });

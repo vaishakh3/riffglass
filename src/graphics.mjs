@@ -1968,7 +1968,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     for (const part of mesh) {
       if (!part.mirror?.clear) continue;
       top = Math.max(top, (part.center[1] + part.size[1] / 2) * scale);
-      if (part.normals?.length !== part.polygons?.length) continue;
+      if (!part.polygons?.length || part.normals?.length !== part.polygons.length) continue;
       for (const [index, polygon] of part.polygons.entries()) {
         const corners = polygon.map(([x, , z], corner) => {
           const [nx, ny, nz] = part.normals[index][corner];
