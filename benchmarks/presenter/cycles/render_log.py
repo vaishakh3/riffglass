@@ -29,7 +29,9 @@ def verify_models(project, take):
             raise ValueError(f"Changed model: {file.name}. Rebuild the project and capture.")
 
 
-def recipe(cfg, stream, header, blender):
+def recipe(cfg, stream, header, blender, *, threads, threads_mode):
+    if type(threads) is not int or threads < 1 or threads_mode not in ("AUTO", "FIXED"):
+        raise ValueError("Expected the Blender CPU thread count and scheduling mode")
     source = sorted(
         [p for p in HERE.glob("*.py") if not p.name.startswith(("test_", "check_"))]
         + [
@@ -43,6 +45,7 @@ def recipe(cfg, stream, header, blender):
     )
     fields = ("samples", "taps", "density", "filter", "fstop", "yaw", "pitch", "compare")
     settings = {k: getattr(cfg, k) for k in fields}
+    settings.update(threads=threads, threads_mode=threads_mode)
     if getattr(cfg, "subject_box", None):
         settings["subject_box"] = cfg.subject_box
         settings["outer_samples"] = cfg.outer_samples

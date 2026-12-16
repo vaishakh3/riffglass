@@ -234,7 +234,12 @@ def shoot(cfg):
     if any(i < 0 or i >= src.frames for i in cfg.frames):
         raise ValueError("Choose frames from this shot")
     build = bpy.app.version_string + " " + bpy.app.build_hash.decode()
-    job = recipe(cfg, stream, header, build)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    job = recipe(
+        cfg, stream, header, build,
+        threads=scene.render.threads, threads_mode=scene.render.threads_mode,
+    )
     if cfg.source_view:
         job = src.record(job)
     frames = Frames(cfg.folder, job, cfg.resume)
@@ -243,8 +248,6 @@ def shoot(cfg):
         print("Reused or repeated", len(cfg.frames) - len(todo), flush=True)
     if not todo:
         return
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
     scene.cycles.samples = cfg.samples

@@ -36,12 +36,24 @@ class RestartTest(unittest.TestCase):
             oidn=None,
         )
 
-        def job(**options):
-            return recipe(SimpleNamespace(**fixed, **options), b"same", {}, "cpu")
+        def job(threads=1, mode="FIXED", **options):
+            return recipe(
+                SimpleNamespace(**fixed, **options), b"same", {}, "cpu",
+                threads=threads, threads_mode=mode,
+            )
 
         baseline = job()
         folder = self.folder / "fixed"
         Frames(folder, baseline, False)
+        self.assertEqual(baseline["settings"]["threads"], 1)
+        self.assertEqual(baseline["settings"]["threads_mode"], "FIXED")
+        for count, mode in [(2, "FIXED"), (1, "AUTO"), (4, "AUTO")]:
+            with self.assertRaisesRegex(ValueError, "renderer changed"):
+                Frames(folder, job(count, mode), True)
+        for count, mode in [(False, "AUTO"), (0, "FIXED"), (1, "unknown")]:
+            with self.assertRaisesRegex(ValueError, "thread count"):
+                job(count, mode)
+        Frames(folder, job(), True)
         box = [0.25, 0.125, 0.75, 0.68]
         with self.assertRaises(ValueError):
             Frames(folder, job(subject_box=box, outer_samples=1), True)
