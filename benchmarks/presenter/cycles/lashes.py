@@ -273,6 +273,9 @@ class _Row:
             self.gather *= 0.4
             sweep = _ease((t - 0.30) / 0.42)
             self.lift = -46.5 - 7.5 * sweep + 8.0 * self.layer - self.angle
+            # The inner rim runs under the leading edge of the upper lid at
+            # peak closure. The shallow layer needs a slightly steeper exit.
+            self.lift -= 2.5 * (1 - self.layer) * (1 - _ease(t / 0.25))
         u = np.linspace(0, 1, _STEPS + 1)
         root = np.minimum(self.radius[:, :1] * (1.36 if self.upper else 1.29), 85e-6)
         self.radius = root * (1.0 - 0.975 * u ** (1.88 + 1.36 * stiff[:, None]))

@@ -7,7 +7,8 @@ import unittest
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_lashes import STEPS, _chords, _check
+from check_lashes import STEPS, _chords, _check, _hits
+from lashes import _Row
 
 
 class LashCheck(unittest.TestCase):
@@ -20,6 +21,29 @@ class LashCheck(unittest.TestCase):
         p = np.zeros((1, len(z), 3))
         p[0, :, 2] = z
         return p
+
+    def test_inner_lower_lash_clears_the_other_lid(self):
+        # Two triangles on Mara's upper lid at frame 43.32 of "We were
+        # really early.", in mm relative to the first lower root on +X.
+        # The old curve crossed both triangles between control 2 and 3.
+        fold = np.array(
+            [
+                [-1.941, -0.021, -0.427],
+                [0.025, 0.025, 0.081],
+                [0.016, -0.482, 0.421],
+                [-1.933, -0.303, -0.077],
+            ]
+        )
+        v = np.array([[-0.06, 0.70, 0.13], [0.06, 0.70, 0.13], [0.06, 0.78, 0.13], [-0.06, 0.78, 0.13]])
+        tri = np.array([[0, 1, 2], [0, 2, 3]])
+        rng, brush = [np.random.default_rng(n) for n in (630521, 630540)]
+        for side in (-1, 1):
+            seam = np.array([[side * x, 0.727, 0.13] for x in np.linspace(0.015, 0.042, 15)])
+            for upper in (True, False):
+                row = _Row(v, tri, seam, side, upper, rng, sockets=True, lash_fan=True, portrait_rng=brush)
+        p = row.curves(v, np.eye(3), 1)[:1]
+        curve = _chords(1000 * (p - p[:, :1]))
+        self.assertEqual(_hits(curve, fold[tri])[0].sum(), 0)
 
     def test_control_stations_and_outward_exit(self):
         p = self.shaft([-0.046, 0.23, 0.61, 1.05])
