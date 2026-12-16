@@ -102,6 +102,66 @@ def _vermilion(ann, source, template, cam, names, p2):
     )
 
 
+def _seam(ann, source, keys, xy, depth):
+    """Visible neutral lip boundary in the source view, separate from the outer pigment."""
+    from .texture import _cross, _raster
+
+    index = {i: k for k, i in enumerate(keys)}
+    trace = np.asarray(ann["contours"]["seam"], float)
+    if trace[-1, 0] < trace[0, 0]:
+        trace = trace[::-1]
+    if np.any(np.diff(trace[:, 0]) <= 0):
+        return dict(reason="The seam trace doubles back or has a vertical segment")
+
+    def anchor(k):
+        return xy[[index[i] for i in ANCHORS[k]]].mean(0)
+
+    # Avoid the commissures, where both lips fold into the same cheek.
+    left, right = (anchor(k)[0] for k in ("rightCorner", "leftCorner"))
+    width, height = 256, 128
+    step = (right - left) * 0.70 / width
+    if step <= 0:
+        return dict(reason="Reversed mouth corners")
+    x0 = (left + right - (width - 1) * step) / 2
+    y0 = anchor("seam")[1] - (height - 1) * step / 2
+    uv = (xy - [x0, y0]) / step
+
+    # The upper loop has 23 interior columns, the lower 13. Exclude the
+    # two common end columns. Use the same diagonal as the face mesh.
+    rings = np.asarray([[index[i] for i in row] for row in source["rings"]["mouth"]])
+    faces = np.asarray([[index[i] for i, _ in face] for face in source["f"]])
+    tri = faces[:, [0, 1, 2, 0, 2, 3]].reshape(-1, 3)
+    a, b, c = uv[tri].transpose(1, 0, 2)
+    tri = tri[_cross(b - a, c - a) < 0]
+    layers = np.zeros((2, height, width))
+    for surface, ids in zip(layers, (rings[:, 15:], rings[:, 1:14]), strict=True):
+        local = tri[np.isin(tri, ids).all(1)]
+        if not len(local):
+            return dict(reason="Missing front-facing lip surface")
+        reciprocal = 1 / depth[local]
+        for x, y, i, bary in _raster(uv, local, surface.shape):
+            np.maximum.at(surface, (y, x), (reciprocal[i] * bary).sum(1))
+
+    # Only count unambiguous upper-to-lower transitions. Holes must not
+    # turn into an apparent seam or bias the grid toward the source trace.
+    upper, lower = layers
+    edge = (upper > lower)[:-1] & (lower > upper)[1:]
+    x = x0 + np.arange(width) * step
+    valid = (edge.sum(0) == 1) & (x >= trace[0, 0]) & (x <= trace[-1, 0])
+    result = dict(columns=width, matched=int(valid.sum()), stepPx=float(step))
+    if valid.sum() < width // 2:
+        return dict(**result, reason="Insufficient visible lip contact or trace coverage")
+    y = y0 + (edge[:, valid].argmax(0) + 0.5) * step
+    delta = y - np.interp(x[valid], trace[:, 0], trace[:, 1])
+    return dict(
+        **result,
+        meanAbsPx=float(abs(delta).mean()),
+        p95Px=float(np.quantile(abs(delta), 0.95)),
+        biasDownPx=float(delta.mean()),
+        centredMeanAbsPx=float(abs(delta - delta.mean()).mean()),
+    )
+
+
 def _apertures(ann, source, template, cam, p2, fitted):
     """In-sample distances between each native free edge and its marked trace."""
     keys = list(template)
@@ -186,6 +246,7 @@ def measure(ann, source, template, cam, names, p1, p2, initial, final):
         cameraOnly=stats(initial),
         fitted=fit,
         vermilion=_vermilion(ann, source, template, cam, names, p2),
+        lipSeam=_seam(ann, source, list(template), final[-2], final[-1]),
         apertures=_apertures(ann, source, template, cam, p2, final[-2]),
         cameraInitial=p1.tolist(),
         cameraFit=p2[:7].tolist(),

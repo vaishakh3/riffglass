@@ -8,8 +8,8 @@ import numpy as np
 
 from head import SOURCE
 from portrait import source
-from portrait.diagnostics import _boundary, _vermilion
-from portrait.fit import fit
+from portrait.diagnostics import _boundary, _seam, _vermilion
+from portrait.fit import fit, project
 from rig import template
 
 
@@ -29,10 +29,11 @@ class LipDiagnostics(unittest.TestCase):
         self.assertLessEqual(stats["rasterScale"] * 5011, 2048)
         self.assertGreater(stats["meanPx"], 4989)
 
-    def test_fitted_contour_and_known_trace_offset(self):
+    @classmethod
+    def setUpClass(cls):
         fixture = Path(__file__).resolve().parent / "portrait" / "fixtures" / "mara"
         _, _, ann = source.load(fixture / "mara.png", fixture / "landmarks.json")
-        head, _ = template(
+        head, poses = template(
             "mira",
             {},
             refine=True,
@@ -46,7 +47,13 @@ class LipDiagnostics(unittest.TestCase):
             portrait_map=True,
             independent_cheeks=True,
         )
-        _, _, camera, names, _, p2, *_ = fit(head, {}, SOURCE, ann)
+        cls.head = head
+        cls.ann = ann
+        cls.fitted = fit(head, {"open": poses["open"]}, SOURCE, ann)
+
+    def test_fitted_contour_and_known_trace_offset(self):
+        _, _, camera, names, _, p2, *_ = self.fitted
+        head, ann = self.head, self.ann
         before = p2.copy()
         report = _vermilion(ann, SOURCE, head, camera, names, p2)
         self.assertEqual(report["lowerSource"], "adult prior")
@@ -59,3 +66,31 @@ class LipDiagnostics(unittest.TestCase):
         self.assertEqual(displaced["fitted"]["iou"], 0)
         self.assertGreater(displaced["fitted"]["meanPx"], 60)
         np.testing.assert_array_equal(before, p2)
+
+    def test_visible_seam_tracks_the_occluding_surface_and_keeps_its_grid(self):
+        _, poses, camera, *_, final = self.fitted
+        keys = list(self.head)
+        xy, depth = final[-2:]
+
+        def measure(ann):
+            return _seam(ann, SOURCE, keys, xy, depth)
+
+        neutral = measure(self.ann)
+        self.assertEqual(neutral["matched"], neutral["columns"])
+        self.assertGreater(neutral["meanAbsPx"], 0)
+        altered = deepcopy(self.ann)
+        trace = altered["contours"]["seam"]
+        trace.reverse()
+        self.assertEqual(measure(altered), neutral)
+        for point in trace:
+            point[1] += 12
+        offset = measure(altered)
+        self.assertAlmostEqual(offset["biasDownPx"], neutral["biasDownPx"] - 12)
+        self.assertAlmostEqual(offset["centredMeanAbsPx"], neutral["centredMeanAbsPx"])
+        trace[1][0] = trace[0][0]
+        self.assertIn("reason", measure(altered))
+
+        opened = 100 * np.array([poses["open"][i] for i in keys])
+        absent = _seam(self.ann, SOURCE, keys, *project(opened, camera))
+        self.assertIn("reason", absent)
+        self.assertNotIn("meanAbsPx", absent)
