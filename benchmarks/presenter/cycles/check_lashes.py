@@ -3,8 +3,8 @@
 Run with python3 check_lashes.py CAPTURE.bin TAKE/project
 Replicates --portrait-surface --lash-fan --lid-fit. Checks displayed
 frames, optionally extra SDK keys and shutter taps. Three chords per span
-approximate each centre line. This does not certify continuous motion or
-clearance for the full thickness of the fibres.
+approximate each centre line. Add --radius to check the shaft thickness
+as well. Neither mode certifies motion between the requested poses.
 """
 
 import argparse
@@ -24,6 +24,7 @@ from bridge import Source
 from cast import lid_folds
 from face_subdivision import FaceSubdivision
 from lashes import _Groom
+from check_lash_radius import MARGIN_MM, _clearance, _spans
 from lid_follow import LidFollow
 from orbit import Tissue
 from render_log import verify_models
@@ -44,11 +45,9 @@ def _chords(points):
     return np.concatenate((samples.reshape(len(points), -1, 3), points[:, -1:]), axis=1)
 
 
-def _pairs(lines, surfaces):
-    """Enclose chords and triangles in spheres, then prune disjoint bounding boxes."""
+def _pairs(left, right, surfaces):
+    """Enclose boxes in spheres, then prune any disjoint box pairs."""
     lo, hi = np.minimum.reduce(surfaces.swapaxes(0, 1)), np.maximum.reduce(surfaces.swapaxes(0, 1))
-    a, b = lines[:, :-1].reshape(-1, 3), lines[:, 1:].reshape(-1, 3)
-    left, right = np.minimum(a, b), np.maximum(a, b)
     ids = np.flatnonzero(((lo <= right.max(0)) & (hi >= left.min(0))).all(axis=1))
     if not len(ids):
         return ids, ids
@@ -73,7 +72,8 @@ def _hits(lines, surfaces):
     """Count two-sided Möller-Trumbore triangle hits per chord, in millimetres."""
     if not np.isfinite(lines).all() or not np.isfinite(surfaces).all():
         raise ValueError("Nonfinite lash or surface sample")
-    i, j = _pairs(lines, surfaces)
+    a, b = lines[:, :-1].reshape(-1, 3), lines[:, 1:].reshape(-1, 3)
+    i, j = _pairs(np.minimum(a, b), np.maximum(a, b), surfaces)
     start = lines[:, :-1].reshape(-1, 3)[i]
     delta = lines[:, 1:].reshape(-1, 3)[i] - start
     a, b, c = surfaces[j].transpose(1, 0, 2)
@@ -114,6 +114,19 @@ def _check(lines, skin, globes, frame):
         )
 
 
+def _radius(points, radii, skin, globes, frame):
+    spans = _spans(points, radii)
+    p, r = spans[..., :3], spans[..., 3:] + MARGIN_MM
+    left = (p - r).min(2).reshape(-1, 3)
+    right = (p + r).max(2).reshape(-1, 3)
+    for name, triangles in (("skin", skin), ("globe", globes)):
+        ids, faces = _pairs(left, right, triangles)
+        if name == "skin":
+            free = ids % spans.shape[1] != 0
+            ids, faces = ids[free], faces[free]
+        _clearance(spans, triangles, ids, faces, frame, name)
+
+
 def _times(src, keys, taps):
     frames = np.arange(src.frames, dtype=float)
     if keys:
@@ -132,7 +145,7 @@ def _times(src, keys, taps):
     return all_times[first]
 
 
-def check(capture, project, *, keys=False, taps=1):
+def check(capture, project, *, keys=False, taps=1, radius=False):
     stream = capture.read_bytes()
     seal = hashlib.sha256()
     for name in ("performance.json", "main.rg", "guides.npz"):
@@ -163,13 +176,18 @@ def check(capture, project, *, keys=False, taps=1):
     globe = np.concatenate(eyeballs)
     src.actors = dict(face=face, eyes=eyes)
     frames = _times(src, keys, taps)
+    if radius:
+        radii = np.concatenate([row.radius for row in groom.rows]) * 1000
     for i in frames:
         pose = follow(src.at(i))
-        lines = _chords(groom.positions(pose) * 1000)
+        points = groom.positions(pose) * 1000
+        lines = _chords(points)
         surface = skin.deform(pose.poses["face"])[triangles] * 1000
         eye = pose.poses["eyes"].vertices[globe] * 1000
         _check(lines, surface, eye, i)
-    return dict(
+        if radius:
+            _radius(points, radii, surface, eye, i)
+    result = dict(
         identity=take["identity"]["id"],
         neutral=take["identity"]["neutralSha256"],
         frames=src.frames,
@@ -177,6 +195,14 @@ def check(capture, project, *, keys=False, taps=1):
         lashes=len(lines),
         checks=len(lines) * len(frames),
     )
+    if radius:
+        result.update(
+            radiusMarginUm=MARGIN_MM * 1000,
+            skinFromControl=1,
+            captureSha256=hashlib.sha256(stream).hexdigest(),
+            projectSha256=seal.hexdigest(),
+        )
+    return result
 
 
 if __name__ == "__main__":
@@ -187,5 +213,8 @@ if __name__ == "__main__":
     parser.add_argument(
         "--taps", type=int, choices=(1, 3, 4, 5), default=1, help="also check Cycles shutter instants"
     )
+    parser.add_argument(
+        "--radius", action="store_true", help="also check shaft thickness from the first free control"
+    )
     args = parser.parse_args()
-    print(json.dumps(check(args.capture, args.project, keys=args.keys, taps=args.taps)))
+    print(json.dumps(check(args.capture, args.project, keys=args.keys, taps=args.taps, radius=args.radius)))

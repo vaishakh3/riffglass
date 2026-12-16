@@ -47,6 +47,20 @@ node --expose-gc --max-old-space-size=1680 "$c/encode.mjs" --verify "$out/actor"
 
 The [encoder](ENCODING.md) checks the render record, frame receipts, decoded video and the exact stereo WAV against the original project. For a restart keep `render.json` and the hidden `.frames` directory. Each completed image is published via a local hard link from a temporary directory, with a matching receipt. Use a filesystem that supports hard links. Existing mismatched frames, models or recipes stop the run. Pick another output folder for a different recipe. A stopped process can leave an ignored temporary folder. Keep the same machine, package versions and environment. The hashes cannot identify changes in a shared library or prove authorship.
 
+### Check lash clearance
+
+Use a project from a fitted portrait and its matching SDK capture. The stock actor above lacks the fitted eyelids required here. Set `portrait` to the folder containing `shot.bin` and the `project` subdirectory. The [lash check](check_lashes.py) assumes the fitted lid, orbital surface and upper lash fan. It runs on the CPU with Python, NumPy and SciPy.
+
+```sh
+python3 -B "$c/check_lashes.py" "$portrait/shot.bin" "$portrait/project" --keys --taps 3 --radius
+```
+
+Every displayed pose must have one outward centre-line crossing of the skin within each fibre's first span, no later crossing and no globe hit. The checker uses three chords per span. `--keys` adds the SDK keys except the terminal hold. Match `--taps` to the render to include its shutter samples.
+
+`--radius` also checks the full width of the shaft against both eyes and, from control 1 onwards, the moving skin. Control 0 sits inside its follicle. This check bounds the cubic centre and radius together and subdivides any span whose clearance is uncertain. It requires a 2 µm margin. An error reports either a sampled overlap of a perpendicular disk or a clearance the test could not establish. The JSON records the capture and project hashes.
+
+The circular envelope is conservative for Cycles ribbons. Check actual images at full resolution as well. These tests skip collisions between fibres and motion between sampled poses.
+
 ### Inspect a sequence for flicker
 
 [Check the original pictures](check_flicker.py) before encoding. Use a front-facing phone take at 72 to 1080 pixels wide, its [timing report](../timing.py), NumPy and Pillow. The command below reads 24 consecutive PNGs, verifies each against the render receipt and scores frames 13 through 34. Omit the range to check a complete sequence. Only interior frames have two neighbors.
