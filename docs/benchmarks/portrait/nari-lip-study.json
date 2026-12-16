@@ -1,0 +1,25 @@
+{
+  "frame": 29,
+  "sectionXmm": -2.85,
+  "take": "c6708726e34da7815764f25e7dbcd164ca92ccb3a5461fe8ad6a37593a4f8817",
+  "sdkSha256": "ae2a7017262d64a0c9ca7566ebb64c4302b6f55999e388059a7d2e652921894b",
+  "identitySha256": "b88f6081fe12c473240a62bd4bee8e7eafe2c8beece16de8bbece25d41940e21",
+  "alignmentSha256": "1c10eeb9e8feb3880581a97f8d9629b1d1001e2d620689e2cd455274e1e83d06",
+  "settings": [
+    {
+      "pitchDeg": 0.0,
+      "gapMm": 0.8429743272258063,
+      "intersectingPairs": 0
+    },
+    {
+      "pitchDeg": -10.65,
+      "gapMm": 0.0,
+      "intersectingPairs": 12
+    },
+    {
+      "pitchDeg": -8.65,
+      "gapMm": 0.21052425415650663,
+      "intersectingPairs": 0
+    }
+  ]
+}

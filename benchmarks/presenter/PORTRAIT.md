@@ -272,6 +272,9 @@ audit still needs to check the intervals between frames and subdivision.
 Review new faces and lines separately, especially at strong smiles and
 tightly spaced consonants.
 
+[Nari’s measured F section](../../docs/benchmarks/portrait/nari-lip-study.md) compares
+the same frame with no roll, a fixed angle and a geometry-calibrated hold.
+
 ## Inspect the fitted camera
 
 Capture each performance once. These commands keep the header and motion
