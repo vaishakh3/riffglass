@@ -4,7 +4,7 @@
 
 These are **native Riffglass software renders** at 432 × 768 with 2× spatial sampling. They show the same person speaking and smiling, including several problems. The brows break into dots, the hairline and neck have sharp boundaries and the upper cheeks look sculpted. The stock voice sounds synthetic. The geometry checks below establish timing and rig behavior. [A realism evaluation](../../../benchmarks/presenter/REALISM.md) is still outstanding.
 
-See [the panel and roughness benchmarks](frame-cost.md) for a later, separate development version.
+See the [panel and roughness benchmarks](frame-cost.md) and the [two-performer raster comparison](raster.md) for separate development versions. The latter saved 25.1% of measured frame CPU time and increased setup CPU by 3.6%.
 
 ## What changed
 

@@ -18,6 +18,8 @@ Use the same project revision when packing the site and building its native prox
 
 Use a trusted local delivery. The manifest contains hashes without a digital signature. These checks catch accidental substitutions or corruption. They cannot establish authorship if someone can rewrite the manifest and its files. Keep external Cycles comparisons separate from the native proxy.
 
+The [two-performer timing study](../../../docs/benchmarks/mira/raster.md) compares drawing the same frames before and after reusing buffers. Renderer changes affect the project fingerprint. Use the same SDK version for rendering, packing, attaching and rechecking an archived project.
+
 ## Tiny local check
 
 ```sh

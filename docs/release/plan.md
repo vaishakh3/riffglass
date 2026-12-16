@@ -182,6 +182,8 @@ Publish every outcome by model and attempt. Give Three.js and Blender equivalent
 
 ### P8 · Rendering
 
+- [Native presenter rendering](../benchmarks/mira/raster.md) used 25.1% less frame CPU across 24 measured calls with identical RGBA, PNG and audio. Setup CPU rose 3.6%. Repeat with longer takes and isolated hardware before extrapolating.
+
 - [Four game routes](../game-steps.md) showed 14–39% less positive heap growth per tick, with mixed timings. Pelagic CPU per route rose 3.2%.
 - [Packing 72 moths](../benchmarks/rigid-poses/) used 37–38% fewer allocated bytes and 32–33% less median CPU time for that step. Full preparation improved only for evenly spaced wingbeats. Compare on isolated and physical devices.
 
