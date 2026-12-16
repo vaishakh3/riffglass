@@ -31,7 +31,7 @@ import lashes
 from skin_folds import Folds
 import pores
 from room import room
-from shutter import render_exposed
+from shutter import render_exposed, validate_subject
 import tearfilm_soft as cornea
 from vellus import Vellus
 from wave_motion import WaveMotion
@@ -391,6 +391,8 @@ def shoot(cfg):
     print("Scene ready", time.monotonic() - start, flush=True)
     scene.render.dither_intensity = 0
     output = dict(strength=cfg.filter, oidn=cfg.oidn, comparison=cfg.compare, guide_detail=cfg.guide_detail)
+    if cfg.subject_box:
+        output.update(subject_box=cfg.subject_box, outer_samples=cfg.outer_samples)
     for index in todo:
         if cfg.phone_sensor:
             from phone_sensor import capture
@@ -419,6 +421,16 @@ if __name__ == "__main__":
     parser.add_argument("--resume", action="store_true", help="reuse frames whose recipe and hashes match")
     parser.add_argument("--taps", type=int, choices=(1, 3, 4, 5), default=3)
     parser.add_argument("--samples", type=int, default=12, help="total camera paths per pixel")
+    parser.add_argument(
+        "--subject-box",
+        type=float,
+        nargs=4,
+        metavar=("LEFT", "TOP", "RIGHT", "BOTTOM"),
+        help="keep full path count in this fixed fraction of the frame, measured from the upper left",
+    )
+    parser.add_argument(
+        "--outer-samples", type=int, help="paths per shutter tap outside --subject-box (default 1)"
+    )
     parser.add_argument("--density", type=float, default=0.45)
     parser.add_argument("--fstop", type=float, default=7.1)
     parser.add_argument("--filter", type=float, default=0.79)
@@ -570,6 +582,12 @@ if __name__ == "__main__":
         and math.isfinite(cfg.pitch)
     ):
         parser.error("Invalid exposure settings or inspection angle")
+    if cfg.subject_box and cfg.outer_samples is None:
+        cfg.outer_samples = 1
+    try:
+        validate_subject(cfg.subject_box, cfg.outer_samples, cfg.samples, cfg.taps)
+    except ValueError as error:
+        parser.error(str(error))
     if cfg.portrait_surface:
         cfg.detail = cfg.lip_film = cfg.eye_glint = True
     if cfg.skin_balance:

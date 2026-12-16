@@ -71,6 +71,7 @@ Both checks use display luma on an 8-bit scale. The motion allowance scales with
 | `--fstop 7.1` | Nine-blade aperture. Fixed focus at 0.678 m for phone and 1.18 m for studio. |
 | `--density 0.45` | Scale the number of hair strands. Zero keeps the raster hair. Some root and flyaway counts are rounded. |
 | `--filter 0.79` | Without another executable, use the Riffglass guide filter. Zero disables filtering. With `--oidn /path/to/oidnDenoise` this is the share of the denoised result blended into the filtered image in linear light. |
+| `--subject-box .186 .103 .895 .677 --outer-samples 1` | Spend all paths inside a fixed shot rectangle. Outside it, trace one path per shutter tap by default. Requires at least two paths per tap. Set left, top, right and bottom as fractions from the upper left. |
 | `--guide-detail` | Recover local fine detail where the traced luminance and the albedo or normal pass agree across neighbouring pixels. Requires a nonzero filter. Runs once on each filtered exposure before the phone sensor and AgX. Check the hair and cheeks in motion for shimmer. |
 | `--compare` | Also keep the guide-filtered image with suffix `.png.rg.png`. Requires a nonzero filter and the optional denoiser. |
 | `--detail` | Attach regional pore relief and oil to the moving face, shape orbital tissue, reflect the window through the cornea and add fine hair at the roots. A positive hair density enables the fibre pass. |
@@ -101,6 +102,12 @@ Both checks use display luma on an 8-bit scale. The motion allowance scales with
 For our two phone studies we use [Open Image Denoise 2.5.1](https://github.com/RenderKit/oidn/releases/tag/v2.5.1) on the CPU, `--filter 0.82 --taps 3`, Inés at `--samples 15 --density 0.58` and Mira at `--samples 18 --density 0.64`. Set these options from the first render. The SHA-256 of the upstream Linux x86-64 archive used here is `743c3e2aff8c220d5d70fe6cb970fb3d36f2702d2693c61d1d148e404cf37cd6`. The tool uses a trained image denoiser to reduce sampling noise from Cycles RGB, albedo and normal passes. There is no video generation model or external service. Use only trusted binaries and local projects.
 
 The lighting is an artistic approximation. The mouth lining and tongue receive a small fill through the emission inputs. Eye and catchlight layers replace the native highlight geometry. Local hair lag is confined to Inés’s bob. The render uses the pinned facial topology for subdivision and ornaments, requires these exact part names, and does not model every rigid contact or facial muscle. Check edge sparkle, waxy skin, flickering highlights and mouth corners during speech.
+
+### Spend more paths on the subject
+
+For a locked-off close-up, choose a box enclosing the **entire movement** of the head, hair and shoulders that need full detail. With `--samples 9 --taps 3 --subject-box .186 .103 .895 .677`, each tap traces one path everywhere, then the remaining two disjoint paths in a cropped pass. The weighted mean preserves the original samples inside the box. A smooth transition just outside it blends all raw camera and guide channels before one full-frame denoise.
+
+The box stays fixed for the whole shot. Allow extra room for the denoiser near edges. Check the periphery and moving hair for noise in consecutive frames. Crop setup and extra temporary storage can outweigh savings on small images. Omit the box for uniform sampling or a moving subject that fills the frame.
 
 ## Compare a close-up
 

@@ -51,6 +51,13 @@ def check(folder):
     bpy.ops.object.shade_smooth()
     clay = bpy.data.materials.new("Clay")
     clay.diffuse_color = (0.6, 0.17, 0.065, 1)
+    # A scalar shader AOV exercises dynamic pass counts, e.g. a skin mask.
+    mask = layer.aovs.add()
+    mask.name, mask.type = "Surface", "VALUE"
+    clay.use_nodes = True
+    writer = clay.node_tree.nodes.new("ShaderNodeOutputAOV")
+    writer.aov_name = mask.name
+    writer.inputs["Value"].default_value = 0.5
     ball.data.materials.append(clay)
 
     def state():
@@ -65,6 +72,12 @@ def check(folder):
             layer.samples,
             layer.cycles.denoising_store_passes,
             render.use_motion_blur,
+            render.use_border,
+            render.use_crop_to_border,
+            render.border_min_x,
+            render.border_min_y,
+            render.border_max_x,
+            render.border_max_y,
             settings.file_format,
             settings.color_depth,
             settings.exr_codec,
@@ -76,9 +89,9 @@ def check(folder):
 
     before = state()
 
-    def split(name):
+    def split(name, **options):
         path = folder / name
-        shutter.expose(scene, path, 4, 10, pose)
+        shutter.expose(scene, path, 4, 10, pose, **options)
         assert state() == before and scene.frame_current_final == 4 and ball.location.x == 0
         return read(path, layer.name)
 
@@ -88,6 +101,16 @@ def check(folder):
     moving = split("moving.exr")
     red = layer.name + ".Combined.R"
     assert np.max(np.abs(moving[red] - frozen[red])) > 0.01, "No subframe motion"
+    # An off-centre subject must retain every raw beauty and guide value
+    # even under motion. The periphery uses fewer paths and should differ.
+    region = split("subject.exr", subject_box=(0.125, 0.25, 0.625, 0.875), outer_samples=1)
+    assert region.keys() == moving.keys()
+    assert np.max(moving[layer.name + ".Surface.X"]) > 0.4, "Missing scalar material mask"
+    for key in region:
+        np.testing.assert_allclose(
+            region[key][12:42, 8:40], moving[key][12:42, 8:40], rtol=2e-6, atol=1e-6, err_msg=key
+        )
+    assert np.max(np.abs(region[red][:6] - moving[red][:6])) > 0.001, "No path reduction"
 
     def fail(t):
         pose(t)

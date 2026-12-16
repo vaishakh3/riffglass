@@ -1,6 +1,7 @@
 """A centred shutter over a single SDK shot. Only the renderer needs Blender."""
 
-from mmap import mmap
+import math
+from mmap import ACCESS_READ, mmap
 from pathlib import Path
 import struct
 import tempfile
@@ -105,7 +106,100 @@ def _accumulate(path, layer, previous, count, final):
         return names, total
 
 
-def expose(scene, path, index, frames, pose, *, taps=3, span=0.5):
+def validate_subject(box, outer, samples, taps):
+    """Validate a per-tap path allocation for a fixed, normalised shot rectangle."""
+    if box is None:
+        if outer is not None:
+            raise ValueError("--outer-samples needs --subject-box")
+        return
+    if (
+        not isinstance(box, (list, tuple))
+        or len(box) != 4
+        or any(type(v) not in (int, float) for v in box)
+        or not 0 <= box[0] < box[2] <= 1
+        or not 0 <= box[1] < box[3] <= 1
+    ):
+        raise ValueError("Use --subject-box LEFT TOP RIGHT BOTTOM in [0, 1] from the upper left")
+    if taps == 1 or type(outer) is not int or not 1 <= outer < samples // taps:
+        raise ValueError("Use 3–5 taps and a positive --outer-samples smaller than every tap's path count")
+
+
+def _region(width, height, box):
+    """Round out, then add a soft transition entirely outside the requested box."""
+    guard = max(4, round(min(width, height) / 32))
+    x0, y0 = math.floor(width * box[0]), math.floor(height * box[1])
+    x1, y1 = math.ceil(width * box[2]), math.ceil(height * box[3])
+
+    def mask(start, end, lo, hi):
+        u = np.arange(start, end, dtype=np.float32) + 0.5
+        t = np.clip(1 - np.maximum(lo - u, u - hi) / guard, 0, 1)
+        return t * t * (3 - 2 * t)
+
+    left, top = max(0, x0 - guard), max(0, y0 - guard)
+    right, bottom = min(width, x1 + guard), min(height, y1 + guard)
+    return (left, top, right, bottom), mask(left, right, x0, x1), mask(top, bottom, y0, y1)
+
+
+def _merge_subject(path, extra, layer, region, weight):
+    """Update every raw plane before temporal integration and denoising."""
+    (x0, y0, x1, y1), wx, wy = region
+    with (
+        path.open("r+b") as out,
+        extra.open("rb") as src,
+        mmap(out.fileno(), 0) as data,
+        mmap(src.fileno(), 0, access=ACCESS_READ) as detail,
+    ):
+        keys, width, rows = _planes(data, layer)
+        names, w, offsets = _planes(detail, layer)
+        if keys != names or len(rows) < y1 or width < x1 or w != x1 - x0 or len(offsets) != y1 - y0:
+            raise ValueError("Mismatched subject and background passes")
+        for i, off in enumerate(offsets):
+            j = i + y0
+            p, q = int(rows[j]), int(off)
+            if struct.unpack_from("<iI", data, p) != (j, width * len(keys) * 4) or struct.unpack_from(
+                "<iI", detail, q
+            ) != (i, w * len(keys) * 4):
+                raise ValueError("Unexpected subject scanline")
+            base = np.ndarray((len(keys), width), "<f4", data, p + 8)[:, x0:x1]
+            more = np.ndarray((len(keys), w), "<f4", detail, q + 8)
+            # The two passes have outer and (spp - outer) paths. Only their
+            # weighted mean reconstructs the original sample range.
+            base += (more - base) * (wx * (wy[i] * weight))
+            del base, more
+
+
+def _subject_pass(scene, path, layer, region, spp):
+    """Trace the remaining paths for this pose on exactly the same pixel grid."""
+    import bpy
+
+    r, c = scene.render, scene.cycles
+    before = (r.use_crop_to_border, r.border_min_x, r.border_min_y, r.border_max_x, r.border_max_y)
+    width = r.resolution_x * r.resolution_percentage // 100
+    height = r.resolution_y * r.resolution_percentage // 100
+    (x0, y0, x1, y1), _, _ = region
+    try:
+        # Blender truncates border fractions to integer pixels. The quarter
+        # pixel keeps float32 roundoff away from the truncation boundary.
+        r.use_crop_to_border = r.use_border = True
+        r.border_min_x, r.border_max_x = (x0 + 0.25) / width, min(1, (x1 + 0.25) / width)
+        r.border_min_y = (height - y1 + 0.25) / height
+        r.border_max_y = min(1, (height - y0 + 0.25) / height)
+        c.sample_offset += c.samples
+        c.samples = spp - c.samples
+        scene.update_tag()
+        if bpy.ops.render.render(scene=scene.name) != {"FINISHED"}:
+            raise RuntimeError("Cycles subject render did not finish")
+        with tempfile.TemporaryDirectory(dir=path.parent) as folder:
+            extra = Path(folder) / "subject.exr"
+            bpy.data.images["Render Result"].save_render(str(extra), scene=scene)
+            _merge_subject(path, extra, layer, region, c.samples / spp)
+    finally:
+        r.use_border = False
+        (r.use_crop_to_border, r.border_min_x, r.border_min_y, r.border_max_x, r.border_max_y) = before
+        scene.update_tag()
+
+
+def expose(scene, path, index, frames, pose, *, taps=3, span=0.5, subject_box=None, outer_samples=None):
     """Render a single opaque shot into one temporary multilayer EXR.
 
     pose(time_in_frames) must update every animated dependency from the same
@@ -122,6 +216,15 @@ def expose(scene, path, index, frames, pose, *, taps=3, span=0.5):
     if scene.render.engine != "CYCLES" or scene.render.film_transparent or scene.render.use_border:
         raise ValueError("Expected a full-frame opaque Cycles scene")
     plan = schedule(index, frames, cycles.samples, taps, span)
+    validate_subject(subject_box, outer_samples, cycles.samples, taps)
+    region = None
+    if subject_box:
+        r = scene.render
+        region = _region(
+            r.resolution_x * r.resolution_percentage // 100,
+            r.resolution_y * r.resolution_percentage // 100,
+            subject_box,
+        )
     base = cycles.sample_offset
     if base + cycles.samples > 2**24:
         raise ValueError("Cycles sample offset and count exceed the supported range")
@@ -154,7 +257,7 @@ def expose(scene, path, index, frames, pose, *, taps=3, span=0.5):
         settings.color_depth, settings.exr_codec = "32", "NONE"
         total = None
         for i, (at, spp, offset) in enumerate(plan):
-            cycles.samples, cycles.sample_offset = spp, base + offset
+            cycles.samples, cycles.sample_offset = outer_samples or spp, base + offset
             # Changing a Python property alone can leave persistent Cycles on
             # the first sample range. Tag it before the pose updates the graph.
             scene.update_tag()
@@ -162,6 +265,8 @@ def expose(scene, path, index, frames, pose, *, taps=3, span=0.5):
             if bpy.ops.render.render(scene=scene.name) != {"FINISHED"}:
                 raise RuntimeError("Cycles shutter render did not finish")
             bpy.data.images["Render Result"].save_render(str(path), scene=scene)
+            if region:
+                _subject_pass(scene, path, layer.name, region, spp)
             total = _accumulate(path, layer.name, total, taps, i == taps - 1)
     finally:
         (
@@ -201,6 +306,8 @@ def render_exposed(
     comparison=False,
     response=None,
     guide_detail=False,
+    subject_box=None,
+    outer_samples=None,
 ):
     """Use the existing filterlight handoff once, after integrating the shutter."""
     from filterlight import _filter, _develop
@@ -211,7 +318,17 @@ def render_exposed(
         raise ValueError("Use PNG output and a filter strength from zero to one")
     with tempfile.TemporaryDirectory() as temp:
         source = Path(temp) / "exposure.exr"
-        layer = expose(scene, source, index, frames, pose, taps=taps, span=span)
+        layer = expose(
+            scene,
+            source,
+            index,
+            frames,
+            pose,
+            taps=taps,
+            span=span,
+            subject_box=subject_box,
+            outer_samples=outer_samples,
+        )
         pixels = _filter(
             repo, source, layer, strength, oidn if strength else None, threads, guide_detail=guide_detail
         )

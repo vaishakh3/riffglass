@@ -43,6 +43,9 @@ def recipe(cfg, stream, header, blender):
     )
     fields = ("samples", "taps", "density", "filter", "fstop", "yaw", "pitch", "compare")
     settings = {k: getattr(cfg, k) for k in fields}
+    if getattr(cfg, "subject_box", None):
+        settings["subject_box"] = cfg.subject_box
+        settings["outer_samples"] = cfg.outer_samples
     if getattr(cfg, "portrait_light", None):
         settings["portrait_light"] = cfg.portrait_light
     for option in (
