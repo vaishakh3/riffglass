@@ -46,6 +46,48 @@ class LashRowTest(unittest.TestCase):
                     self.assertGreater(np.std(np.diff(new.fan)), 0)
             self.assertEqual(old_rng.random(), new_rng.random())
 
+    def test_portrait_attachments_follow_lid_through_closure(self):
+        v = np.array([[-0.06, 0.70, 0.13], [0.06, 0.70, 0.13], [0.06, 0.78, 0.13], [-0.06, 0.78, 0.13]])
+        tri = np.array([[0, 1, 2], [0, 2, 3]])
+        turn = np.array([[0.8, 0, 0.6], [0, 1, 0], [-0.6, 0, 0.8]])
+        stock, groom, brush = [np.random.default_rng(n) for n in (630521, 630521, 630540)]
+        for side in (-1, 1):
+            seam = np.array([[side * x, 0.727, 0.13] for x in np.linspace(0.016, 0.043, 15)])
+            for upper in (True, False):
+                args = v, tri, seam, side, upper
+                old = _Row(*args, stock, sockets=True, lash_fan=True)
+                row = _Row(*args, groom, sockets=True, lash_fan=True, portrait_rng=brush)
+                for key in ("faces", "weights", "layer"):
+                    np.testing.assert_array_equal(getattr(row, key), getattr(old, key))
+                self.assertTrue(np.all((row.radius > 0) & (row.radius <= 85e-6)))
+                self.assertTrue(np.all(np.diff(row.radius, axis=1) < 0))
+                self.assertGreater(np.std(row.radius[:, 7] / row.radius[:, 0]), 0.03)
+                rest = row.curves(v, np.eye(3), 0)
+                for blink in (1.0, 0.38, 0.0):
+                    posed = v.copy()
+                    posed[:, 1] -= blink * (0.006 - 0.02 * v[:, 0])
+                    a = row.curves(posed @ turn.T, turn, blink)
+                    b = old.curves(posed @ turn.T, turn, blink)
+                    np.testing.assert_array_equal(a[:, 0], b[:, 0])
+                    if blink == 0:
+                        np.testing.assert_allclose(a, rest @ turn.T, atol=1e-12)
+                    self.assertGreater(np.linalg.norm(a[:, -1] - b[:, -1], axis=-1).mean(), 0.0003)
+                    arc = np.linalg.norm(np.diff(a, axis=1), axis=-1).sum(axis=1)
+                    np.testing.assert_allclose(arc, row.length, atol=1e-12)
+                if not upper:
+                    # In fitted lids the medial fold can tilt 33 degrees toward
+                    # the lash. The deeper row must exit it on the first span.
+                    v_fold = v.copy()
+                    slope = np.tan(np.deg2rad(33))
+                    v_fold[:, 2] -= (v[:, 1] - 0.727) * slope
+                    p = row.curves(v_fold, np.eye(3), 1)
+                    medial = (np.abs(p[:, 0, 0]) < 0.031) & (row.layer == 1)
+                    self.assertGreater(medial.sum(), 3)
+                    signed = p[medial, :, 2] - 0.13 + (p[medial, :, 1] - 0.727) * slope
+                    self.assertTrue(np.all(signed[:, 0] < 0))
+                    self.assertTrue(np.all(signed[:, 1] > 0))
+        self.assertEqual(stock.random(), groom.random())
+
     def test_shift_and_stretch(self):
         v = np.array([[-0.06, 0.70, 0.13], [0.06, 0.70, 0.13], [0.06, 0.78, 0.13], [-0.06, 0.78, 0.13]])
         tri = np.array([[0, 1, 2], [0, 2, 3]])

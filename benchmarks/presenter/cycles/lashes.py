@@ -141,7 +141,19 @@ _STEPS = 10
 class _Row:
     """Staggered follicles in two or three layers along the living lid margin."""
 
-    def __init__(self, vertices, triangles, seam, side, upper, rng, *, sockets=False, lash_fan=False):
+    def __init__(
+        self,
+        vertices,
+        triangles,
+        seam,
+        side,
+        upper,
+        rng,
+        *,
+        sockets=False,
+        lash_fan=False,
+        portrait_rng=None
+    ):
         self.side, self.upper = side, upper
         groups = 31 if upper else 19
         sizes = rng.integers(3, 7, groups) if upper else rng.integers(1, 4, groups)
@@ -231,6 +243,38 @@ class _Row:
         )
         self.pigment = (0.842 if upper else 0.736) + tuft(0.049) + rng.uniform(-0.039, 0.027, n)
 
+        self.lift = None
+        if portrait_rng is not None:
+            self._portrait(t, ids, portrait_rng)
+
+    def _portrait(self, t, ids, rng):
+        """Shape the free shafts only. Orbit pins the original follicle triangles."""
+        # A shared stiffness per tuft leaves uneven gaps between finer and
+        # coarser families. Avoid drawing extra hairs or a solid liner.
+        stiff = _ease((rng.random(ids[-1] + 1)[ids] - 0.23) / 0.69)
+        if self.upper:
+            # Sweep the outer lashes toward the temple. Limit the rise near
+            # the first fifth of the shaft so the tips clear the brow roll.
+            tail = _ease((t - 0.55) / 0.38)
+            self.length *= 0.91 + 0.16 * stiff + 0.065 * tail
+            self.fan += self.side * np.deg2rad(2.4 + 12.2 * tail)
+            self.gather *= 0.58 + 0.64 * stiff
+            self.lift = np.minimum(3.0 + 9.2 * stiff, np.maximum(0, 17 - self.angle - 0.20 * self.curl))
+            self.angle -= 9.0 * tail
+        else:
+            # A steep lower fold can swallow a downward-facing root. Launch
+            # the deeper layer 8 degrees closer to horizontal. Keep the upper
+            # layer clear of the closing lid. Both recover their original curl.
+            self.length *= 1.18 + 0.19 * stiff
+            self.fan += self.side * np.deg2rad(-12.0 + 17.0 * _ease((t - 0.30) / 0.57))
+            self.gather *= 0.4
+            sweep = _ease((t - 0.30) / 0.42)
+            self.lift = -46.5 - 7.5 * sweep + 8.0 * self.layer - self.angle
+        u = np.linspace(0, 1, _STEPS + 1)
+        root = np.minimum(self.radius[:, :1] * (1.36 if self.upper else 1.29), 85e-6)
+        self.radius = root * (1.0 - 0.975 * u ** (1.88 + 1.36 * stiff[:, None]))
+        self.pigment = np.minimum(self.pigment + 0.075, 1.0) - 0.06 * (1.0 - stiff)
+
     def curves(self, vertices, rotation, blink):
         xyz = np.einsum("ij,ijk->ik", self.weights, vertices[self.faces])
         root = xyz - 0.000046 * rotation[:, 2]
@@ -238,6 +282,13 @@ class _Row:
         fall = (28.5 if self.upper else 5.0) * blink
         bend = self.curl * (1 - (0.61 if self.upper else 0.14) * blink)
         pitch = np.deg2rad(self.angle[:, None] - fall + bend[:, None] * t**0.92)
+        if self.lift is not None:
+            if self.upper:
+                # Release extra lift as the lid descends.
+                pitch += np.deg2rad(self.lift[:, None] * (1 - blink) * (1 - t**2))
+                pitch = np.minimum(pitch, np.deg2rad(89))
+            else:
+                pitch += np.deg2rad(self.lift[:, None] * (1 - _ease((t - 0.42) / 0.44)))
         fan = self.fan[:, None] * (0.88 + 0.242 * t) + self.drift[:, None] * np.sin(np.pi * t)
         fan += self.gather[:, None] * (1.46 + 1.17 * np.cos(np.pi * t) - 0.46 * t)
         v = np.stack((np.sin(fan) * np.cos(pitch), np.sin(pitch), np.cos(fan) * np.cos(pitch)), axis=-1)
@@ -255,6 +306,8 @@ class _Groom:
         triangles = self.detail.faces[self.detail.slots == slot]
         display = self.detail.evaluate(model.vertices)
         rng = np.random.default_rng(seed)
+        # Draw tuft parameters independently so the later rows retain their roots.
+        brush = np.random.default_rng(seed + 19) if getattr(eyes, "portrait", False) else None
         self.rows = [
             _Row(
                 display,
@@ -265,16 +318,11 @@ class _Groom:
                 rng,
                 sockets=sockets,
                 lash_fan=lash_fan,
+                portrait_rng=brush,
             )
             for side, pair in zip((-1, 1), eyes.seams)
             for i, seam in enumerate(pair)
         ]
-        if getattr(eyes, "portrait", False):
-            # Keep the rim attachments, curve tip taper, random variation
-            # and gaps between tufts. No additional eyeliner geometry.
-            for row in self.rows:
-                row.radius = np.minimum(row.radius * (1.36 if row.upper else 1.21), 85e-6)
-                row.pigment = np.minimum(row.pigment + 0.075, 1.0)
         self.bind = eyes.bind
         if brow_fit is None:
             self.brows = _Brows(rig.source.actors["brows"], np.random.default_rng(seed + 7))
