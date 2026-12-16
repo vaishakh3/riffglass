@@ -24,6 +24,7 @@ from jacket import jacket
 from head import SOURCE, neutral, expressions
 from meshfile import glb
 from oral import oral
+from native_shade import native_shade
 from inhale import add_inhale
 from write_guides import write_guides
 
@@ -61,7 +62,16 @@ def validate_speech(wav, timing):
 
 
 def construct(
-    destination, speech=None, *, probe=False, performer="mira", camera="studio", delivery="measured"
+    destination,
+    speech=None,
+    *,
+    probe=False,
+    performer="mira",
+    camera="studio",
+    delivery="measured",
+    refine=False,
+    native_mouth=False,
+    native_eyes=False,
 ):
     if delivery not in ("measured", "casual", "candid"):
         raise ValueError("Use measured, casual or candid delivery")
@@ -94,20 +104,25 @@ def construct(
         if delivery == "candid":
             performance["glance"] = glance
         performance.update(performer=performer, camera=camera, delivery=delivery)
-        head = neutral(actor=actor)
+        if refine:
+            performance["refine"] = True
+        head = neutral(actor=actor, refine=refine)
         poses = expressions(head)
         if actor == INES:
             clothes = jacket(head, SOURCE["neck"], actor.skin)
         else:
             clothes = costume(head, SOURCE["neck"], actor.skin, mulberry=True)
         kits = dict(
-            face=face(head, poses, actor=actor),
+            face=face(head, poses, actor=actor, tissue=refine),
             eyes=eyes(head, poses["blink"], poses["smile"], actor=actor, camera=lens.eye),
             oral=oral(head, poses),
             hair=waves(head) if actor == INES else hair(head),
             brows=brows(head, poses["brow"], actor=actor),
             outfit=add_inhale(clothes),
         )
+        if native_mouth or native_eyes:
+            kits = native_shade(head, kits, mouth=native_mouth, eyes=native_eyes)
+            performance["nativeShade"] = {"mouth": native_mouth, "eyes": native_eyes}
         if probe:
             from contact import check_contacts
             from eye_check import check_eyes
@@ -173,6 +188,17 @@ if __name__ == "__main__":
     parser.add_argument(
         "--probe", action="store_true", help="test projected teeth and eyelids over the full performance"
     )
+    parser.add_argument(
+        "--refine",
+        action="store_true",
+        help="shape the nose and grade the lips by distance from the mouth lining",
+    )
+    parser.add_argument(
+        "--native-mouth", action="store_true", help="bake a soft cavity shadow into oral materials"
+    )
+    parser.add_argument(
+        "--native-eyes", action="store_true", help="bake a soft resting lid shadow on both globes"
+    )
     args = parser.parse_args()
     construct(
         args.destination,
@@ -181,4 +207,7 @@ if __name__ == "__main__":
         performer=args.performer,
         camera=args.camera,
         delivery=args.delivery,
+        refine=args.refine,
+        native_mouth=args.native_mouth,
+        native_eyes=args.native_eyes,
     )

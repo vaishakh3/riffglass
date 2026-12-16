@@ -29,9 +29,10 @@ from affect import compensate
 from identity import ines
 from cast import MIRA, INES
 from throat import sculpt_neck
+from midface import midface
 
 
-def neutral(*, actor=MIRA):
+def neutral(*, actor=MIRA, refine=False):
     # Mix only the two adult endpoints. The age here is an artistic setting.
     def shape(end):
         return {i: np.array(xyz) for i, *xyz in POSES["caucasian-female-" + end]}
@@ -110,6 +111,8 @@ def neutral(*, actor=MIRA):
     if actor == INES:
         points = ines(points)
     points = soften_nose(points, SOURCE["f"], broader=actor == INES)
+    if refine:
+        points = midface(points, SOURCE)
     return deform(sculpt_neck(points), *lid_closure())
 
 

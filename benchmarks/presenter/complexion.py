@@ -60,7 +60,7 @@ def samples(uv, faces, values):
     return fill[rows, cols].transpose(2, 0, 1)
 
 
-def paint(uv, tris, ids, head, cavity, seed, actor=MIRA):
+def paint(uv, tris, ids, head, cavity, seed, actor=MIRA, *, tissue=False):
     rng = np.random.default_rng(seed)
     lips, lids = {}, {}
     for tag, shape, shares in [
@@ -72,7 +72,10 @@ def paint(uv, tris, ids, head, cavity, seed, actor=MIRA):
             for i in ring:
                 shape[i] = value
     att = np.array([[*head[i], lips.get(i, 0), lids.get(i, 0), cavity[i]] for i in ids])
-    x, y, z, lip, lid, ao = samples(uv, tris, att)
+    if tissue:
+        depth = {i: 8 - k for k, row in enumerate(LOOPS["mouth"]) for i in row}
+        att = np.column_stack((att, [depth.get(i, 0) for i in ids]))
+    x, y, z, lip, lid, ao, *extra = samples(uv, tris, att)
     side = np.abs(x)
 
     def bell(t, width):
@@ -110,7 +113,9 @@ def paint(uv, tris, ids, head, cavity, seed, actor=MIRA):
         color, "693936", 0.105 * spot(0.28, 7.24, 0.19, 0.076) + 0.110 * spot(0.162, 7.316, 0.079, 0.183)
     )
     color = mix(color, "592422", 0.51 * spot(0.082, 6.947, 0.053, 0.029) * np.clip((z - 1.39) * 14, 0, 1))
-    color = mix(color, "7b3827", 0.16 * spot(0, 6.866, 0.050, 0.056))
+    # Let light reveal the central groove instead of doubling it with pigment.
+    columns = 1.0 - 0.68 * front if tissue else 1.0
+    color = mix(color, "7b3827", 0.16 * columns * spot(0, 6.866, 0.050, 0.056))
     color = mix(color, "724138", 0.26 * spot(0.331, 7.348, 0.174, 0.062))
     color = mix(color, "d3946f", 0.34 * spot(0.31, 7.388, 0.143, 0.043))
     color = mix(color, "45242a", 0.51 * lid)
@@ -136,18 +141,25 @@ def paint(uv, tris, ids, head, cavity, seed, actor=MIRA):
     fold = 0.69 * front * bell(y - 6.808, 0.165)
     color = mix(color, "66332d", 0.135 * fold * bell(corner, 0.021))
     color = mix(color, "d18d6c", 0.25 * fold * bell(corner - 0.033, 0.030))
-    color = mix(color, "ebac85", 0.34 * spot(0.053, 6.858, 0.017, 0.081))
-    color = mix(color, "713a35", 0.22 * spot(0.011, 6.825, 0.025, 0.068))
+    color = mix(color, "ebac85", 0.34 * columns * spot(0.053, 6.858, 0.017, 0.081))
+    color = mix(color, "713a35", 0.22 * columns * spot(0.011, 6.825, 0.025, 0.068))
     color = mix(color, "82382d", 0.13 * spot(0.023, 6.538, 0.17, 0.046))
     edge_lip = np.clip(0.43 * lip**2.1 + 0.57 * lip**0.7, 0, 1)
     upper = np.clip((y - 6.663 - 0.007 * x) * 49, 0, 1)
     edge = edge_lip * (0.79 + 0.12 * bell(side, 0.148))
-    color = mix(color, "ad5652", edge)
-    color = mix(color, "8c414a", 0.28 * edge * upper)
-    color = mix(color, "d87778", 0.38 * edge * spot(0.042, 6.63, 0.137, 0.038))
-    color = mix(color, "852c37", 0.43 * edge * bell(y - 6.678, 0.012))
-    color = mix(color, "441721", 0.57 * edge * np.clip((1.403 - z) * 12, 0, 1))
-    color = mix(color, "5e2725", 0.31 * spot(0.228, 6.681, 0.019, 0.015))
+    if tissue:
+        from perioral import vermilion
+
+        moisture = vermilion(color, x, y, lip, edge, extra[0], head, LOOPS["mouth"])
+    else:
+        moisture = 0.166 * lip
+        color = mix(color, "ad5652", edge)
+        color = mix(color, "8c414a", 0.28 * edge * upper)
+        color = mix(color, "d87778", 0.38 * edge * spot(0.042, 6.63, 0.137, 0.038))
+        color = mix(color, "852c37", 0.43 * edge * bell(y - 6.678, 0.012))
+        color = mix(color, "441721", 0.57 * edge * np.clip((1.403 - z) * 12, 0, 1))
+    corner_tint = 0.31 * (1 - front) if tissue else 0.31
+    color = mix(color, "5e2725", corner_tint * spot(0.228, 6.681, 0.019, 0.015))
     # In adults, fine folds cross the forehead and fan out at the eyes.
     # All masks are sampled in rest geometry and follow each expression.
     wrinkle = np.zeros_like(x)
@@ -251,7 +263,7 @@ def paint(uv, tris, ids, head, cavity, seed, actor=MIRA):
         color = color * pigment
     color = mix(color, actor.skin, (6.45 - y) * 4.0 * np.clip((1.1 - z) * 5, 0, 1))
     surface = np.zeros_like(color)
-    wet = 0.166 * lip + 0.074 * spot(0.027, 7.057, 0.175, 0.155) + 0.055 * spot(0.023, 7.425, 0.134, 0.211)
+    wet = moisture + 0.074 * spot(0.027, 7.057, 0.175, 0.155) + 0.055 * spot(0.023, 7.425, 0.134, 0.211)
     wet += 0.054 * spot(0.044, 7.626, 0.27, 0.194) + 0.061 * spot(0.428, 7.118, 0.178, 0.072)
     wet += 0.034 * spot(0.033, 6.468, 0.18, 0.071)
     gloss = noise(0.027, 0.47) + noise(0.015, 3.4)
@@ -271,7 +283,7 @@ def paint(uv, tris, ids, head, cavity, seed, actor=MIRA):
     )
 
 
-def face(head, poses, seed=None, *, actor=MIRA):
+def face(head, poses, seed=None, *, actor=MIRA, tissue=False):
     if seed is None:
         seed = actor.seed
     order = list(head)
@@ -310,7 +322,7 @@ def face(head, poses, seed=None, *, actor=MIRA):
         )
         if name == "Face":
             uv = np.array([vt[j] for i, j in mapping])
-            pigment, surface, bump = paint(uv, tri, ids, head, cavity, seed, actor)
+            pigment, surface, bump = paint(uv, tri, ids, head, cavity, seed, actor, tissue=tissue)
             part.update(
                 uv=uv, texture=pigment, surface=surface, roughness=1.0, normalMap=bump, normalScale=0.223
             )
