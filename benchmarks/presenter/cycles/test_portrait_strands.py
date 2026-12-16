@@ -46,6 +46,40 @@ class PortraitStrands(unittest.TestCase):
         np.testing.assert_array_equal(thinner[m:], radii[m:])
         np.testing.assert_array_equal(darker[m:], tone[m:])
 
+    def test_dense_shafts_spread_toward_free_space(self):
+        # One pair of close parallel guides and one well outside the kernel.
+        path = np.zeros((3, 6, 3))
+        path[:, :, 0] = np.linspace(0, 5, 6)
+        path[:, :, 1] = np.array([0.0, 0.4, 9])[:, None]
+        across = np.zeros_like(path)
+        across[:, :, 1] = 1
+        density, offset = portrait_strands._crowding(path, np.full(3, 0.12), across)
+        self.assertGreater(density[0], 1.5 * density[2])
+        self.assertLess(offset[0], -0.05)
+        self.assertAlmostEqual(offset[1], -offset[0])
+        self.assertAlmostEqual(offset[2], 0.0)
+
+    def test_offset_tracks_the_animated_cross_section(self):
+        original = lashes._Brows(self.model, np.random.default_rng(630528))
+        neutral = self.frame()
+        turn = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
+        portrait_strands.fit(self.brow, self.model)
+        start = self.brow.positions(neutral)
+        delta = start - original.positions(neutral)
+        self.assertGreater(np.linalg.norm(delta[:, -1], axis=1).mean(), 0.0002)
+        self.assertLess(np.linalg.norm(delta, axis=2).max(), 0.0023)
+        for lift in (0.9, 0.2, 1.0):
+            pose = self.frame(lift, turn)
+            live = self.brow.positions(pose)
+            old = original.positions(pose)
+            np.testing.assert_array_equal(live[:, 0], old[:, 0])
+            # Rotation of the full cross sections must rotate every free
+            # offset as well. No component stays fixed in world space.
+            raised = self.frame(lift)
+            local = self.brow.positions(raised) - original.positions(raised)
+            np.testing.assert_allclose(live - old, local @ turn.T, atol=1e-13, rtol=0)
+        np.testing.assert_array_equal(self.brow.positions(neutral), start)
+
     def test_blender_attributes(self):
         try:
             import bpy
@@ -60,16 +94,19 @@ class PortraitStrands(unittest.TestCase):
         try:
             rig = SimpleNamespace(groom=SimpleNamespace(brows=brow), brows=obj)
             poses = [self.frame(k) for k in (0, 0.82, 0.2, 0)]
-            paths = [brow.positions(pose) for pose in poses]
+            roots = [brow.positions(pose)[:, 0] for pose in poses]
+            reference = lashes._Brows(self.model, np.random.default_rng(630528))
+            portrait_strands.fit(reference, self.model)
             radius, color = self.profile()
             portrait_strands.apply(rig, self.source)
             hair = next(n for n in mat.node_tree.nodes if n.bl_idname == "ShaderNodeBsdfHairPrincipled")
             self.assertEqual(hair.parametrization, "COLOR")
             name = hair.inputs["Color"].links[0].from_node.attribute_name
             self.assertEqual(data.attributes[name].domain, "CURVE")
-            for pose, expected in zip(poses, paths):
+            for pose, expected in zip(poses, roots):
                 p = brow.positions(pose)
-                np.testing.assert_array_equal(p, expected)
+                np.testing.assert_array_equal(p[:, 0], expected)
+                np.testing.assert_array_equal(p, reference.positions(pose))
                 lashes._place(obj, p)
                 found = np.empty(radius.shape, dtype="f")
                 data.attributes["radius"].data.foreach_get("value", found.ravel())

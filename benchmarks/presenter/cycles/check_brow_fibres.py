@@ -84,12 +84,12 @@ def check(capture, project, *, portrait_surface=False):
     bind = SimpleNamespace(poses=src.actors)
     old, before = _profile(original, bind)
     if portrait_surface:
-        from portrait_strands import profile
+        from portrait_strands import fit
 
         if "identity" not in take:
             raise ValueError("--portrait-surface needs a baked portrait identity")
         groom = _Brows(brows, np.random.default_rng(630528))
-        groom.radius, color = profile(brows, groom.rings, groom.tip)
+        color = fit(groom, brows)
         new, _ = _profile(groom, bind)
         if not np.all((0 < color) & (color < 1)) or not np.all((0 < groom.radius) & (groom.radius < 71e-6)):
             raise ValueError("Invalid portrait brow radius or colour")
