@@ -9,16 +9,31 @@ const recipe = (fields = '') => 'use "presenter.rg"\nconst Shot = Reading(Presen
 test('the pinned module supplies the two typed directions and all defaults', () => {
   assert.deepEqual(reading(recipe()), {
     performer: 'ines', line: 'One. More?', camera: 'phone', handheld: true, delivery: 'casual',
-    emphasis: null, pause_after: null, captions: true,
+    attitude: 'presenting', emphasis: null, pause_after: null, captions: true,
   });
   assert.deepEqual(reading(sample('mira')), {
     performer: 'mira', line: "Hi, I'm Mira. Even this smile was made with code.",
-    camera: 'phone', handheld: true, delivery: 'candid', emphasis: 'smile', pause_after: 'Mira=100', captions: true,
+    camera: 'phone', handheld: true, delivery: 'candid', attitude: 'presenting', emphasis: 'smile', pause_after: 'Mira=100', captions: true,
   });
   assert.equal(reading(sample('ines')).pause_after, 'take=120');
   const fixed = reading(recipe(', camera = Framing.Phone(), captions = false, delivery = Delivery.Measured()'));
   assert.deepEqual([fixed.camera, fixed.handheld, fixed.captions, fixed.delivery], ['phone', false, false, 'measured']);
   assert.equal(reading(recipe(', camera = Framing.Studio()')).camera, 'studio');
+});
+
+test('attitude has a distinct type, can combine with all fields and does not alter the line', () => {
+  for (const name of ['Presenting', 'Curious', 'Reflective', 'Warm']) {
+    const shot = reading(recipe(', camera = Framing.Handheld(), delivery = Delivery.Candid(), emphasis = "One", '
+      + 'pauseAfter = "One", extraPause = 150ms, captions = false, attitude = Attitude.' + name + '()'));
+    assert.equal(shot.attitude, name.toLowerCase());
+    assert.equal(shot.delivery, 'candid');
+    assert.equal(shot.captions, false);
+  }
+  const original = reading(sample('ines'));
+  assert.deepEqual(reading(sample('question')), { ...original, attitude: 'curious' });
+  for (const bad of ['"Curious"', 'Delivery.Candid()', 'Attitude.Excited()', 'Attitude.Warm(1)']) {
+    assert.throws(() => reading(recipe(', attitude = ' + bad)));
+  }
 });
 
 test('time is exact and cannot silently round or lose a requested pause', () => {

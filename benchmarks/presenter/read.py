@@ -84,6 +84,8 @@ def render(script, destination, *, supplied=None, player=True):
             take["camera"],
             "--delivery",
             take["delivery"],
+            "--attitude",
+            take["attitude"],
             "--speech",
             str(speech),
             "--refine",

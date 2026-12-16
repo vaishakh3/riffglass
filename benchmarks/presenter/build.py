@@ -16,7 +16,7 @@ from brows import brows
 from cast import CAMERAS, CAST, INES
 from complexion import face
 from costume import costume
-from cues import cues, metrics, thought_glance
+from cues import ATTITUDES, cues, metrics, thought_glance
 from direct import direct
 from eyes import eyes
 from hair import hair
@@ -70,6 +70,7 @@ def construct(
     performer="mira",
     camera="studio",
     delivery="measured",
+    attitude="presenting",
     refine=False,
     structure=False,
     proportions=False,
@@ -81,6 +82,8 @@ def construct(
     jaw_inertia=False,
     handheld=False,
 ):
+    if attitude not in ATTITUDES:
+        raise ValueError("Unknown attitude")
     if delivery not in ("measured", "casual", "candid"):
         raise ValueError("Use measured, casual or candid delivery")
     if performer not in CAST or camera not in CAMERAS:
@@ -116,6 +119,7 @@ def construct(
             glance=glance,
             independent_cheeks=independent_cheeks,
             jaw_inertia=jaw_inertia,
+            attitude=attitude,
         )
         viewpoint = lens.eye
         if handheld:
@@ -125,6 +129,8 @@ def construct(
             tracks = phone.follow(tracks, movement)
             viewpoint = phone.lenses(movement)
         performance = metrics(timing, tracks)
+        if attitude != "presenting":
+            performance["attitude"] = attitude
         if jaw_inertia:
             performance["jawInertia"] = True
         if handheld:
@@ -242,6 +248,9 @@ if __name__ == "__main__":
         default="measured",
         help="phrase and emphasis gestures",
     )
+    parser.add_argument(
+        "--attitude", choices=ATTITUDES, default="presenting", help="direct the expression and release"
+    )
     parser.add_argument("--speech", type=Path, help="existing matching speech.wav and speech.json")
     parser.add_argument(
         "--probe", action="store_true", help="test projected teeth and eyelids over the full performance"
@@ -294,6 +303,7 @@ if __name__ == "__main__":
         performer=args.performer,
         camera=args.camera,
         delivery=args.delivery,
+        attitude=args.attitude,
         refine=args.refine,
         structure=args.structure,
         proportions=args.proportions,

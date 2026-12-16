@@ -9,6 +9,7 @@ import sys
 FPS = 24
 DURATION = 5000  # ms internally, seconds in the published curves
 LIMIT = 128
+ATTITUDES = ("presenting", "curious", "reflective", "warm")
 MOUTH = ("open", "wide", "round", "seal", "smile")
 RANGES = {name: (0, 1) for name in (*MOUTH, "brow", "blink", "breath")}
 RANGES.update(look=(-1, 1), up=(-1, 1), yaw=(-6, 6), pitch=(-4, 4), roll=(-2, 2))
@@ -171,7 +172,7 @@ def _articulate(phones, contacts, t, smile, rest, vowels):
     )
 
 
-def _beats(speech, phones):
+def _beats(speech, phones, *, keyword=True):
     start, end = phones[0][1], phones[-1][2]
     span = end - start
     vowels = [((a + b) / 2, word) for name, a, b, word in phones if name[0] in "aeiou"]
@@ -179,7 +180,9 @@ def _beats(speech, phones):
     last = max(end - 0.22 * span, vowels[-1][0]) if vowels else end - 0.1 * span
     words = speech.get("words", [])
     emphasis = [
-        t for t, i in vowels if i is not None and i < len(words) and words[i]["word"].lower() == "smile"
+        t
+        for t, i in vowels
+        if keyword and i is not None and i < len(words) and words[i]["word"].lower() == "smile"
     ]
     focus = (
         emphasis[0]
@@ -256,7 +259,97 @@ def _blink_keys(one, two):
     return keys + [(DURATION, 0)]
 
 
-def _pose(t, beats, accents, *, conversational=False, glance=None):
+# Use words only through their alignment. An acoustic emphasis marked by the
+# narrator can precede the middle of the line or fall in the last syllable.
+def _intention(speech, phones, vowels, beats, attitude):
+    if attitude == "presenting":
+        return None
+    if attitude not in ATTITUDES:
+        raise ValueError("Unknown attitude")
+    start, _, _, focus, last, end, _, _ = beats
+    nuclei = [vowels.get(a, ((a + b) / 2, 0, b - a)) for name, a, b, _ in phones if name[0] in "aeiou"]
+    # External narration can omit the synthesis procedure completely.
+    mark = speech
+    for key in ("procedure", "delivery", "emphasis"):
+        mark = mark.get(key) if isinstance(mark, dict) else None
+    if isinstance(mark, dict):
+        a, b = mark.get("startSample"), mark.get("endSample")
+        if type(a) is type(b) is int and 0 <= a < b <= speech["samples"]:
+            focus = min(end, max(start, 500 * (a + b) / speech["sampleRate"]))
+    elif nuclei:
+        # Follow a prominent syllable near the middle, even on a line with
+        # no word indices. Neither the text nor a particular keyword is a cue.
+        centre, width = start + 0.57 * (end - start), max(420, 0.42 * (end - start))
+        focus = max(nuclei, key=lambda n: n[1] - ((n[0] - centre) / width) ** 2)[0]
+    if nuclei:
+        last = nuclei[-1][0]
+    return attitude, focus, last
+
+
+def _gesture(t, beats, intention, nod, tilt, brow):
+    """Direct the face without changing the camera, breath or speech clock."""
+    kind, focus, last = intention
+    start, first, turn, _, _, end, _, release = beats
+
+    def rise(centre, lead, hold, fall):
+        return _ease(centre - lead, centre, t) * (1 - _ease(centre + hold, centre + hold + fall, t))
+
+    accent = rise(focus - 50, 205, 28, 325)
+    listen = rise(end + 220, 346, 280, 750)
+    settle = _ease(end - 12, end + 290, t)
+    # A short greeting, an accent and an intake before the next clause. The
+    # slow cheeks keep this intent even when the lips purse or close.
+    greeting = rise(first + 30, 365, 51, 411)
+    if kind == "curious":
+        # A lifted chin on the last vowel. Hold the tilt and raised brows
+        # longer than the voice, then bring the lips together to listen.
+        inquiry = rise(last - 43, 335, max(0, end - last) + 171, 642)
+        nod = 0.71 * nod + 0.56 * accent - 2.18 * inquiry + 0.38 * listen
+        tilt = 0.54 * tilt - 0.31 * accent + 1.48 * rise(last + 109, 488, 352, 793)
+        brow = 0.57 * brow + 0.08 + 0.16 * accent + 0.49 * inquiry
+        smile = 0.064 + 0.19 * greeting + 0.21 * accent + 0.12 * listen
+        rest = 0.15 * rise(end + 85, 109, 0, 250)
+    elif kind == "reflective":
+        # Let the chin drop a little into the break. Finish the second
+        # thought with a nearly still, closed mouth and a small nod.
+        thought = rise(turn - 30, 428, 66, 493)
+        nod = 0.52 * nod + 1.36 * thought + 0.97 * rise(last + 93, 239, 29, 413)
+        tilt = 0.62 * tilt - 0.75 * thought - 0.42 * settle
+        brow = 0.49 * brow + 0.26 * accent + 0.09 * listen
+        smile = 0.024 + 0.07 * greeting + 0.14 * accent + 0.069 * listen
+        rest = 0
+    else:
+        # A smile emerges during the stressed word, then eases back. Let
+        # the cheek hold after the lips stop showing the teeth.
+        delight = rise(focus + 99, 376, 154, 601)
+        nod = 0.70 * nod - 0.61 * delight + 0.69 * rise(end + 88, 240, 0, 318)
+        tilt = 0.64 * tilt + 0.78 * delight + 0.47 * listen
+        brow = 0.78 * brow + 0.11 * accent - 0.06 * delight
+        smile = 0.174 + 0.17 * greeting + 0.49 * delight + 0.26 * listen
+        rest = 0.33 * rise(end + 136, 222, 0, 423)
+    return (
+        min(3.94, max(-3.94, nod)),
+        min(1.98, max(-1.98, tilt)),
+        max(0, min(1, brow)),
+        min(0.81, smile),
+        rest,
+    )
+
+
+def _carry_cheeks(values):
+    # Follow changes in expression with a short distributed lag. No phone
+    # contacts in this signal. Sample only the regular grid, so an extra
+    # off-grid closure pin cannot alter an impulse response.
+    def held(t):
+        return values[max(0, t)]
+
+    return {
+        t: round((held(t) + 2 * held(t - 25) + 3 * held(t - 45) + 2 * held(t - 70) + held(t - 115)) / 9, 7)
+        for t in range(0, DURATION + 1, 5)
+    }
+
+
+def _pose(t, beats, accents, *, conversational=False, glance=None, intention=None):
     start, first, turn, focus, last, end, blink, release = beats
 
     def move(a, b):
@@ -364,6 +457,8 @@ def _pose(t, beats, accents, *, conversational=False, glance=None):
         yaw = min(5.99, yaw + 3.2)
         pitch = min(3.99, pitch + 1.35)
         roll = min(1.97, roll + 0.86)
+    if intention:
+        pitch, roll, brow, smile, rest = _gesture(t, beats, intention, pitch, roll, brow)
     if glance:
         plan, anchor = glance
         leave, arrive, back, lock = plan["timesMs"]
@@ -455,12 +550,20 @@ def _jaw_path(values, contacts):
 
 
 def cues(
-    speech, *, pcm=None, conversational=False, glance=None, independent_cheeks=False, jaw_inertia=False
+    speech,
+    *,
+    pcm=None,
+    conversational=False,
+    glance=None,
+    independent_cheeks=False,
+    jaw_inertia=False,
+    attitude="presenting",
 ):
     """Return {channel: [[seconds, value], ...]} with linear interpolation."""
     phones = _phones(speech)
     vowels, accents = _prosody(phones, pcm, speech["sampleRate"])
-    beats = _beats(speech, phones)
+    beats = _beats(speech, phones, keyword=attitude == "presenting")
+    intention = _intention(speech, phones, vowels, beats, attitude)
     if glance:
         leave, _, _, lock = glance["timesMs"]
         if leave - 140 < beats[-2] < lock + 140:
@@ -472,7 +575,7 @@ def cues(
             ]
             blink = earlier[-1] if earlier else max(125, beats[0] / 2)
             beats = (*beats[:-2], blink, beats[-1])
-        anchor = _pose(leave - 90, beats, accents, conversational=conversational)
+        anchor = _pose(leave - 90, beats, accents, conversational=conversational, intention=intention)
         glance = (glance, anchor)
     contacts = _contacts(phones)
     pins = {t for span in contacts for t in span}
@@ -480,11 +583,18 @@ def cues(
     samples = {name: {} for name in names}
     cheeks = {}
     for t in sorted(set(range(0, DURATION + 1, 5)) | pins):
-        *pose, smile, rest = _pose(t, beats, accents, conversational=conversational, glance=glance)
+        *pose, smile, rest = _pose(
+            t, beats, accents, conversational=conversational, glance=glance, intention=intention
+        )
         if independent_cheeks:
             # Keep the phrase gesture before bilabial closure and lip rounding
             # attenuate the corners. No timing pins from individual phones.
             cheeks[t] = min(1.0, max(0.0, smile))
+        if intention:
+            # Keep the cheek suspended while the jaw returns to rest. Let
+            # the lips meet naturally without inventing a pressure cue.
+            finish = _ease(beats[5] + 50, beats[5] + (624 if attitude == "warm" else 307), t)
+            smile *= 1 - finish * (0.80 if attitude == "warm" else 0.98)
         mouth = _articulate(phones, contacts, t, smile, rest, vowels)
         for name, value in zip(names, (*mouth, *pose)):
             lo, hi = RANGES[name]
@@ -499,6 +609,8 @@ def cues(
         result[name] = _fit(values, pins if name in MOUTH else set(), tolerance)
     result["blink"] = [[t / 1000, value] for t, value in _blink_keys(*beats[-2:])]
     if independent_cheeks:
+        if intention:
+            cheeks = _carry_cheeks(cheeks)
         result["cheek"] = _fit(cheeks, set(), 0.003)
     return result
 

@@ -42,3 +42,24 @@ Fast speech can turn a short vowel into a one-frame flash of teeth. To soften th
 The builder looks 100 ms each way on the original 5 ms grid, giving nearer samples more weight with a Gaussian of standard deviation 34 ms. It reflects the opening curve with opposite sign at the boundaries of each closure. This keeps the jaw closed across the entire contact and stops one vowel from moving the jaw through an intervening M, P or B. The outer ends of the shot hold their original values. The fit keeps the same closure pins and limit of 128 keys per channel.
 
 This is an animation control for a known line. It needs future sounds, so a live microphone would add latency. The time constants are artistic choices. Review a brief vowel next to a consonant, a longer held vowel and a deliberate pause. A smaller jaw excursion can hide a useful emphasis. Compare the signed gap in `timing.py` and watch the two movies at normal speed with the same voice.
+
+## Expression and release
+
+Keep the audio and the camera on the same timeline. Change just one line of [Inés’s direction](lines/question.rg).
+
+```rg
+    attitude = Attitude.Curious(),
+```
+
+The [reading tool](README.md#direct-a-take-in-a-short-script) maps this field to `build.py --attitude curious`. Compare it to the [original line](lines/ines.rg) at the emphasized word “keep”, the last vowel of “more” and the silent hold. At 24 fps, inspect frames 38, 89 and 104. The silent hold matters. Letting the lips close while the brows and head remain engaged can make a question feel unfinished in a useful way.
+
+| Attitude | What to look for |
+| --- | --- |
+| `Presenting` | The original two-part greeting and held smile. The word “smile” can set the gesture in this version. |
+| `Curious` | A smaller smile and a raised chin and brows near the last vowel. The head stays tilted as the mouth closes. |
+| `Reflective` | A dip at the thought break, a quieter last nod and a nearly neutral mouth. |
+| `Warm` | A smile through the stressed word and a shorter second lift after speech. |
+
+The last three use the marked vowel of an emphasis when present. Otherwise a vowel’s energy and its distance from the middle of the line determine the main gesture. With no audio, timing alone chooses the vowel. A consonant-only line uses the phrase timing. With separate cheeks, a weighted average over the preceding 115 ms delays some of the lift without smearing the lip contact keys. Gaze compensation follows the directed head angles. The original breath still drives the phone movement. A marked pause and a candid look away work independently of the attitude.
+
+The animation is an explicit direction. It cannot infer sarcasm, listen to a reply, generate intonation or extend the five-second shot. Leave time for the ending to settle. A final syllable at the cut can truncate the gesture. These tests use the same two spoken lines. Review a new one in motion, with and without its audio.

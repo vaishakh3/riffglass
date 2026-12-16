@@ -13,7 +13,7 @@ const schema = 'presenter.rg';
 function literal(node) {
   switch (node.kind) {
     case 'method':
-      return node.target.kind === 'name' && ['Presenter', 'Framing', 'Delivery'].includes(node.target.name)
+      return node.target.kind === 'name' && ['Presenter', 'Framing', 'Delivery', 'Attitude'].includes(node.target.name)
         && !node.args.length;
     case 'string':
     case 'bool':
@@ -34,7 +34,7 @@ export function reading(text) {
   }
   const call = shot.value;
   if (call.kind !== 'call' || call.callee.kind !== 'name' || call.callee.name !== 'Reading'
-      || call.args.length > 8 || !call.args.every(arg => literal(arg.value))) {
+      || call.args.length > 9 || !call.args.every(arg => literal(arg.value))) {
     throw Error('Use Reading with literal strings, booleans, times and presenter enum values.');
   }
   const { declarations } = compile(root, path => {
@@ -54,7 +54,7 @@ export function reading(text) {
     performer: take.actor.variant.toLowerCase(), line: take.line,
     camera: take.camera.variant === 'Studio' ? 'studio' : 'phone',
     handheld: take.camera.variant === 'Handheld', delivery: take.delivery.variant.toLowerCase(),
-    emphasis: take.emphasis || null,
+    attitude: take.attitude.variant.toLowerCase(), emphasis: take.emphasis || null,
     pause_after: take.pauseAfter ? take.pauseAfter + '=' + scaled / den : null, captions: take.captions,
   };
 }
