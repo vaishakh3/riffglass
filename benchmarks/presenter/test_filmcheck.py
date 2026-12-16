@@ -9,6 +9,7 @@ import struct
 import subprocess
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 import wave
 import zlib
 
@@ -50,10 +51,11 @@ def _hash(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def fixture(root):
+def fixture(root, native=False):
     base = root / "build"
     base.mkdir()
-    master, movie = base / "cycles.wav", base / "cycles.mp4"
+    stem = "native" if native else "cycles"
+    master, movie = base / f"{stem}.wav", base / f"{stem}.mp4"
     pcm = bytearray()
     for i in range(240000):
         t = i / 48000
@@ -118,9 +120,13 @@ def fixture(root):
             encoder.stdin.write(frame)
     if encoder.returncode:
         raise RuntimeError("Fixture encoding failed")
-    renderer = dict(
-        backend="cycles", mainSha256="b" * 64, performanceSha256="a" * 64, stereoPcm16=_hash(pcm)
-    )
+    if native:
+        renderer, tracks = local_project(root / "local project", pcm)
+    else:
+        renderer = dict(
+            backend="cycles", mainSha256="b" * 64, performanceSha256="a" * 64, stereoPcm16=_hash(pcm)
+        )
+        tracks = timing_data(**renderer)
     profile = dict(
         kind="presenter-stream",
         target="Mira",
@@ -135,7 +141,11 @@ def fixture(root):
     )
     outputs = {p.name: dict(size=p.stat().st_size, sha256=_hash(p.read_bytes())) for p in (movie, master)}
     data = dict(format="riffglass.artifacts/1", target="Mira", profile=profile, outputs=outputs)
-    (base / "cycles.video.manifest.json").write_text(json.dumps(data))
+    (base / f"{stem}.video.manifest.json").write_text(json.dumps(data))
+    (root / "timing.json").write_text(json.dumps(tracks))
+
+
+def timing_data(**hashes):
     regions = dict(
         leftEye=[0.15, 0.32, 0.42, 0.42], rightEye=[0.55, 0.32, 0.83, 0.42], mouth=[0.24, 0.49, 0.77, 0.62]
     )
@@ -149,8 +159,128 @@ def fixture(root):
         )
         for i in range(120)
     ]
-    tracks = dict(**renderer, frames=frames, fullBlinkFrames=[40], fullSealFrames=[62])
-    (root / "timing.json").write_text(json.dumps(tracks))
+    return dict(**hashes, frames=frames, fullBlinkFrames=[40], fullSealFrames=[62])
+
+
+def local_project(project, pcm):
+    # The card uses the real SDK and a pinned voice. Six tiny stand-ins
+    # exercise the take seal without loading any presenter geometry.
+    (project / "media/objects").mkdir(parents=True)
+    (project / "riffglass.json").write_text(json.dumps(dict(format=1, entry="main.rg")))
+    repo = Path(__file__).resolve().parents[2]
+    version = json.loads((repo / "package.json").read_bytes())["version"]
+    lock = dict(format=1, toolchain=version, dependencies=[])
+    (project / "riffglass.lock.json").write_text(json.dumps(lock))
+    models = {}
+    for name in ("face", "eyes", "oral", "hair", "brows", "outfit"):
+        data = name.encode()
+        (project / f"{name}.glb").write_bytes(data)
+        models[name] = dict(bytes=len(data), sha256=_hash(data))
+    header = dict(
+        format="riffglass.media/1", kind="audio", source=_hash(pcm),
+        width=0, height=0, frames=0, samples=240000,
+    )
+    voice = json.dumps(header).encode() + b"\n" + pcm
+    media = f"media/objects/{_hash(voice)}.rgmedia"
+    (project / media).write_bytes(voice)
+    main = (
+        f'input voice: Media = mediaFile("{media}")\n'
+        'video Mira { sequence [card("One", "Test", 5s).narrate(voice, at = 0s)] }\n'
+        'export Mira to "test.mp4" at 24fps\n'
+    ).encode()
+    performance = json.dumps(dict(models=models, audio=_hash(pcm), frames=120, fps=24)).encode()
+    (project / "main.rg").write_bytes(main)
+    (project / "performance.json").write_bytes(performance)
+    (project / "guides.npz").write_bytes(b"guides")
+    # Compute the expected fingerprint independently, just as render-proxy.mjs does.
+    script = """
+        import { openProject } from './src/api.mjs';
+        const film = openProject(process.argv[1]).film('Mira');
+        console.log(film.estimate({ size: '432x768', spatial: 2 }).fingerprint);
+    """
+    fingerprint = subprocess.check_output(
+        ["node", "--input-type=module", "-e", script, str(project)],
+        cwd=repo, text=True,
+    ).strip()
+    tracks = timing_data(
+        schema="presenter.timing/1", fps=24, take=_hash(performance + main + b"guides"),
+        mainSha256=_hash(main), performanceSha256=_hash(performance), stereoPcm16=_hash(pcm),
+    )
+    return dict(backend="software", fingerprint=fingerprint), tracks
+
+
+class TimingBinding(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.file = self.root / "timing.json"
+        self.pcm = b"same narration"
+        self.renderer = dict(backend="software", fingerprint="1" * 64)
+        self.hashes = dict(mainSha256="2" * 64, performanceSha256="3" * 64, stereoPcm16=_hash(self.pcm))
+        self.tracks = timing_data(**self.hashes, schema="presenter.timing/1", fps=24, take="4" * 64)
+        self.source = dict(**self.hashes, take=self.tracks["take"], fingerprint=self.renderer["fingerprint"])
+
+    def check(self, tracks, renderer):
+        self.file.write_text(json.dumps(tracks))
+        return qa.motion(self.file, renderer, self.pcm, self.root)
+
+    def test_same_audio_different_picture(self):
+        other = dict(self.tracks, mainSha256="5" * 64, take="6" * 64)
+        with patch.object(qa, "project_source", return_value=self.source):
+            with self.assertRaisesRegex(ValueError, "mainSha256"):
+                self.check(other, self.renderer)
+        project = dict(self.source, mainSha256=other["mainSha256"], take=other["take"], fingerprint="7" * 64)
+        with patch.object(qa, "project_source", return_value=project):
+            with self.assertRaisesRegex(ValueError, "fingerprint"):
+                self.check(other, self.renderer)
+
+    def test_require_project_and_timing_digests(self):
+        with patch.object(qa, "project_source", return_value=self.source):
+            self.assertEqual(self.check(self.tracks, self.renderer), self.tracks)
+            cycles = dict(backend="cycles", **self.hashes)
+            self.assertEqual(self.check(self.tracks, cycles), self.tracks)
+            for key in (*self.hashes, "take", "schema", "fps"):
+                missing = self.tracks.copy()
+                del missing[key]
+                for altered in (missing, {**self.tracks, key: "x" * 64}, {**self.tracks, key: "0" * 64}):
+                    with self.subTest(key=key), self.assertRaises(ValueError):
+                        self.check(altered, self.renderer)
+            for value in (None, 1, "short", "x" * 64, "0" * 64):
+                with self.subTest(fingerprint=value), self.assertRaisesRegex(ValueError, "fingerprint"):
+                    self.check(self.tracks, dict(backend="software", fingerprint=value))
+            with self.assertRaisesRegex(ValueError, "fingerprint"):
+                self.check(self.tracks, dict(backend="software"))
+        for key in self.source:
+            partial = self.source.copy()
+            del partial[key]
+            with self.subTest(key=key), patch.object(qa, "project_source", return_value=partial):
+                with self.assertRaisesRegex(ValueError, key):
+                    self.check(self.tracks, self.renderer)
+        with self.assertRaisesRegex(ValueError, "requires --tracks"):
+            qa.audit(self.root, self.root / "review", project=self.root)
+
+    def test_incomplete_tracks_stop_before_loading_the_project(self):
+        with patch.object(qa, "project_source", side_effect=AssertionError):
+            for key in ("frames", "fullBlinkFrames", "fullSealFrames"):
+                tracks = self.tracks.copy()
+                del tracks[key]
+                with self.subTest(key=key), self.assertRaises(ValueError):
+                    self.check(tracks, self.renderer)
+
+    def test_legacy_native_tracks_and_cycles_requirements(self):
+        tracks = timing_data(**self.hashes)
+        self.file.write_text(json.dumps(tracks))
+        # No SDK or hosted preview is needed for an archive-only review.
+        with patch.object(qa, "project_source", side_effect=AssertionError):
+            self.assertEqual(qa.motion(self.file, dict(backend="software"), self.pcm), tracks)
+            cycles = dict(backend="cycles", **self.hashes)
+            self.assertEqual(qa.motion(self.file, cycles, self.pcm), tracks)
+            for key in self.hashes:
+                altered = cycles.copy()
+                del altered[key]
+                with self.subTest(key=key), self.assertRaisesRegex(ValueError, key):
+                    qa.motion(self.file, altered, self.pcm)
 
 
 class Measurements(unittest.TestCase):
@@ -200,6 +330,27 @@ class Measurements(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get("RIFFGLASS_MEDIA_TEST") == "1", "Needs FFmpeg and ffprobe")
 class GeneratedMovie(unittest.TestCase):
+    def test_native_project_binding_without_hosted_files(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fixture(root, native=True)
+            project, timing = root / "local project", root / "timing.json"
+            archive = qa.audit(root, root / "archive", timing)
+            self.assertEqual(archive["timingMatch"], "audio only")
+            bound = qa.audit(root, root / "bound", timing, project)
+            self.assertEqual(bound["timingMatch"], "audio and project hashes")
+            self.assertEqual(archive["movieSha256"], bound["movieSha256"])
+            main = project / "main.rg"
+            changed = main.read_bytes().replace(b'"One"', b'"Two"')
+            main.write_bytes(changed)
+            tracks = json.loads(timing.read_bytes())
+            tracks["mainSha256"] = _hash(changed)
+            tracks["take"] = _hash((project / "performance.json").read_bytes() + changed + b"guides")
+            timing.write_text(json.dumps(tracks))
+            with self.assertRaisesRegex(ValueError, "fingerprint"):
+                qa.audit(root, root / "wrong-picture", timing, project)
+            self.assertFalse((root / "wrong-picture").exists())
+
     def test_delivery(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -207,6 +358,7 @@ class GeneratedMovie(unittest.TestCase):
             out = root / "review"
             timing = root / "timing.json"
             result = qa.audit(root, out, timing)
+            self.assertEqual(result["timingMatch"], "audio and project hashes")
             verify_result(self, result)
             self.assertTrue((out / "review.jpg").read_bytes().startswith(b"\xff\xd8"))
             self.assertEqual(

@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import re
 import subprocess
 from tempfile import TemporaryDirectory
 import wave
@@ -13,6 +14,7 @@ import wave
 FRAMES, FPS, RATE = 120, 24, 48000
 SAMPLES = RATE * FRAMES // FPS
 REGIONS = ("leftEye", "rightEye", "mouth")
+SOURCE_HASHES = ("mainSha256", "performanceSha256", "stereoPcm16")
 
 
 def require(condition, message):
@@ -22,6 +24,10 @@ def require(condition, message):
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def valid_hash(value):
+    return isinstance(value, str) and re.fullmatch("[a-f0-9]{64}", value) is not None
 
 
 def digest(path):
@@ -57,7 +63,7 @@ def archive(folder):
     packets = profile["packets"]
     require(
         len(packets) == FRAMES
-        and all(p["frame"] == i and len(p["sha256"]) == 64 for i, p in enumerate(packets))
+        and all(p["frame"] == i and valid_hash(p["sha256"]) for i, p in enumerate(packets))
         and sha("".join(p["sha256"] for p in packets).encode()) == profile["frameDigest"],
         "Invalid sequence of input PNG hashes",
     )
@@ -74,24 +80,41 @@ def archive(folder):
         require(len(pcm) == 4 * SAMPLES, "Short WAV master")
     renderer = profile["renderer"]
     if stem == "cycles":
-        require(renderer["stereoPcm16"] == sha(pcm), "Cycles master differs from its source digest")
+        require(renderer.get("stereoPcm16") == sha(pcm), "Cycles master differs from its source digest")
         require(
-            all(len(renderer[key]) == 64 for key in ("performanceSha256", "mainSha256")),
+            all(valid_hash(renderer.get(key)) for key in ("performanceSha256", "mainSha256")),
             "Missing project hash in Cycles manifest",
         )
     return movie, record["outputs"][movie.name]["sha256"], profile, pcm
 
 
-def motion(path, renderer, pcm):
+def project_source(project):
+    script = Path(__file__).resolve().with_name("film-source.mjs")
+    source = json.loads(_pipe(["node", str(script), str(project.resolve())], 1024))
+    require(isinstance(source, dict), "Expected SDK project hashes")
+    return source
+
+
+def motion(path, renderer, pcm, project=None):
     tracks = read(path)
-    for key in ("mainSha256", "performanceSha256", "stereoPcm16"):
+    require(isinstance(tracks, dict), "Expected a timing report")
+    require(isinstance(renderer, dict), "Expected a presenter renderer")
+    backend = renderer.get("backend")
+    require(backend in ("cycles", "software"), "Unknown presenter renderer")
+    # Earlier archive-only reviews also accepted unversioned timing rows.
+    if project is not None or "schema" in tracks:
         require(
-            len(tracks[key]) == 64 and tracks[key] == renderer.get(key, tracks[key]),
-            f"Different shot in timing file ({key})",
+            tracks.get("schema") == "presenter.timing/1" and tracks.get("fps") == FPS,
+            "Expected presenter.timing/1 at 24 fps",
         )
+        require(valid_hash(tracks.get("take")), "Missing or invalid timing digest (take)")
+    for key in SOURCE_HASHES:
+        require(valid_hash(tracks.get(key)), f"Missing or invalid timing digest ({key})")
+        if backend == "cycles" or key in renderer:
+            require(tracks[key] == renderer.get(key), f"Different shot in timing file ({key})")
     require(tracks["stereoPcm16"] == sha(pcm), "Timing file and PCM master disagree")
-    rows = tracks["frames"]
-    require(len(rows) == FRAMES, "Missing timing rows")
+    rows = tracks.get("frames")
+    require(isinstance(rows, list) and len(rows) == FRAMES, "Missing timing rows")
     for i, row in enumerate(rows):
         require(row["frame"] == i and abs(row["seconds"] - i / FPS) < 0.0001, "Different timing grid")
         require(
@@ -103,11 +126,23 @@ def motion(path, renderer, pcm):
             x0, y0, x1, y1 = row["regions"][region]
             require(0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1, "Invalid normalized region")
     for key in ("fullBlinkFrames", "fullSealFrames"):
-        indices = tracks[key]
+        indices = tracks.get(key)
         require(
-            all(type(i) is int and 0 <= i < FRAMES for i in indices) and indices == sorted(set(indices)),
+            isinstance(indices, list)
+            and all(type(i) is int and 0 <= i < FRAMES for i in indices)
+            and indices == sorted(set(indices)),
             "Invalid closure frames",
         )
+    if project is not None:
+        # The SDK fingerprints what the renderer evaluates. The timing
+        # hashes cover the raw script, metadata, guide data and stereo mix.
+        expected = {key: tracks[key] for key in (*SOURCE_HASHES, "take")}
+        if backend == "software":
+            expected["fingerprint"] = renderer.get("fingerprint")
+            require(valid_hash(expected["fingerprint"]), "Missing or invalid native project fingerprint")
+        source = project_source(project)
+        for key, value in expected.items():
+            require(source.get(key) == value, f"Different shot in supplied project ({key})")
     return tracks
 
 
@@ -498,15 +533,16 @@ def sheet(file, report, yuv, tracks):
     image.save(file, quality=92, subsampling=0)
 
 
-def audit(delivery, destination, timing=None):
+def audit(delivery, destination, timing=None, project=None):
     require(not destination.exists() and not destination.is_symlink(), "Choose a new output directory")
+    require(project is None or timing is not None, "--project requires --tracks")
     movie, checksum, profile, master = archive(delivery)
     renderer = profile["renderer"]
-    timing_hash = digest(timing) if timing else None
-    tracks = motion(timing, renderer, master) if timing else None
+    timing_hash = digest(timing) if timing is not None else None
+    tracks = motion(timing, renderer, master, project) if timing is not None else None
     w, h, yuv, decoded, start = decode(movie, profile)
     require(digest(movie) == checksum, "Movie changed during decoding")
-    if timing:
+    if timing is not None:
         require(digest(timing) == timing_hash, "Timing file changed during decoding")
     audio = audio_lag(master, decoded, start)
     rows = analyze(yuv, w, h, profile["packets"], tracks)
@@ -515,8 +551,9 @@ def audit(delivery, destination, timing=None):
         for flag in row["flags"]:
             flags.setdefault(flag, []).append(row["frame"])
     binding = None
-    if timing:
-        binding = "audio and project hashes" if movie.stem == "cycles" else "audio only"
+    if timing is not None:
+        matched = movie.stem == "cycles" or project is not None
+        binding = "audio and project hashes" if matched else "audio only"
     report = dict(
         format="presenter-audit/1",
         movieSha256=checksum,
@@ -548,6 +585,9 @@ if __name__ == "__main__":
     parser.add_argument("delivery", type=Path)
     parser.add_argument("destination", type=Path, help="New folder for review.jpg and audit.json")
     parser.add_argument("--tracks", type=Path, help="Optional output of timing.py for this take")
+    parser.add_argument(
+        "--project", type=Path, help="Require --tracks to match this local project and its render"
+    )
     args = parser.parse_args()
-    results = audit(args.delivery, args.destination, args.tracks)
+    results = audit(args.delivery, args.destination, args.tracks, args.project)
     print(json.dumps({k: v for k, v in results.items() if k != "frames"}, indent=2))

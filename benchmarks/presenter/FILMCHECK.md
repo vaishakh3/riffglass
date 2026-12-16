@@ -12,12 +12,13 @@ export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 python3 -B benchmarks/presenter/filmcheck.py DELIVERY NEW_REVIEW
 ```
 
-For a phone shot built with `--probe`, add the matching timing file to
-inspect the eye and mouth regions.
+For a phone shot built with `--probe`, supply the timing file and the
+original local project to inspect the eye and mouth regions. Two takes
+can use the same narration while the presenter moves differently.
 
 ```sh
 python3 -B benchmarks/presenter/timing.py PROJECT timing.json
-python3 -B benchmarks/presenter/filmcheck.py DELIVERY NEW_REVIEW --tracks timing.json
+python3 -B benchmarks/presenter/filmcheck.py DELIVERY NEW_REVIEW --tracks timing.json --project PROJECT
 ```
 
 The timing reader accepts trusted phone projects from [the builder](README.md).
@@ -28,11 +29,22 @@ pass `--capture FILE.bin` to `timing.py` using the file from
 [the Cycles sampler](cycles/README.md). The check covers displayed frames.
 Use [the clearance tests](README.md) for between-frame motion.
 
-The check requires the same stereo PCM hash in the timing file. A Cycles
-delivery also requires matching `main.rg` and `performance.json` hashes.
-The native manifest exposes only a project fingerprint and the audio. Run
-its source verification before using timing data. Two native takes can
-share narration, so an audio match alone cannot establish the picture source.
+With `--project`, use Node 22+ and the same SDK revision and dependencies
+as the render. The check verifies all six models and recomputes the
+hashes in `presenter.timing/1` from the local project. These cover
+`main.rg`, `performance.json`, the take including `guides.npz`, and the
+stereo SDK mix. For a native delivery the SDK project fingerprint must
+also match the video manifest. Missing or mismatched hashes stop the
+review. This step draws no frames and needs no hosted site.
+
+Check `timingMatch` in `audit.json`. Every timing file must match the
+stereo WAV master. With `--project` the result is `audio and project hashes`.
+Cycles reports the same with `--tracks` alone because its manifest
+includes the script and performance hashes. If the original project or
+SDK is unavailable, a native review with only `--tracks` reports
+`audio only`. Treat its cue locations as unverified. Without `--tracks`
+the field is `null`. These checks assume trusted local files. They cannot
+detect a deliberate rewrite of all the records.
 
 ## Read the results
 
@@ -91,6 +103,8 @@ python3 -B benchmarks/presenter/test_filmcheck.py -v
 RIFFGLASS_MEDIA_TEST=1 python3 -B benchmarks/presenter/test_filmcheck.py -v
 ```
 
-The second command includes a tiny generated MP4 with a held input,
-moving swatch, mock closure, single-frame patch, white flash and a delayed
-chirp. The temporary clip uses no presenter models or recorded media.
+The second command also needs Node 22+ and the SDK dependencies. It
+tests tiny generated MP4s with a held input, moving swatch, mock closure,
+single-frame patch, white flash and a delayed chirp. A local SDK card
+project tests rejection of a changed picture with identical narration.
+The temporary fixtures use no presenter models or recorded media.
