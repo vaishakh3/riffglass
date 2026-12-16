@@ -1,7 +1,7 @@
 import { arms } from './protocol.mjs';
 import { targets } from './assets.mjs';
 
-function totals(rows, scheduled) {
+export function totals(rows, scheduled) {
   const statuses = {};
   for (const { score } of rows) statuses[score.status] = (statuses[score.status] ?? 0) + 1;
   const count = f => rows.filter(r => f(r.score)).length;
@@ -14,7 +14,7 @@ function totals(rows, scheduled) {
     lowerBound: rows.length < scheduled || rows.some(r => r.answer.incomplete) };
 }
 
-function contrast(ids, rows, left, right) {
+export function contrast(ids, rows, left, right) {
   const groups = { both: [], gain: [], loss: [], neither: [], pending: [] };
   for (const id of ids) {
     const passed = arm => rows.find(r => r.id === id && r.arm === arm)?.score.status;

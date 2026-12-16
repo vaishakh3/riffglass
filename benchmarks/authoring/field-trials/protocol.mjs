@@ -122,7 +122,16 @@ function unitError(part, choice) {
     (by && !/^[+-]/.test(amount));
 }
 
-export async function score(book, index, answer) {
+export function score(book, index, answer) {
+  const { target, arm } = book.schedule[index], project = book.projects[target];
+  const { expected } = book.cases[Math.floor(index / arms.length)];
+  return scoreField(project, arm, expected, answer);
+}
+
+// A host may lock exports from the visible request. Never credit a blocked
+// attempt as a deliberate refusal, even if this guard prevents a change.
+export async function scoreField(project, arm, expected, answer, preserveTargets) {
+  const { target } = project;
   const result = { completed: false, valid: false };
   const finish = status => ({ ...result, status });
   if (answer.stop === 'interrupted') return finish('interrupted');
@@ -134,8 +143,6 @@ export async function score(book, index, answer) {
   result.completed = true;
   let choice;
   try { choice = parse(answer.text); } catch { return finish('invalid'); }
-  const { target, arm } = book.schedule[index], project = book.projects[target];
-  const { expected } = book.cases[Math.floor(index / arms.length)];
   const named = arm === 'part', string = x => typeof x === 'string';
   if (choice !== null && (!Array.isArray(choice) || !string(choice[0]) ||
     !(string(choice.at(-1)) || Number.isFinite(choice.at(-1))) ||
@@ -150,7 +157,8 @@ export async function score(book, index, answer) {
   const unit = selected && selected.range && unitError(named, choice);
   if (!result.valid) return finish(unit ? 'unit' : 'invalid');
   try {
-    const proposal = project.sdk.proposeControl(target, request);
+    const guarded = preserveTargets ? { ...request, preserveTargets } : request;
+    const proposal = project.sdk.proposeControl(target, guarded);
     result.proposal = proposal;
     if (choice === null) {
       assert.equal(proposal.status, 'declined');
@@ -162,7 +170,7 @@ export async function score(book, index, answer) {
     if (proposal.status !== 'proposed') return finish('blocked');
     const value = typeof proposal.value === 'string' ? proposal.value.toLowerCase() : proposal.value;
     if (value !== expected.value) return finish('value');
-    result.checked = await checkEdit(project, request, proposal, expected);
+    result.checked = await checkEdit(project, guarded, proposal, expected);
     return finish('pass');
   } catch (error) {
     result.failure = { code: error.code ?? error.name, message: error.message.split('\n')[0].slice(0, 240) };

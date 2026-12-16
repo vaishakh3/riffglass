@@ -62,13 +62,13 @@ function graph(target, source) {
   return { target, source, path, sha256: hash(source), build, program, values, targets, meshes };
 }
 
-function sheets(project, sdk) {
+function sheets(project, sdk, table = bindings[project.target]) {
   const { target, values, targets } = project;
   const typed = sdk.controlSheet(target), part = sdk.partSheet(target);
   const ids = typed.rows.map(([id]) => id);
-  assert.deepEqual(ids.sort(), Object.keys(bindings[target]).map(name => path + '#' + name).sort());
+  assert.deepEqual(ids.sort(), Object.keys(table).map(name => path + '#' + name).sort());
   const fields = typed.rows.map(([id, type, value, options]) => {
-    const name = id.slice(path.length + 1), [key, field] = bindings[target][name];
+    const name = id.slice(path.length + 1), [key, field] = table[name];
     assert.equal(type, field === 'color' ? 'String' : 'Length');
     assert.equal(value, values[id]);
     assert.deepEqual([target, ...(options.also ?? [])].sort(), targets[id]);
@@ -95,9 +95,15 @@ async function exportsFor(sdk, project) {
 export async function asset(target) {
   assert.ok(targets.includes(target));
   const source = readFileSync(new URL(target + '.rg', import.meta.url), 'utf8');
+  return assetFromSource(target, source);
+}
+
+// A separately frozen study may supply its own independently written
+// binding map. Use that same map when reopening a changed project.
+export async function assetFromSource(target, source, table) {
   return withProject(target, source, async sdk => {
     const project = graph(target, source);
-    return { ...project, ...sheets(project, sdk), sdk, glbs: await exportsFor(sdk, project) };
+    return { ...project, ...(table && { table }), ...sheets(project, sdk, table), sdk, glbs: await exportsFor(sdk, project) };
   });
 }
 
@@ -155,7 +161,7 @@ export async function checkEdit(base, request, proposal, expected) {
   const next = graph(target, text);
   delta(base, next, binding, value);
   return withProject(target, source, async saved => withProject(target, text, async changed => {
-    const fresh = sheets(next, changed);
+    const fresh = sheets(next, changed, base.table);
     assert.notEqual(fresh.sheets.typed.sheetRevision, base.sheets.typed.sheetRevision);
     assert.notEqual(fresh.sheets.part.sheetRevision, base.sheets.part.sheetRevision);
     assert.deepEqual(fresh.fields, base.fields.map(f => f.id === id ? { ...f, value } : f));

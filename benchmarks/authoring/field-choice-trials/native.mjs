@@ -91,7 +91,7 @@ export function audit(report, digest, parsers) {
   return { reportSha256, checked: entries.length - skipped.length, mismatches: indices(false), skipped, entries };
 }
 
-export async function withParsers(tools, visit) {
+export async function withParsers(tools, visit, projects) {
   const dir = join(tools, 'node_modules/node-llama-cpp');
   assert.equal(JSON.parse(readFileSync(join(dir, 'package.json'))).version, version);
   const { getLlama } = await import(pathToFileURL(join(dir, 'dist/index.js')));
@@ -99,8 +99,8 @@ export async function withParsers(tools, visit) {
   try {
     const base = await compile(llama, grammar);
     const parsers = new Map(), sheets = {};
-    for (const target of targets) {
-      const project = await asset(target);
+    for (const target of projects?.keys() ?? targets) {
+      const project = projects ? projects.get(target) : await asset(target);
       const shape = await compile(llama, partGrammar(project.sheets.part));
       sheets[target] = { grammar: shape.grammar, ...exercise(project.fields, base, shape) };
       parsers.set(target, { json: base, shape });
