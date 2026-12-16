@@ -60,7 +60,7 @@ def _raster(points, tris, shape):
         yield x[inside], y[inside], i[inside], np.column_stack((1 - j - k, j, k))[inside]
 
 
-def _regions(shape, features):
+def _regions(shape, features, *, orbital=False):
     """Exclude background, hair, eye, nostril and mouth interior from all estimates."""
 
     def path(p, closed=True):
@@ -100,7 +100,8 @@ def _regions(shape, features):
 
     face = _smooth(distance([outline], inside=True), 0.049, 0.157)
     face *= _smooth(distance([features["hairline"]], line=True), 0.119, 0.230)
-    for name, near, far in (("eyes", 0.088, 0.154), ("brows", 0.022, 0.067), ("nostrils", 0.008, 0.037)):
+    guard = (0.036, 0.081) if orbital else (0.088, 0.154)
+    for name, near, far in (("eyes", *guard), ("brows", 0.022, 0.067), ("nostrils", 0.008, 0.037)):
         if len(features[name]) != 2:
             raise ValueError("Expected two polygons for " + name)
         face *= _smooth(distance(features[name]), near, far)
@@ -260,7 +261,7 @@ def _fetch(x, y, inv, slopes, front, source, weight):
     return signal, total, visible
 
 
-def transfer(rgb, xy, depth, uv, tris, fallback, features, *, pigment_detail=False):
+def transfer(rgb, xy, depth, uv, tris, fallback, features, *, pigment_detail=False, orbital=False):
     """Return a bind-pose RGB(A) atlas, uint8 origin map, and JSON-compatible counts.
 
     XY coordinates are projected source pixel centres, depth is positive
@@ -293,7 +294,7 @@ def transfer(rgb, xy, depth, uv, tris, fallback, features, *, pigment_detail=Fal
     ):
         raise ValueError("Expected valid integer triangle indices")
 
-    origin, span, mask, lips = _regions(rgb.shape[:2], features)
+    origin, span, mask, lips = _regions(rgb.shape[:2], features, orbital=orbital)
     x0, y0 = origin
     crop = rgb[y0 : y0 + mask.shape[0], x0 : x0 + mask.shape[1]]
     anchor = np.percentile(fallback[::4, ::4, :3], 65, axis=(0, 1)).astype(np.uint8)
@@ -376,6 +377,8 @@ def transfer(rgb, xy, depth, uv, tris, fallback, features, *, pigment_detail=Fal
         observedFractionOfMapped=round(counts["observed"] / domain, 6) if domain else 0.0,
         sourcePixelsPerTexelP05P50P95=scales,
     )
+    if orbital:
+        report["eyeGuardFraction"] = [0.036, 0.081]
     if pigment_detail:
         report["pigmentDetail"] = True
     return colour, coverage, report

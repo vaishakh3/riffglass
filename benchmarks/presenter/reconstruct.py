@@ -17,7 +17,7 @@ from eyes import eyes, fit_eye_lifts
 from head import SOURCE
 from meshfile import glb
 from native_shade import native_shade
-from portrait import asset, source
+from portrait import asset, periphery, source, surface
 from portrait.eyelid import fit_folds
 from portrait.iris import iris_swatches
 from portrait.swatches import skin_swatch
@@ -28,7 +28,8 @@ from portrait_brows import brows
 
 
 class Appearance:
-    def __init__(self, pixels, annotation, camera):
+    def __init__(self, pixels, annotation, camera, *, regional=False):
+        self.regional = regional
         self.rgb = pixels
         self.ann = annotation
         self.cam = camera
@@ -60,8 +61,13 @@ class Appearance:
         xy, depth = project(face["positions"] * 100, self.cam)
         uv, tri = face["uv"], face["triangles"]
         face["texture"], self.coverage, self.report = transfer(
-            self.rgb, xy, depth, uv, tri, face["texture"], self.ann["contours"], pigment_detail=True
+            self.rgb, xy, depth, uv, tri, face["texture"], self.ann["contours"],
+            pigment_detail=True, orbital=self.regional,
         )
+        if self.regional:
+            self.report["tissue"] = surface.finish(
+                face, self.coverage, self.rgb, self.ann["contours"], self.skin.get("medianSrgb")
+            )
         self.report.update(skin=self.skin, iris=self.iris)
         self.report["distortion"] = distortion(xy, depth, uv, tri, self.coverage)
 
@@ -70,8 +76,7 @@ def geometry_views(folder, template, head, face, camera):
     """Keep the clay comparison upstream of neck shaping and all texture edits."""
     from portrait.clay import compare
 
-    quads = [SOURCE["f"][i] for i in SOURCE["regions"]["skin"]]
-    ids = np.asarray([i for i, _ in dict.fromkeys(v for quad in quads for v in map(tuple, quad))])
+    ids = surface.skin_ids()
     tris = face["triangles"]
     pair = []
     for key, mesh in (("start", template), ("candidate", head)):
@@ -82,7 +87,8 @@ def geometry_views(folder, template, head, face, camera):
 
 
 def bake(
-    photo, landmarks, destination, *, size=1024, review=False, stock_pivots=False, stock_folds=False
+    photo, landmarks, destination, *, size=1024, review=False, stock_pivots=False, stock_folds=False,
+    stock_pigment=False,
 ):
     start = time.monotonic()
     if size not in (512, 1024):
@@ -129,9 +135,11 @@ def bake(
     for k in poses:
         report["geometry"][k] = geometry((basis[k], poses[k]), SOURCE)
     mark("fitAndCheck")
-    portrait = Appearance(pixels, ann, cam)
+    portrait = Appearance(pixels, ann, cam, regional=not stock_pigment)
     kits = rig.assemble(head, poses, "mira", "phone", options, portrait=portrait)
     face = kits["face"][0]
+    if not stock_pigment and "skin" not in ann:
+        portrait.report["periphery"] = periphery.finish(kits, portrait.coverage, portrait.actor.skin)
     mark("transferAndRig")
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".bake-", dir=destination.parent) as work:
@@ -197,7 +205,7 @@ def bake(
                 assets=atlas,
                 hair=ann["groom"],
                 brows="projected-guides/v1",
-                pigment="local-absorption/v1",
+                pigment="local-absorption/v1" if stock_pigment else "regional-film/v1",
                 appearance=asdict(portrait.actor),
                 sweater=portrait.sweater,
                 palette=dict(
@@ -242,6 +250,11 @@ def main():
         "--stock-folds",
         action="store_true",
         help="skip upper lid crease calibration for a controlled comparison",
+    )
+    parser.add_argument(
+        "--stock-pigment",
+        action="store_true",
+        help="use the previous albedo, relief and ear and neck treatment for a matched comparison",
     )
     parser.add_argument(
         "--review",

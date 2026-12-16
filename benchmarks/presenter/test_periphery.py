@@ -1,0 +1,66 @@
+"""The controlled swatch reaches the ears and neck without changing observed skin."""
+
+from unittest.mock import patch
+import unittest
+
+import numpy as np
+
+from cast import MIRA
+from complexion import face, samples
+from costume import costume
+from head import SOURCE
+from portrait import periphery
+from portrait.texture import CODES
+from test_mandible import _heads
+
+
+class PeripheryTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        _, head = _heads("mira", MIRA)
+        with patch("complexion.paint", return_value=(None, None, None)):
+            cls.face, cls.upper, *_ = face(head, {})
+        cls.lower = costume(head, SOURCE["neck"], MIRA.skin, crew=True, rise=0.65)[0]
+        f = cls.face
+        cls.xyz = samples(f["uv"], f["triangles"], f["positions"]) * 100
+
+    def test_procedural_pinna_only(self):
+        x, y, z = self.xyz
+        ear = (abs(x) > 69) & (z > 28) & (z < 58) & (y > 685) & (y < 740)
+        protected = (z > 80) | (abs(x) < 54) | (y < 661) | (y > 763)
+        for scale in (1, 2):
+            with self.subTest(scale=scale):
+                size = 512 * scale
+                pixels = np.full((size, size, 4), (108, 48, 26, 173), dtype=np.uint8)
+                coverage = np.full((size, size), CODES["procedural"], dtype=np.uint8)
+                coverage[::3] = CODES["observed"]
+                coverage[1::3] = CODES["uncertain"]
+                skin = dict(self.face, texture=pixels.copy())
+                kits = dict(face=[skin, self.upper.copy()], outfit=[self.lower.copy()])
+                report = periphery.finish(kits, coverage, MIRA.skin)
+                out = skin["texture"]
+                np.testing.assert_array_equal(out[..., 3], pixels[..., 3])
+                np.testing.assert_array_equal(out[coverage != 0], pixels[coverage != 0])
+                np.testing.assert_array_equal(out[::scale, ::scale][protected], pixels[::scale, ::scale][protected])
+                changed = np.any(out != pixels, axis=-1)
+                self.assertEqual(changed.sum(), report["proceduralEarTexels"])
+                for side in (x < 0, x > 0):
+                    self.assertGreater((changed[::scale, ::scale] & ear & side).sum(), 20)
+
+    def test_neck_stays_continuous_and_stock_unchanged(self):
+        upper, lower = self.upper["texture"], self.lower["texture"]
+        a, b = upper.copy(), lower.copy()
+        kit = dict(face=[self.face, self.upper.copy()], outfit=[self.lower.copy()])
+        with patch("portrait.periphery._pinna", return_value=0):
+            periphery.finish(kit, None, MIRA.skin)
+        top, bottom = kit["face"][1]["texture"], kit["outfit"][0]["texture"]
+        np.testing.assert_array_equal(upper, a)
+        np.testing.assert_array_equal(lower, b)
+        y = 674 - 130 * (np.arange(len(top)) + 0.5) / len(top)
+        np.testing.assert_array_equal(top[y >= 626], upper[y >= 626])
+        np.testing.assert_array_equal(top[y >= 601], bottom[y >= 601])
+        neck = (y > 595) & (y < 615)
+        self.assertGreater(np.mean(top[neck, :, 1]), np.mean(a[neck, :, 1]))
+        self.assertGreater(np.mean(bottom[neck, :, 2]), np.mean(b[neck, :, 2]))
+        self.assertEqual(top.dtype, np.uint8)
+        np.testing.assert_array_equal(top, periphery._throat(a))
