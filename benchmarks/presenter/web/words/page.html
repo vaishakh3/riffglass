@@ -19,6 +19,8 @@
     <button id="copy">Copy source</button>
     <button id="save" class="primary">Download .rg</button>
   </div>
+  <p id="status" role="status"></p>
+  <textarea id="manual" hidden readonly rows="4" aria-label="Select and copy the edited source"></textarea>
 </header>
 <main>
   <div class="intro">
@@ -70,8 +72,6 @@
       <h2 id="statusTitle">Edit summary</h2>
       <p id="changes"></p>
       <p>The recording, lips and blinks stay unchanged. Reopen a downloaded edit here to continue.</p>
-      <p id="status" role="status"></p>
-      <textarea id="manual" hidden readonly rows="4" aria-label="Select and copy the edited source"></textarea>
     </section>
   </div>
   <footer>Local preview of timing and motion curves. Each .rg download needs the original project assets.</footer>

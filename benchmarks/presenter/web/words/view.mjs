@@ -4,7 +4,7 @@ export function showEditor({ seed, audio }, wordModel) {
   const { words, duration, keys } = seed;
   const model = wordModel(seed);
   const $ = id => document.getElementById(id);
-  const time = ms => (ms / 1000).toFixed(2) + ' s';
+  const time = (ms, digits = 2) => (ms / 1000).toFixed(digits) + ' s';
   const percent = amount => Math.round(amount * 100) + '%';
   const x = t => 1000 * t / duration;
   const path = track => 'M' + track.map(([t, v]) => x(t) + ',' + (128 - 116 * v)).join('L');
@@ -58,8 +58,9 @@ export function showEditor({ seed, audio }, wordModel) {
   function clock(t) {
     cursor = Math.round(t);
     $('seek').value = cursor;
-    $('seek').setAttribute('aria-valuetext', time(cursor));
-    $('time').textContent = time(cursor);
+    const readout = time(cursor, 3);
+    $('seek').setAttribute('aria-valuetext', readout);
+    $('time').textContent = readout;
     $('head').setAttribute('x1', x(cursor));
     $('head').setAttribute('x2', x(cursor));
     tokens.forEach((node, i) => node.classList.toggle('playing', words[i].start <= t && t < words[i].end));
@@ -118,6 +119,7 @@ export function showEditor({ seed, audio }, wordModel) {
     refresh();
   }
   function refresh() {
+    const focused = document.activeElement;
     preview = model.edit(plan);
     const word = words[selected];
     const [gain, offset] = plan.accents[selected];
@@ -168,6 +170,11 @@ export function showEditor({ seed, audio }, wordModel) {
     $('reset').disabled = preview.source === seed.source;
     $('undo').disabled = !undo.length;
     $('redo').disabled = !redo.length;
+    // Disabling the focused button would otherwise drop focus to the document.
+    if (focused?.disabled) {
+      const alternate = { prev: 'next', next: 'prev', undo: 'redo', redo: 'undo', reset: 'undo' }[focused.id];
+      if (alternate) $(alternate).focus();
+    }
   }
 
   function apply(next, group) {
