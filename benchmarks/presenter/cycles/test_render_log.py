@@ -1,0 +1,100 @@
+"""Restart rules for expensive Cycles captures, independent of Blender."""
+
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from render_log import Frames, verify_models, MODELS, digest
+
+
+class RestartTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.folder = Path(temp.name)
+        self.job = dict(settings=dict(compare=False), samples=12, take="a")
+        self.run = Frames(self.folder, self.job, False)
+
+    def publish(self):
+        with self.run.drawing(29) as path:
+            path.write_bytes(b"frame")
+            self.assertFalse(self.run.paths(29)[0].exists())
+        self.assertTrue(self.run.ready(29))
+
+    def test_restart_after_draw_failure(self):
+        with self.assertRaises(InterruptedError):
+            with self.run.drawing(29) as path:
+                path.write_bytes(b"partial")
+                raise InterruptedError
+        self.assertFalse(self.run.ready(29))
+        self.publish()
+        other = Frames(self.folder, self.job, True)
+        self.assertTrue(other.ready(29))
+        with self.assertRaises(FileExistsError):
+            Frames(self.folder, self.job, False)
+        for change in (dict(samples=24), dict(take="changed")):
+            with self.assertRaises(ValueError):
+                Frames(self.folder, self.job | change, True)
+
+    def test_modified_image_and_wrong_ledger(self):
+        self.publish()
+        (final,) = self.run.paths(29)
+        final.write_bytes(b"altered")
+        with self.assertRaisesRegex(ValueError, "Changed image"):
+            self.run.ready(29)
+        final.write_bytes(b"frame")
+        receipt = self.run.receipt(29)
+        doc = json.loads(receipt.read_text())
+        receipt.write_text(json.dumps(doc | dict(render="stale")))
+        with self.assertRaisesRegex(ValueError, "Wrong receipt"):
+            self.run.ready(29)
+        receipt.unlink()
+        with self.assertRaisesRegex(ValueError, "Missing receipt"):
+            self.run.ready(29)
+
+    def test_never_replaces_a_conflict(self):
+        self.publish()
+        with self.assertRaisesRegex(ValueError, "Recomputed"):
+            with self.run.drawing(29) as path:
+                path.write_bytes(b"other")
+        self.assertTrue(self.run.ready(29))
+        self.run.paths(29)[0].unlink()
+        self.assertFalse(self.run.ready(29))
+        self.publish()
+
+    def test_dual_outputs_and_missing_comparison(self):
+        pair = Frames(self.folder / "pair", {"settings": {"compare": True}}, False)
+
+        def draw():
+            with pair.drawing(10) as path:
+                path.write_bytes(b"primary")
+                Path(str(path) + ".rg.png").write_bytes(b"reference")
+
+        draw()
+        final, other = pair.paths(10)
+        old = final.stat()
+        self.assertTrue(pair.ready(10))
+        other.unlink()
+        self.assertFalse(pair.ready(10))
+        draw()
+        self.assertEqual(final.stat().st_ino, old.st_ino)
+        self.assertEqual(other.read_bytes(), b"reference")
+
+    def test_models_are_bound_to_the_take(self):
+        models = {}
+        for name in MODELS:
+            p = self.folder / f"{name}.glb"
+            p.write_bytes(name.encode())
+            models[name] = dict(bytes=len(name), sha256=digest(p))
+        verify_models(self.folder, dict(models=models))
+        (self.folder / "eyes.glb").write_bytes(b"nose")
+        with self.assertRaisesRegex(ValueError, "eyes.glb"):
+            verify_models(self.folder, dict(models=models))
+        del models["eyes"]
+        with self.assertRaisesRegex(ValueError, "six"):
+            verify_models(self.folder, dict(models=models))
+
+
+if __name__ == "__main__":
+    unittest.main()

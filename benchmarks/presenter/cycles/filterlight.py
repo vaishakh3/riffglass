@@ -1,0 +1,104 @@
+"""Optional Cycles handoff to Riffglass's existing linear-light filter."""
+
+from pathlib import Path
+import subprocess
+import tempfile
+
+import numpy as np
+
+
+def _filter(repo, source, layer, strength, oidn=None, threads=1):
+    if oidn:
+        data = subprocess.check_output(
+            [
+                "node",
+                str(Path(__file__).with_name("pfm.mjs")),
+                str(source),
+                layer,
+                str(oidn),
+                str(strength),
+                str(Path(repo).resolve()),
+                str(threads),
+            ]
+        )
+    else:
+        data = subprocess.check_output(
+            [
+                "node",
+                str(Path(__file__).with_name("guided.mjs")),
+                str(Path(repo).resolve()),
+                str(source),
+                layer,
+                str(strength),
+            ]
+        )
+    width, height = np.frombuffer(data, np.uint32, count=2)
+    rgba = np.frombuffer(data, np.float32, offset=8)
+    if len(rgba) != int(width) * int(height) * 4 or not np.isfinite(rgba).all():
+        raise ValueError("Invalid Riffglass filter output")
+    return int(width), int(height), rgba
+
+
+def _save(scene, path, pixels):
+    import bpy
+
+    width, height, rgba = pixels
+    image = bpy.data.images.new("Riffglass filtered frame", width, height, alpha=True, float_buffer=True)
+    try:
+        image.alpha_mode = "PREMUL"
+        image.pixels.foreach_set(rgba)
+        image.update()
+        # save_render applies the scene's view transform, look and exposure once.
+        image.save_render(str(Path(path).resolve()), scene=scene)
+    finally:
+        bpy.data.images.remove(image)
+
+
+def render_filtered(scene, path, repo, *, strength=1.0, oidn=None, threads=1, comparison=False):
+    """Render a single-layer Cycles still, guide it in linear RGB and save a PNG.
+
+    Use a fixed Cycles seed for reproducible frames. The SDK checkout at repo
+    supplies the filter. The caller owns the camera, lighting and sample budget.
+    """
+    import bpy
+
+    if not 0 <= strength <= 1:
+        raise ValueError("Expected a strength between zero and one")
+    if scene.render.engine != "CYCLES":
+        raise ValueError("Expected a Cycles scene")
+    (layer,) = [layer for layer in scene.view_layers if layer.use]
+    settings = scene.render.image_settings
+    if settings.file_format != "PNG":
+        raise ValueError("Set the scene output format to PNG")
+    old = (
+        scene.cycles.use_denoising,
+        layer.cycles.denoising_store_passes,
+        settings.color_depth,
+        settings.color_mode,
+        settings.exr_codec,
+    )
+    try:
+        scene.cycles.use_denoising = False
+        layer.cycles.denoising_store_passes = True
+        bpy.ops.render.render(scene=scene.name)
+        settings.file_format = "OPEN_EXR_MULTILAYER"
+        settings.color_depth = "32"
+        settings.exr_codec = "NONE"
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "passes.exr"
+            bpy.data.images["Render Result"].save_render(str(source), scene=scene)
+            pixels = _filter(repo, source, layer.name, strength, oidn, threads)
+            if comparison:
+                reference = _filter(repo, source, layer.name, 0.82)
+    finally:
+        settings.file_format = "PNG"
+        (
+            scene.cycles.use_denoising,
+            layer.cycles.denoising_store_passes,
+            settings.color_depth,
+            settings.color_mode,
+            settings.exr_codec,
+        ) = old
+    _save(scene, path, pixels)
+    if comparison:
+        _save(scene, str(path) + ".rg.png", reference)

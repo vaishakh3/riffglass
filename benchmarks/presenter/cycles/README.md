@@ -1,0 +1,75 @@
+# Render the presenter with Cycles
+
+Make one performance in [Riffglass](../) and inspect the same voice, camera and animation in a second renderer. The SDK loads the project, resolves each control and exports one animated GLB with the authored motion times. The Python bridge evaluates the transforms, skin weights, shapes and camera. Blender Cycles handles the offline light transport. The [web version](../web/) and [native movie](../web/NATIVE.md) use the Riffglass rendering paths.
+
+The studio adds a window, room, four area lights, a lens aperture, geometric hair, lashes, wet eyes, fine skin detail, cloth, mouth materials and a denoising pass. These additions belong to this particular setup. Opening the GLB on its own shows the portable character. Editing the lights in `studio.rg` affects the native look only. Changes to the actor’s motion and camera flow through both.
+
+## Render a frame
+
+Start at the repository root. Install the [project requirements](../README.md), including Node and the lockfile dependencies. The following commands use a POSIX shell, **Blender 4.3.2** with NumPy and CPU Cycles, and a fresh folder. Keep Node on PATH for the filter.
+
+```sh
+set -eu
+p=benchmarks/presenter
+c="$p/cycles"
+out=$(mktemp -d)
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
+line="Be honest. Would you keep this take, or try one more?"
+python3 "$p/delivery.py" "$out/voice" --line "$line" --emphasis keep --pause-after take=120
+python3 "$p/build.py" "$out/actor" --performer ines --camera phone --delivery casual \
+  --speech "$out/voice" --probe --refine --native-mouth --native-eyes
+node --max-old-space-size=1680 "$c/sample.mjs" . "$out/actor" Mira 540 960 1 > "$out/shot.bin"
+blender --factory-startup -b -t 1 --python-exit-code 1 --python "$c/look.py" -- \
+  "$out/shot.bin" "$out/actor" "$out/images" 104
+printf '%s\n' "$out/images/0104.png"
+```
+
+`sample.mjs` writes a one-line JSON header followed immediately by the SDK GLB. Keep standard error separate. The last argument selects one grid sample per frame in addition to the authored times. This capture is specific to the six-model presenter rig. Use `film.animationGlb({ width, height, motionKeys: true })` in the SDK for a standalone GLB without the header.
+
+Run a second capture with a new actor folder to change the line, look or performance. Mira uses the same target name and this direction.
+
+```sh
+python3 "$p/delivery.py" "$out/second" --emphasis smile --pause-after Mira=100
+python3 "$p/build.py" "$out/mira" --performer mira --camera phone --delivery candid \
+  --speech "$out/second" --probe --refine --native-mouth --native-eyes
+```
+
+## Finish a take
+
+Repeat the same render command with `--resume` and no frame numbers to complete the film. Single-CPU portrait frames can take minutes. Keep the process running. Reserve space for 120 RGB PNGs, temporary linear passes and the movie. Before a long run, inspect open speech, lip contact, a blink and the held smile. Frame numbers start at zero. `performance.json` records exact closures and blink times.
+
+```sh
+blender --factory-startup -b -t 1 --python-exit-code 1 --python "$c/look.py" -- \
+  "$out/shot.bin" "$out/actor" "$out/images" --resume
+node --expose-gc --max-old-space-size=1680 "$c/encode.mjs" "$out/actor" "$out/images" "$out/movie"
+node --expose-gc --max-old-space-size=1680 "$c/encode.mjs" --verify "$out/actor" "$out/images" "$out/movie"
+```
+
+The [encoder](ENCODING.md) checks the render record, frame receipts, decoded video and the exact stereo WAV against the original project. For a restart keep `render.json` and the hidden `.frames` directory. Each completed image is published via a local hard link from a temporary directory, with a matching receipt. Use a filesystem that supports hard links. Existing mismatched frames, models or recipes stop the run. Pick another output folder for a different recipe. A stopped process can leave an ignored temporary folder. Keep the same machine, package versions and environment. The hashes cannot identify changes in a shared library or prove authorship.
+
+## Choose the look
+
+| Control | Meaning |
+| --- | --- |
+| `--samples 12 --taps 3` | Total camera paths per pixel over a half-frame shutter. Three samples of the pose each get four paths. Disjoint offsets use one stable sequence. The first pose holds at the opening edge. `--taps 1` uses the frame start. |
+| `--fstop 7.1` | Nine-blade aperture. Fixed focus at 0.678 m for phone and 1.18 m for studio. |
+| `--density 0.45` | Scale the number of hair strands. Zero keeps the raster hair. Some root and flyaway counts are rounded. |
+| `--filter 0.79` | Without another executable, use the Riffglass guide filter. Zero disables filtering. With `--oidn /path/to/oidnDenoise` this is the share of the denoised result blended into the filtered image in linear light. |
+| `--compare` | Also keep the guide-filtered image with suffix `.png.rg.png`. Requires a nonzero filter and the optional denoiser. |
+| `--yaw 35 --pitch 5` | Rotate the inspection view around the head in degrees. This changes the physical view, leaving the performance and gaze directions fixed. |
+
+For our two phone studies we use [Open Image Denoise 2.5.1](https://github.com/RenderKit/oidn/releases/tag/v2.5.1) on the CPU, `--filter 0.82 --taps 3`, Inés at `--samples 15 --density 0.58` and Mira at `--samples 18 --density 0.64`. Set these options from the first render. The SHA-256 of the upstream Linux x86-64 archive used here is `743c3e2aff8c220d5d70fe6cb970fb3d36f2702d2693c61d1d148e404cf37cd6`. The tool uses a trained image denoiser to reduce sampling noise from Cycles RGB, albedo and normal passes. There is no video generation model or external service. Use only trusted binaries and local projects.
+
+The lighting is an artistic approximation. The mouth lining and tongue receive a small fill through the emission inputs. Eye and catchlight layers replace the native highlight geometry. Local hair lag is confined to Inés’s bob. The render uses the pinned facial topology for subdivision and ornaments, requires these exact part names, and does not model every rigid contact or facial muscle. Check edge sparkle, waxy skin, flickering highlights and mouth corners during speech.
+
+## Check the bridge
+
+```sh
+python3 -B -m unittest discover -s "$c"
+python3 -B "$c/check_mesh.py" "$out/shot.bin"
+python3 -B "$c/check_clearance.py" "$out/shot.bin"
+blender --factory-startup -b -t 1 --python-exit-code 1 --python "$c/check_shutter.py"
+node --expose-gc --max-old-space-size=1768 "$c/portable.mjs" "$out/actor" "$out/shot.bin"
+```
+
+[Clearance](CLEARANCE.md) checks mouth geometry between keys. The mesh check inspects face subdivision and pinned points on the 120 displayed poses. The shutter test uses a small synthetic scene. The Three.js test compares skinning, normals and shape weights to independent static SDK exports at selected frame starts. It reports tangent discrepancies separately. None of these checks establishes photographic realism. The [evaluation plan](../REALISM.md) defines the human comparison still needed.

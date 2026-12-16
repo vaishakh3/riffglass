@@ -1,0 +1,322 @@
+"""Offline reference for an editable Riffglass performance. Run inside Blender."""
+
+import argparse
+from functools import partial
+import hashlib
+import json
+import math
+from pathlib import Path
+import sys
+import time
+
+import bpy
+from mathutils import Vector
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[2]
+sys.path[:0] = [str(HERE), str(HERE.parent)]
+
+from bridge import Source, Bridge
+from render_log import Frames, recipe, verify_models
+from cast import CAMERAS, CAST
+import drape
+import enamel
+from filterlight import render_filtered
+from inspect_views import examine
+import jacket_shade
+import jawline
+import lashes
+from skin_folds import Folds
+import pores
+from room import room
+from shutter import render_exposed
+import tearfilm_soft as cornea
+from vellus import Vellus
+from wave_motion import WaveMotion
+
+
+def shader(name):
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    tree = mat.node_tree
+    base = tree.nodes.get("Principled BSDF")
+    return mat, tree, base
+
+
+def material(actor, part, info, maps, *, bob, density):
+    """One independent shader per original named part."""
+    mat, tree, bs = shader(actor + "." + part)
+    link = tree.links.new
+
+    def node(t):
+        return tree.nodes.new("ShaderNode" + t)
+
+    def setval(k, v):
+        if isinstance(v, bpy.types.NodeSocket):
+            link(v, bs.inputs[k])
+        else:
+            bs.inputs[k].default_value = v
+
+    # These details are replacements for raster catchlights and wisp cards.
+    if part.startswith(("EyeCatch", "EyeUpper", "EyeLower")) or (part == "HairWisps" and density):
+        link(node("BsdfTransparent").outputs[0], tree.nodes.get("Material Output").inputs["Surface"])
+        return mat
+
+    def tex(slot):
+        image = node("TexImage")
+        image.image = maps[slot]
+        image.interpolation = "Linear"
+        return image.outputs[0]
+
+    def color_mult(a, b):
+        mul = node("MixRGB")
+        mul.blend_type = "MULTIPLY"
+        mul.inputs[0].default_value = 1.0
+        for i, v in enumerate((a, b)):
+            if isinstance(v, bpy.types.NodeSocket):
+                link(v, mul.inputs[1 + i])
+            else:
+                mul.inputs[1 + i].default_value = v
+        return mul.outputs[0]
+
+    pbr = info["pbrMetallicRoughness"]
+    tone = tuple(pbr.get("baseColorFactor", [1.0, 1.0, 1.0, 1.0]))
+    if "texture" in maps:
+        tone = color_mult(tex("texture"), tone)
+    if actor in ("hair", "outfit", "brows", "oral"):
+        tint = node("VertexColor")
+        tint.layer_name = "COLOR_0"
+        tone = color_mult(tone, tint.outputs[0])
+    if "normalMap" in maps:
+        bump = node("NormalMap")
+        bump.uv_map = "UVMap"
+        bump.inputs["Strength"].default_value = info["normalTexture"].get("scale", 1.0)
+        link(tex("normalMap"), bump.inputs["Color"])
+        setval("Normal", bump.outputs[0])
+    if "surfaceMap" in maps:
+        separate = node("SeparateColor")
+        link(tex("surfaceMap"), separate.inputs[0])
+        setval("Roughness", separate.outputs["Green"])
+    else:
+        setval("Roughness", pbr.get("roughnessFactor", 0.55))
+    setval("IOR", 1.45)
+    if part in ("Face", "Neck", "OutfitNeck"):
+        # Scale is in metres. Cross-channel transport softens the terminator,
+        # while microgeometry and oil highlights stay at the air interface.
+        bs.subsurface_method = "RANDOM_WALK"
+        if part == "Face":
+            bump.inputs["Strength"].default_value = 0.359
+        setval("Subsurface Weight", 0.52)
+        setval("Subsurface Radius", (1.0, 0.462, 0.269))
+        setval("Subsurface Scale", 0.00222)
+        setval("Specular IOR Level", 0.361)
+        setval("Coat Weight", 0.036)
+        setval("Coat Roughness", 0.23)
+        setval("Sheen Weight", 0.024)
+        setval("Sheen Roughness", 0.52)
+        if part == "Face":
+            pores.finish(tree, bs, bump.outputs[0])
+    elif actor == "outfit":
+        tone = (
+            jacket_shade.shade(tree, bs, part, tone)
+            if bob
+            else drape.shade(tree, bs, part, tone, mulberry=True)
+        )
+    elif part in ("EyeR", "EyeL"):
+        tone = cornea.shade(tree, bs, tone)
+    elif actor == "oral":
+        tone = enamel.shade(tree, bs, part, tone, tongue_fill=0.041)
+    elif actor == "brows" or actor == "eyes":
+        setval("Specular IOR Level", 0.25)
+        setval("Roughness", 0.62)
+    elif actor == "hair":
+        setval("Roughness", 0.63)
+        setval("Specular IOR Level", 0.24)
+    setval("Base Color", tone)
+    return mat
+
+
+def aim(obj, target):
+    obj.rotation_euler = (Vector(target) - obj.location).to_track_quat("-Z", "Y").to_euler()
+
+
+def lamp(name, point, target, size, power, tint):
+    light = bpy.data.lights.new(name, type="AREA")
+    light.shape = "RECTANGLE"
+    light.size, light.size_y = size
+    light.color = tint
+    light.energy = power
+    obj = bpy.data.objects.new(name, light)
+    bpy.context.collection.objects.link(obj)
+    obj.location = point
+    aim(obj, target)
+    return obj
+
+
+def box(name, pos, half, color, emission=0.0, radius=0.0):
+    mat, _, bs = shader(name)
+    bs.inputs["Base Color"].default_value = (*color, 1.0)
+    bs.inputs["Roughness"].default_value = 0.79
+    if emission:
+        bs.inputs["Emission Color"].default_value = (*color, 1.0)
+        bs.inputs["Emission Strength"].default_value = emission
+    bpy.ops.mesh.primitive_cube_add(size=2.0, location=pos)
+    obj = bpy.context.object
+    obj.name = name
+    obj.scale = half
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    if radius:
+        mod = obj.modifiers.new("Edges", "BEVEL")
+        mod.width = radius
+        mod.segments = 4
+    obj.data.materials.append(mat)
+    return obj
+
+
+def studio(scene, bob):
+    focus = (0.0, -0.093, 0.708)
+    lamp("North window", (-0.67, -0.422, 1.036), focus, (0.976, 1.187), 21.66, (0.92, 0.949, 1.0))
+    lamp("Bounce", (0.223, -0.75, 0.732), focus, (1.163, 1.118), 3.44, (1.0, 0.949, 0.916))
+    lamp("Hair", (0.349, 0.254, 1.018), focus, (0.529, 0.654), 1.29, (1.0, 0.8, 0.645))
+    lamp("Window rake", (-0.493, 0.16, 0.846), focus, (0.112, 0.70), 3.55, (0.90, 0.961, 1.0))
+    room(scene, lamp, shader, box)
+    scene.world = bpy.data.worlds.new("Skylight")
+    scene.world.use_nodes = True
+    sky = scene.world.node_tree.nodes.get("Background")
+    sky.inputs["Color"].default_value = (0.56, 0.686, 0.82, 1.0)
+    sky.inputs["Strength"].default_value = 0.169
+    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.look = "AgX - Medium High Contrast"
+    scene.view_settings.exposure = 0.107 if bob else -0.16
+
+
+def shoot(cfg):
+    start = time.monotonic()
+    take = json.loads((cfg.project / "performance.json").read_bytes())
+    if take["performer"] not in CAST or take["camera"] not in CAMERAS:
+        raise ValueError("Expected a presenter project from build.py")
+    verify_models(cfg.project, take)
+    bob = take["performer"] == "ines"
+    if bob:
+        from cycles_wave import build_hair
+    else:
+        from cycles_hair import build_hair
+    stream = cfg.input.read_bytes()
+    header = json.loads(stream.partition(b"\n")[0])
+    seal = hashlib.sha256()
+    for file in ("performance.json", "main.rg", "guides.npz"):
+        seal.update((cfg.project / file).read_bytes())
+    if seal.hexdigest() != header.get("take"):
+        raise ValueError("Rebuild the capture with sample.mjs for this take")
+    src = Source(stream)
+    if src.frames != take["frames"] or src.fps != take["fps"] or not 0 < src.width * src.height <= 16777216:
+        raise ValueError("Unexpected shot dimensions or duration")
+    if not cfg.frames:
+        cfg.frames = range(src.frames)
+    if any(i < 0 or i >= src.frames for i in cfg.frames):
+        raise ValueError("Choose frames from this shot")
+    build = bpy.app.version_string + " " + bpy.app.build_hash.decode()
+    frames = Frames(cfg.folder, recipe(cfg, stream, header, build), cfg.resume)
+    todo = [i for i in dict.fromkeys(cfg.frames) if not frames.ready(i)]
+    if len(todo) < len(cfg.frames):
+        print("Reused or repeated", len(cfg.frames) - len(todo), flush=True)
+    if not todo:
+        return
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = cfg.samples
+    scene.cycles.use_adaptive_sampling = False
+    scene.cycles.use_denoising = False
+    scene.cycles.max_bounces = 5
+    scene.cycles.diffuse_bounces = 2
+    scene.cycles.glossy_bounces = 3
+    scene.cycles.transmission_bounces = 3
+    scene.cycles.transparent_max_bounces = 10
+    scene.cycles.sample_clamp_indirect = 5.0
+    scene.cycles.use_animated_seed = False
+    scene.cycles.seed = 2801
+    scene.render.use_persistent_data = True
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGB"
+    scene.render.image_settings.color_depth = "8"
+    scene.render.image_settings.compression = 32
+    mat = partial(material, bob=bob, density=cfg.density)
+    rig = Bridge(src, mat, face_archive=HERE.parent / "source" / "portrait.json.gz")
+    jawline.apply(rig)
+    enamel.bind(rig)
+    folds = Folds(rig)
+    rig.camera.data.dof.use_dof = True
+    rig.camera.data.dof.focus_distance = 0.678 if take["camera"] == "phone" else 1.18
+    rig.camera.data.dof.aperture_fstop = cfg.fstop
+    rig.camera.data.dof.aperture_blades = 9
+    studio(scene, bob)
+    eyes = cornea.Eyes(rig, lamp, power=1.24)
+    down = Vellus(rig, density=1.0)
+    lash = lashes.Lashes(rig, eyes)
+    fibre = build_hair(cfg.project / "guides.npz", density=cfg.density, rig=rig) if cfg.density else None
+    flex = WaveMotion(rig, fibre) if fibre and bob else None
+
+    def pose(index):
+        snapshot = rig.apply(index)
+        folds.apply(snapshot)
+        if cfg.yaw or cfg.pitch:
+            examine(rig, cfg.yaw, cfg.pitch)
+        down.apply()
+        eyes.apply()
+        lash.apply()
+        if flex:
+            flex.apply(index)
+        elif fibre:
+            fibre.matrix_world = rig.attachment(blender_local=True)
+
+    print("Scene ready", time.monotonic() - start, flush=True)
+    scene.render.dither_intensity = 0
+    output = dict(strength=cfg.filter, oidn=cfg.oidn, comparison=cfg.compare)
+    for index in todo:
+        t = time.monotonic()
+        with frames.drawing(index) as path:
+            scene.render.filepath = str(path)
+            if cfg.taps > 1:
+                render_exposed(scene, str(path), REPO, index, src.frames, pose, taps=cfg.taps, **output)
+            elif cfg.filter:
+                pose(index)
+                render_filtered(scene, str(path), REPO, **output)
+            else:
+                pose(index)
+                bpy.ops.render.render(write_still=True)
+        print("Drawn", index, time.monotonic() - t, flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("input", type=Path, help="sample.mjs capture")
+    parser.add_argument("project", type=Path)
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("frames", type=int, nargs="*", help="zero-based indices, default is the full film")
+    parser.add_argument("--resume", action="store_true", help="reuse frames whose recipe and hashes match")
+    parser.add_argument("--taps", type=int, choices=(1, 3, 4, 5), default=3)
+    parser.add_argument("--samples", type=int, default=12, help="total camera paths per pixel")
+    parser.add_argument("--density", type=float, default=0.45)
+    parser.add_argument("--fstop", type=float, default=7.1)
+    parser.add_argument("--filter", type=float, default=0.79)
+    parser.add_argument("--oidn", type=Path, help="optional local oidnDenoise executable")
+    parser.add_argument(
+        "--compare", action="store_true", help="also save a version using the Riffglass filter"
+    )
+    parser.add_argument("--yaw", type=float, default=0.0, help="inspection camera offset in degrees")
+    parser.add_argument("--pitch", type=float, default=0.0)
+    cfg = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
+    if not (
+        cfg.taps <= cfg.samples <= 2**24
+        and 0 <= cfg.density <= 1
+        and 0.1 <= cfg.fstop <= 128
+        and 0 <= cfg.filter <= 1
+        and math.isfinite(cfg.yaw)
+        and math.isfinite(cfg.pitch)
+    ):
+        parser.error("Invalid exposure settings or inspection angle")
+    if cfg.compare and (not cfg.filter or not cfg.oidn):
+        parser.error("--compare requires --oidn and nonzero --filter")
+    shoot(cfg)
