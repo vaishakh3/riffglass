@@ -11,6 +11,11 @@ import json
 from pathlib import Path
 import re
 
+if __package__:
+    from . import expression_adapter as facial
+else:
+    import expression_adapter as facial
+
 FPS = 24
 RATE = 48_000
 STEP = RATE // FPS
@@ -245,6 +250,7 @@ def _project(project):
             seal and _file(root / "guides.npz") == identity["guidesSha256"],
             "Stale portrait guides",
         )
+    facial.verify(source, meta, alignment)
     proof = dict(
         performer=actor,
         sourceSha256=_digest(text),

@@ -10,6 +10,7 @@ import sys
 import tempfile
 
 import delivery
+import expression_adapter as facial
 from cues import LipTiming
 from speech import _words
 
@@ -118,9 +119,24 @@ def binding(take, identity, portrait):
     return None
 
 
+def expression_inputs(take, fingerprint, supplied, expressions, expression_map):
+    """Preflight private inputs without running synthesis or publishing their paths."""
+    if expressions is None and expression_map is None:
+        return None
+    audio = hashlib.sha256(bounded(supplied / "speech.wav", 1048576)).hexdigest() if supplied else None
+    rig = facial.target(take["performer"], fingerprint)
+    track, options, map_sha = facial.prepare(expressions, expression_map, rig, audio=audio)
+    return dict(
+        rig=rig, sourceSha256=track.provenance["sourceSha256"], mapSha256=map_sha,
+        audioSha256=track.audio_sha256, audioChecked=audio is not None,
+        controls=sorted(options["calibration"]),
+    )
+
+
 def render(
     script, destination, *, supplied=None, player=True, portrait=False, identity=None,
     lip_timing=None, labiodental=False, short_vowels=False, tongue_lift=False,
+    expressions=None, expression_map=None,
 ):
     if tongue_lift and identity is None:
         raise ValueError("Use --tongue-lift with --identity")
@@ -128,6 +144,7 @@ def render(
         raise ValueError("Use --labiodental with --identity")
     source, take = resolve(script, supplied)
     fingerprint = binding(take, identity, portrait)
+    motion = expression_inputs(take, fingerprint, supplied, expressions, expression_map)
     destination = destination.absolute()
     fresh(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -181,6 +198,8 @@ def render(
             build.append("--short-vowels")
         if lip_timing is not None:
             build.extend(["--lip-timing", str(lip_timing.round_ms), str(lip_timing.wide_ms)])
+        if motion:
+            build.extend(["--expressions", str(expressions), "--expression-map", str(expression_map)])
         subprocess.run(build, check=True)
         if identity is not None:
             resolved = json.loads((project / "performance.json").read_bytes())["identity"]
@@ -193,6 +212,13 @@ def render(
         report = json.loads(edit)
         if hashlib.sha256((project / "main.rg").read_bytes()).hexdigest() != report["sha256"]:
             raise ValueError("Editor and project sources differ")
+        if motion:
+            perf = json.loads((project / "performance.json").read_bytes())
+            alignment = hashlib.sha256((project / "speech.json").read_bytes()).hexdigest()
+            facial.verify((project / "main.rg").read_text("utf-8"), perf, alignment)
+            for field in ("rig", "audioSha256", "sourceSha256", "mapSha256"):
+                if perf.get("expressions", {}).get(field) != motion[field]:
+                    raise ValueError("Expression inputs changed during build")
         if take["camera"] == "phone":
             subprocess.run(
                 [sys.executable, "-B", str(HERE / "timing.py"), str(project), str(folder / "timing.json")],
@@ -244,6 +270,7 @@ def main():
     cli.add_argument(
         "--short-vowels", action="store_true", help="preserve two-frame vowels between bilabial closures"
     )
+    facial.arguments(cli)
     args = cli.parse_args()
     if args.tongue_lift and not args.identity:
         cli.error("Use --tongue-lift with --identity")
@@ -258,6 +285,11 @@ def main():
         if args.check:
             _, take = resolve(args.script, args.speech)
             fingerprint = binding(take, args.identity, args.portrait)
+            motion = expression_inputs(
+                take, fingerprint, args.speech, args.expressions, args.expression_map
+            )
+            if motion:
+                take["expressions"] = motion
             if fingerprint:
                 take["identitySha256"] = fingerprint
             if args.short_vowels:
@@ -283,6 +315,8 @@ def main():
                 short_vowels=args.short_vowels,
                 labiodental=args.labiodental,
                 tongue_lift=args.tongue_lift,
+                expressions=args.expressions,
+                expression_map=args.expression_map,
             )
             print(json.dumps(report, indent=2))
             print("Ready", args.destination)

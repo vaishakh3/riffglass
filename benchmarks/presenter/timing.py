@@ -18,6 +18,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
+import expression_adapter as facial
 from cast import eye_lifts
 
 
@@ -551,6 +552,7 @@ def inspect(project, root, capture=None):
     )
     pcm = np.frombuffer(payload, "<i2").reshape(len(TIME), -1).astype(float) / 32768
     rms = np.sqrt(np.mean(pcm**2, axis=1))
+    facial.verify(text, perf, digest(project / "speech.json"))
     shot = Shot(text)
     verify_lip(text, shot, speech, perf, project)
     sys.path.insert(0, str(root / "cycles"))

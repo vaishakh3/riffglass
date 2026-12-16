@@ -11,6 +11,7 @@ import sys
 import tempfile
 import wave
 
+import expression_adapter as facial
 from cast import CAMERAS, CAST, eye_lifts
 from cues import ATTITUDES, LipTiming, cues, metrics, thought_glance
 from direct import direct
@@ -84,7 +85,13 @@ def construct(
     identity_id=None,
     labiodental=False,
     tongue_lift=False,
+    expressions=None,
+    expression_map=None,
 ):
+    if (expressions is None) != (expression_map is None):
+        raise ValueError("Supply --expressions and --expression-map together")
+    if expressions is not None:
+        independent_cheeks = probe = True
     if (identity is None) != (identity_id is None) or (
         identity is not None and (performer != "mira" or not independent_cheeks)
     ):
@@ -130,6 +137,14 @@ def construct(
         wav = out / "speech.wav"
         shutil.copyfile(speech / "speech.wav", wav)
         pcm = validate_speech(wav, timing)
+        fingerprint = None
+        if identity is not None and expressions is not None:
+            from portrait.asset import manifest as portrait_manifest
+
+            fingerprint = portrait_manifest(identity, identity_id)["sha256"]
+        motion = facial.prepare(
+            expressions, expression_map, facial.target(performer, fingerprint), audio=timing["sha256"]
+        )
         glance = thought_glance(timing) if delivery == "candid" else None
         tracks = cues(
             timing,
@@ -160,6 +175,10 @@ def construct(
             tracks = phone.follow(tracks, movement, refocus=direction, fixation=plan_motion)
             if handheld:
                 viewpoint = phone.lenses(movement)
+        if motion:
+            source, options, map_sha = motion
+            tracks, receipt = facial.adapt_track(source, timing, tracks, **options)
+            receipt["mapSha256"] = map_sha
         performance = metrics(timing, tracks)
         if attitude != "presenting":
             performance["attitude"] = attitude
@@ -265,7 +284,6 @@ def construct(
         # that was animated from them, even for a take without word-edit metadata.
         performance["alignmentSha256"] = sha256((out / "speech.json").read_bytes()).hexdigest()
         performance["mediaSha256"] = re.search(r"[0-9a-f]{64}", declaration)[0]
-        record("performance.json", dict(models=files, **performance))
         studio = (HERE / "studio.rg").read_text(encoding="utf-8")
         if native_window:
             from native_window import stage
@@ -275,7 +293,11 @@ def construct(
             studio = phone.stage(studio, movement)
         studio = studio.replace("// CAMERA", lens.source())
         scene = studio.replace("// VOICE", declaration.replace("input source:", "input voice:"))
-        (out / "main.rg").write_bytes((direct(tracks, inhale=True, lip=lip, blade=blade) + scene).encode())
+        program = direct(tracks, inhale=True, lip=lip, blade=blade) + scene
+        if motion:
+            program = facial.bind(program, receipt, performance, files)
+        record("performance.json", dict(models=files, **performance))
+        (out / "main.rg").write_bytes(program.encode())
         print(command(out, "check", "Mira"))
         print("Total triangles", sum(m["triangles"] for m in files.values()))
         # A concurrent build that filled this name must never be replaced.
@@ -406,6 +428,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--short-vowels", action="store_true", help="preserve two-frame vowels between bilabial closures"
     )
+    facial.arguments(parser)
     args = parser.parse_args()
     try:
         offsets = LipTiming(*args.lip_timing) if args.lip_timing else None
@@ -445,4 +468,6 @@ if __name__ == "__main__":
         identity_id=args.identity_id,
         labiodental=args.labiodental,
         tongue_lift=args.tongue_lift,
+        expressions=args.expressions,
+        expression_map=args.expression_map,
     )
