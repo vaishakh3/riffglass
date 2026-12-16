@@ -3,15 +3,24 @@
 The existing normal map, vertex tint and repeating knit UVs remain in use.
 """
 
+_TINT = {
+    "mulberry": (0.77, 0.47, 0.50, 1.0),
+    "teal": (0.46, 0.72, 0.70, 1.0),
+    "forest": (0.35, 0.52, 0.40, 1.0),
+    "slate": (0.58, 0.72, 0.81, 1.0),
+}
 
-def shade(tree, bs, part, tone, *, mulberry=False):
+
+def shade(tree, bs, part, tone, *, mulberry=False, sweater=None):
     """Add a soft, dyed nap and gentle non-repeating variation along the wales."""
     if part == "OutfitNeck":
         return tone
     roll = part == "OutfitRoll"
     welt = part.startswith("OutfitLock")
     bs.inputs["Sheen Weight"].default_value = 0.138 if roll else 0.122
-    bs.inputs["Sheen Tint"].default_value = (0.77, 0.47, 0.50, 1.0) if mulberry else (0.46, 0.72, 0.70, 1.0)
+    if sweater is None:
+        sweater = "mulberry" if mulberry else "teal"
+    bs.inputs["Sheen Tint"].default_value = _TINT[sweater]
     bs.inputs["Sheen Roughness"].default_value = 0.68
     bs.inputs["Specular IOR Level"].default_value = 0.20
     if welt:

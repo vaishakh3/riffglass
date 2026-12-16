@@ -10,6 +10,7 @@ import stat
 import numpy as np
 from PIL import Image, ImageCms, ImageOps
 
+from cast import YARNS
 from .fit import ANCHORS
 
 
@@ -239,8 +240,8 @@ def validate(ann, im):
             raise ValueError("Choose skin or skinExposureEV, not both")
     if "skinExposureEV" in ann and (not number(ann["skinExposureEV"]) or abs(ann["skinExposureEV"]) > 2):
         raise ValueError("Choose skinExposureEV between -2 and 2 stops")
-    if ann.get("sweater", "mulberry") not in ("mulberry", "teal", "forest"):
-        raise ValueError("Choose a mulberry, forest or teal sweater")
+    if ann.get("sweater", "mulberry") not in YARNS:
+        raise ValueError("Choose a mulberry, forest, slate or teal sweater")
     crew_fit(ann)
     ann.setdefault("groom", "knot")
     if ann["groom"] not in ("knot", "coil", "textured", "ponytail"):

@@ -7,7 +7,7 @@ import re
 
 import numpy as np
 
-from cast import CAMERAS, eye_lifts, lid_folds
+from cast import CAMERAS, YARNS, eye_lifts, lid_folds
 from .source import check_name, crew_fit, decode, read_bytes
 
 FORMAT = "riffglass.portrait/v1"
@@ -74,7 +74,7 @@ def manifest(folder, expected):
         raise ValueError("Expected portrait geometry, guides and template hashes")
     if type(info.get("textureSize")) != int or info["textureSize"] not in (512, 1024):
         raise ValueError("Unsupported atlas size")
-    if info.get("sweater", "mulberry") not in ("mulberry", "teal", "forest"):
+    if info.get("sweater", "mulberry") not in YARNS:
         raise ValueError("Unknown portrait sweater")
     models = info.get("models")
     if not isinstance(models, dict) or set(models) != set(NAMES) | {"eyes-studio"}:

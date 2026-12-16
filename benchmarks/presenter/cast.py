@@ -27,6 +27,7 @@ INES = Performer(
     "Be honest. Would you keep this take, or try one more?",
 )
 CAST = {"mira": MIRA, "ines": INES}
+YARNS = ("mulberry", "teal", "forest", "slate")
 
 
 # The two offsets are in mm, ordered by the subject's right and left.

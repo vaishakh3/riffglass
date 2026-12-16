@@ -6,10 +6,10 @@ from unittest.mock import patch
 
 import numpy as np
 
-from cast import MIRA
+from cast import MIRA, YARNS
 from complexion import face
 from costume import costume
-from cycles import fabric
+from cycles import drape, fabric
 from head import SOURCE
 from inhale import add_inhale
 from mandible import neck
@@ -86,6 +86,24 @@ class CrewTests(unittest.TestCase):
                     red, green, blue = new["texture"].mean((0, 1))
                     self.assertTrue(red < blue < green < 46)
                     self.assertLess(green, 0.6 * old["texture"][..., 1].mean())
+
+    def test_slate_pullover(self):
+        for flags in (dict(yarn="teal", forest=True), dict(yarn="slate", mulberry=True), dict(yarn="grey")):
+            with self.assertRaisesRegex(ValueError, "yarn"):
+                costume(self.head, SOURCE["neck"], MIRA.skin, **flags)
+        self.assertEqual(set(YARNS), set(drape._TINT))
+        teal, slate = [
+            costume(self.head, SOURCE["neck"], MIRA.skin, yarn=yarn, crew=True, band=1)
+            for yarn in ("teal", "slate")
+        ]
+        for old, new in zip(teal, slate, strict=True):
+            np.testing.assert_array_equal(old["positions"], new["positions"])
+            if new["name"] != "OutfitNeck":
+                r, g, b = new["texture"].mean((0, 1))
+                self.assertTrue(43 < r < 60 < g < 79 < b)
+        for part in (1, 2):
+            self.assertFalse(np.array_equal(teal[part]["normalMap"], slate[part]["normalMap"]))
+            self.assertGreater(slate[part]["texture"][:, :, 1].std(), teal[part]["texture"][:, :, 1].std())
 
     def _seam(self, lower):
         count = len(SOURCE["neck"]) + 1

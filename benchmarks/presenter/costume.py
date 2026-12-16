@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 import numpy as np
+from cast import YARNS
 from throat import extension, skin_part, collar_lip
 
 _tau = 2 * np.pi
@@ -86,6 +87,11 @@ def _knit(rib, yarn):
     v = 23 * y + 0.081 * np.sin(_tau * (4 * x - 2 * y)) + 0.046 * np.cos(_tau * (9 * x + 5 * y))
     u += 0.056 * np.sin(_tau * (3 * x + y)) + 0.018 * np.sin(_tau * (13 * x + 2 * y))
     v += 0.055 * np.sin(_tau * (6 * x + 4 * y))
+    if yarn == "slate":
+        # Fewer courses and wales give the heavier marl a larger loop.
+        # Both changes are integral so the tile remains periodic.
+        u -= (4 if rib else 2) * x
+        v -= 4 * y
     wale = 0.5 + 0.5 * np.cos(_tau * (u + 0.021 * np.sin(_tau * v)))
     needle = ((2 * u + 0.5) % 1) - 0.5
     phase = v - 1.24 * np.sqrt(needle**2 + 0.002)
@@ -101,7 +107,11 @@ def _knit(rib, yarn):
     loft += 0.058 * np.sin(_tau * (phase * 3 + needle)) + 0.049 * fine + 0.055 * slub
     marl = 0.015 * np.cos(_tau * (x - 2 * y)) + 0.012 * np.cos(_tau * (6 * x + 3 * y))
     marl += 0.009 * np.sin(_tau * (13 * x - 7 * y)) + 0.012 * np.sin(_tau * (11 * x + y))
-    if yarn == "forest":
+    if yarn == "slate":
+        dye = np.array([53.0, 75.0, 87.0]) if rib else np.array([51.0, 73.0, 85.0])
+        nap = [102.0, 120.0, 131.0]
+        marl += 0.048 * slub + 0.024 * fine + 0.033 * (loop - 0.5)
+    elif yarn == "forest":
         dye = np.array([25.0, 39.0, 31.0]) if rib else np.array([24.0, 38.0, 30.0])
         nap = [55.0, 66.0, 58.0]
     elif yarn == "mulberry":
@@ -129,6 +139,7 @@ def _stitch(yarn):
         loop += _bell(d, 0, 0.046) * np.exp(-((a / 0.38) ** 6))
     h = 0.44 * loop - 0.40 * line + 0.06 * np.cos(_tau * (3 * u + 0.12 * np.sin(_tau * v)))
     dye, shine = {
+        "slate": ([51, 73, 85], [37, 45, 48]),
         "forest": ([24, 38, 30], [26, 34, 29]),
         "mulberry": ([116, 56, 67], [34, 23, 26]),
         "teal": ([19, 75, 81], [18, 25, 25]),
@@ -455,11 +466,14 @@ def _body(yarn, *, crew=False, rise=0.0, band=0.0):
     return panels + welt
 
 
-def costume(head, neck, skin, *, mulberry=False, forest=False, crew=False, rise=0.0, band=0.0):
+def costume(head, neck, skin, *, mulberry=False, forest=False, yarn=None, crew=False, rise=0.0, band=0.0):
     """Return a fitted neck and full merino sweater. Units are decimetres."""
     if type(forest) is not bool or (forest and mulberry):
         raise ValueError("Use forest=True for a forest sweater without mulberry")
-    yarn = "forest" if forest else ("mulberry" if mulberry else "teal")
+    if yarn is None:
+        yarn = "forest" if forest else ("mulberry" if mulberry else "teal")
+    elif yarn not in YARNS or forest or mulberry:
+        raise ValueError("Choose one sweater yarn without legacy dye flags")
     if type(crew) is not bool:
         raise ValueError("Expected a boolean for crew")
     for key, v in (("rise", rise), ("band", band)):
