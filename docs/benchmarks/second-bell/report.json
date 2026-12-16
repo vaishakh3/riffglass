@@ -1,0 +1,1795 @@
+{
+  "environment": {
+    "node": "v24.22.3",
+    "platform": "linux",
+    "arch": "x64",
+    "zlib": "1.3.2.1-motley-285e94b",
+    "riffglass": "0.1.0",
+    "protocol": "2026-07-28",
+    "tokenizer": "js-tiktoken@1.0.21/o200k_base"
+  },
+  "scripts": {
+    "README.md": "dbf664a30d1de0c3fd71fcb5c44762ed857e04ac59fb058cc9b54246ae37f0bc",
+    "run.mjs": "35722fc56075184eb0d8889349a5637cc6cdf93fe67ea70a8d30b33b35dca3b2",
+    "script.mjs": "75faa2d310c0816dbe44f35e9542f0c231eec13badd4d84eb0ae6383cabf08ee",
+    "evidence.mjs": "63a7a95197b8275bfe39b9d6515d7c45ffc801e1063f9b9bbc800cfbacb57f8e",
+    "../../docs/examples/tidelands/create-cut.mjs": "4cec3409c4bbb18d90841b22cfcb892411a6bd077e33e4135f95a7ecc461b5a3",
+    "../../docs/examples/tidelands/second-bell.rg": "43a6f26c114272f7aab3194e89d019936469b48f5634ad7cd8637649081ed8f4"
+  },
+  "inputs": {
+    "ferry.rg": "5978b08601515fc32f7452dbe067b664826240dde3e425249b5c6bbbdfbbafcb",
+    "headland.rg": "b5cddf41f8a9458ab93264803f0bb6797a86509248c180b2b9ba7de96c226a7b",
+    "inlet.rg": "1d1fda97c87f1f188f9d5c8bff59ac89f4dde49e80ac1de2c21b40b2c2a53f36",
+    "main.rg": "aa5bbf0dcef12680e4e45b37e636114b7f6c59a16ea57bf812038b50d1fab42f",
+    "riffglass.json": "eeec5f00859ed3232aa123f367e34ecc29e01ce57a82d119d3ee7082987a3b39",
+    "riffglass.lock.json": "e13239512020e06fc338d0de7b243ff470114b5828c8bc94557568197ede710b",
+    "route.json": "d8b0e353301bc67377c894a59c47ef9d2950071ed225d6b0f0bddac7f884b9b8",
+    "score.rg": "59174f79b9d41301d109110387610948a351b498b2d2945cc814ce53673a8184",
+    "signals.rg": "69511d4db520adc849da3bd1538f77b2186f113bd3e18e30d5fb0d10bc89a008",
+    "wharf.rg": "b389bec66077e83643eb2eed4337b479bea0a8c7077f417baa8e407f090a3012"
+  },
+  "edits": [
+    {
+      "request": "Set bridge light to turquoise",
+      "key": "bridgeLight",
+      "from": "#ff773a",
+      "to": "#24e4d2",
+      "shot": "bridge"
+    },
+    {
+      "request": "Set opening roll to −6 degrees",
+      "key": "openingRoll",
+      "from": 3,
+      "to": -6,
+      "shot": "paddle"
+    },
+    {
+      "request": "Set quay light to apricot",
+      "key": "quayLight",
+      "from": "#65a9ff",
+      "to": "#ff9657",
+      "shot": "quay"
+    }
+  ],
+  "refusal": "Set opening roll to 90 degrees",
+  "unchanged": {
+    "take": "2998f920cc34220b08e31aa2224aa33b636d331100e749d8d68ca216dcb0625b",
+    "game": "e068f626995452c8599cd0ce6db988590b1c3b9dd60a500600cfee4a8e619f49",
+    "eveningService": "b91a5128bc013c9d1a9520a72b1abab3b00d1dc2345bf5ebefea514ebcf1f91f",
+    "soundtrack": "9f9aebc431e78dd52a0ab5b309a9c36aea885f2d1a084c357c474ababef09e1e",
+    "samplePairs": 192000,
+    "cues": [
+      {
+        "frame": 12,
+        "samplePair": 24000,
+        "event": "main.rg#Toll",
+        "tick": 129,
+        "sound": "score.rg#BellEast"
+      },
+      {
+        "frame": 36,
+        "samplePair": 72000,
+        "event": "main.rg#Toll",
+        "tick": 55,
+        "sound": "score.rg#BellWest"
+      },
+      {
+        "frame": 60,
+        "samplePair": 120000,
+        "event": "main.rg#Toll",
+        "tick": 129,
+        "sound": "score.rg#BellEast"
+      },
+      {
+        "frame": 84,
+        "samplePair": 168000,
+        "event": "main.rg#Arrived",
+        "tick": 284,
+        "sound": "score.rg#Landing"
+      }
+    ],
+    "assets": {
+      "Tidelands": {
+        "fingerprint": "e068f626995452c8599cd0ce6db988590b1c3b9dd60a500600cfee4a8e619f49",
+        "sha256": "acfadb7203e2b52356f03b6052a8bd6fcd48f010b92bfd30f524809dfb74ecc1",
+        "bytes": 2678776
+      },
+      "Packet": {
+        "fingerprint": "c6774ab5e4914b78ac7928094bd92b719ad1a6890f301c03fe19e5b9c71f282e",
+        "sha256": "a16e53aaeb57ce372de539974a661bb43fcd8a1c67e47b3e26d32e69e693ca16",
+        "bytes": 516916,
+        "parts": [
+          "keel",
+          "beading",
+          "hull",
+          "deck",
+          "cabin",
+          "windows",
+          "roof",
+          "cornice",
+          "stack",
+          "brass",
+          "lights",
+          "guards",
+          "axle",
+          "ring",
+          "rails",
+          "starboard/rim",
+          "starboard/blades",
+          "starboard/spokes",
+          "port/rim",
+          "port/blades",
+          "port/spokes"
+        ],
+        "triangles": 12144
+      },
+      "Workshop": {
+        "fingerprint": "bec907a09fbf2c830518e0ead05802349cc8c923880dafa697c10add508fe658",
+        "sha256": "3701d9af1dbfc1973e4fc1d07dc5f182fde9645a82d52a8f9589589f9b416b44",
+        "bytes": 132696,
+        "parts": [
+          "pier/fore",
+          "pier/aft",
+          "pier/deck",
+          "facade",
+          "crown"
+        ],
+        "triangles": 1920
+      },
+      "Loft": {
+        "fingerprint": "eeeba7e27013699f548759d702c292a6e460669ecf763f30e98e2fa2339d3577",
+        "sha256": "a8cddc1f29455583f4e8eeb5910fe10e5adfaf08022c07aa7ced1dda852049cf",
+        "bytes": 145948,
+        "parts": [
+          "pier/fore",
+          "pier/aft",
+          "pier/deck",
+          "facade",
+          "crown"
+        ],
+        "triangles": 2096
+      },
+      "Tower": {
+        "fingerprint": "7bf96d535364ae1f96cc85c23ab771dc6c2e5aaab119240ae2e1211fc278a48d",
+        "sha256": "bbfaf34cc3819d93c5f09de54663cbe035e4392dfbe6bc963d1e8099f6d3b28f",
+        "bytes": 179336,
+        "parts": [
+          "pier/fore",
+          "pier/aft",
+          "pier/deck",
+          "facade",
+          "crown"
+        ],
+        "triangles": 2660
+      },
+      "Arch": {
+        "fingerprint": "42ea454180843a29f551a4b07310d3153d72217932a6b67bb3ad1f2446b82f27",
+        "sha256": "13207194391a5aeade358528d27db462962eede4a5a4cfc41fde7ea9ea35af91",
+        "bytes": 174296,
+        "parts": [
+          "span",
+          "piles"
+        ],
+        "triangles": 3792
+      },
+      "Tree": {
+        "fingerprint": "584ad705f1ff3af99e0c2c816f6a9bb807975db98bf1ae2e4695a525ea90b1a2",
+        "sha256": "c226102a402884485561d62274c1b356af6fc3f4c094de74176ae7809cbae4f5",
+        "bytes": 556400,
+        "parts": [
+          "trunk",
+          "foliage"
+        ],
+        "triangles": 5504
+      },
+      "Basalt": {
+        "fingerprint": "f5700f27e842899b1a09759faf8fd76be581834569233c9b7a8051193ad5a544",
+        "sha256": "32e14f16972bc6adde263e30d984236e893a37de10fd4100bf0ab82aa761e4ed",
+        "bytes": 54268,
+        "parts": [
+          "stone"
+        ],
+        "triangles": 520
+      },
+      "Grass": {
+        "fingerprint": "8e8e56fc8627e33cd996e2ab917aa4d691bfc2c5774c7598b6fa13f5ee865045",
+        "sha256": "6f4cb02f64f9fd5ed0ee7cfe3adf1ebaecae6b76fc0d5ea06d864c35e5309c9d",
+        "bytes": 52176,
+        "parts": [
+          "leaves"
+        ],
+        "triangles": 560
+      },
+      "Summit": {
+        "fingerprint": "a8d1ab59d0552d57d0c55afbc774f64e3d83465cfea9478e04303fbb321d7147",
+        "sha256": "537b6271fbbc14257cb7252bd5cae33993f8894b4982dd05428f3972d0627216",
+        "bytes": 30600,
+        "parts": [
+          "ridge"
+        ],
+        "triangles": 288
+      }
+    }
+  },
+  "runs": [
+    {
+      "mode": "english",
+      "catalog": {
+        "bytes": 10124,
+        "tokens": 2743
+      },
+      "states": [
+        {
+          "revision": "aa5bbf0dcef12680e4e45b37e636114b7f6c59a16ea57bf812038b50d1fab42f",
+          "fingerprint": "83d45ae0ad74257683c43e4213647abf0f3a0fb97ce232d130c90e60c84fbe75",
+          "images": {
+            "paddle": "a6472acc06c4722cb95476ac132d78c029edcb4648748d988294c42e2f1e22fc",
+            "buoy": "3b6c0116d54c0f41d543dae2d5fd90c5af95beadb5e5a07e5f561ad6c80f2151",
+            "bridge": "5202b9626df20f6a9f9c644b1dfa504702480938b623c57340f576a69b208372",
+            "quay": "ff518a587b929a77a7ff42579062ce9210fa8e5055f5bb04f6347df5facd56d2"
+          },
+          "changed": [],
+          "cached": [],
+          "constantsSha256": "015311f0596ac922188cb443fcffe7fafb3b0ec836f2e7817b87cfb1bb1287e9",
+          "cameraAndLight": {
+            "sha256": "0ffd0765980f4ec721e9838472c3de0753c8b92f297749cdcb10bedd8b3c9d64",
+            "changedRange": null,
+            "changedFrames": 0,
+            "shots": {
+              "paddle": "25a0816a6df7db40c66a039968b943cf281dc53aa8acf52289a7b0db14e5c16f",
+              "buoy": "c97b47ec870d1a900be0cf882c78b54cb7cc1f194a7e21f6ac84462f681977b3",
+              "bridge": "597e6b1d17d12346a0af1fd9b2494e0dbbb8629346668399287701f338089c1a",
+              "quay": "59401378bbe5c41f4fe5ec0cace8e03d7c0f8ef1dafb2fb1c2adedf7b84af532"
+            }
+          }
+        },
+        {
+          "revision": "32da2bda00eef0f1fa9ddcc1d59c3ce0afe8db90ad6b884df9d80da92fb9dac9",
+          "fingerprint": "573def6a04ecc927d466c65b57180fe70a4f859742e869c01164e37603c8aed8",
+          "images": {
+            "paddle": "a6472acc06c4722cb95476ac132d78c029edcb4648748d988294c42e2f1e22fc",
+            "buoy": "3b6c0116d54c0f41d543dae2d5fd90c5af95beadb5e5a07e5f561ad6c80f2151",
+            "bridge": "ade3e84ebc46aa3d305a42a3d94ff1484c73915b11da677faf2f94803714b1cc",
+            "quay": "ff518a587b929a77a7ff42579062ce9210fa8e5055f5bb04f6347df5facd56d2"
+          },
+          "changed": [
+            "bridge"
+          ],
+          "cached": [
+            "Tidelands",
+            "Packet",
+            "Workshop",
+            "Loft",
+            "Tower",
+            "Arch",
+            "Tree",
+            "Basalt",
+            "Grass",
+            "Summit"
+          ],
+          "constantsSha256": "015311f0596ac922188cb443fcffe7fafb3b0ec836f2e7817b87cfb1bb1287e9",
+          "cameraAndLight": {
+            "sha256": "8fb9b171110adf2dd8af9fee3ca1f3f3e34987513829e9a3e85bbba92d6ab0a8",
+            "changedRange": [
+              48,
+              72
+            ],
+            "changedFrames": 24,
+            "shots": {
+              "paddle": "25a0816a6df7db40c66a039968b943cf281dc53aa8acf52289a7b0db14e5c16f",
+              "buoy": "c97b47ec870d1a900be0cf882c78b54cb7cc1f194a7e21f6ac84462f681977b3",
+              "bridge": "b0d4764f5eaa4096377b572cfb52dd538937276600ddd854ff4f37243a35e643",
+              "quay": "59401378bbe5c41f4fe5ec0cace8e03d7c0f8ef1dafb2fb1c2adedf7b84af532"
+            }
+          }
+        },
+        {
+          "revision": "839798fc6373536ebd24c7a5caecdf42f5caa31874a066b342b9a384070e306e",
+          "fingerprint": "11a7baf7b8a805bad4b8ea0de413e9ed44356f6ba93d8278a649266965a44c56",
+          "images": {
+            "paddle": "0cef6977159e190117728ff9ca480eb1f707a4797f40eeabe1c0103fbf5bf572",
+            "buoy": "3b6c0116d54c0f41d543dae2d5fd90c5af95beadb5e5a07e5f561ad6c80f2151",
+            "bridge": "ade3e84ebc46aa3d305a42a3d94ff1484c73915b11da677faf2f94803714b1cc",
+            "quay": "ff518a587b929a77a7ff42579062ce9210fa8e5055f5bb04f6347df5facd56d2"
+          },
+          "changed": [
+            "paddle"
+          ],
+          "cached": [
+            "Tidelands",
+            "Packet",
+            "Workshop",
+            "Loft",
+            "Tower",
+            "Arch",
+            "Tree",
+            "Basalt",
+            "Grass",
+            "Summit"
+          ],
+          "constantsSha256": "015311f0596ac922188cb443fcffe7fafb3b0ec836f2e7817b87cfb1bb1287e9",
+          "cameraAndLight": {
+            "sha256": "6ff7fba3453c29711388842c5ed68dd5666d20bbf22207410cf178161d141728",
+            "changedRange": [
+              0,
+              24
+            ],
+            "changedFrames": 24,
+            "shots": {
+              "paddle": "b7612ec93fdb0c41dcb06dce2e0237b60b35c875cbd1709f3ec3d69dc860d357",
+              "buoy": "c97b47ec870d1a900be0cf882c78b54cb7cc1f194a7e21f6ac84462f681977b3",
+              "bridge": "b0d4764f5eaa4096377b572cfb52dd538937276600ddd854ff4f37243a35e643",
+              "quay": "59401378bbe5c41f4fe5ec0cace8e03d7c0f8ef1dafb2fb1c2adedf7b84af532"
+            }
+          }
+        },
+        {
+          "revision": "f2c60f77f3ef91216ae25403fc5f93006391cc0ffa85d84f64a36d4ab9a709b5",
+          "fingerprint": "cfb6fce76c33dd2cb51e915c8aa0a87b68d9be5ce0c3d0442fd79061924d26d5",
+          "images": {
+            "paddle": "0cef6977159e190117728ff9ca480eb1f707a4797f40eeabe1c0103fbf5bf572",
+            "buoy": "3b6c0116d54c0f41d543dae2d5fd90c5af95beadb5e5a07e5f561ad6c80f2151",
+            "bridge": "ade3e84ebc46aa3d305a42a3d94ff1484c73915b11da677faf2f94803714b1cc",
+            "quay": "35f2689da590f118fb82d62b3846b762bf2c0edd4667e3237e964fdb6b41f1cf"
+          },
+          "changed": [
+            "quay"
+          ],
+          "cached": [
+            "Tidelands",
+            "Packet",
+            "Workshop",
+            "Loft",
+            "Tower",
+            "Arch",
+            "Tree",
+            "Basalt",
+            "Grass",
+            "Summit"
+          ],
+          "constantsSha256": "015311f0596ac922188cb443fcffe7fafb3b0ec836f2e7817b87cfb1bb1287e9",
+          "cameraAndLight": {
+            "sha256": "0e7ec2b08803fd92aae447550ade17862fc88cb67320b196b346ec582aaa431d",
+            "changedRange": [
+              72,
+              96
+            ],
+            "changedFrames": 24,
+            "shots": {
+              "paddle": "b7612ec93fdb0c41dcb06dce2e0237b60b35c875cbd1709f3ec3d69dc860d357",
+              "buoy": "c97b47ec870d1a900be0cf882c78b54cb7cc1f194a7e21f6ac84462f681977b3",
+              "bridge": "b0d4764f5eaa4096377b572cfb52dd538937276600ddd854ff4f37243a35e643",
+              "quay": "30409ad1756c6faa39a9b21a453f4b9e953a79028e4019e76733c3e51f689457"
+            }
+          }
+        }
+      ],
+      "declined": {
+        "target": "SecondBell",
+        "status": "declined",
+        "reason": "Opening roll needs a value from -12deg to 12deg.",
+        "candidates": [
+          "main.rg#openingRoll"
+        ]
+      },
+      "conflict": {
+        "code": "RG426",
+        "message": "The target changed. Reopen it to play the latest edit.",
+        "notes": []
+      },
+      "groups": {
+        "discovery": {
+          "calls": 2,
+          "request": {
+            "bytes": 105,
+            "tokens": 25
+          },
+          "reply": {
+            "bytes": 2387,
+            "tokens": 889
+          },
+          "total": {
+            "bytes": 2492,
+            "tokens": 914
+          },
+          "pngBytes": 0
+        },
+        "review": {
+          "calls": 16,
+          "request": {
+            "bytes": 3280,
+            "tokens": 1156
+          },
+          "reply": {
+            "bytes": 3232,
+            "tokens": 1277
+          },
+          "total": {
+            "bytes": 6512,
+            "tokens": 2433
+          },
+          "pngBytes": 462898
+        },
+        "safety": {
+          "calls": 4,
+          "request": {
+            "bytes": 893,
+            "tokens": 345
+          },
+          "reply": {
+            "bytes": 1689,
+            "tokens": 626
+          },
+          "total": {
+            "bytes": 2582,
+            "tokens": 971
+          },
+          "pngBytes": 0
+        },
+        "preview": {
+          "calls": 3,
+          "request": {
+            "bytes": 584,
+            "tokens": 192
+          },
+          "reply": {
+            "bytes": 1733,
+            "tokens": 723
+          },
+          "total": {
+            "bytes": 2317,
+            "tokens": 915
+          },
+          "pngBytes": 0
+        },
+        "apply": {
+          "calls": 3,
+          "request": {
+            "bytes": 1329,
+            "tokens": 583
+          },
+          "reply": {
+            "bytes": 870,
+            "tokens": 381
+          },
+          "total": {
+            "bytes": 2199,
+            "tokens": 964
+          },
+          "pngBytes": 0
+        },
+        "recheck": {
+          "calls": 3,
+          "request": {
+            "bytes": 186,
+            "tokens": 42
+          },
+          "reply": {
+            "bytes": 2420,
+            "tokens": 894
+          },
+          "total": {
+            "bytes": 2606,
+            "tokens": 936
+          },
+          "pngBytes": 0
+        }
+      },
+      "matched": {
+        "calls": 27,
+        "request": {
+          "bytes": 5484,
+          "tokens": 1998
+        },
+        "reply": {
+          "bytes": 10642,
+          "tokens": 4164
+        },
+        "total": {
+          "bytes": 16126,
+          "tokens": 6162
+        },
+        "pngBytes": 462898
+      },
+      "all": {
+        "calls": 31,
+        "request": {
+          "bytes": 6377,
+          "tokens": 2343
+        },
+        "reply": {
+          "bytes": 12331,
+          "tokens": 4790
+        },
+        "total": {
+          "bytes": 18708,
+          "tokens": 7133
+        },
+        "pngBytes": 462898
+      },
+      "calls": [
+        {
+          "n": 1,
+          "group": "discovery",
+          "tool": "project",
+          "request": {
+            "bytes": 43,
+            "tokens": 11
+          },
+          "reply": {
+            "bytes": 1581,
+            "tokens": 593
+          }
+        },
+        {
+          "n": 2,
+          "group": "discovery",
+          "tool": "check",
+          "request": {
+            "bytes": 62,
+            "tokens": 14
+          },
+          "reply": {
+            "bytes": 806,
+            "tokens": 296
+          }
+        },
+        {
+          "n": 3,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 72
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 77
+          },
+          "frame": 12,
+          "pngBytes": 29221,
+          "sha256": "a6472acc06c4722cb95476ac132d78c029edcb4648748d988294c42e2f1e22fc",
+          "changedPixels": null,
+          "file": "0-12.png"
+        },
+        {
+          "n": 4,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 72
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 85
+          },
+          "frame": 36,
+          "pngBytes": 27088,
+          "sha256": "3b6c0116d54c0f41d543dae2d5fd90c5af95beadb5e5a07e5f561ad6c80f2151",
+          "changedPixels": null,
+          "file": "0-36.png"
+        },
+        {
+          "n": 5,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 72
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 77
+          },
+          "frame": 60,
+          "pngBytes": 25098,
+          "sha256": "5202b9626df20f6a9f9c644b1dfa504702480938b623c57340f576a69b208372",
+          "changedPixels": null,
+          "file": "0-60.png"
+        },
+        {
+          "n": 6,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 72
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 79
+          },
+          "frame": 84,
+          "pngBytes": 32932,
+          "sha256": "ff518a587b929a77a7ff42579062ce9210fa8e5055f5bb04f6347df5facd56d2",
+          "changedPixels": null,
+          "file": "0-84.png"
+        },
+        {
+          "n": 7,
+          "group": "safety",
+          "tool": "control_preview",
+          "request": {
+            "bytes": 191,
+            "tokens": 65
+          },
+          "reply": {
+            "bytes": 583,
+            "tokens": 248
+          }
+        },
+        {
+          "n": 8,
+          "group": "preview",
+          "tool": "control_preview",
+          "request": {
+            "bytes": 195,
+            "tokens": 64
+          },
+          "reply": {
+            "bytes": 585,
+            "tokens": 244
+          }
+        },
+        {
+          "n": 9,
+          "group": "apply",
+          "tool": "control_apply",
+          "request": {
+            "bytes": 446,
+            "tokens": 194
+          },
+          "reply": {
+            "bytes": 293,
+            "tokens": 126
+          }
+        },
+        {
+          "n": 10,
+          "group": "recheck",
+          "tool": "check",
+          "request": {
+            "bytes": 62,
+            "tokens": 14
+          },
+          "reply": {
+            "bytes": 806,
+            "tokens": 295
+          }
+        },
+        {
+          "n": 11,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 68
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 77
+          },
+          "frame": 12,
+          "pngBytes": 29221,
+          "sha256": "a6472acc06c4722cb95476ac132d78c029edcb4648748d988294c42e2f1e22fc",
+          "changedPixels": 0,
+          "file": "1-12.png"
+        },
+        {
+          "n": 12,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 68
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 85
+          },
+          "frame": 36,
+          "pngBytes": 27088,
+          "sha256": "3b6c0116d54c0f41d543dae2d5fd90c5af95beadb5e5a07e5f561ad6c80f2151",
+          "changedPixels": 0,
+          "file": "1-36.png"
+        },
+        {
+          "n": 13,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 68
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 79
+          },
+          "frame": 60,
+          "pngBytes": 26353,
+          "sha256": "ade3e84ebc46aa3d305a42a3d94ff1484c73915b11da677faf2f94803714b1cc",
+          "changedPixels": 13176,
+          "file": "1-60.png"
+        },
+        {
+          "n": 14,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 68
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 79
+          },
+          "frame": 84,
+          "pngBytes": 32932,
+          "sha256": "ff518a587b929a77a7ff42579062ce9210fa8e5055f5bb04f6347df5facd56d2",
+          "changedPixels": 0,
+          "file": "1-84.png"
+        },
+        {
+          "n": 15,
+          "group": "preview",
+          "tool": "control_preview",
+          "request": {
+            "bytes": 198,
+            "tokens": 62
+          },
+          "reply": {
+            "bytes": 565,
+            "tokens": 230
+          }
+        },
+        {
+          "n": 16,
+          "group": "apply",
+          "tool": "control_apply",
+          "request": {
+            "bytes": 439,
+            "tokens": 189
+          },
+          "reply": {
+            "bytes": 286,
+            "tokens": 123
+          }
+        },
+        {
+          "n": 17,
+          "group": "recheck",
+          "tool": "check",
+          "request": {
+            "bytes": 62,
+            "tokens": 14
+          },
+          "reply": {
+            "bytes": 807,
+            "tokens": 297
+          }
+        },
+        {
+          "n": 18,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 73
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 76
+          },
+          "frame": 12,
+          "pngBytes": 31099,
+          "sha256": "0cef6977159e190117728ff9ca480eb1f707a4797f40eeabe1c0103fbf5bf572",
+          "changedPixels": 14140,
+          "file": "2-12.png"
+        },
+        {
+          "n": 19,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 73
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 85
+          },
+          "frame": 36,
+          "pngBytes": 27088,
+          "sha256": "3b6c0116d54c0f41d543dae2d5fd90c5af95beadb5e5a07e5f561ad6c80f2151",
+          "changedPixels": 0,
+          "file": "2-36.png"
+        },
+        {
+          "n": 20,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 73
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 79
+          },
+          "frame": 60,
+          "pngBytes": 26353,
+          "sha256": "ade3e84ebc46aa3d305a42a3d94ff1484c73915b11da677faf2f94803714b1cc",
+          "changedPixels": 0,
+          "file": "2-60.png"
+        },
+        {
+          "n": 21,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 73
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 79
+          },
+          "frame": 84,
+          "pngBytes": 32932,
+          "sha256": "ff518a587b929a77a7ff42579062ce9210fa8e5055f5bb04f6347df5facd56d2",
+          "changedPixels": 0,
+          "file": "2-84.png"
+        },
+        {
+          "n": 22,
+          "group": "safety",
+          "tool": "control_preview",
+          "request": {
+            "bytes": 196,
+            "tokens": 67
+          },
+          "reply": {
+            "bytes": 176,
+            "tokens": 48
+          }
+        },
+        {
+          "n": 23,
+          "group": "safety",
+          "tool": "control_apply",
+          "request": {
+            "bytes": 444,
+            "tokens": 199
+          },
+          "reply": {
+            "bytes": 123,
+            "tokens": 33
+          }
+        },
+        {
+          "n": 24,
+          "group": "safety",
+          "tool": "check",
+          "request": {
+            "bytes": 62,
+            "tokens": 14
+          },
+          "reply": {
+            "bytes": 807,
+            "tokens": 297
+          }
+        },
+        {
+          "n": 25,
+          "group": "preview",
+          "tool": "control_preview",
+          "request": {
+            "bytes": 191,
+            "tokens": 66
+          },
+          "reply": {
+            "bytes": 583,
+            "tokens": 249
+          }
+        },
+        {
+          "n": 26,
+          "group": "apply",
+          "tool": "control_apply",
+          "request": {
+            "bytes": 444,
+            "tokens": 200
+          },
+          "reply": {
+            "bytes": 291,
+            "tokens": 132
+          }
+        },
+        {
+          "n": 27,
+          "group": "recheck",
+          "tool": "check",
+          "request": {
+            "bytes": 62,
+            "tokens": 14
+          },
+          "reply": {
+            "bytes": 807,
+            "tokens": 302
+          }
+        },
+        {
+          "n": 28,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 76
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 76
+          },
+          "frame": 12,
+          "pngBytes": 31099,
+          "sha256": "0cef6977159e190117728ff9ca480eb1f707a4797f40eeabe1c0103fbf5bf572",
+          "changedPixels": 0,
+          "file": "3-12.png"
+        },
+        {
+          "n": 29,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 76
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 85
+          },
+          "frame": 36,
+          "pngBytes": 27088,
+          "sha256": "3b6c0116d54c0f41d543dae2d5fd90c5af95beadb5e5a07e5f561ad6c80f2151",
+          "changedPixels": 0,
+          "file": "3-36.png"
+        },
+        {
+          "n": 30,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 76
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 79
+          },
+          "frame": 60,
+          "pngBytes": 26353,
+          "sha256": "ade3e84ebc46aa3d305a42a3d94ff1484c73915b11da677faf2f94803714b1cc",
+          "changedPixels": 0,
+          "file": "3-60.png"
+        },
+        {
+          "n": 31,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 76
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 80
+          },
+          "frame": 84,
+          "pngBytes": 30953,
+          "sha256": "35f2689da590f118fb82d62b3846b762bf2c0edd4667e3237e964fdb6b41f1cf",
+          "changedPixels": 9579,
+          "file": "3-84.png"
+        }
+      ]
+    },
+    {
+      "mode": "file",
+      "catalog": {
+        "bytes": 10124,
+        "tokens": 2743
+      },
+      "states": [
+        {
+          "revision": "aa5bbf0dcef12680e4e45b37e636114b7f6c59a16ea57bf812038b50d1fab42f",
+          "fingerprint": "83d45ae0ad74257683c43e4213647abf0f3a0fb97ce232d130c90e60c84fbe75",
+          "images": {
+            "paddle": "a6472acc06c4722cb95476ac132d78c029edcb4648748d988294c42e2f1e22fc",
+            "buoy": "3b6c0116d54c0f41d543dae2d5fd90c5af95beadb5e5a07e5f561ad6c80f2151",
+            "bridge": "5202b9626df20f6a9f9c644b1dfa504702480938b623c57340f576a69b208372",
+            "quay": "ff518a587b929a77a7ff42579062ce9210fa8e5055f5bb04f6347df5facd56d2"
+          },
+          "changed": [],
+          "cached": [],
+          "constantsSha256": "015311f0596ac922188cb443fcffe7fafb3b0ec836f2e7817b87cfb1bb1287e9",
+          "cameraAndLight": {
+            "sha256": "0ffd0765980f4ec721e9838472c3de0753c8b92f297749cdcb10bedd8b3c9d64",
+            "changedRange": null,
+            "changedFrames": 0,
+            "shots": {
+              "paddle": "25a0816a6df7db40c66a039968b943cf281dc53aa8acf52289a7b0db14e5c16f",
+              "buoy": "c97b47ec870d1a900be0cf882c78b54cb7cc1f194a7e21f6ac84462f681977b3",
+              "bridge": "597e6b1d17d12346a0af1fd9b2494e0dbbb8629346668399287701f338089c1a",
+              "quay": "59401378bbe5c41f4fe5ec0cace8e03d7c0f8ef1dafb2fb1c2adedf7b84af532"
+            }
+          }
+        },
+        {
+          "revision": "32da2bda00eef0f1fa9ddcc1d59c3ce0afe8db90ad6b884df9d80da92fb9dac9",
+          "fingerprint": "573def6a04ecc927d466c65b57180fe70a4f859742e869c01164e37603c8aed8",
+          "images": {
+            "paddle": "a6472acc06c4722cb95476ac132d78c029edcb4648748d988294c42e2f1e22fc",
+            "buoy": "3b6c0116d54c0f41d543dae2d5fd90c5af95beadb5e5a07e5f561ad6c80f2151",
+            "bridge": "ade3e84ebc46aa3d305a42a3d94ff1484c73915b11da677faf2f94803714b1cc",
+            "quay": "ff518a587b929a77a7ff42579062ce9210fa8e5055f5bb04f6347df5facd56d2"
+          },
+          "changed": [
+            "bridge"
+          ],
+          "cached": [
+            "Tidelands",
+            "Packet",
+            "Workshop",
+            "Loft",
+            "Tower",
+            "Arch",
+            "Tree",
+            "Basalt",
+            "Grass",
+            "Summit"
+          ],
+          "constantsSha256": "015311f0596ac922188cb443fcffe7fafb3b0ec836f2e7817b87cfb1bb1287e9",
+          "cameraAndLight": {
+            "sha256": "8fb9b171110adf2dd8af9fee3ca1f3f3e34987513829e9a3e85bbba92d6ab0a8",
+            "changedRange": [
+              48,
+              72
+            ],
+            "changedFrames": 24,
+            "shots": {
+              "paddle": "25a0816a6df7db40c66a039968b943cf281dc53aa8acf52289a7b0db14e5c16f",
+              "buoy": "c97b47ec870d1a900be0cf882c78b54cb7cc1f194a7e21f6ac84462f681977b3",
+              "bridge": "b0d4764f5eaa4096377b572cfb52dd538937276600ddd854ff4f37243a35e643",
+              "quay": "59401378bbe5c41f4fe5ec0cace8e03d7c0f8ef1dafb2fb1c2adedf7b84af532"
+            }
+          }
+        },
+        {
+          "revision": "839798fc6373536ebd24c7a5caecdf42f5caa31874a066b342b9a384070e306e",
+          "fingerprint": "11a7baf7b8a805bad4b8ea0de413e9ed44356f6ba93d8278a649266965a44c56",
+          "images": {
+            "paddle": "0cef6977159e190117728ff9ca480eb1f707a4797f40eeabe1c0103fbf5bf572",
+            "buoy": "3b6c0116d54c0f41d543dae2d5fd90c5af95beadb5e5a07e5f561ad6c80f2151",
+            "bridge": "ade3e84ebc46aa3d305a42a3d94ff1484c73915b11da677faf2f94803714b1cc",
+            "quay": "ff518a587b929a77a7ff42579062ce9210fa8e5055f5bb04f6347df5facd56d2"
+          },
+          "changed": [
+            "paddle"
+          ],
+          "cached": [
+            "Tidelands",
+            "Packet",
+            "Workshop",
+            "Loft",
+            "Tower",
+            "Arch",
+            "Tree",
+            "Basalt",
+            "Grass",
+            "Summit"
+          ],
+          "constantsSha256": "015311f0596ac922188cb443fcffe7fafb3b0ec836f2e7817b87cfb1bb1287e9",
+          "cameraAndLight": {
+            "sha256": "6ff7fba3453c29711388842c5ed68dd5666d20bbf22207410cf178161d141728",
+            "changedRange": [
+              0,
+              24
+            ],
+            "changedFrames": 24,
+            "shots": {
+              "paddle": "b7612ec93fdb0c41dcb06dce2e0237b60b35c875cbd1709f3ec3d69dc860d357",
+              "buoy": "c97b47ec870d1a900be0cf882c78b54cb7cc1f194a7e21f6ac84462f681977b3",
+              "bridge": "b0d4764f5eaa4096377b572cfb52dd538937276600ddd854ff4f37243a35e643",
+              "quay": "59401378bbe5c41f4fe5ec0cace8e03d7c0f8ef1dafb2fb1c2adedf7b84af532"
+            }
+          }
+        },
+        {
+          "revision": "f2c60f77f3ef91216ae25403fc5f93006391cc0ffa85d84f64a36d4ab9a709b5",
+          "fingerprint": "cfb6fce76c33dd2cb51e915c8aa0a87b68d9be5ce0c3d0442fd79061924d26d5",
+          "images": {
+            "paddle": "0cef6977159e190117728ff9ca480eb1f707a4797f40eeabe1c0103fbf5bf572",
+            "buoy": "3b6c0116d54c0f41d543dae2d5fd90c5af95beadb5e5a07e5f561ad6c80f2151",
+            "bridge": "ade3e84ebc46aa3d305a42a3d94ff1484c73915b11da677faf2f94803714b1cc",
+            "quay": "35f2689da590f118fb82d62b3846b762bf2c0edd4667e3237e964fdb6b41f1cf"
+          },
+          "changed": [
+            "quay"
+          ],
+          "cached": [
+            "Tidelands",
+            "Packet",
+            "Workshop",
+            "Loft",
+            "Tower",
+            "Arch",
+            "Tree",
+            "Basalt",
+            "Grass",
+            "Summit"
+          ],
+          "constantsSha256": "015311f0596ac922188cb443fcffe7fafb3b0ec836f2e7817b87cfb1bb1287e9",
+          "cameraAndLight": {
+            "sha256": "0e7ec2b08803fd92aae447550ade17862fc88cb67320b196b346ec582aaa431d",
+            "changedRange": [
+              72,
+              96
+            ],
+            "changedFrames": 24,
+            "shots": {
+              "paddle": "b7612ec93fdb0c41dcb06dce2e0237b60b35c875cbd1709f3ec3d69dc860d357",
+              "buoy": "c97b47ec870d1a900be0cf882c78b54cb7cc1f194a7e21f6ac84462f681977b3",
+              "bridge": "b0d4764f5eaa4096377b572cfb52dd538937276600ddd854ff4f37243a35e643",
+              "quay": "30409ad1756c6faa39a9b21a453f4b9e953a79028e4019e76733c3e51f689457"
+            }
+          }
+        }
+      ],
+      "conflict": {
+        "code": "RG411",
+        "message": "The source revision changed. Read the source again before proposing an edit.",
+        "context": {
+          "kind": "revision",
+          "path": "main.rg",
+          "currentSha256": "839798fc6373536ebd24c7a5caecdf42f5caa31874a066b342b9a384070e306e",
+          "suggestion": "Read the latest source and recheck your change."
+        },
+        "notes": [
+          "Current SHA-256: 839798fc6373536ebd24c7a5caecdf42f5caa31874a066b342b9a384070e306e.",
+          "Use the current file revision as expectedSha256, or null to create a missing file."
+        ]
+      },
+      "groups": {
+        "discovery": {
+          "calls": 2,
+          "request": {
+            "bytes": 105,
+            "tokens": 25
+          },
+          "reply": {
+            "bytes": 2387,
+            "tokens": 889
+          },
+          "total": {
+            "bytes": 2492,
+            "tokens": 914
+          },
+          "pngBytes": 0
+        },
+        "source": {
+          "calls": 1,
+          "request": {
+            "bytes": 63,
+            "tokens": 16
+          },
+          "reply": {
+            "bytes": 14439,
+            "tokens": 5500
+          },
+          "total": {
+            "bytes": 14502,
+            "tokens": 5516
+          },
+          "pngBytes": 0
+        },
+        "review": {
+          "calls": 16,
+          "request": {
+            "bytes": 3280,
+            "tokens": 1156
+          },
+          "reply": {
+            "bytes": 3232,
+            "tokens": 1277
+          },
+          "total": {
+            "bytes": 6512,
+            "tokens": 2433
+          },
+          "pngBytes": 462898
+        },
+        "safety": {
+          "calls": 3,
+          "request": {
+            "bytes": 29136,
+            "tokens": 11071
+          },
+          "reply": {
+            "bytes": 1702,
+            "tokens": 631
+          },
+          "total": {
+            "bytes": 30838,
+            "tokens": 11702
+          },
+          "pngBytes": 0
+        },
+        "preview": {
+          "calls": 3,
+          "request": {
+            "bytes": 43484,
+            "tokens": 16527
+          },
+          "reply": {
+            "bytes": 1164,
+            "tokens": 507
+          },
+          "total": {
+            "bytes": 44648,
+            "tokens": 17034
+          },
+          "pngBytes": 0
+        },
+        "apply": {
+          "calls": 3,
+          "request": {
+            "bytes": 43742,
+            "tokens": 16651
+          },
+          "reply": {
+            "bytes": 1161,
+            "tokens": 507
+          },
+          "total": {
+            "bytes": 44903,
+            "tokens": 17158
+          },
+          "pngBytes": 0
+        },
+        "recheck": {
+          "calls": 3,
+          "request": {
+            "bytes": 186,
+            "tokens": 42
+          },
+          "reply": {
+            "bytes": 2420,
+            "tokens": 894
+          },
+          "total": {
+            "bytes": 2606,
+            "tokens": 936
+          },
+          "pngBytes": 0
+        }
+      },
+      "matched": {
+        "calls": 28,
+        "request": {
+          "bytes": 90860,
+          "tokens": 34417
+        },
+        "reply": {
+          "bytes": 24803,
+          "tokens": 9574
+        },
+        "total": {
+          "bytes": 115663,
+          "tokens": 43991
+        },
+        "pngBytes": 462898
+      },
+      "all": {
+        "calls": 31,
+        "request": {
+          "bytes": 119996,
+          "tokens": 45488
+        },
+        "reply": {
+          "bytes": 26505,
+          "tokens": 10205
+        },
+        "total": {
+          "bytes": 146501,
+          "tokens": 55693
+        },
+        "pngBytes": 462898
+      },
+      "calls": [
+        {
+          "n": 1,
+          "group": "discovery",
+          "tool": "project",
+          "request": {
+            "bytes": 43,
+            "tokens": 11
+          },
+          "reply": {
+            "bytes": 1581,
+            "tokens": 593
+          }
+        },
+        {
+          "n": 2,
+          "group": "discovery",
+          "tool": "check",
+          "request": {
+            "bytes": 62,
+            "tokens": 14
+          },
+          "reply": {
+            "bytes": 806,
+            "tokens": 296
+          }
+        },
+        {
+          "n": 3,
+          "group": "source",
+          "tool": "source_read",
+          "request": {
+            "bytes": 63,
+            "tokens": 16
+          },
+          "reply": {
+            "bytes": 14439,
+            "tokens": 5500
+          }
+        },
+        {
+          "n": 4,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 72
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 77
+          },
+          "frame": 12,
+          "pngBytes": 29221,
+          "sha256": "a6472acc06c4722cb95476ac132d78c029edcb4648748d988294c42e2f1e22fc",
+          "changedPixels": null,
+          "file": "0-12.png"
+        },
+        {
+          "n": 5,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 72
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 85
+          },
+          "frame": 36,
+          "pngBytes": 27088,
+          "sha256": "3b6c0116d54c0f41d543dae2d5fd90c5af95beadb5e5a07e5f561ad6c80f2151",
+          "changedPixels": null,
+          "file": "0-36.png"
+        },
+        {
+          "n": 6,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 72
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 77
+          },
+          "frame": 60,
+          "pngBytes": 25098,
+          "sha256": "5202b9626df20f6a9f9c644b1dfa504702480938b623c57340f576a69b208372",
+          "changedPixels": null,
+          "file": "0-60.png"
+        },
+        {
+          "n": 7,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 72
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 79
+          },
+          "frame": 84,
+          "pngBytes": 32932,
+          "sha256": "ff518a587b929a77a7ff42579062ce9210fa8e5055f5bb04f6347df5facd56d2",
+          "changedPixels": null,
+          "file": "0-84.png"
+        },
+        {
+          "n": 8,
+          "group": "safety",
+          "tool": "patch_preview",
+          "request": {
+            "bytes": 14494,
+            "tokens": 5507
+          },
+          "reply": {
+            "bytes": 388,
+            "tokens": 173
+          }
+        },
+        {
+          "n": 9,
+          "group": "preview",
+          "tool": "patch_preview",
+          "request": {
+            "bytes": 14494,
+            "tokens": 5510
+          },
+          "reply": {
+            "bytes": 388,
+            "tokens": 167
+          }
+        },
+        {
+          "n": 10,
+          "group": "apply",
+          "tool": "patch_apply",
+          "request": {
+            "bytes": 14580,
+            "tokens": 5547
+          },
+          "reply": {
+            "bytes": 387,
+            "tokens": 167
+          }
+        },
+        {
+          "n": 11,
+          "group": "recheck",
+          "tool": "check",
+          "request": {
+            "bytes": 62,
+            "tokens": 14
+          },
+          "reply": {
+            "bytes": 806,
+            "tokens": 295
+          }
+        },
+        {
+          "n": 12,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 68
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 77
+          },
+          "frame": 12,
+          "pngBytes": 29221,
+          "sha256": "a6472acc06c4722cb95476ac132d78c029edcb4648748d988294c42e2f1e22fc",
+          "changedPixels": 0,
+          "file": "1-12.png"
+        },
+        {
+          "n": 13,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 68
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 85
+          },
+          "frame": 36,
+          "pngBytes": 27088,
+          "sha256": "3b6c0116d54c0f41d543dae2d5fd90c5af95beadb5e5a07e5f561ad6c80f2151",
+          "changedPixels": 0,
+          "file": "1-36.png"
+        },
+        {
+          "n": 14,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 68
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 79
+          },
+          "frame": 60,
+          "pngBytes": 26353,
+          "sha256": "ade3e84ebc46aa3d305a42a3d94ff1484c73915b11da677faf2f94803714b1cc",
+          "changedPixels": 13176,
+          "file": "1-60.png"
+        },
+        {
+          "n": 15,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 68
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 79
+          },
+          "frame": 84,
+          "pngBytes": 32932,
+          "sha256": "ff518a587b929a77a7ff42579062ce9210fa8e5055f5bb04f6347df5facd56d2",
+          "changedPixels": 0,
+          "file": "1-84.png"
+        },
+        {
+          "n": 16,
+          "group": "preview",
+          "tool": "patch_preview",
+          "request": {
+            "bytes": 14495,
+            "tokens": 5511
+          },
+          "reply": {
+            "bytes": 388,
+            "tokens": 169
+          }
+        },
+        {
+          "n": 17,
+          "group": "apply",
+          "tool": "patch_apply",
+          "request": {
+            "bytes": 14581,
+            "tokens": 5553
+          },
+          "reply": {
+            "bytes": 387,
+            "tokens": 169
+          }
+        },
+        {
+          "n": 18,
+          "group": "recheck",
+          "tool": "check",
+          "request": {
+            "bytes": 62,
+            "tokens": 14
+          },
+          "reply": {
+            "bytes": 807,
+            "tokens": 297
+          }
+        },
+        {
+          "n": 19,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 73
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 76
+          },
+          "frame": 12,
+          "pngBytes": 31099,
+          "sha256": "0cef6977159e190117728ff9ca480eb1f707a4797f40eeabe1c0103fbf5bf572",
+          "changedPixels": 14140,
+          "file": "2-12.png"
+        },
+        {
+          "n": 20,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 73
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 85
+          },
+          "frame": 36,
+          "pngBytes": 27088,
+          "sha256": "3b6c0116d54c0f41d543dae2d5fd90c5af95beadb5e5a07e5f561ad6c80f2151",
+          "changedPixels": 0,
+          "file": "2-36.png"
+        },
+        {
+          "n": 21,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 73
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 79
+          },
+          "frame": 60,
+          "pngBytes": 26353,
+          "sha256": "ade3e84ebc46aa3d305a42a3d94ff1484c73915b11da677faf2f94803714b1cc",
+          "changedPixels": 0,
+          "file": "2-60.png"
+        },
+        {
+          "n": 22,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 73
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 79
+          },
+          "frame": 84,
+          "pngBytes": 32932,
+          "sha256": "ff518a587b929a77a7ff42579062ce9210fa8e5055f5bb04f6347df5facd56d2",
+          "changedPixels": 0,
+          "file": "2-84.png"
+        },
+        {
+          "n": 23,
+          "group": "safety",
+          "tool": "patch_apply",
+          "request": {
+            "bytes": 14580,
+            "tokens": 5550
+          },
+          "reply": {
+            "bytes": 507,
+            "tokens": 161
+          }
+        },
+        {
+          "n": 24,
+          "group": "safety",
+          "tool": "check",
+          "request": {
+            "bytes": 62,
+            "tokens": 14
+          },
+          "reply": {
+            "bytes": 807,
+            "tokens": 297
+          }
+        },
+        {
+          "n": 25,
+          "group": "preview",
+          "tool": "patch_preview",
+          "request": {
+            "bytes": 14495,
+            "tokens": 5506
+          },
+          "reply": {
+            "bytes": 388,
+            "tokens": 171
+          }
+        },
+        {
+          "n": 26,
+          "group": "apply",
+          "tool": "patch_apply",
+          "request": {
+            "bytes": 14581,
+            "tokens": 5551
+          },
+          "reply": {
+            "bytes": 387,
+            "tokens": 171
+          }
+        },
+        {
+          "n": 27,
+          "group": "recheck",
+          "tool": "check",
+          "request": {
+            "bytes": 62,
+            "tokens": 14
+          },
+          "reply": {
+            "bytes": 807,
+            "tokens": 302
+          }
+        },
+        {
+          "n": 28,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 76
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 76
+          },
+          "frame": 12,
+          "pngBytes": 31099,
+          "sha256": "0cef6977159e190117728ff9ca480eb1f707a4797f40eeabe1c0103fbf5bf572",
+          "changedPixels": 0,
+          "file": "3-12.png"
+        },
+        {
+          "n": 29,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 76
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 85
+          },
+          "frame": 36,
+          "pngBytes": 27088,
+          "sha256": "3b6c0116d54c0f41d543dae2d5fd90c5af95beadb5e5a07e5f561ad6c80f2151",
+          "changedPixels": 0,
+          "file": "3-36.png"
+        },
+        {
+          "n": 30,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 76
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 79
+          },
+          "frame": 60,
+          "pngBytes": 26353,
+          "sha256": "ade3e84ebc46aa3d305a42a3d94ff1484c73915b11da677faf2f94803714b1cc",
+          "changedPixels": 0,
+          "file": "3-60.png"
+        },
+        {
+          "n": 31,
+          "group": "review",
+          "tool": "preview_frame",
+          "request": {
+            "bytes": 205,
+            "tokens": 76
+          },
+          "reply": {
+            "bytes": 202,
+            "tokens": 80
+          },
+          "frame": 84,
+          "pngBytes": 30953,
+          "sha256": "35f2689da590f118fb82d62b3846b762bf2c0edd4667e3237e964fdb6b41f1cf",
+          "changedPixels": 9579,
+          "file": "3-84.png"
+        }
+      ]
+    }
+  ]
+}

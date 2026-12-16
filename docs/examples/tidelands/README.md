@@ -42,6 +42,18 @@ The [six shots](main.rg) follow the same take. The camera drops to water level 1
 
 To use your own run, start a fresh game and finish it. In **Saves & recording**, download the inputs, copy the file here and replace `route.json` in the capture command. Use the same source and toolchain you played. The last shot runs to the end of the recording, so the film adapts to your time. Complete the crossing within the first 2,048 recorded ticks (about 68 s) to include the arrival. Long runs can exceed the 32 MiB take limit. Run the framing check again and adjust the camera rails for a different course through the inlet.
 
+## Make a four-second cut
+
+Run these commands from the repository root with a new output directory and FFmpeg on your path. The [staging script](create-cut.mjs) copies the game, records the route and adds [Second Bell](second-bell.rg) to that copy. To reuse a crossing add `--take path/to/evening.take` to the first command.
+
+```sh
+node docs/examples/tidelands/create-cut.mjs second-bell
+node bin/riffglass.mjs check SecondBell --project second-bell
+node bin/riffglass.mjs render SecondBell --project second-bell --size 320x180
+```
+
+[Second Bell](../../benchmarks/second-bell/) revisits the east bell from the paddle wheel and under the bridge. Compare a new light or roll angle with the last save while the game, recorded crossing and music stay fixed.
+
 ## Build another harbor
 
 The build also produces nine GLBs under `build/models/`. See [the recipe guide](../../tidelands.md) for dimensions, paint controls, lighter meshes and [measured results](verified.json). The geometry, surface patterns, sky, music and effects all come from these Riffglass modules. To check the GLBs against their manifests in Blender, run `node benchmarks/tidelands-blender.mjs` from the repository root after building. This optional [import check](blender.json) uses the local `blender` executable.
