@@ -12,7 +12,7 @@ import tempfile
 import wave
 
 from cast import CAMERAS, CAST, eye_lifts
-from cues import ATTITUDES, cues, metrics, thought_glance
+from cues import ATTITUDES, LipTiming, cues, metrics, thought_glance
 from direct import direct
 from rig import template, assemble, publish
 
@@ -75,6 +75,7 @@ def construct(
     native_window=False,
     independent_cheeks=False,
     jaw_inertia=False,
+    lip_timing=None,
     handheld=False,
     refocus=False,
     fixation=False,
@@ -126,6 +127,7 @@ def construct(
             glance=glance,
             independent_cheeks=independent_cheeks,
             jaw_inertia=jaw_inertia,
+            lip_timing=lip_timing,
             attitude=attitude,
         )
         viewpoint = lens.eye
@@ -149,6 +151,8 @@ def construct(
         performance = metrics(timing, tracks)
         if attitude != "presenting":
             performance["attitude"] = attitude
+        if lip_timing is not None:
+            performance["lipTimingMs"] = dict(round=lip_timing.round_ms, wide=lip_timing.wide_ms)
         if jaw_inertia:
             performance["jawInertia"] = True
         if handheld:
@@ -354,7 +358,15 @@ if __name__ == "__main__":
     )
     parser.add_argument("--identity", type=Path, help="reusable portrait cache from reconstruct.py")
     parser.add_argument("--identity-id", help="expected identity ID")
+    parser.add_argument(
+        "--lip-timing", type=float, nargs=2, metavar=("ROUND_MS", "WIDE_MS"),
+        help="adjust the lead of rounding and spreading by −30 to +30 ms each",
+    )
     args = parser.parse_args()
+    try:
+        offsets = LipTiming(*args.lip_timing) if args.lip_timing else None
+    except ValueError as exc:
+        parser.error(str(exc))
     construct(
         args.destination,
         args.speech,
@@ -380,6 +392,7 @@ if __name__ == "__main__":
         native_window=args.native_window,
         independent_cheeks=args.independent_cheeks,
         jaw_inertia=args.jaw_inertia,
+        lip_timing=offsets,
         handheld=args.handheld,
         refocus=args.refocus,
         fixation=args.fixation,

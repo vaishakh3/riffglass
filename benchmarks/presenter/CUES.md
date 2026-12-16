@@ -73,3 +73,6 @@ The [reading tool](README.md#direct-a-take-in-a-short-script) maps this field to
 The last three use the marked vowel of an emphasis when present. Otherwise a vowel’s energy and its distance from the middle of the line determine the main gesture. With no audio, timing alone chooses the vowel. A consonant-only line uses the phrase timing. With separate cheeks, a weighted average over the preceding 115 ms delays some of the lift without smearing the lip contact keys. Gaze compensation follows the directed head angles. The original breath still drives the phone movement. A marked pause and a candid look away work independently of the attitude.
 
 The animation is an explicit direction. It cannot infer sarcasm, listen to a reply, generate intonation or extend the five-second shot. Leave time for the ending to settle. A final syllable at the cut can truncate the gesture. These tests use the same two spoken lines. Review a new one in motion, with and without its audio.
+
+To change lip anticipation independently of the jaw, compare matched takes
+with the [rounding and spreading experiment](LIP-TIMING.md).

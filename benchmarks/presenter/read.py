@@ -10,6 +10,7 @@ import sys
 import tempfile
 
 import delivery
+from cues import LipTiming
 from speech import _words
 
 HERE = Path(__file__).resolve().parent
@@ -117,7 +118,7 @@ def binding(take, identity, portrait):
     return None
 
 
-def render(script, destination, *, supplied=None, player=True, portrait=False, identity=None):
+def render(script, destination, *, supplied=None, player=True, portrait=False, identity=None, lip_timing=None):
     source, take = resolve(script, supplied)
     fingerprint = binding(take, identity, portrait)
     destination = destination.absolute()
@@ -165,6 +166,8 @@ def render(script, destination, *, supplied=None, player=True, portrait=False, i
             build.extend(portrait_options(take))
         if take["handheld"]:
             build.append("--handheld")
+        if lip_timing is not None:
+            build.extend(["--lip-timing", str(lip_timing.round_ms), str(lip_timing.wide_ms)])
         subprocess.run(build, check=True)
         if identity is not None:
             resolved = json.loads((project / "performance.json").read_bytes())["identity"]
@@ -219,17 +222,24 @@ def main():
         action="store_true",
         help="fit the face and hair, use window light and refocus on the phone lens",
     )
+    cli.add_argument(
+        "--lip-timing", type=float, nargs=2, metavar=("ROUND_MS", "WIDE_MS"),
+        help="adjust the lead of rounding and spreading by −30 to +30 ms each",
+    )
     args = cli.parse_args()
     if args.check and (args.destination is not None or args.no_player):
         cli.error("Use --check without a destination or --no-player")
     if not args.check and args.destination is None:
         cli.error("Use --check or supply a new destination")
     try:
+        offsets = LipTiming(*args.lip_timing) if args.lip_timing else None
         if args.check:
             _, take = resolve(args.script, args.speech)
             fingerprint = binding(take, args.identity, args.portrait)
             if fingerprint:
                 take["identitySha256"] = fingerprint
+            if offsets is not None:
+                take["lipTimingMs"] = dict(round=offsets.round_ms, wide=offsets.wide_ms)
             if args.portrait:
                 take["portrait"] = portrait_options(take)
             print(json.dumps(take, indent=2, ensure_ascii=False))
@@ -241,6 +251,7 @@ def main():
                 player=not args.no_player,
                 portrait=args.portrait,
                 identity=args.identity,
+                lip_timing=offsets,
             )
             print(json.dumps(report, indent=2))
             print("Ready", args.destination)

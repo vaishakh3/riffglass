@@ -170,6 +170,24 @@ class ReadingTests(unittest.TestCase):
                 self.assertEqual(command[command.index("--attitude") + 1], take["attitude"])
                 self.assertFalse((self.root / "out").exists())
 
+    def test_lip_leads_reach_check_and_build(self):
+        from contextlib import redirect_stdout, redirect_stderr
+        from io import StringIO
+
+        opts = ["read.py", str(self.script), "--check", "--lip-timing"]
+        with mock.patch.object(read.sys, "argv", opts + ["18", "-8"]), redirect_stdout(StringIO()) as log:
+            read.main()
+        self.assertEqual(json.loads(log.getvalue())["lipTimingMs"], {"round": 18, "wide": -8})
+        with mock.patch.object(read.sys, "argv", opts + ["nan", "0"]), redirect_stderr(StringIO()):
+            with self.assertRaises(SystemExit):
+                read.main()
+        _, take = read.resolve(self.script)
+        with mock.patch.object(read, "resolve", return_value=(b"", take)):
+            with mock.patch.object(read.subprocess, "run", side_effect=RuntimeError("built")) as build:
+                with self.assertRaisesRegex(RuntimeError, "built"):
+                    read.render(self.script, self.root / "out", supplied=self.root, lip_timing=read.LipTiming(18, -8))
+        self.assertEqual(build.call_args.args[0][-3:], ["--lip-timing", "18", "-8"])
+
     def test_failure_does_not_publish_half_a_project(self):
         dest = self.root / "new"
         with mock.patch.object(read.delivery, "generate", side_effect=ValueError("too long")):

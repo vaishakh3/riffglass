@@ -2,6 +2,7 @@
 
 from array import array
 from bisect import bisect_right
+from dataclasses import dataclass
 import heapq
 import math
 import sys
@@ -128,11 +129,26 @@ def _prosody(phones, pcm, rate):
     return vowels, accents
 
 
-def _articulate(phones, contacts, t, smile, rest, vowels):
+@dataclass(frozen=True)
+class LipTiming:
+    """Signed changes to the lead of strongly rounded and spread targets, in ms."""
+
+    round_ms: float = 18
+    wide_ms: float = 8
+
+    def __post_init__(self):
+        # Even a 58 ms lead stays inside the normal 92 ms neighbourhood.
+        for value in (self.round_ms, self.wide_ms):
+            if type(value) not in (int, float) or not -30 <= value <= 30:
+                raise ValueError("Lip timing offsets must be between -30 and +30 ms")
+
+
+def _articulate(phones, contacts, t, smile, rest, vowels, lip_timing=None):
     # Anticipate the next phone and carry a little of the one before.
     # A short vowel is reduced by its neighbors. Longer diphthongs glide
     # between two targets without another onset of the jaw.
     sums, total = [0.0] * 4, 0.0
+    width_mass = width_value = round_mass = round_value = 0.0
     previous = -100
     for name, a, b, _ in phones:
         pause, previous = a - previous, b
@@ -142,7 +158,8 @@ def _articulate(phones, contacts, t, smile, rest, vowels):
         lead = 58 if name in ("w", "ow", "uw", "r") else 48
         if pause > 120:
             lead = 92
-        weight = _ease(a - lead, a + min(17, 0.25 * span), t)
+        peak = a + min(17, 0.25 * span)
+        weight = _ease(a - lead, peak, t)
         weight *= 1 - _ease(b - min(28, 0.32 * span), b + 26, t)
         start, end = TARGET[name], TARGET[GLIDE.get(name, name)]
         # Softer, shorter vowels get less jaw excursion. Move a glide
@@ -158,8 +175,30 @@ def _articulate(phones, contacts, t, smile, rest, vowels):
         for i in range(4):
             sums[i] += weight * (start[i] + mix * (end[i] - start[i]))
         total += weight
+        if lip_timing and a != phones[0][1] and pause <= 120 and t < peak:
+            # Alter the rising influence only. Never prepare a new vowel
+            # across a bilabial closure. The first sound keeps its pre-roll.
+            if any(t <= hi and lo < a for lo, hi in contacts):
+                continue
+            spread = start[1] - start[2]
+            if spread > 0.20:
+                shift = lip_timing.wide_ms * _ease(0.20, 0.55, spread)
+                delta = _ease(a - lead - shift, peak, t) - weight
+                width_mass += delta
+                width_value += delta * (start[1] + mix * (end[1] - start[1]))
+            elif spread < -0.20:
+                shift = lip_timing.round_ms * _ease(0.20, 0.55, -spread)
+                delta = _ease(a - lead - shift, peak, t) - weight
+                round_mass += delta
+                round_value += delta * (start[2] + mix * (end[2] - start[2]))
     idle = (0.009 + 0.138 * rest, 0.026 + 0.10 * rest, 0, 0)
     jaw, wide, purse, seal = [(s + v * max(0, 1 - total)) / max(1, total) for s, v in zip(sums, idle)]
+    # Freeze the original coupling to the smile for a controlled comparison.
+    smile_purse = purse
+    if lip_timing:
+        mass = total + width_mass
+        wide = (sums[1] + width_value + idle[1] * max(0, 1 - mass)) / max(1, mass)
+        purse = (sums[2] + round_value) / max(1, total + round_mass)
     # Override the overlap on both sides of a true lip closure.
     contact = max((_ease(a - 55, a, t) * (1 - _ease(b, b + 48, t)) for a, b in contacts), default=0)
     free = 1 - contact
@@ -168,7 +207,7 @@ def _articulate(phones, contacts, t, smile, rest, vowels):
         wide * free,
         purse * free,
         contact + seal * free,
-        smile * free * (1 - 0.87 * purse) * (1 - 0.40 * seal),
+        smile * free * (1 - 0.87 * smile_purse) * (1 - 0.40 * seal),
     )
 
 
@@ -557,9 +596,12 @@ def cues(
     glance=None,
     independent_cheeks=False,
     jaw_inertia=False,
+    lip_timing=None,
     attitude="presenting",
 ):
     """Return {channel: [[seconds, value], ...]} with linear interpolation."""
+    if lip_timing is not None and not isinstance(lip_timing, LipTiming):
+        raise ValueError("Expected LipTiming or None")
     phones = _phones(speech)
     vowels, accents = _prosody(phones, pcm, speech["sampleRate"])
     beats = _beats(speech, phones, keyword=attitude == "presenting")
@@ -595,7 +637,7 @@ def cues(
             # the lips meet naturally without inventing a pressure cue.
             finish = _ease(beats[5] + 50, beats[5] + (624 if attitude == "warm" else 307), t)
             smile *= 1 - finish * (0.80 if attitude == "warm" else 0.98)
-        mouth = _articulate(phones, contacts, t, smile, rest, vowels)
+        mouth = _articulate(phones, contacts, t, smile, rest, vowels, lip_timing)
         for name, value in zip(names, (*mouth, *pose)):
             lo, hi = RANGES[name]
             samples[name][t] = min(hi, max(lo, value))
