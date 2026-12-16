@@ -67,7 +67,7 @@ class _Collected(_Brush):
         tilt = 0.33 + (1.392 if self.textured else 0.392) * v
         axis = np.cos(tilt)[..., None] * Y - np.sin(tilt)[..., None] * Z
         fore = np.sin(tilt)[..., None] * Y + np.cos(tilt)[..., None] * Z
-        fan = (0.215 if self.textured else 0.297) * np.tanh(4.2 * s) * _gauss(s / 1.17)
+        fan = (0.215 if self.textured else 0.208) * np.tanh(4.2 * s) * _gauss(s / 1.17)
         sway = 0.028 * np.sin(4 * s + 9 * v) + 0.026 * np.sin(7 * s - 3 * v)
         b = s + np.sin(PI * v) * (fan + sway - 0.037) * (1 - _ease((abs(s) - 1.18) / 0.84))
         direction = np.cos(b)[..., None] * fore + np.sin(b)[..., None] * X
@@ -82,14 +82,13 @@ class _Collected(_Brush):
             height = 0.082 + 0.005 * side - 0.014 * front + ridge
             height += 0.009 * np.sin(14 * s + 17 * v + 0.72 * np.cos(17 * s - 13 * v))
         else:
-            height = 0.087 + 0.067 * side + 0.060 * front + ridge * 1.37
-            height += 0.017 * np.cos(10 * v + 4 * s) + 0.008 * np.sin(16 * s - 5 * v)
+            height = 0.081 + 0.038 * side + 0.054 * front + ridge * 0.87
+            height += 0.011 * np.cos(10 * v + 4 * s) + 0.006 * np.sin(16 * s - 5 * v)
         height = height + (0.047 - height) * _ease((v - 0.52) / 0.46)
         height = height + (0.055 - height) * _ease((abs(s) - 1.7) / 0.65)
-        # The high ponytail alone retains a defined part.
-        seam = 0 if self.textured or crossing else np.exp(-abs(d) / 0.013) * (1 - _ease((v - 0.46) / 0.25))
-        lift = height * (1 - seam) * (1 - np.exp(-13 * v))
-        lift -= (0.003 if self.textured else 0.016) * np.exp(-43 * v) + 0.007 * seam
+        # Both swept surfaces meet without a part. Bury the leading row
+        # just beneath the trace so the fine roots can soften its edge.
+        lift = height * (1 - np.exp(-13 * v)) - 0.003 * np.exp(-43 * v)
         return p + n * (lift * coverage + offset)[..., None], n
 
     def temple(self, sections):
@@ -131,7 +130,7 @@ class _Tail:
         tips = _ease((v - 0.831) / 0.185)
         finish = 1 - 0.66 * tips
         ripple = 0.018 * np.cos(7 * angle + 7 * v) + 0.007 * np.sin(12 * angle - 4 * v)
-        width = 0.179 + 0.272 * _ease(v / 0.163) + 0.244 * _ease(fall / 0.349)
+        width = 0.179 + 0.272 * _ease(v / 0.163) + 0.202 * _ease(fall / 0.349)
         thick = 0.089 + 0.075 * _ease(v / 0.117) + 0.049 * _ease(fall / 0.33)
         normal = _unit(X * (np.sin(a) / width)[..., None] + plane * (np.cos(a) / thick)[..., None])
         p = center + X * (np.sin(a) * width * (1 - 0.12 * tips))[..., None]
@@ -169,6 +168,26 @@ class _Tail:
             p, n = self.sample(a, v, -0.012 + rng.uniform(0.03, 0.11) * arc)
             width = rng.uniform(0.0013, 0.0037) * (0.12 + 0.88 * arc**0.65)
             fibres.filament(p, _unit(n + 0.57 * Z), width, rng.uniform(0.65, 1.4) * np.array([45, 29, 23]))
+
+    def wisps(self, fibres, rng):
+        """Short loops loosen at the band and escape on either side of the fall."""
+        t = np.linspace(0, 1, 24)
+        arc = np.sin(PI * t)
+        for side in (-1, 1):
+            for i in range(19):
+                top = i < 7
+                start = rng.uniform(0.027, 0.082) if top else rng.uniform(0.25, 0.516)
+                span = rng.uniform(0.084, 0.19) if top else rng.uniform(0.256, 0.485)
+                phase = rng.uniform(-PI, PI)
+                angle = side * (rng.uniform(0.51, 1.99) if top else rng.uniform(1.28, 1.88))
+                for _ in range(rng.integers(1, 4)):
+                    wave = np.sin(7.75 * t + phase + rng.uniform(-0.34, 0.34))
+                    lift = -0.016 + rng.uniform(0.066, 0.171) * arc * (0.96 + 0.34 * wave)
+                    lane = angle + 0.159 * wave + rng.uniform(-0.073, 0.073)
+                    p, n = self.sample(lane, start + span * t, lift)
+                    width = rng.uniform(0.0014, 0.003) * (0.19 + 0.81 * arc)
+                    tint = np.array([43, 31, 27]) * rng.uniform(0.59, 1.19)
+                    fibres.filament(p, _unit(n + 1.24 * Z), width, tint)
 
 
 class _Wisps(_Mesh):
@@ -342,11 +361,10 @@ def hair(head, camera, hairline, style):
     else:
         scalp.halo(fibres, rng)
         scalp.flyaways(fibres, rng)
+        back.wisps(fibres, rng)
     albedo, normal = _material(textured)
     body = sections.finish("HairSections", 0.77 if textured else 0.623, albedo)
-    body.update(normalMap=normal, normalScale=0.37, groom=style)
-    if textured:
-        body["closedBrush"] = True
+    body.update(normalMap=normal, normalScale=0.37, groom=style, closedBrush=True)
     fly = fibres.finish("HairWisps", 0.72)
     fly["colors"] = np.rint(fly["colors"] * [0.74, 0.89, 1.03]).clip(0, 255).astype("u1")
     return [body, fly]

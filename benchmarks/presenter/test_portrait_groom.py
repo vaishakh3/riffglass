@@ -75,7 +75,7 @@ class CollectedHairTests(unittest.TestCase):
                 self.assertTrue((facing > 0).all(), style)
             with np.load(BytesIO(before), allow_pickle=False) as data:
                 self.assertEqual(data["groom"].item(), style)
-                self.assertEqual(bool(data.get("closedBrush", False)), style != "ponytail")
+                self.assertTrue(data["closedBrush"].item())
                 self.assertEqual(data["grids"].shape, (62, 3))
                 self.assertEqual(data["counts"].sum(), len(data["fibres"]))
                 self.assertEqual((data["counts"] == 7).sum(), 272)
