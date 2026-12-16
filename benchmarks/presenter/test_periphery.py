@@ -10,7 +10,7 @@ from complexion import face, samples
 from costume import costume
 from head import SOURCE
 from portrait import periphery
-from portrait.texture import CODES
+from portrait.texture import CODES, _LINEAR
 from test_mandible import _heads
 
 
@@ -69,7 +69,8 @@ class PeripheryTests(unittest.TestCase):
         self.assertGreater(np.mean(top[neck, :, 1]), np.mean(a[neck, :, 1]))
         self.assertGreater(np.mean(bottom[neck, :, 2]), np.mean(b[neck, :, 2]))
         self.assertEqual(top.dtype, np.uint8)
-        np.testing.assert_array_equal(top, periphery._throat(a))
+        tint = _LINEAR[np.frombuffer(bytes.fromhex(MIRA.skin[1:]), dtype=np.uint8)]
+        np.testing.assert_array_equal(top, periphery._throat(a, tint))
 
     def test_jaw_cut_matches_over_the_full_uv_span(self):
         # A row of bilinear samples per cut segment checks both charts,
@@ -120,3 +121,15 @@ class PeripheryTests(unittest.TestCase):
         skin = dict(self.face, texture=rgba)
         self.assertEqual(periphery._join(skin, self.upper, np.ones(3), observed), 0)
         self.assertFalse(rgba.any())
+
+    def test_shadow_response_is_bounded(self):
+        gains = [periphery._shadow(_LINEAR[[r, 75, 44]]) for r in range(256)]
+        self.assertTrue(np.all(np.diff(gains) <= 0))
+        self.assertEqual(gains[0], 1)
+        self.assertEqual(gains[-1], 0)
+        for red in (118, 178):
+            swatch = np.array([red, 75, 44], dtype=np.uint8)
+            top = np.broadcast_to(swatch, (128, 384, 3))
+            grade = periphery._throat(top, _LINEAR[swatch])
+            self.assertTrue((grade[55:75, :, 0] > grade[55:75, :, 1]).all())
+            self.assertGreater(grade[59, 192, 0] - int(red), 9 if red == 118 else -1)

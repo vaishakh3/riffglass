@@ -6,7 +6,13 @@ from scipy.ndimage import distance_transform_edt, zoom
 from complexion import samples
 from .texture import CODES, _LINEAR, _encode, _smooth
 
-METHOD = "procedural-periphery/v1"
+METHOD = "procedural-periphery/v2"
+
+
+def _shadow(skin):
+    # The darker swatch lost more red in the softbox shadow than at the
+    # cheek. Bound this colour prior outside the tested swatch range.
+    return 1 - _smooth(skin[0], _LINEAR[118], _LINEAR[178])
 
 
 def _pinna(face, coverage, skin):
@@ -16,22 +22,25 @@ def _pinna(face, coverage, skin):
     x, y, z = samples(face["uv"], face["triangles"], face["positions"]) * 100
     ear = _smooth(abs(x), 59, 68) * _smooth(z, 11, 28) * (1 - _smooth(z, 61, 76))
     ear *= _smooth(y, 667, 687) * (1 - _smooth(y, 740, 758))
-    # Retain a little more of the existing flush in the concha. Its folds
-    # still cast real shadows and the outer helix should catch the light.
-    weight = ear * (0.70 + 0.18 * _smooth(abs(x), 66, 78))
+    # Keep some of the original vascular colour around the upper rim.
+    # These are surface coordinates, so the warmth follows head motion.
+    weight = ear * (0.66 + 0.13 * _smooth(abs(x), 66, 78))
+    weight *= 1 - 0.24 * _smooth(y, 722, 744)
     if weight.shape != coverage.shape:
         weight = zoom(weight, 2, order=1, mode="nearest", grid_mode=True)
     keep = (weight > 0) & (coverage == CODES["procedural"])
     color = face["texture"]
     before = _LINEAR[color[keep, :3]]
-    target = skin * 1.12 + (skin[0] - skin) * [0, 0.45, 0.32]
+    shadow = _shadow(skin)
+    target = skin * [1.39 + 0.34 * shadow, 1.18, 1.14]
+    target += (skin[0] - skin) * [0, 0.47, 0.32 - 0.049 * shadow]
     after = _encode(before + weight[keep, None] * (target.clip(0, 1) - before))
     changed = np.any(after != color[keep, :3], axis=1)
     color[keep, :3] = after
     return int(changed.sum())
 
 
-def _throat(texture):
+def _throat(texture, skin):
     # Both primitives use the same cylindrical UVs. Use the same fade over
     # the donor seam and leave the upper join with the head untouched.
     h, w = texture.shape[:2]
@@ -43,8 +52,10 @@ def _throat(texture):
     # Reduce the red cast under the chin and near the collar while keeping
     # moles, crease shadows and contact with the garment in the original UVs.
     c = _LINEAR[texture]
+    shadow = _shadow(skin)
     tone = c + (c[..., :1] - c) * [0, 0.29, 0.20]
     tone *= 1 + 0.07 * side[..., None]
+    tone *= [1 + 0.43 * shadow, 1 + 0.09 * shadow, 1 - 0.13 * shadow]
     return _encode(c + weight[..., None] * (tone - c))
 
 
@@ -91,6 +102,6 @@ def finish(kits, coverage, skin):
     count = _pinna(face, coverage, tint)
     # throat._maps is cached and its arrays are shared with stock takes.
     for part in (upper, lower):
-        part["texture"] = _throat(part["texture"])
+        part["texture"] = _throat(part["texture"], tint)
     seam = _join(face, upper, tint, coverage) + _join(upper, face, tint)
     return dict(method=METHOD, proceduralEarTexels=count, proceduralSeamTexels=seam)
