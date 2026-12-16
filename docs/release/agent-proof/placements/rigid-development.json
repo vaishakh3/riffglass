@@ -1,0 +1,3929 @@
+{
+  "node": "v24.22.3",
+  "keys": {
+    "english": "599da6af28208cca3824bd6a15c005cfd662ec702cc3218c49c89a6232360656",
+    "transfer": "6b52e0732f38790b2e52d0e87595c252ff73d290e9d98d09524f644aed42d749"
+  },
+  "sources": {
+    "train": [
+      "recheck-t4a",
+      "5eca9d19afa31713d067fdf9284bfca8768f2192eae60f16167fc865ae9189ad"
+    ],
+    "dispenser": [
+      "recheck-t3a",
+      "9cc32a17f3b33052a85ed58d95d03b5ce9a5a052305f4eb3991d899928801f06"
+    ],
+    "lamp": [
+      "t1a",
+      "1196ae532972988685a45e4e85bb3fbae10b752611fc6fc4ae58298d04f3dd52"
+    ],
+    "camera": [
+      "h2a",
+      "69c2fc27be9024a941eb565bea92fbe46fb03d8c016eb7062329cabc1dcbe676"
+    ],
+    "panel": [
+      "h4b",
+      "b535dedcdab09da1d2d8c2f7c3c63707d52ed0a75ba8763cfec1d21e78b46023"
+    ]
+  },
+  "options": {
+    "views": [
+      "front",
+      "quarter",
+      "right",
+      "back"
+    ],
+    "size": "192x192",
+    "contacts": true
+  },
+  "filmSize": [
+    256,
+    144
+  ],
+  "pass": true,
+  "summary": {
+    "total": 60,
+    "positive": 35,
+    "negative": 25,
+    "baseline": 14,
+    "proposed": 30,
+    "declined": 5,
+    "saves": 30,
+    "stale": 30,
+    "verified": 30,
+    "retained": 14,
+    "gains": 16,
+    "refitted": 16,
+    "exact": 35,
+    "missed": 0,
+    "wrong": 0,
+    "refused": 25,
+    "matched": 35,
+    "matchedDeclines": 5,
+    "previewsUnchanged": 60,
+    "failures": 0,
+    "glbWarnings": 0
+  },
+  "sets": {
+    "english": {
+      "total": 24,
+      "positive": 14,
+      "negative": 10,
+      "baseline": 7,
+      "proposed": 13,
+      "declined": 1,
+      "saves": 13,
+      "stale": 13,
+      "verified": 13,
+      "retained": 7,
+      "gains": 6,
+      "refitted": 6,
+      "exact": 14,
+      "missed": 0,
+      "wrong": 0,
+      "refused": 10,
+      "matched": 14,
+      "matchedDeclines": 1,
+      "previewsUnchanged": 24,
+      "failures": 0,
+      "glbWarnings": 0
+    },
+    "transfer": {
+      "total": 36,
+      "positive": 21,
+      "negative": 15,
+      "baseline": 7,
+      "proposed": 17,
+      "declined": 4,
+      "saves": 17,
+      "stale": 17,
+      "verified": 17,
+      "retained": 7,
+      "gains": 10,
+      "refitted": 10,
+      "exact": 21,
+      "missed": 0,
+      "wrong": 0,
+      "refused": 15,
+      "matched": 21,
+      "matchedDeclines": 4,
+      "previewsUnchanged": 36,
+      "failures": 0,
+      "glbWarnings": 0
+    }
+  },
+  "rows": [
+    {
+      "id": "train-01",
+      "model": "train",
+      "set": "english",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "lamp",
+        "support": "engine",
+        "side": "front"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "proposed",
+      "rigid": "proposed",
+      "matches": true,
+      "preserved": true,
+      "moved": [
+        "lamp"
+      ],
+      "deltaM": [
+        0,
+        0,
+        1.3333333333333333
+      ],
+      "touches": [
+        "engine lamp",
+        "engine stack",
+        "engine wagon"
+      ],
+      "edits": [
+        {
+          "offset": 606,
+          "before": "part_wagon",
+          "after": "part_engine"
+        },
+        {
+          "offset": 618,
+          "before": "\"back\"",
+          "after": "\"front\""
+        }
+      ],
+      "saved": "1e8df1e126edafba0ae5e7de7feb239ffa9398ba49b4830bc014d2858f953189",
+      "replay": "RG411",
+      "pictures": {
+        "timing": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2,
+          "indices": [
+            0,
+            12,
+            24,
+            47
+          ]
+        },
+        "views": [
+          2971,
+          8996,
+          7069,
+          2625
+        ],
+        "frames": [
+          404,
+          487,
+          600,
+          402
+        ],
+        "before": {
+          "sheet": "7ce4dbabc17b61994a240688c42794630fe966596b48e6104612eda087767077",
+          "glb": "9785abfaaa57566f38884faefb7d8fd817c011e4b19b7fec7f88900b09c813a7",
+          "frames": [
+            "b47abf8bf1e9320be49b3efffa1ffc678405b6131b98e41b038a62ef0157c6b7",
+            "f22033508336c061b7433052f8c63c9d5d473be709cf021d3468fc2d707aaa12",
+            "afdf7ec4b72d343d1dafe11e9a7a9dd741f9f6c4a159314071895901f68403a7",
+            "6dd6703f42df96f00a140fb231cb61822cf34fdedd81e200bedf9da83143285a"
+          ]
+        },
+        "after": {
+          "sheet": "5e13cb94cf5ee56ee3434614c909873c780e8dc77c51499e67598e50b9d9dc14",
+          "glb": "07236594d6dca922cd1d281f9525e6d0508c34ff4607e2889e8195c10a765d95",
+          "frames": [
+            "905fbe8ee4769b0dfcc775fc55948bcf570c50785ee1fe6e1ef6b142fab7e3c9",
+            "bb79f6cd90f595f7bda272477fc799432eeefda61a6806da34904b9a7fdbdd43",
+            "889bccac1fdc90cb7f85b94cb8a1820300cdee81d13f577e1ad8bf4382543d59",
+            "39c864629b33561d4d10266bdcd31ad39e763c3e58dad5da10a99e07845e243d"
+          ]
+        }
+      },
+      "glb": {
+        "parts": 4,
+        "moving": 1,
+        "primitives": 4,
+        "corners": 1944,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 6.95387523119706e-8,
+        "maxNormalError": 4.1678849092710926e-16,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 648
+      },
+      "verified": true
+    },
+    {
+      "id": "train-02",
+      "model": "train",
+      "set": "english",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "stack",
+        "support": "wagon",
+        "side": "above"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "proposed",
+      "rigid": "proposed",
+      "matches": true,
+      "preserved": true,
+      "moved": [
+        "stack"
+      ],
+      "deltaM": [
+        0,
+        0,
+        -0.5333333333333333
+      ],
+      "touches": [
+        "engine wagon",
+        "lamp wagon",
+        "stack wagon"
+      ],
+      "edits": [
+        {
+          "offset": 432,
+          "before": "part_engine",
+          "after": "part_wagon"
+        }
+      ],
+      "saved": "90c8378903868ad52287e82bb3654eda0ff23f49086929b7865e29037b05d7fd",
+      "replay": "RG411",
+      "pictures": {
+        "timing": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2,
+          "indices": [
+            0,
+            12,
+            24,
+            47
+          ]
+        },
+        "views": [
+          903,
+          1968,
+          1457,
+          756
+        ],
+        "frames": [
+          457,
+          919,
+          702,
+          561
+        ],
+        "before": {
+          "sheet": "36a190fd98691b793197e3caddae9396c42ec24c82bf160368fac7f37cb3f43a",
+          "glb": "9785abfaaa57566f38884faefb7d8fd817c011e4b19b7fec7f88900b09c813a7",
+          "frames": [
+            "b47abf8bf1e9320be49b3efffa1ffc678405b6131b98e41b038a62ef0157c6b7",
+            "f22033508336c061b7433052f8c63c9d5d473be709cf021d3468fc2d707aaa12",
+            "afdf7ec4b72d343d1dafe11e9a7a9dd741f9f6c4a159314071895901f68403a7",
+            "6dd6703f42df96f00a140fb231cb61822cf34fdedd81e200bedf9da83143285a"
+          ]
+        },
+        "after": {
+          "sheet": "ab23ba8ce4fb1702e38a8817db1cbcbefddff80323bba4c0092322b5aa7c0c84",
+          "glb": "a3a824dd518adbb2981330a1e095833c256a29ed96922d6c1a609462791cad2d",
+          "frames": [
+            "e92c5ce99f1750ba35e56803999704d31f30a8f0a918e42ebb2150720b5de717",
+            "3d5eabb5e8f8d70f8d84fb54ee28d2626c016408822628e43b51eff69b2bf0cd",
+            "59ad70d83179ab94bddeb62913ca5a6c034f2dab9d3a5f1a97ff1dacc39c7648",
+            "734fcffe61348ee43e3c7ca85fb70ae475f7c67aefd24b6681b143b04c64956d"
+          ]
+        }
+      },
+      "glb": {
+        "parts": 4,
+        "moving": 1,
+        "primitives": 4,
+        "corners": 1944,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 2.781550090258378e-8,
+        "maxNormalError": 0,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 648
+      },
+      "verified": true
+    },
+    {
+      "id": "train-03",
+      "model": "train",
+      "set": "english",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused"
+    },
+    {
+      "id": "train-04",
+      "model": "train",
+      "set": "english",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "wagon",
+        "support": "engine",
+        "side": "left"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "proposed",
+      "rigid": "proposed",
+      "matches": true,
+      "preserved": true,
+      "moved": [
+        "wagon",
+        "lamp"
+      ],
+      "deltaM": [
+        -0.8,
+        0,
+        0.5333333333333333
+      ],
+      "touches": [
+        "engine stack",
+        "engine wagon",
+        "lamp wagon"
+      ],
+      "edits": [
+        {
+          "offset": 264,
+          "before": "\"back\"",
+          "after": "\"left\""
+        }
+      ],
+      "saved": "0bedfceef638476b48a7a2780d78056ebf7742842241262ed33d6e29b52ea3a7",
+      "replay": "RG411",
+      "pictures": {
+        "timing": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2,
+          "indices": [
+            0,
+            12,
+            24,
+            47
+          ]
+        },
+        "views": [
+          8642,
+          12040,
+          7610,
+          7950
+        ],
+        "frames": [
+          3558,
+          5975,
+          6655,
+          3358
+        ],
+        "before": {
+          "sheet": "7ce4dbabc17b61994a240688c42794630fe966596b48e6104612eda087767077",
+          "glb": "9785abfaaa57566f38884faefb7d8fd817c011e4b19b7fec7f88900b09c813a7",
+          "frames": [
+            "b47abf8bf1e9320be49b3efffa1ffc678405b6131b98e41b038a62ef0157c6b7",
+            "f22033508336c061b7433052f8c63c9d5d473be709cf021d3468fc2d707aaa12",
+            "afdf7ec4b72d343d1dafe11e9a7a9dd741f9f6c4a159314071895901f68403a7",
+            "6dd6703f42df96f00a140fb231cb61822cf34fdedd81e200bedf9da83143285a"
+          ]
+        },
+        "after": {
+          "sheet": "951d3ce4f8596967489499e6acb9af314beb1464d6bacbe67ca163bb11f91cda",
+          "glb": "f2bea64623530cc9fa9aca203df267aeb5cdc9e5365c914a9240dd0505c5e5c1",
+          "frames": [
+            "93fb866ac05be857fb5ca85f9c508d54a5680673ffe6cab9a054cb7be797483e",
+            "2ea8ce50d7995bff97ec39e5a40b5d94a2e0ddf4cb0e4451c23023e04d45cb67",
+            "d9e33f3d1bc12b9b20027b8b6d36870a846a23329f58207d933a8ddc6f78e74a",
+            "2796b1b99298fcb0534305a4630b64b92cd88cf697aea89f81124eac38482e07"
+          ]
+        }
+      },
+      "glb": {
+        "parts": 4,
+        "moving": 2,
+        "primitives": 4,
+        "corners": 1944,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 9.005071156927192e-8,
+        "maxNormalError": 1.2214218275780563e-15,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 648
+      },
+      "verified": true
+    },
+    {
+      "id": "train-05",
+      "model": "train",
+      "set": "english",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused"
+    },
+    {
+      "id": "train-06",
+      "model": "train",
+      "set": "english",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "lamp",
+        "support": "wagon",
+        "side": "below"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "matches": true,
+      "moved": [
+        "lamp"
+      ],
+      "deltaM": [
+        0,
+        -0.4,
+        0.4
+      ],
+      "touches": [
+        "engine stack",
+        "engine wagon",
+        "lamp wagon"
+      ],
+      "fit": {
+        "axis": "height",
+        "before": 0.8,
+        "after": 1.06666666666667,
+        "declaration": "Model"
+      },
+      "edits": [
+        {
+          "offset": 618,
+          "before": "\"back\"",
+          "after": "\"below\""
+        },
+        {
+          "offset": 764,
+          "before": "0.8m",
+          "after": "1.06666666666667m"
+        }
+      ],
+      "saved": "e36ae741ae9ad7e59d747353e4643acbfd29ef48a1e2e714d542e52ec35d178a",
+      "replay": "RG411",
+      "pictures": {
+        "timing": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2,
+          "indices": [
+            0,
+            12,
+            24,
+            47
+          ]
+        },
+        "views": [
+          6039,
+          9945,
+          8163,
+          6992
+        ],
+        "frames": [
+          2157,
+          3273,
+          3812,
+          2167
+        ],
+        "before": {
+          "sheet": "7ce4dbabc17b61994a240688c42794630fe966596b48e6104612eda087767077",
+          "glb": "9785abfaaa57566f38884faefb7d8fd817c011e4b19b7fec7f88900b09c813a7",
+          "frames": [
+            "b47abf8bf1e9320be49b3efffa1ffc678405b6131b98e41b038a62ef0157c6b7",
+            "f22033508336c061b7433052f8c63c9d5d473be709cf021d3468fc2d707aaa12",
+            "afdf7ec4b72d343d1dafe11e9a7a9dd741f9f6c4a159314071895901f68403a7",
+            "6dd6703f42df96f00a140fb231cb61822cf34fdedd81e200bedf9da83143285a"
+          ]
+        },
+        "after": {
+          "sheet": "1e95a0d755eafb7e2c8624081932cea973be64ce5505fbae001dc232cd54224c",
+          "glb": "ccb3e3f780b39960d2a0ed88fb243379a731c65f1882b84297a4123dcf13bc7d",
+          "frames": [
+            "a6e747afe49abf52a957e7be95a0a28dee48416fd8ee2ccc92a3366cd4865b67",
+            "8b09db825a33fa34aa6a7cb34f9c2fae7200d26d26769236ab3c2e76e5fa3a02",
+            "baf6a977c2a0490a216957509165ce5b200cdf5c912dab4c6de858991815e808",
+            "b9a2f186a50c8e855ebbf751333a9a34157550ced084dd861defecddde304cf5"
+          ]
+        }
+      },
+      "glb": {
+        "parts": 4,
+        "moving": 1,
+        "primitives": 4,
+        "corners": 1944,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 8.451730558618428e-8,
+        "maxNormalError": 4.0057651854467837e-16,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 648
+      },
+      "verified": true
+    },
+    {
+      "id": "train-07",
+      "model": "train",
+      "set": "english",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused"
+    },
+    {
+      "id": "train-08",
+      "model": "train",
+      "set": "english",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "stack",
+        "support": "engine",
+        "side": "right"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "matches": true,
+      "moved": [
+        "stack"
+      ],
+      "deltaM": [
+        0.5333333333333333,
+        -0.4,
+        0
+      ],
+      "touches": [
+        "engine stack",
+        "engine wagon",
+        "lamp wagon"
+      ],
+      "fit": {
+        "axis": "height",
+        "before": 0.8,
+        "after": 0.533333333333333,
+        "declaration": "Model"
+      },
+      "edits": [
+        {
+          "offset": 445,
+          "before": "\"above\"",
+          "after": "\"right\""
+        },
+        {
+          "offset": 764,
+          "before": "0.8m",
+          "after": "0.533333333333333m"
+        }
+      ],
+      "saved": "357401fa8335256bd7f139eb56793ed4f495223b0e41bba088adbc0fd38da736",
+      "replay": "RG411",
+      "pictures": {
+        "timing": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2,
+          "indices": [
+            0,
+            12,
+            24,
+            47
+          ]
+        },
+        "views": [
+          5472,
+          9146,
+          6233,
+          5461
+        ],
+        "frames": [
+          3159,
+          4111,
+          5242,
+          3239
+        ],
+        "before": {
+          "sheet": "36a190fd98691b793197e3caddae9396c42ec24c82bf160368fac7f37cb3f43a",
+          "glb": "9785abfaaa57566f38884faefb7d8fd817c011e4b19b7fec7f88900b09c813a7",
+          "frames": [
+            "b47abf8bf1e9320be49b3efffa1ffc678405b6131b98e41b038a62ef0157c6b7",
+            "f22033508336c061b7433052f8c63c9d5d473be709cf021d3468fc2d707aaa12",
+            "afdf7ec4b72d343d1dafe11e9a7a9dd741f9f6c4a159314071895901f68403a7",
+            "6dd6703f42df96f00a140fb231cb61822cf34fdedd81e200bedf9da83143285a"
+          ]
+        },
+        "after": {
+          "sheet": "0736ed1b86df5b7a17b563ae9d7f43918d5e7d78d508eedaa80c8b17d1f37d8d",
+          "glb": "93b66835f8106377e4f7d03cd68577c97cee04ad29773e659c9f7213eb8e5f12",
+          "frames": [
+            "24c025a4c8f4d4f3a914c04babc7025512a11b2fec9db4ceb74b4aa44de6d9dd",
+            "5470d3c2c169f8b0f39ca99229f6f2ce081f19100aea4d6adbf4b0702b2feb78",
+            "844ae3c4953133fd263438c731a3517cd519e78491a05a48ef19578f8bb7c0f0",
+            "e7275648005320b0ed7486ee6e154c2cbf4fca9f91e6e9398b7e7b9ef9444135"
+          ]
+        }
+      },
+      "glb": {
+        "parts": 4,
+        "moving": 1,
+        "primitives": 4,
+        "corners": 1944,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 3.4769376111576374e-8,
+        "maxNormalError": 1.2135112545347504e-15,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 648
+      },
+      "verified": true
+    },
+    {
+      "id": "train-09",
+      "model": "train",
+      "set": "english",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused"
+    },
+    {
+      "id": "train-10",
+      "model": "train",
+      "set": "english",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "lamp",
+        "support": "stack",
+        "side": "back"
+      },
+      "english": "declined",
+      "englishRefusal": "Another pair began touching.",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "declined",
+      "defaultRefusal": {
+        "reason": "Another pair began touching.",
+        "reasons": [
+          "Another pair began touching."
+        ],
+        "risk": {
+          "parts": [
+            "engine",
+            "lamp"
+          ],
+          "kind": "new-touch"
+        }
+      },
+      "rigidRefusal": {
+        "reason": "Another pair began touching.",
+        "reasons": [
+          "Another pair began touching."
+        ],
+        "risk": {
+          "parts": [
+            "engine",
+            "lamp"
+          ],
+          "kind": "new-touch"
+        }
+      },
+      "matches": true
+    },
+    {
+      "id": "train-11",
+      "model": "train",
+      "set": "english",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused"
+    },
+    {
+      "id": "train-12",
+      "model": "train",
+      "set": "english",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "lamp",
+        "support": "wagon",
+        "side": "right"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "proposed",
+      "rigid": "proposed",
+      "matches": true,
+      "preserved": true,
+      "moved": [
+        "lamp"
+      ],
+      "deltaM": [
+        0.5333333333333333,
+        0,
+        0.4
+      ],
+      "touches": [
+        "engine stack",
+        "engine wagon",
+        "lamp wagon"
+      ],
+      "edits": [
+        {
+          "offset": 618,
+          "before": "\"back\"",
+          "after": "\"right\""
+        }
+      ],
+      "saved": "085c11af9be0f20ae222be167a15be351f002e12127dc09374ca22d56f12c79b",
+      "replay": "RG411",
+      "pictures": {
+        "timing": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2,
+          "indices": [
+            0,
+            12,
+            24,
+            47
+          ]
+        },
+        "views": [
+          3679,
+          5159,
+          4812,
+          4745
+        ],
+        "frames": [
+          146,
+          198,
+          999,
+          243
+        ],
+        "before": {
+          "sheet": "7ce4dbabc17b61994a240688c42794630fe966596b48e6104612eda087767077",
+          "glb": "9785abfaaa57566f38884faefb7d8fd817c011e4b19b7fec7f88900b09c813a7",
+          "frames": [
+            "b47abf8bf1e9320be49b3efffa1ffc678405b6131b98e41b038a62ef0157c6b7",
+            "f22033508336c061b7433052f8c63c9d5d473be709cf021d3468fc2d707aaa12",
+            "afdf7ec4b72d343d1dafe11e9a7a9dd741f9f6c4a159314071895901f68403a7",
+            "6dd6703f42df96f00a140fb231cb61822cf34fdedd81e200bedf9da83143285a"
+          ]
+        },
+        "after": {
+          "sheet": "af4963b7d0aca07f1a0bf34c34f3bbdcf6b1be9e0d5af68df4e67ad6da0480f8",
+          "glb": "792fe05fdacf1fe4ecae57a2ee0debc1e39b2fd512117e072e9cf0b9186b24ae",
+          "frames": [
+            "0b0c957e964a2bd222ad318fea9b9c24debf2d7df7c8128fadb49f0ff7b50c2c",
+            "7d91a9091f099027065dc37d7975417bc12f7e9af5f60837c617d986104e5c87",
+            "fa0dd0c44fa2cab183cd8c15bb80c7ba406a1d00bcf88769613b8811245141b3",
+            "af9a2e85c3cf5106257b6ae359bb45b28c97b71fb6a0a74e03a6ab58c0997e54"
+          ]
+        }
+      },
+      "glb": {
+        "parts": 4,
+        "moving": 1,
+        "primitives": 4,
+        "corners": 1944,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 8.796033711063408e-8,
+        "maxNormalError": 1.2214355448684245e-15,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 648
+      },
+      "verified": true
+    },
+    {
+      "id": "dispenser-01",
+      "model": "dispenser",
+      "set": "english",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "nozzle",
+        "support": "tank",
+        "side": "front"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "matches": true,
+      "moved": [
+        "nozzle"
+      ],
+      "deltaM": [
+        -0.9,
+        0.25,
+        0.30000000000000004
+      ],
+      "touches": [
+        "nozzle tank",
+        "spout tank"
+      ],
+      "fit": {
+        "axis": "height",
+        "before": 0.55,
+        "after": 0.4,
+        "declaration": "Model"
+      },
+      "edits": [
+        {
+          "offset": 426,
+          "before": "part_spout",
+          "after": "part_tank"
+        },
+        {
+          "offset": 438,
+          "before": "\"below\"",
+          "after": "\"front\""
+        },
+        {
+          "offset": 577,
+          "before": "0.55m",
+          "after": "0.4m"
+        }
+      ],
+      "saved": "c4a0901902672c221eccc958058e4015601c04136298319327d5a1a8ce28edcb",
+      "replay": "RG411",
+      "pictures": {
+        "timing": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2,
+          "indices": [
+            0,
+            12,
+            24,
+            47
+          ]
+        },
+        "views": [
+          2835,
+          2392,
+          1482,
+          2361
+        ],
+        "frames": [
+          1876,
+          653,
+          1674,
+          1955
+        ],
+        "before": {
+          "sheet": "4f5101a3d646322213da22234e817893cd470b2e01a28c7f07958062f5a04d23",
+          "glb": "0a5c5d8357f9477781c0fe2ee185996025398f34ec5603f75a785d2676a6d94c",
+          "frames": [
+            "8896da9c03ecffc6d27b53424da15eee0e4580fb4dd787c6c2ba48d46b5614a9",
+            "9d2fbe22819201a8b22ddf3b8499cb190490c07e703d92ff2ad7aa03d8780e45",
+            "80dbafbdf1af2d62b34fe0f5d65c5dc36efc2edcd571c8743d0a09b48383d018",
+            "423f1db9fbb6f60d5ae6416c5235fbb23108fa530422a8c42c30c93257cf06bb"
+          ]
+        },
+        "after": {
+          "sheet": "f37ab9cea7a51fb7daec72e319467b77441a049d276550c11dfa9b00bf2eef37",
+          "glb": "5513bdb5ab15d36390f25399e3f8d1dc6a070c28d75824e05585e96dd550db61",
+          "frames": [
+            "220ae51a011782d434a43dd6991aae38d4f681f5ccc3b4fa02f3f16fa9a2c51e",
+            "b16629d24f3e8660d13bf6c4872c505698d6c87bbea6daa8393b0baa56bcdb87",
+            "138b542fa85da63a877bd359b8307c770bc27b17c163403bfcfe56adcd7b5745",
+            "f71d22279dd79ecd39ef492fa26db1fd4f9986b433d5ff0d848c6635ab917173"
+          ]
+        }
+      },
+      "glb": {
+        "parts": 3,
+        "moving": 1,
+        "primitives": 3,
+        "corners": 360,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 2.832200792918832e-8,
+        "maxNormalError": 8.063893418297236e-16,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 120
+      },
+      "verified": true
+    },
+    {
+      "id": "dispenser-02",
+      "model": "dispenser",
+      "set": "english",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused"
+    },
+    {
+      "id": "dispenser-03",
+      "model": "dispenser",
+      "set": "english",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "spout",
+        "support": "tank",
+        "side": "left"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "proposed",
+      "rigid": "proposed",
+      "matches": true,
+      "preserved": true,
+      "moved": [
+        "spout",
+        "nozzle"
+      ],
+      "deltaM": [
+        -1.8,
+        0,
+        0
+      ],
+      "touches": [
+        "nozzle spout",
+        "spout tank"
+      ],
+      "edits": [
+        {
+          "offset": 255,
+          "before": "\"right\"",
+          "after": "\"left\""
+        }
+      ],
+      "saved": "87f311e24336525b09410485bc476f5f1f59d41de71a1d41ce7ffa8e8197f598",
+      "replay": "RG411",
+      "pictures": {
+        "timing": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2,
+          "indices": [
+            0,
+            12,
+            24,
+            47
+          ]
+        },
+        "views": [
+          4464,
+          4892,
+          2376,
+          4464
+        ],
+        "frames": [
+          4002,
+          2346,
+          4002,
+          4021
+        ],
+        "before": {
+          "sheet": "664fce191399caa67dd156590923ddf200ddbbc4494db5c89d6b1b77b2ae5d9f",
+          "glb": "0a5c5d8357f9477781c0fe2ee185996025398f34ec5603f75a785d2676a6d94c",
+          "frames": [
+            "8896da9c03ecffc6d27b53424da15eee0e4580fb4dd787c6c2ba48d46b5614a9",
+            "9d2fbe22819201a8b22ddf3b8499cb190490c07e703d92ff2ad7aa03d8780e45",
+            "80dbafbdf1af2d62b34fe0f5d65c5dc36efc2edcd571c8743d0a09b48383d018",
+            "423f1db9fbb6f60d5ae6416c5235fbb23108fa530422a8c42c30c93257cf06bb"
+          ]
+        },
+        "after": {
+          "sheet": "da9da02af24d2c0f048c21f3bb5f9fee43a95c888748a32407f736184a9647b1",
+          "glb": "887ba812c6e14e7adb869cca3fa75ba0634309bca00805802f10c7f280a14fe2",
+          "frames": [
+            "80dbafbdf1af2d62b34fe0f5d65c5dc36efc2edcd571c8743d0a09b48383d018",
+            "00178010423bff6ac57d1f2ca38c73c4099327093c0132307af4b857c4066079",
+            "8896da9c03ecffc6d27b53424da15eee0e4580fb4dd787c6c2ba48d46b5614a9",
+            "f84bd99318b60c94912fd6a625a2b28f74ad1343eae8b4f2551cd8ba171be626"
+          ]
+        }
+      },
+      "glb": {
+        "parts": 3,
+        "moving": 2,
+        "primitives": 3,
+        "corners": 360,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 4.768371586472142e-8,
+        "maxNormalError": 0,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 120
+      },
+      "verified": true
+    },
+    {
+      "id": "dispenser-04",
+      "model": "dispenser",
+      "set": "english",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused"
+    },
+    {
+      "id": "dispenser-05",
+      "model": "dispenser",
+      "set": "english",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "nozzle",
+        "support": "spout",
+        "side": "above"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "proposed",
+      "rigid": "proposed",
+      "matches": true,
+      "preserved": true,
+      "moved": [
+        "nozzle"
+      ],
+      "deltaM": [
+        0,
+        0.5,
+        0
+      ],
+      "touches": [
+        "nozzle spout",
+        "spout tank"
+      ],
+      "edits": [
+        {
+          "offset": 438,
+          "before": "\"below\"",
+          "after": "\"above\""
+        }
+      ],
+      "saved": "24695c603f366449c66170201857ddc37b747e1fd222dea03c83edc5fd293534",
+      "replay": "RG411",
+      "pictures": {
+        "timing": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2,
+          "indices": [
+            0,
+            12,
+            24,
+            47
+          ]
+        },
+        "views": [
+          4472,
+          5373,
+          1872,
+          4472
+        ],
+        "frames": [
+          2900,
+          844,
+          2900,
+          2981
+        ],
+        "before": {
+          "sheet": "4f5101a3d646322213da22234e817893cd470b2e01a28c7f07958062f5a04d23",
+          "glb": "0a5c5d8357f9477781c0fe2ee185996025398f34ec5603f75a785d2676a6d94c",
+          "frames": [
+            "8896da9c03ecffc6d27b53424da15eee0e4580fb4dd787c6c2ba48d46b5614a9",
+            "9d2fbe22819201a8b22ddf3b8499cb190490c07e703d92ff2ad7aa03d8780e45",
+            "80dbafbdf1af2d62b34fe0f5d65c5dc36efc2edcd571c8743d0a09b48383d018",
+            "423f1db9fbb6f60d5ae6416c5235fbb23108fa530422a8c42c30c93257cf06bb"
+          ]
+        },
+        "after": {
+          "sheet": "cc64ebf1d120b73fe9f107c3a00b3efb29942b083338ca0a381baaae0814d483",
+          "glb": "4444f99fd2ba9a3a29046e0b64eb8aee6ac1d380f54de884a1268a36e94ea847",
+          "frames": [
+            "02810efb5c94409ecfbfb16916845e828ccd2d7fc598abd5bc3b501949d935e2",
+            "72d3c8dac10f2947aae460049c05f166de111cfcb7bd07eeb351888977de52a8",
+            "19aaf6fe16c3476883f37942ea49bd1eea603cf9a92fd4a9b8e9afe8bf47e1b9",
+            "cb5552d7ddfb95f2f70705ea764a8f69315f87ebf186212ebda45191c39c79bd"
+          ]
+        }
+      },
+      "glb": {
+        "parts": 3,
+        "moving": 1,
+        "primitives": 3,
+        "corners": 360,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 0,
+        "maxNormalError": 0,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 120
+      },
+      "verified": true
+    },
+    {
+      "id": "dispenser-06",
+      "model": "dispenser",
+      "set": "english",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "nozzle",
+        "support": "tank",
+        "side": "below"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "matches": true,
+      "moved": [
+        "nozzle"
+      ],
+      "deltaM": [
+        -0.9,
+        -0.04999999999999999,
+        0
+      ],
+      "touches": [
+        "nozzle tank",
+        "spout tank"
+      ],
+      "fit": {
+        "axis": "height",
+        "before": 0.55,
+        "after": 0.6,
+        "declaration": "Model"
+      },
+      "edits": [
+        {
+          "offset": 426,
+          "before": "part_spout",
+          "after": "part_tank"
+        },
+        {
+          "offset": 577,
+          "before": "0.55m",
+          "after": "0.6m"
+        }
+      ],
+      "saved": "c93e0b849a870657f4c4c6a1a2a5cf129a9d34399f3ecff0f18cae53c33918bc",
+      "replay": "RG411",
+      "pictures": {
+        "timing": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2,
+          "indices": [
+            0,
+            12,
+            24,
+            47
+          ]
+        },
+        "views": [
+          1329,
+          1204,
+          597,
+          1329
+        ],
+        "frames": [
+          745,
+          268,
+          745,
+          815
+        ],
+        "before": {
+          "sheet": "4f5101a3d646322213da22234e817893cd470b2e01a28c7f07958062f5a04d23",
+          "glb": "0a5c5d8357f9477781c0fe2ee185996025398f34ec5603f75a785d2676a6d94c",
+          "frames": [
+            "8896da9c03ecffc6d27b53424da15eee0e4580fb4dd787c6c2ba48d46b5614a9",
+            "9d2fbe22819201a8b22ddf3b8499cb190490c07e703d92ff2ad7aa03d8780e45",
+            "80dbafbdf1af2d62b34fe0f5d65c5dc36efc2edcd571c8743d0a09b48383d018",
+            "423f1db9fbb6f60d5ae6416c5235fbb23108fa530422a8c42c30c93257cf06bb"
+          ]
+        },
+        "after": {
+          "sheet": "6131bb6bac0bec4699493f23d2f9954a92983ee77cf90b4a81cd65a5c738bb6d",
+          "glb": "ad3d98fc6ad9eb64806eef568a6ec885eb55289f0ff5b537d818abbcf7175525",
+          "frames": [
+            "e7bb985008cdea2422b042614b38298b943bb8212e158d34ede8d975897889be",
+            "265a83ad834c0917e179d41a2b4f4b186d0864157678b701591009b8784305df",
+            "003328a16b0e3af7d68345f63e404674182913b4fd9ef6c3871da24b47be7604",
+            "1c6fb1083ac3ff914c7c4989d53f1e198bac9c89a97bef13cda569e1f897d74a"
+          ]
+        }
+      },
+      "glb": {
+        "parts": 3,
+        "moving": 1,
+        "primitives": 3,
+        "corners": 360,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 2.7324439303181267e-8,
+        "maxNormalError": 5.445746342069716e-16,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 120
+      },
+      "verified": true
+    },
+    {
+      "id": "dispenser-07",
+      "model": "dispenser",
+      "set": "english",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused"
+    },
+    {
+      "id": "dispenser-08",
+      "model": "dispenser",
+      "set": "english",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "spout",
+        "support": "tank",
+        "side": "back"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "proposed",
+      "rigid": "proposed",
+      "matches": true,
+      "preserved": true,
+      "moved": [
+        "spout",
+        "nozzle"
+      ],
+      "deltaM": [
+        -0.9,
+        0,
+        -0.45
+      ],
+      "touches": [
+        "nozzle spout",
+        "spout tank"
+      ],
+      "edits": [
+        {
+          "offset": 255,
+          "before": "\"right\"",
+          "after": "\"back\""
+        }
+      ],
+      "saved": "3eadcfd5660d7fdd3b2c4e58ecf676b10e7ba3fe8a05722888b200120bfdcba6",
+      "replay": "RG411",
+      "pictures": {
+        "timing": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2,
+          "indices": [
+            0,
+            12,
+            24,
+            47
+          ]
+        },
+        "views": [
+          5848,
+          6757,
+          4300,
+          4184
+        ],
+        "frames": [
+          4533,
+          5346,
+          8168,
+          4529
+        ],
+        "before": {
+          "sheet": "664fce191399caa67dd156590923ddf200ddbbc4494db5c89d6b1b77b2ae5d9f",
+          "glb": "0a5c5d8357f9477781c0fe2ee185996025398f34ec5603f75a785d2676a6d94c",
+          "frames": [
+            "8896da9c03ecffc6d27b53424da15eee0e4580fb4dd787c6c2ba48d46b5614a9",
+            "9d2fbe22819201a8b22ddf3b8499cb190490c07e703d92ff2ad7aa03d8780e45",
+            "80dbafbdf1af2d62b34fe0f5d65c5dc36efc2edcd571c8743d0a09b48383d018",
+            "423f1db9fbb6f60d5ae6416c5235fbb23108fa530422a8c42c30c93257cf06bb"
+          ]
+        },
+        "after": {
+          "sheet": "dce9d69f9fdde1ce41922c816be98ed4f115472a721b7a86ed5be006249b9414",
+          "glb": "356aa419d293c9f503e3dcf1e86873805c07f9a4177d8e6231fe32d5e944e9d2",
+          "frames": [
+            "51fee9b0a70ab528db700c7d7ceeaffd58470a81359c609755bc84bf73c3131e",
+            "30ee99365d4778aa8d30422644bc3f0232e290e9428a215c14b086fe944ea8d2",
+            "8fd9645da620535ee427dcba4bbc2abd1a1d5d9ff76786640618aacbcf0c97ee",
+            "550a36ff51dd2c25d80f3ba34c0618425bf19ca171157bbe8b9f1e8a063ecb56"
+          ]
+        }
+      },
+      "glb": {
+        "parts": 3,
+        "moving": 2,
+        "primitives": 3,
+        "corners": 360,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 3.0401655686767315e-8,
+        "maxNormalError": 5.445746342069716e-16,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 120
+      },
+      "verified": true
+    },
+    {
+      "id": "dispenser-09",
+      "model": "dispenser",
+      "set": "english",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused"
+    },
+    {
+      "id": "dispenser-10",
+      "model": "dispenser",
+      "set": "english",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "nozzle",
+        "support": "spout",
+        "side": "right"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "matches": true,
+      "moved": [
+        "nozzle"
+      ],
+      "deltaM": [
+        0.7,
+        0.25,
+        0
+      ],
+      "touches": [
+        "nozzle spout",
+        "spout tank"
+      ],
+      "fit": {
+        "axis": "height",
+        "before": 0.55,
+        "after": 0.4,
+        "declaration": "Model"
+      },
+      "edits": [
+        {
+          "offset": 438,
+          "before": "\"below\"",
+          "after": "\"right\""
+        },
+        {
+          "offset": 577,
+          "before": "0.55m",
+          "after": "0.4m"
+        }
+      ],
+      "saved": "bd707f1452ff9c617251cea9a91cec9a58c8cb342623f07001d57449c6f4098f",
+      "replay": "RG411",
+      "pictures": {
+        "timing": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2,
+          "indices": [
+            0,
+            12,
+            24,
+            47
+          ]
+        },
+        "views": [
+          2821,
+          3384,
+          1582,
+          2821
+        ],
+        "frames": [
+          1845,
+          576,
+          1845,
+          1922
+        ],
+        "before": {
+          "sheet": "4f5101a3d646322213da22234e817893cd470b2e01a28c7f07958062f5a04d23",
+          "glb": "0a5c5d8357f9477781c0fe2ee185996025398f34ec5603f75a785d2676a6d94c",
+          "frames": [
+            "8896da9c03ecffc6d27b53424da15eee0e4580fb4dd787c6c2ba48d46b5614a9",
+            "9d2fbe22819201a8b22ddf3b8499cb190490c07e703d92ff2ad7aa03d8780e45",
+            "80dbafbdf1af2d62b34fe0f5d65c5dc36efc2edcd571c8743d0a09b48383d018",
+            "423f1db9fbb6f60d5ae6416c5235fbb23108fa530422a8c42c30c93257cf06bb"
+          ]
+        },
+        "after": {
+          "sheet": "705dc8a5f843e613a023743c8689b76727647b4780298bb3f80e4a60e60c52e7",
+          "glb": "fd0ee3b29123787c406390b9ff7274d3be83f2f49a48d0edf687d7183d805d08",
+          "frames": [
+            "b118c90cb3182f52fd57df46f8e2a320c90024e2a5b046941dc1fd054dca28c9",
+            "728781e9f9cebd6e1008ac7a905cbb2f8b6949df5e6ac3ba4d44e2e58513a7bc",
+            "f1242fcb003410ad5400933c5bc47e1c902abafa96ca3ec6cbf72c75d40ff0fc",
+            "f83ca3947168068032969caad892a709580937f71fe703b3ffe1f32e13760976"
+          ]
+        }
+      },
+      "glb": {
+        "parts": 3,
+        "moving": 1,
+        "primitives": 3,
+        "corners": 360,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 7.191257777573567e-8,
+        "maxNormalError": 0,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 120
+      },
+      "verified": true
+    },
+    {
+      "id": "dispenser-11",
+      "model": "dispenser",
+      "set": "english",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused"
+    },
+    {
+      "id": "dispenser-12",
+      "model": "dispenser",
+      "set": "english",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "nozzle",
+        "support": "spout",
+        "side": "back"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "matches": true,
+      "moved": [
+        "nozzle"
+      ],
+      "deltaM": [
+        0,
+        0.25,
+        -0.35
+      ],
+      "touches": [
+        "nozzle spout",
+        "spout tank"
+      ],
+      "fit": {
+        "axis": "height",
+        "before": 0.55,
+        "after": 0.4,
+        "declaration": "Model"
+      },
+      "edits": [
+        {
+          "offset": 438,
+          "before": "\"below\"",
+          "after": "\"back\""
+        },
+        {
+          "offset": 577,
+          "before": "0.55m",
+          "after": "0.4m"
+        }
+      ],
+      "saved": "4fad4abddbbe8b39f0472c0bec0d8fa494643815fd6a97bec92ffbc1aff828e8",
+      "replay": "RG411",
+      "pictures": {
+        "timing": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2,
+          "indices": [
+            0,
+            12,
+            24,
+            47
+          ]
+        },
+        "views": [
+          2381,
+          4436,
+          1677,
+          2834
+        ],
+        "frames": [
+          1674,
+          582,
+          1825,
+          1772
+        ],
+        "before": {
+          "sheet": "4f5101a3d646322213da22234e817893cd470b2e01a28c7f07958062f5a04d23",
+          "glb": "0a5c5d8357f9477781c0fe2ee185996025398f34ec5603f75a785d2676a6d94c",
+          "frames": [
+            "8896da9c03ecffc6d27b53424da15eee0e4580fb4dd787c6c2ba48d46b5614a9",
+            "9d2fbe22819201a8b22ddf3b8499cb190490c07e703d92ff2ad7aa03d8780e45",
+            "80dbafbdf1af2d62b34fe0f5d65c5dc36efc2edcd571c8743d0a09b48383d018",
+            "423f1db9fbb6f60d5ae6416c5235fbb23108fa530422a8c42c30c93257cf06bb"
+          ]
+        },
+        "after": {
+          "sheet": "524b0c8d9287179c73c5fd833432674b2d8d090a410ad031c0ac11af4b511407",
+          "glb": "b62efaf960a395d689eb23b9885b1d7b5ab95d91130e508454ed21e24460334d",
+          "frames": [
+            "2a8434763f836ae61de31b422e62d7eae4232435f7a5f2f181f45c73c5e11e5d",
+            "23c647044509524c4883063a7f545c3ba72b174cadeede13d9c5a70ef16ce78a",
+            "bbac413abfafe6abd745b82c9eef3bf111da060b5640963ea11ab98f44e9de62",
+            "7f12ecb5b49ea29ee55f7b4e9d430c12a36b73f3cee95bc926063546e3a31604"
+          ]
+        }
+      },
+      "glb": {
+        "parts": 3,
+        "moving": 1,
+        "primitives": 3,
+        "corners": 360,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 1.800514159673466e-8,
+        "maxNormalError": 2.6181470762275203e-16,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 120
+      },
+      "verified": true
+    },
+    {
+      "id": "lamp-01",
+      "model": "lamp",
+      "set": "transfer",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "pendant",
+        "support": "cap",
+        "side": "above"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "proposed",
+      "rigid": "proposed",
+      "matches": true,
+      "preserved": true,
+      "moved": [
+        "pendant"
+      ],
+      "deltaM": [
+        0,
+        0.6500000000000001,
+        0
+      ],
+      "touches": [
+        "cap pendant",
+        "cap shade"
+      ],
+      "edits": [
+        {
+          "offset": 429,
+          "before": "part_shade",
+          "after": "part_cap"
+        },
+        {
+          "offset": 441,
+          "before": "\"below\"",
+          "after": "\"above\""
+        }
+      ],
+      "saved": "a3cebab27415de4134b5596b6940cdaa7491382d5ff54ca4aead7bd7b4a167e0",
+      "replay": "RG411",
+      "pictures": {
+        "timing": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2,
+          "indices": [
+            0,
+            12,
+            24,
+            47
+          ]
+        },
+        "views": [
+          3385,
+          3557,
+          2871,
+          3385
+        ],
+        "frames": [
+          1349,
+          1087,
+          1349,
+          1398
+        ],
+        "before": {
+          "sheet": "120f88eb95e3e7f85b063eff29e77a74bd1727aa5c3a19c156dbdafa80b16f8f",
+          "glb": "d54c2c5df48d1638581f80282f4d76f63e130ca1af9c361d901118e6300dba5b",
+          "frames": [
+            "77bbe7bb4ebe64537dd313bc0a94867357e6a31794a3b6f23f24adba682abaa4",
+            "dd075f3058caea49a46dfe52e40cadf6693c602ff29247b636fef646583e64a1",
+            "77bbe7bb4ebe64537dd313bc0a94867357e6a31794a3b6f23f24adba682abaa4",
+            "8edc0bc518391ad729d5b37ec31a6ece5ff4dda96155b66c3cd398e84b020dc2"
+          ]
+        },
+        "after": {
+          "sheet": "d906ef3c022721b728db33b17a401894e01a1c5601b55ad86810ca44ae47200a",
+          "glb": "8a8380f68b38d9d46452f456940380a3c3574c839f3db30a17ed352ec3d0864c",
+          "frames": [
+            "2c8a92fab0b9604363e5864194123200e2fd4f42fa8697d56cc58d096d19c51c",
+            "c4a661980547f429aee40844454a5ca592e0ca12f44eaa41642a2e0045161d83",
+            "2c8a92fab0b9604363e5864194123200e2fd4f42fa8697d56cc58d096d19c51c",
+            "c060e639030aab36693aff2296d7e46441c4dd9ab0d605416679387a1edfd015"
+          ]
+        }
+      },
+      "glb": {
+        "parts": 3,
+        "moving": 1,
+        "primitives": 3,
+        "corners": 1908,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 2.3841858043383013e-8,
+        "maxNormalError": 3.94414934854786e-17,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 636
+      },
+      "verified": true
+    },
+    {
+      "id": "lamp-02",
+      "model": "lamp",
+      "set": "transfer",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused"
+    },
+    {
+      "id": "lamp-03",
+      "model": "lamp",
+      "set": "transfer",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "cap",
+        "support": "shade",
+        "side": "left"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "matches": true,
+      "moved": [
+        "cap"
+      ],
+      "deltaM": [
+        -0.14444444444444446,
+        -0.2888888888888889,
+        0
+      ],
+      "touches": [
+        "cap shade",
+        "pendant shade"
+      ],
+      "fit": {
+        "axis": "height",
+        "before": 0.65,
+        "after": 0.505555555555556,
+        "declaration": "Model"
+      },
+      "edits": [
+        {
+          "offset": 266,
+          "before": "\"above\"",
+          "after": "\"left\""
+        },
+        {
+          "offset": 582,
+          "before": "0.65m",
+          "after": "0.505555555555556m"
+        }
+      ],
+      "saved": "fd2b4e24e21e81dddef4dc103e761ecf97907fd232033e48dfbca2d24507fc94",
+      "replay": "RG411",
+      "pictures": {
+        "timing": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2,
+          "indices": [
+            0,
+            12,
+            24,
+            47
+          ]
+        },
+        "views": [
+          8667,
+          8524,
+          4933,
+          8667
+        ],
+        "frames": [
+          4309,
+          3265,
+          4309,
+          4270
+        ],
+        "before": {
+          "sheet": "120f88eb95e3e7f85b063eff29e77a74bd1727aa5c3a19c156dbdafa80b16f8f",
+          "glb": "d54c2c5df48d1638581f80282f4d76f63e130ca1af9c361d901118e6300dba5b",
+          "frames": [
+            "77bbe7bb4ebe64537dd313bc0a94867357e6a31794a3b6f23f24adba682abaa4",
+            "dd075f3058caea49a46dfe52e40cadf6693c602ff29247b636fef646583e64a1",
+            "77bbe7bb4ebe64537dd313bc0a94867357e6a31794a3b6f23f24adba682abaa4",
+            "8edc0bc518391ad729d5b37ec31a6ece5ff4dda96155b66c3cd398e84b020dc2"
+          ]
+        },
+        "after": {
+          "sheet": "2e963b3067b16f64f6fabce1e2d77be99570be10ce56fac41b60d14b3e9daac4",
+          "glb": "d0480672ccf2fc2a4c6ee283a293586965efa97d826fa55ad0636427950106cb",
+          "frames": [
+            "c1f1639b7dfc500a38499e5dbb668169a00e89ffea5df4cb37c3156ae78dee06",
+            "5339cd2ab91dfcce0ddf57407b852f28f02c6edb2374d1c7f4f1c61807a8ad62",
+            "9561b345c78f222f2e3492a0ed2c148d9246192f1887c506a8ed0e764917449b",
+            "3a32b6c75688815eb54768f404ce50dfda6aa74318b2d4fc0911efb9e1e2fb5f"
+          ]
+        }
+      },
+      "glb": {
+        "parts": 3,
+        "moving": 1,
+        "primitives": 3,
+        "corners": 1908,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 1.0725670521085752e-8,
+        "maxNormalError": 3.747823535975352e-16,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 636
+      },
+      "verified": true
+    },
+    {
+      "id": "lamp-04",
+      "model": "lamp",
+      "set": "transfer",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "pendant",
+        "support": "shade",
+        "side": "front"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "matches": true,
+      "moved": [
+        "pendant"
+      ],
+      "deltaM": [
+        0,
+        0.25277777777777777,
+        0.07222222222222223
+      ],
+      "touches": [
+        "cap shade",
+        "pendant shade"
+      ],
+      "fit": {
+        "axis": "height",
+        "before": 0.65,
+        "after": 0.577777777777778,
+        "declaration": "Model"
+      },
+      "edits": [
+        {
+          "offset": 441,
+          "before": "\"below\"",
+          "after": "\"front\""
+        },
+        {
+          "offset": 582,
+          "before": "0.65m",
+          "after": "0.577777777777778m"
+        }
+      ],
+      "saved": "dc096e55709f80403dcc0c318a046899366d3fc7959abc08ccd62ad892d4f084",
+      "replay": "RG411",
+      "pictures": {
+        "timing": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2,
+          "indices": [
+            0,
+            12,
+            24,
+            47
+          ]
+        },
+        "views": [
+          2492,
+          2908,
+          3374,
+          2438
+        ],
+        "frames": [
+          1316,
+          1299,
+          1281,
+          1326
+        ],
+        "before": {
+          "sheet": "120f88eb95e3e7f85b063eff29e77a74bd1727aa5c3a19c156dbdafa80b16f8f",
+          "glb": "d54c2c5df48d1638581f80282f4d76f63e130ca1af9c361d901118e6300dba5b",
+          "frames": [
+            "77bbe7bb4ebe64537dd313bc0a94867357e6a31794a3b6f23f24adba682abaa4",
+            "dd075f3058caea49a46dfe52e40cadf6693c602ff29247b636fef646583e64a1",
+            "77bbe7bb4ebe64537dd313bc0a94867357e6a31794a3b6f23f24adba682abaa4",
+            "8edc0bc518391ad729d5b37ec31a6ece5ff4dda96155b66c3cd398e84b020dc2"
+          ]
+        },
+        "after": {
+          "sheet": "115f944fcc02fce73aadc0270da95ace7745e8e143207520c55b81033fea7251",
+          "glb": "0d3e96c79749874f233e57556d55fa5a2bab39723990337ec6c066ce299f3b7d",
+          "frames": [
+            "d6fe62df915134430615f7a4bb12011a94ed4819d17d97cc877d2ccbbbca5e9e",
+            "27485740a88eef32ee6c81f375ae5988b65f5f7a48208b6c11a8311120877d7a",
+            "06b1c711e301003b36bcb8753a3b0aa85a3f93fb0551bb9530df37dd5804c566",
+            "e4a13dcd738f163b8a0340dc402882244ecf084b505178e41298e1c41a976416"
+          ]
+        }
+      },
+      "glb": {
+        "parts": 3,
+        "moving": 1,
+        "primitives": 3,
+        "corners": 1908,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 1.3888087605437202e-8,
+        "maxNormalError": 3.7489544243181626e-16,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 636
+      },
+      "verified": true
+    },
+    {
+      "id": "lamp-05",
+      "model": "lamp",
+      "set": "transfer",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused"
+    },
+    {
+      "id": "lamp-06",
+      "model": "lamp",
+      "set": "transfer",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "cap",
+        "support": "shade",
+        "side": "back"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "matches": true,
+      "moved": [
+        "cap"
+      ],
+      "deltaM": [
+        0,
+        -0.2888888888888889,
+        -0.10833333333333334
+      ],
+      "touches": [
+        "cap shade",
+        "pendant shade"
+      ],
+      "fit": {
+        "axis": "height",
+        "before": 0.65,
+        "after": 0.505555555555556,
+        "declaration": "Model"
+      },
+      "edits": [
+        {
+          "offset": 266,
+          "before": "\"above\"",
+          "after": "\"back\""
+        },
+        {
+          "offset": 582,
+          "before": "0.65m",
+          "after": "0.505555555555556m"
+        }
+      ],
+      "saved": "9c8e8e4054635909a4b9915265e794de337479e5656ea4a9c44818d39cc59a1c",
+      "replay": "RG411",
+      "pictures": {
+        "timing": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2,
+          "indices": [
+            0,
+            12,
+            24,
+            47
+          ]
+        },
+        "views": [
+          6493,
+          8312,
+          7470,
+          6495
+        ],
+        "frames": [
+          3378,
+          3506,
+          4097,
+          3442
+        ],
+        "before": {
+          "sheet": "120f88eb95e3e7f85b063eff29e77a74bd1727aa5c3a19c156dbdafa80b16f8f",
+          "glb": "d54c2c5df48d1638581f80282f4d76f63e130ca1af9c361d901118e6300dba5b",
+          "frames": [
+            "77bbe7bb4ebe64537dd313bc0a94867357e6a31794a3b6f23f24adba682abaa4",
+            "dd075f3058caea49a46dfe52e40cadf6693c602ff29247b636fef646583e64a1",
+            "77bbe7bb4ebe64537dd313bc0a94867357e6a31794a3b6f23f24adba682abaa4",
+            "8edc0bc518391ad729d5b37ec31a6ece5ff4dda96155b66c3cd398e84b020dc2"
+          ]
+        },
+        "after": {
+          "sheet": "b2b77976e6b8b7788ff472958342dbab756c0745b35a724cce60d9d6cd43b1d4",
+          "glb": "9878c51a71c1a22bc840d571cec874d3db9c6f5bcfe365d343646ccafa2e25c7",
+          "frames": [
+            "1c8e4735e321d3bfff8ef71d42cc3b23d384831d41dea34fe4087ebf91e7854e",
+            "787abfaa9a743353ec367a6088a4654ca74023db6775d3f9c98ea1e8f472f920",
+            "7078f8f5df00e57e5997873adc68c7976b81505c7cb2ab8311278ade55401d39",
+            "308c9f14038b8bc732434ac6b6d88915ba3c71ba6c71e6c11ac64c9126ad2b60"
+          ]
+        }
+      },
+      "glb": {
+        "parts": 3,
+        "moving": 1,
+        "primitives": 3,
+        "corners": 1908,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 1.2831355210491656e-8,
+        "maxNormalError": 3.747823535975352e-16,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 636
+      },
+      "verified": true
+    },
+    {
+      "id": "lamp-07",
+      "model": "lamp",
+      "set": "transfer",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused"
+    },
+    {
+      "id": "lamp-08",
+      "model": "lamp",
+      "set": "transfer",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused"
+    },
+    {
+      "id": "lamp-09",
+      "model": "lamp",
+      "set": "transfer",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "pendant",
+        "support": "cap",
+        "side": "right"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "matches": true,
+      "moved": [
+        "pendant"
+      ],
+      "deltaM": [
+        0.14444444444444446,
+        0.5416666666666667,
+        0
+      ],
+      "touches": [
+        "cap pendant",
+        "cap shade"
+      ],
+      "fit": {
+        "axis": "height",
+        "before": 0.65,
+        "after": 0.577777777777778,
+        "declaration": "Model"
+      },
+      "edits": [
+        {
+          "offset": 429,
+          "before": "part_shade",
+          "after": "part_cap"
+        },
+        {
+          "offset": 441,
+          "before": "\"below\"",
+          "after": "\"right\""
+        },
+        {
+          "offset": 582,
+          "before": "0.65m",
+          "after": "0.577777777777778m"
+        }
+      ],
+      "saved": "57f48dcec03864ffdbe2d8ca2e4e9de47c21b22c0ef08f1e606ba8daaa36392b",
+      "replay": "RG411",
+      "pictures": {
+        "timing": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2,
+          "indices": [
+            0,
+            12,
+            24,
+            47
+          ]
+        },
+        "views": [
+          4189,
+          3829,
+          2503,
+          4189
+        ],
+        "frames": [
+          1440,
+          1151,
+          1440,
+          1441
+        ],
+        "before": {
+          "sheet": "120f88eb95e3e7f85b063eff29e77a74bd1727aa5c3a19c156dbdafa80b16f8f",
+          "glb": "d54c2c5df48d1638581f80282f4d76f63e130ca1af9c361d901118e6300dba5b",
+          "frames": [
+            "77bbe7bb4ebe64537dd313bc0a94867357e6a31794a3b6f23f24adba682abaa4",
+            "dd075f3058caea49a46dfe52e40cadf6693c602ff29247b636fef646583e64a1",
+            "77bbe7bb4ebe64537dd313bc0a94867357e6a31794a3b6f23f24adba682abaa4",
+            "8edc0bc518391ad729d5b37ec31a6ece5ff4dda96155b66c3cd398e84b020dc2"
+          ]
+        },
+        "after": {
+          "sheet": "5255450dde52a6860c2b8d61139675747d72adbf03c20d9454be37dfb1045ff4",
+          "glb": "ab0bf5664f2fefae351561e52f36ea5d716d31be66c39b465f2a473ac05df2d0",
+          "frames": [
+            "e2ce1022b544c31bbfcd03a521555c7e729e7927ee312803bda55e9beacbf738",
+            "bdf222676d578dcb2e049e1244eed301e38a60a3e83e7fe50c2704f392d2d022",
+            "1312e8729e7cd8b9a668d843f8076606b262e1d1d5418404c10e1c7a01a5e417",
+            "72f7d0fd63acb83dda7ad8d2d2aecf2f1e277f23672c922e3dcb8e8b8c64abfb"
+          ]
+        }
+      },
+      "glb": {
+        "parts": 3,
+        "moving": 1,
+        "primitives": 3,
+        "corners": 1908,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 2.130026498640038e-8,
+        "maxNormalError": 1.134496747613828e-15,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 636
+      },
+      "verified": true
+    },
+    {
+      "id": "lamp-10",
+      "model": "lamp",
+      "set": "transfer",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused"
+    },
+    {
+      "id": "lamp-11",
+      "model": "lamp",
+      "set": "transfer",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "cap",
+        "support": "shade",
+        "side": "below"
+      },
+      "english": "declined",
+      "englishRefusal": "Could not verify an external touch.",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "declined",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "rigidRefusal": {
+        "reason": "Could not verify an external touch.",
+        "reasons": [
+          "Could not verify an external touch."
+        ],
+        "risk": {
+          "parts": [
+            "cap",
+            "pendant"
+          ],
+          "kind": "unverified-touch"
+        }
+      },
+      "matches": true
+    },
+    {
+      "id": "lamp-12",
+      "model": "lamp",
+      "set": "transfer",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "pendant",
+        "support": "shade",
+        "side": "left"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "matches": true,
+      "moved": [
+        "pendant"
+      ],
+      "deltaM": [
+        -0.07222222222222223,
+        0.25277777777777777,
+        0
+      ],
+      "touches": [
+        "cap shade",
+        "pendant shade"
+      ],
+      "fit": {
+        "axis": "height",
+        "before": 0.65,
+        "after": 0.577777777777778,
+        "declaration": "Model"
+      },
+      "edits": [
+        {
+          "offset": 441,
+          "before": "\"below\"",
+          "after": "\"left\""
+        },
+        {
+          "offset": 582,
+          "before": "0.65m",
+          "after": "0.577777777777778m"
+        }
+      ],
+      "saved": "50c7d1d1df24e03c77dc7a67b2ca3ab7c0a7a8b8c07d94a9fe3e0a99ee190286",
+      "replay": "RG411",
+      "pictures": {
+        "timing": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2,
+          "indices": [
+            0,
+            12,
+            24,
+            47
+          ]
+        },
+        "views": [
+          2679,
+          2575,
+          2266,
+          2679
+        ],
+        "frames": [
+          1429,
+          1186,
+          1429,
+          1415
+        ],
+        "before": {
+          "sheet": "120f88eb95e3e7f85b063eff29e77a74bd1727aa5c3a19c156dbdafa80b16f8f",
+          "glb": "d54c2c5df48d1638581f80282f4d76f63e130ca1af9c361d901118e6300dba5b",
+          "frames": [
+            "77bbe7bb4ebe64537dd313bc0a94867357e6a31794a3b6f23f24adba682abaa4",
+            "dd075f3058caea49a46dfe52e40cadf6693c602ff29247b636fef646583e64a1",
+            "77bbe7bb4ebe64537dd313bc0a94867357e6a31794a3b6f23f24adba682abaa4",
+            "8edc0bc518391ad729d5b37ec31a6ece5ff4dda96155b66c3cd398e84b020dc2"
+          ]
+        },
+        "after": {
+          "sheet": "d2c197d2e440bc42dc4fbb538378a84cb2c90fc498fe0a08bebbbf147c7b19ea",
+          "glb": "875432ecfd8bb22d166a3029f486899cfd7fbec4b0ea98532c9b2921ff3e3559",
+          "frames": [
+            "1543f18ac442414e5b74eb37d1d892776dbea968cf5f32aa2ac2a26954c0196b",
+            "c982bad5c6895f3b97b5abf62d5a382dab839c710c6d095d32c25d39facdfad8",
+            "64072b9b5604fdb782cdf40f14c65cb97929cca776b1b26b2aeff00baacedb26",
+            "baea42f75317fc1187b36e49b655f217e34d8a6d723606069d31c9f2d629df92"
+          ]
+        }
+      },
+      "glb": {
+        "parts": 3,
+        "moving": 1,
+        "primitives": 3,
+        "corners": 1908,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 1.3888087605437202e-8,
+        "maxNormalError": 3.613972742672267e-16,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 636
+      },
+      "verified": true
+    },
+    {
+      "id": "camera-01",
+      "model": "camera",
+      "set": "transfer",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused"
+    },
+    {
+      "id": "camera-02",
+      "model": "camera",
+      "set": "transfer",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "grip",
+        "support": "body",
+        "side": "below"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "matches": true,
+      "moved": [
+        "grip"
+      ],
+      "deltaM": [
+        -1.5,
+        -1,
+        0
+      ],
+      "touches": [
+        "body grip",
+        "body lenses_back",
+        "body lenses_front"
+      ],
+      "fit": {
+        "axis": "height",
+        "before": 1,
+        "after": 2,
+        "declaration": "Model"
+      },
+      "edits": [
+        {
+          "offset": 651,
+          "before": "\"right\"",
+          "after": "\"below\""
+        },
+        {
+          "offset": 809,
+          "before": "1m",
+          "after": "2m"
+        }
+      ],
+      "saved": "bc69edfa9f6d2dd4c097e33bfb578715196d1935672a511c4dacc8077d915fa1",
+      "replay": "RG411",
+      "pictures": {
+        "timing": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2,
+          "indices": [
+            0,
+            12,
+            24,
+            47
+          ]
+        },
+        "views": [
+          16641,
+          14819,
+          12024,
+          16641
+        ],
+        "frames": [
+          8525,
+          5090,
+          8525,
+          8738
+        ],
+        "before": {
+          "sheet": "361e17437e5ed00ab71217fb17fa828923f739592f2809a0facf054638a3153d",
+          "glb": "56b2245c1e7e84eed8461649623edc203148d00ccce09a674da7bba6a28fc286",
+          "frames": [
+            "eddcc701913004a6a40a450a77eb45299954a8647e8d445d84ddb2fab61b577c",
+            "e4345f23eb564cec8d35e0b1be057f300d9824f23405da2de9ba3220b93f9984",
+            "c82b25a206ec5d27e0692c2276ec5193360dafaede7cd2a1d3e764e2cb7c40aa",
+            "5e60aa2691c716627552305795966f30cf4bc597c4faa863a96ed0866c6cd398"
+          ]
+        },
+        "after": {
+          "sheet": "6e010e2c28414d781d7ebf102d16c47ec4c2165f2a983c20476f342d0b84f6e8",
+          "glb": "110ababb655ef1e4aeb0d2ac0eca0f92d28d4b9fbf63c345781aa1aa432a179e",
+          "frames": [
+            "1334bd67fd6c1ba2361c33bc5dd6ca5a124d0cb7afeacb7c2059805d4b4fc12f",
+            "1b6a78d3108e47d6aba9b4bd18c913351291bfda52cee5ffe93280b67b93bdc0",
+            "1334bd67fd6c1ba2361c33bc5dd6ca5a124d0cb7afeacb7c2059805d4b4fc12f",
+            "cc4eb059d5de68a06de54ebc9c8d842e24d7aa6ad1d101a10ec49a29419b317b"
+          ]
+        }
+      },
+      "glb": {
+        "parts": 4,
+        "moving": 1,
+        "primitives": 4,
+        "corners": 3240,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 0,
+        "maxNormalError": 0,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 1080
+      },
+      "verified": true
+    },
+    {
+      "id": "camera-03",
+      "model": "camera",
+      "set": "transfer",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "lenses_front",
+        "support": "body",
+        "side": "left"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "proposed",
+      "rigid": "proposed",
+      "matches": true,
+      "preserved": true,
+      "moved": [
+        "lenses_front"
+      ],
+      "deltaM": [
+        -1,
+        0,
+        -0.75
+      ],
+      "touches": [
+        "body grip",
+        "body lenses_back",
+        "body lenses_front"
+      ],
+      "edits": [
+        {
+          "offset": 272,
+          "before": "\"front\"",
+          "after": "\"left\""
+        }
+      ],
+      "saved": "951458ee66664a3e744900e4c1fe211af708556ea4bff5946e7c2911e4bcde00",
+      "replay": "RG411",
+      "pictures": {
+        "timing": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2,
+          "indices": [
+            0,
+            12,
+            24,
+            47
+          ]
+        },
+        "views": [
+          3580,
+          4028,
+          2402,
+          4728
+        ],
+        "frames": [
+          673,
+          703,
+          285,
+          610
+        ],
+        "before": {
+          "sheet": "b28487b3949d5b173646e694b9dfb9b61ab8b7386c4484e5886bd52c695efe35",
+          "glb": "56b2245c1e7e84eed8461649623edc203148d00ccce09a674da7bba6a28fc286",
+          "frames": [
+            "eddcc701913004a6a40a450a77eb45299954a8647e8d445d84ddb2fab61b577c",
+            "e4345f23eb564cec8d35e0b1be057f300d9824f23405da2de9ba3220b93f9984",
+            "c82b25a206ec5d27e0692c2276ec5193360dafaede7cd2a1d3e764e2cb7c40aa",
+            "5e60aa2691c716627552305795966f30cf4bc597c4faa863a96ed0866c6cd398"
+          ]
+        },
+        "after": {
+          "sheet": "9282a2bf73d9524a1f0cf0097c4499fbf67c55a038190310251a532fd2348a65",
+          "glb": "fc1994fb96284cba1bf32ea6915d8f85e2bd531442a392332f2c2ca7a7979109",
+          "frames": [
+            "c7fa1f876f56ec007cc855997b314f8085dc8498acf06db7d710894e5165798d",
+            "40170c61acd49c5f0f67dc4b9a86cf0ff8e255561af79c704c9692ddde9cb72c",
+            "523d960155244008e641bdd31d51b792268bfaf90a214cd43013f76d4bc01620",
+            "69b87677054e89c44424b546cea202359fdc9ae610330910c5156b8b99abfbb4"
+          ]
+        }
+      },
+      "glb": {
+        "parts": 4,
+        "moving": 1,
+        "primitives": 4,
+        "corners": 3240,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 6.006850114687196e-8,
+        "maxNormalError": 6.4545612587606075e-16,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 1080
+      },
+      "verified": true
+    },
+    {
+      "id": "camera-04",
+      "model": "camera",
+      "set": "transfer",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused"
+    },
+    {
+      "id": "camera-05",
+      "model": "camera",
+      "set": "transfer",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "grip",
+        "support": "body",
+        "side": "back"
+      },
+      "english": "declined",
+      "englishRefusal": "Could not verify an external touch.",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "declined",
+      "defaultRefusal": {
+        "reason": "Could not verify an external touch.",
+        "reasons": [
+          "Could not verify an external touch."
+        ],
+        "risk": {
+          "parts": [
+            "lenses_back",
+            "grip"
+          ],
+          "kind": "unverified-touch"
+        }
+      },
+      "rigidRefusal": {
+        "reason": "Could not verify an external touch.",
+        "reasons": [
+          "Could not verify an external touch."
+        ],
+        "risk": {
+          "parts": [
+            "lenses_back",
+            "grip"
+          ],
+          "kind": "unverified-touch"
+        }
+      },
+      "matches": true
+    },
+    {
+      "id": "camera-06",
+      "model": "camera",
+      "set": "transfer",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "lenses_back",
+        "support": "lenses_front",
+        "side": "front"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "proposed",
+      "rigid": "proposed",
+      "matches": true,
+      "preserved": true,
+      "moved": [
+        "lenses_back"
+      ],
+      "deltaM": [
+        0,
+        0,
+        2
+      ],
+      "touches": [
+        "body grip",
+        "body lenses_front",
+        "lenses_back lenses_front"
+      ],
+      "edits": [
+        {
+          "offset": 461,
+          "before": "part_body",
+          "after": "part_lenses_front"
+        },
+        {
+          "offset": 472,
+          "before": "\"back\"",
+          "after": "\"front\""
+        }
+      ],
+      "saved": "4d53ab69ea2af6ee6b49e7a6686149f750f3d80738164d910071438c27676a8a",
+      "replay": "RG411",
+      "pictures": {
+        "timing": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2,
+          "indices": [
+            0,
+            12,
+            24,
+            47
+          ]
+        },
+        "views": [
+          3672,
+          5562,
+          3847,
+          1776
+        ],
+        "frames": [
+          469,
+          593,
+          388,
+          469
+        ],
+        "before": {
+          "sheet": "4ce3cf6d1e8e03d47700be500df1ea8a6a9254100c1337cd43223987e2d29c7e",
+          "glb": "56b2245c1e7e84eed8461649623edc203148d00ccce09a674da7bba6a28fc286",
+          "frames": [
+            "eddcc701913004a6a40a450a77eb45299954a8647e8d445d84ddb2fab61b577c",
+            "e4345f23eb564cec8d35e0b1be057f300d9824f23405da2de9ba3220b93f9984",
+            "c82b25a206ec5d27e0692c2276ec5193360dafaede7cd2a1d3e764e2cb7c40aa",
+            "5e60aa2691c716627552305795966f30cf4bc597c4faa863a96ed0866c6cd398"
+          ]
+        },
+        "after": {
+          "sheet": "63380e75f0afc05b6a1442fab4136f54b003b4026075c0e7962c5a855195d3fd",
+          "glb": "77c282584494a66c51afe24e92fd5f8de7db7e898c5fe7e0108ff85d38e739b8",
+          "frames": [
+            "5978ab5378938cfa58fedd14854fde7a60913cf368031b32b46084ed86f457b0",
+            "9ce35bb7495440de75d21f93c98eb147c8ef386f06dccfa44aa8f254f807e8b9",
+            "ec105dda721c0aa5c392b60fa3f51249da1bb00852e46c642c924a6a9c69efcc",
+            "d7ef39af6f281888d0238e52c403a62ceec983eb54cfa6d55fa20a1885a619ba"
+          ]
+        }
+      },
+      "glb": {
+        "parts": 4,
+        "moving": 1,
+        "primitives": 4,
+        "corners": 3240,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 5.960464477539063e-8,
+        "maxNormalError": 4.412812426903554e-16,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 1080
+      },
+      "verified": true
+    },
+    {
+      "id": "camera-07",
+      "model": "camera",
+      "set": "transfer",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused"
+    },
+    {
+      "id": "camera-08",
+      "model": "camera",
+      "set": "transfer",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "lenses_back",
+        "support": "body",
+        "side": "above"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "matches": true,
+      "moved": [
+        "lenses_back"
+      ],
+      "deltaM": [
+        0,
+        0.75,
+        0.75
+      ],
+      "touches": [
+        "body grip",
+        "body lenses_back",
+        "body lenses_front"
+      ],
+      "fit": {
+        "axis": "height",
+        "before": 1,
+        "after": 1.5,
+        "declaration": "Model"
+      },
+      "edits": [
+        {
+          "offset": 472,
+          "before": "\"back\"",
+          "after": "\"above\""
+        },
+        {
+          "offset": 809,
+          "before": "1m",
+          "after": "1.5m"
+        }
+      ],
+      "saved": "18b04e41f3534ea3a6aa6db3348a1386fe9a9536b02664046c9c26ceefb20b99",
+      "replay": "RG411",
+      "pictures": {
+        "timing": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2,
+          "indices": [
+            0,
+            12,
+            24,
+            47
+          ]
+        },
+        "views": [
+          5458,
+          4737,
+          3516,
+          5277
+        ],
+        "frames": [
+          3939,
+          2046,
+          3831,
+          4033
+        ],
+        "before": {
+          "sheet": "4ce3cf6d1e8e03d47700be500df1ea8a6a9254100c1337cd43223987e2d29c7e",
+          "glb": "56b2245c1e7e84eed8461649623edc203148d00ccce09a674da7bba6a28fc286",
+          "frames": [
+            "eddcc701913004a6a40a450a77eb45299954a8647e8d445d84ddb2fab61b577c",
+            "e4345f23eb564cec8d35e0b1be057f300d9824f23405da2de9ba3220b93f9984",
+            "c82b25a206ec5d27e0692c2276ec5193360dafaede7cd2a1d3e764e2cb7c40aa",
+            "5e60aa2691c716627552305795966f30cf4bc597c4faa863a96ed0866c6cd398"
+          ]
+        },
+        "after": {
+          "sheet": "3b6839d3aef711cc8f1a16ef49179832ebafb9c3ec91b98f601f895616b1bab8",
+          "glb": "7ea269b1d44c218fc542f34cf29eec047d0bab172e9af3876050b7a277f81209",
+          "frames": [
+            "3d64fbdaa8bcf669671e2d9b09a08caff33cff215a58d9001d3b1d779354259e",
+            "2d8ccaed9d7c5a44aaa87015b409aa360360c73cbac964ef6fb49de2b7934415",
+            "d6005b08dc253e8f63feb55d2ae8ca0d51287159b105da37b359fc10560c87aa",
+            "8d783e6138bc4491ace28afde31abf50d9e1fc03005a83a6b6d6131e438c8361"
+          ]
+        }
+      },
+      "glb": {
+        "parts": 4,
+        "moving": 1,
+        "primitives": 4,
+        "corners": 3240,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 4.2146848510894035e-8,
+        "maxNormalError": 2.2814426556063646e-16,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 1080
+      },
+      "verified": true
+    },
+    {
+      "id": "camera-09",
+      "model": "camera",
+      "set": "transfer",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "grip",
+        "support": "body",
+        "side": "front"
+      },
+      "english": "declined",
+      "englishRefusal": "Could not verify an external touch.",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "declined",
+      "defaultRefusal": {
+        "reason": "Could not verify an external touch.",
+        "reasons": [
+          "Could not verify an external touch."
+        ],
+        "risk": {
+          "parts": [
+            "lenses_front",
+            "grip"
+          ],
+          "kind": "unverified-touch"
+        }
+      },
+      "rigidRefusal": {
+        "reason": "Could not verify an external touch.",
+        "reasons": [
+          "Could not verify an external touch."
+        ],
+        "risk": {
+          "parts": [
+            "lenses_front",
+            "grip"
+          ],
+          "kind": "unverified-touch"
+        }
+      },
+      "matches": true
+    },
+    {
+      "id": "camera-10",
+      "model": "camera",
+      "set": "transfer",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused"
+    },
+    {
+      "id": "camera-11",
+      "model": "camera",
+      "set": "transfer",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused"
+    },
+    {
+      "id": "camera-12",
+      "model": "camera",
+      "set": "transfer",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "grip",
+        "support": "lenses_back",
+        "side": "right"
+      },
+      "english": "declined",
+      "englishRefusal": "The draft contains an overlap or inconclusive clearance.",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "declined",
+      "defaultRefusal": {
+        "reason": "The draft contains an overlap or inconclusive clearance.",
+        "reasons": [
+          "The draft contains an overlap or inconclusive clearance."
+        ],
+        "risk": {
+          "parts": [
+            "body",
+            "grip"
+          ],
+          "kind": "crossing"
+        }
+      },
+      "rigidRefusal": {
+        "reason": "The draft contains an overlap or inconclusive clearance.",
+        "reasons": [
+          "The draft contains an overlap or inconclusive clearance."
+        ],
+        "risk": {
+          "parts": [
+            "body",
+            "grip"
+          ],
+          "kind": "crossing"
+        }
+      },
+      "matches": true
+    },
+    {
+      "id": "panel-01",
+      "model": "panel",
+      "set": "transfer",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "turquoise_cylinder",
+        "support": "midnight_box",
+        "side": "back"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "matches": true,
+      "moved": [
+        "turquoise_cylinder",
+        "orange_sphere"
+      ],
+      "deltaM": [
+        0,
+        -0.8,
+        -1
+      ],
+      "touches": [
+        "midnight_box silver_box",
+        "midnight_box silver_box_2",
+        "midnight_box turquoise_cylinder",
+        "orange_sphere turquoise_cylinder"
+      ],
+      "fit": {
+        "axis": "height",
+        "before": 2,
+        "after": 1.2,
+        "declaration": "Model"
+      },
+      "edits": [
+        {
+          "offset": 330,
+          "before": "\"above\"",
+          "after": "\"back\""
+        },
+        {
+          "offset": 1180,
+          "before": "2m",
+          "after": "1.2m"
+        }
+      ],
+      "saved": "b6b8845627b791a6d4ee86200a762ffc62d2096b53a15e0f2e7e12e2c9b92818",
+      "replay": "RG411",
+      "pictures": {
+        "timing": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2,
+          "indices": [
+            0,
+            12,
+            24,
+            47
+          ]
+        },
+        "views": [
+          7274,
+          6699,
+          5426,
+          8162
+        ],
+        "frames": [
+          5714,
+          4802,
+          7426,
+          5802
+        ],
+        "before": {
+          "sheet": "f78d81d372fe16193fefda538d008d364c594b5dab0834f320ad69b39fec0c54",
+          "glb": "d421acb5d6aca42c33242e4fc26805873949ec44dddc968eddfd9404db322725",
+          "frames": [
+            "cc143b2819cd23bee06e99656b152e2940cfeb2b6ce742a17cfdf18f9c95ff5f",
+            "d02c2aaab087fd2cad39c1061488e23d4b19e577a2c6fbd7e929286ed3f7cece",
+            "cc143b2819cd23bee06e99656b152e2940cfeb2b6ce742a17cfdf18f9c95ff5f",
+            "0b906e06378e2b45175f6d822a7b7a3acd9ecd02c0ee14db9d2d4190e1a4fe9f"
+          ]
+        },
+        "after": {
+          "sheet": "257c24611eb21571e49ebe3601ebc52cd758ced34a720fee5f90ef436634a24b",
+          "glb": "343cfdb576239446e8965a2ac86d0c58875a0154f5071d6c547011259537477d",
+          "frames": [
+            "09afe7867062777e72d5ab86660f636f366dc0c581002571a54e63731280cda5",
+            "f11f7157ba30fd55e47821b453c2ed1c9cd6155cee6bb225b58e28430e9d0711",
+            "3b4db829fcaaf8511b61b1426144233283702280dff3a71d4d67cd233e7b50b4",
+            "408241c29db4f03e6a24275004194dfbc1a3e8508d41c1d049e62baf242bcdc4"
+          ]
+        }
+      },
+      "glb": {
+        "parts": 5,
+        "moving": 2,
+        "primitives": 5,
+        "corners": 1980,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 9.358119048833465e-8,
+        "maxNormalError": 3.490862591838163e-16,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 660
+      },
+      "verified": true
+    },
+    {
+      "id": "panel-02",
+      "model": "panel",
+      "set": "transfer",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused"
+    },
+    {
+      "id": "panel-03",
+      "model": "panel",
+      "set": "transfer",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "orange_sphere",
+        "support": "turquoise_cylinder",
+        "side": "front"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "matches": true,
+      "moved": [
+        "orange_sphere"
+      ],
+      "deltaM": [
+        0,
+        -0.6000000000000001,
+        0.8
+      ],
+      "touches": [
+        "midnight_box silver_box",
+        "midnight_box silver_box_2",
+        "midnight_box turquoise_cylinder",
+        "orange_sphere turquoise_cylinder",
+        "silver_box turquoise_cylinder",
+        "silver_box_2 turquoise_cylinder"
+      ],
+      "fit": {
+        "axis": "height",
+        "before": 2,
+        "after": 1.6,
+        "declaration": "Model"
+      },
+      "edits": [
+        {
+          "offset": 560,
+          "before": "\"above\"",
+          "after": "\"front\""
+        },
+        {
+          "offset": 1180,
+          "before": "2m",
+          "after": "1.6m"
+        }
+      ],
+      "saved": "7f4a605a36de6413ffed0fbe5e2855fe302610bdc08f6707bf6038ba362bf9d8",
+      "replay": "RG411",
+      "pictures": {
+        "timing": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2,
+          "indices": [
+            0,
+            12,
+            24,
+            47
+          ]
+        },
+        "views": [
+          5197,
+          7026,
+          4074,
+          3794
+        ],
+        "frames": [
+          3900,
+          2452,
+          3852,
+          3885
+        ],
+        "before": {
+          "sheet": "f78d81d372fe16193fefda538d008d364c594b5dab0834f320ad69b39fec0c54",
+          "glb": "d421acb5d6aca42c33242e4fc26805873949ec44dddc968eddfd9404db322725",
+          "frames": [
+            "cc143b2819cd23bee06e99656b152e2940cfeb2b6ce742a17cfdf18f9c95ff5f",
+            "d02c2aaab087fd2cad39c1061488e23d4b19e577a2c6fbd7e929286ed3f7cece",
+            "cc143b2819cd23bee06e99656b152e2940cfeb2b6ce742a17cfdf18f9c95ff5f",
+            "0b906e06378e2b45175f6d822a7b7a3acd9ecd02c0ee14db9d2d4190e1a4fe9f"
+          ]
+        },
+        "after": {
+          "sheet": "601c9ce4f90d82e5b9df7a1c4facb73ba4b3b17cd0bb44334030233d19910f86",
+          "glb": "19ae66f98bf39b053103f7ff4438aec8c1209bb18508ace93a6b8dcc4bf9d39a",
+          "frames": [
+            "ce307e7f43c8956da74e7f20e763d63bb65abe1fe4a484a579b0d5f3ca1b0046",
+            "de903ee136d598b542672b15332815a242f11d2d89054e160ab4adf00df25530",
+            "3618897e64e221ea374c815cc9746936296667a0c85000e1cc92ea51d1c5f375",
+            "1d33d03829fc7a1d87f6f2a375b94d8510964c847ad23b7dad084ccd893f1d94"
+          ]
+        }
+      },
+      "glb": {
+        "parts": 5,
+        "moving": 1,
+        "primitives": 5,
+        "corners": 1980,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 8.965497580377083e-8,
+        "maxNormalError": 2.732978021618197e-16,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 660
+      },
+      "verified": true
+    },
+    {
+      "id": "panel-04",
+      "model": "panel",
+      "set": "transfer",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "silver_box_2",
+        "support": "silver_box",
+        "side": "above"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "proposed",
+      "rigid": "proposed",
+      "matches": true,
+      "preserved": true,
+      "moved": [
+        "silver_box_2"
+      ],
+      "deltaM": [
+        2.4000000000000004,
+        0.8,
+        0
+      ],
+      "touches": [
+        "midnight_box silver_box",
+        "midnight_box silver_box_2",
+        "midnight_box turquoise_cylinder",
+        "orange_sphere turquoise_cylinder",
+        "silver_box silver_box_2",
+        "silver_box turquoise_cylinder",
+        "silver_box_2 turquoise_cylinder"
+      ],
+      "edits": [
+        {
+          "offset": 947,
+          "before": "part_midnight_box",
+          "after": "part_silver_box"
+        },
+        {
+          "offset": 966,
+          "before": "\"left\"",
+          "after": "\"above\""
+        }
+      ],
+      "saved": "2bd818c2ab749dc5b73bebcee27b993a71a168801eaa7bd993232a28059ad257",
+      "replay": "RG411",
+      "pictures": {
+        "timing": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2,
+          "indices": [
+            0,
+            12,
+            24,
+            47
+          ]
+        },
+        "views": [
+          14926,
+          10365,
+          6526,
+          14926
+        ],
+        "frames": [
+          2700,
+          1550,
+          2700,
+          2686
+        ],
+        "before": {
+          "sheet": "893e84a9c0e9361e23825676c5514e3651f162929e69b4f6ab143dd4eb4983b7",
+          "glb": "d421acb5d6aca42c33242e4fc26805873949ec44dddc968eddfd9404db322725",
+          "frames": [
+            "cc143b2819cd23bee06e99656b152e2940cfeb2b6ce742a17cfdf18f9c95ff5f",
+            "d02c2aaab087fd2cad39c1061488e23d4b19e577a2c6fbd7e929286ed3f7cece",
+            "cc143b2819cd23bee06e99656b152e2940cfeb2b6ce742a17cfdf18f9c95ff5f",
+            "0b906e06378e2b45175f6d822a7b7a3acd9ecd02c0ee14db9d2d4190e1a4fe9f"
+          ]
+        },
+        "after": {
+          "sheet": "cdfd7819882bf6a19f59ce9cc2ddab7aba1123d8389e199afb30c860b777f5b0",
+          "glb": "e901e24c15b2ee5bb371e848512121b70e737903f0db3dd64db850b9906883ba",
+          "frames": [
+            "6d23a8e145cbd4650b0a92dabcf44933808158492d42b94b9151cbcefba7a6d4",
+            "484a71ad653f9f3792e71bbb1e5275ce13eaf982f4b592a791092d3113b16bfd",
+            "38af3d7970a42da51cd334f3f875557a098e59f9e2fb17342fc7384dd756d268",
+            "30b8ad0bf545d45ccb6ddf65572968be0decacd203625974e2be9368ebd749d7"
+          ]
+        }
+      },
+      "glb": {
+        "parts": 5,
+        "moving": 1,
+        "primitives": 5,
+        "corners": 1980,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 6.143906164352555e-8,
+        "maxNormalError": 0,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 660
+      },
+      "verified": true
+    },
+    {
+      "id": "panel-05",
+      "model": "panel",
+      "set": "transfer",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused"
+    },
+    {
+      "id": "panel-06",
+      "model": "panel",
+      "set": "transfer",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "silver_box",
+        "support": "turquoise_cylinder",
+        "side": "right"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "proposed",
+      "rigid": "proposed",
+      "matches": true,
+      "preserved": true,
+      "moved": [
+        "silver_box"
+      ],
+      "deltaM": [
+        0,
+        0.8,
+        0
+      ],
+      "touches": [
+        "midnight_box silver_box",
+        "midnight_box silver_box_2",
+        "midnight_box turquoise_cylinder",
+        "orange_sphere turquoise_cylinder",
+        "silver_box turquoise_cylinder",
+        "silver_box_2 turquoise_cylinder"
+      ],
+      "edits": [
+        {
+          "offset": 745,
+          "before": "part_midnight_box",
+          "after": "part_turquoise_cylinder"
+        }
+      ],
+      "saved": "71aea4779e69f96b5cc76d9e837b1d83d3a0396c55a6d13f14d4b6e1b5aa1eb1",
+      "replay": "RG411",
+      "pictures": {
+        "timing": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2,
+          "indices": [
+            0,
+            12,
+            24,
+            47
+          ]
+        },
+        "views": [
+          3996,
+          5928,
+          3960,
+          3996
+        ],
+        "frames": [
+          2459,
+          48,
+          2459,
+          2585
+        ],
+        "before": {
+          "sheet": "f78d81d372fe16193fefda538d008d364c594b5dab0834f320ad69b39fec0c54",
+          "glb": "d421acb5d6aca42c33242e4fc26805873949ec44dddc968eddfd9404db322725",
+          "frames": [
+            "cc143b2819cd23bee06e99656b152e2940cfeb2b6ce742a17cfdf18f9c95ff5f",
+            "d02c2aaab087fd2cad39c1061488e23d4b19e577a2c6fbd7e929286ed3f7cece",
+            "cc143b2819cd23bee06e99656b152e2940cfeb2b6ce742a17cfdf18f9c95ff5f",
+            "0b906e06378e2b45175f6d822a7b7a3acd9ecd02c0ee14db9d2d4190e1a4fe9f"
+          ]
+        },
+        "after": {
+          "sheet": "d58069c74a9f1a8e582cc08b45c0b34164d10c332c2e3b694d37f72d50c4c87b",
+          "glb": "a41aefb5195bb39285db9f7d7b8d2e84633172228d05a32146b1d3086cf59dad",
+          "frames": [
+            "fafb1690764f80cbb97af919cd3bd10b8d7f99f95c70941a42f75a054b7ef8ec",
+            "a2c34e62953d72ef3b58101509d70e86814abcf0ede988319dc361d71821b76b",
+            "d2c89338f4ceb6e21052e8b0abc651a979f34d4204891eb6653decc28bbcd0cc",
+            "78d83adc4108cf0274e8fa892c574fd15f0fbdf32aa423abd603cd1ad1a92c16"
+          ]
+        }
+      },
+      "glb": {
+        "parts": 5,
+        "moving": 1,
+        "primitives": 5,
+        "corners": 1980,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 5.662441249221217e-8,
+        "maxNormalError": 0,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 660
+      },
+      "verified": true
+    },
+    {
+      "id": "panel-07",
+      "model": "panel",
+      "set": "transfer",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused"
+    },
+    {
+      "id": "panel-08",
+      "model": "panel",
+      "set": "transfer",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "orange_sphere",
+        "support": "midnight_box",
+        "side": "below"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "proposed",
+      "rigid": "proposed",
+      "matches": true,
+      "preserved": true,
+      "moved": [
+        "orange_sphere"
+      ],
+      "deltaM": [
+        0,
+        -2,
+        0
+      ],
+      "touches": [
+        "midnight_box orange_sphere",
+        "midnight_box silver_box",
+        "midnight_box silver_box_2",
+        "midnight_box turquoise_cylinder",
+        "silver_box turquoise_cylinder",
+        "silver_box_2 turquoise_cylinder"
+      ],
+      "edits": [
+        {
+          "offset": 535,
+          "before": "part_turquoise_cylinder",
+          "after": "part_midnight_box"
+        },
+        {
+          "offset": 560,
+          "before": "\"above\"",
+          "after": "\"below\""
+        }
+      ],
+      "saved": "345e4afe8945ab3278e65b2db7241bf4e7592629ff5c230fa1cefa99249d90e7",
+      "replay": "RG411",
+      "pictures": {
+        "timing": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2,
+          "indices": [
+            0,
+            12,
+            24,
+            47
+          ]
+        },
+        "views": [
+          6856,
+          7561,
+          3038,
+          6856
+        ],
+        "frames": [
+          6852,
+          3802,
+          6852,
+          6898
+        ],
+        "before": {
+          "sheet": "f78d81d372fe16193fefda538d008d364c594b5dab0834f320ad69b39fec0c54",
+          "glb": "d421acb5d6aca42c33242e4fc26805873949ec44dddc968eddfd9404db322725",
+          "frames": [
+            "cc143b2819cd23bee06e99656b152e2940cfeb2b6ce742a17cfdf18f9c95ff5f",
+            "d02c2aaab087fd2cad39c1061488e23d4b19e577a2c6fbd7e929286ed3f7cece",
+            "cc143b2819cd23bee06e99656b152e2940cfeb2b6ce742a17cfdf18f9c95ff5f",
+            "0b906e06378e2b45175f6d822a7b7a3acd9ecd02c0ee14db9d2d4190e1a4fe9f"
+          ]
+        },
+        "after": {
+          "sheet": "4c697e92c7250b8e35aa787750de6b2968d022102c9fafdbf5d78869697b53f0",
+          "glb": "69f16cfb216ec6c5b7e553ca3c9b5a249d2e9f3ddb5d5033ce0a5aab3cf2f9e9",
+          "frames": [
+            "56f72b8393b49cf7baf8216e5792d495382f0cc2c1f46be806a5bf114b838069",
+            "010695fb99578e85f4bfd7b6c09e1779bf72b6975ba32a2d8d1766ddd26cd2c9",
+            "56f72b8393b49cf7baf8216e5792d495382f0cc2c1f46be806a5bf114b838069",
+            "4718dc68d4acd04ffc99162db7227bfb3c418e8f865cc5cc01df9c47c01d789e"
+          ]
+        }
+      },
+      "glb": {
+        "parts": 5,
+        "moving": 1,
+        "primitives": 5,
+        "corners": 1980,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 5.960464477539063e-8,
+        "maxNormalError": 3.719880128508445e-17,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 660
+      },
+      "verified": true
+    },
+    {
+      "id": "panel-09",
+      "model": "panel",
+      "set": "transfer",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "silver_box_2",
+        "support": "turquoise_cylinder",
+        "side": "left"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "proposed",
+      "rigid": "proposed",
+      "matches": true,
+      "preserved": true,
+      "moved": [
+        "silver_box_2"
+      ],
+      "deltaM": [
+        0,
+        0.8,
+        0
+      ],
+      "touches": [
+        "midnight_box silver_box",
+        "midnight_box silver_box_2",
+        "midnight_box turquoise_cylinder",
+        "orange_sphere turquoise_cylinder",
+        "silver_box turquoise_cylinder",
+        "silver_box_2 turquoise_cylinder"
+      ],
+      "edits": [
+        {
+          "offset": 947,
+          "before": "part_midnight_box",
+          "after": "part_turquoise_cylinder"
+        }
+      ],
+      "saved": "7efb443f0b3e81d5f9202d38176825d4adcfbd03284eb0ab4f61ecad6f21cb58",
+      "replay": "RG411",
+      "pictures": {
+        "timing": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2,
+          "indices": [
+            0,
+            12,
+            24,
+            47
+          ]
+        },
+        "views": [
+          3996,
+          3474,
+          0,
+          3996
+        ],
+        "frames": [
+          2459,
+          2572,
+          2459,
+          2324
+        ],
+        "before": {
+          "sheet": "893e84a9c0e9361e23825676c5514e3651f162929e69b4f6ab143dd4eb4983b7",
+          "glb": "d421acb5d6aca42c33242e4fc26805873949ec44dddc968eddfd9404db322725",
+          "frames": [
+            "cc143b2819cd23bee06e99656b152e2940cfeb2b6ce742a17cfdf18f9c95ff5f",
+            "d02c2aaab087fd2cad39c1061488e23d4b19e577a2c6fbd7e929286ed3f7cece",
+            "cc143b2819cd23bee06e99656b152e2940cfeb2b6ce742a17cfdf18f9c95ff5f",
+            "0b906e06378e2b45175f6d822a7b7a3acd9ecd02c0ee14db9d2d4190e1a4fe9f"
+          ]
+        },
+        "after": {
+          "sheet": "66515d8b7df370f774d4b3478913b9f3e00de46fc6b7e36ccaf19862cc83a2cf",
+          "glb": "cd6f0f1831d1dafc33c4216eda69764ca10a58d849b3f3c8342bdfe48f88115f",
+          "frames": [
+            "d2c89338f4ceb6e21052e8b0abc651a979f34d4204891eb6653decc28bbcd0cc",
+            "111825d5e275010546fd7ba6bf29ee2b4d2d1cfa2c41bcdc7583989aee32d8c7",
+            "fafb1690764f80cbb97af919cd3bd10b8d7f99f95c70941a42f75a054b7ef8ec",
+            "995199334158c35b4428eca920c11c02b1a7895d715c48f70ab87d3158c7bdf9"
+          ]
+        }
+      },
+      "glb": {
+        "parts": 5,
+        "moving": 1,
+        "primitives": 5,
+        "corners": 1980,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 5.662441249221217e-8,
+        "maxNormalError": 0,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 660
+      },
+      "verified": true
+    },
+    {
+      "id": "panel-10",
+      "model": "panel",
+      "set": "transfer",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused"
+    },
+    {
+      "id": "panel-11",
+      "model": "panel",
+      "set": "transfer",
+      "positive": true,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "orange_sphere",
+        "support": "midnight_box",
+        "side": "back"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "matches": true,
+      "moved": [
+        "orange_sphere"
+      ],
+      "deltaM": [
+        0,
+        -1.4000000000000001,
+        -0.6000000000000001
+      ],
+      "touches": [
+        "midnight_box orange_sphere",
+        "midnight_box silver_box",
+        "midnight_box silver_box_2",
+        "midnight_box turquoise_cylinder",
+        "silver_box turquoise_cylinder",
+        "silver_box_2 turquoise_cylinder"
+      ],
+      "fit": {
+        "axis": "height",
+        "before": 2,
+        "after": 1.6,
+        "declaration": "Model"
+      },
+      "edits": [
+        {
+          "offset": 535,
+          "before": "part_turquoise_cylinder",
+          "after": "part_midnight_box"
+        },
+        {
+          "offset": 560,
+          "before": "\"above\"",
+          "after": "\"back\""
+        },
+        {
+          "offset": 1180,
+          "before": "2m",
+          "after": "1.6m"
+        }
+      ],
+      "saved": "6b8a772dfa567111b5e79720597094a01560a9b32659ee712addd0f9e67257d2",
+      "replay": "RG411",
+      "pictures": {
+        "timing": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2,
+          "indices": [
+            0,
+            12,
+            24,
+            47
+          ]
+        },
+        "views": [
+          3542,
+          4883,
+          3624,
+          4915
+        ],
+        "frames": [
+          3852,
+          2401,
+          4060,
+          3823
+        ],
+        "before": {
+          "sheet": "f78d81d372fe16193fefda538d008d364c594b5dab0834f320ad69b39fec0c54",
+          "glb": "d421acb5d6aca42c33242e4fc26805873949ec44dddc968eddfd9404db322725",
+          "frames": [
+            "cc143b2819cd23bee06e99656b152e2940cfeb2b6ce742a17cfdf18f9c95ff5f",
+            "d02c2aaab087fd2cad39c1061488e23d4b19e577a2c6fbd7e929286ed3f7cece",
+            "cc143b2819cd23bee06e99656b152e2940cfeb2b6ce742a17cfdf18f9c95ff5f",
+            "0b906e06378e2b45175f6d822a7b7a3acd9ecd02c0ee14db9d2d4190e1a4fe9f"
+          ]
+        },
+        "after": {
+          "sheet": "29e0b7978fa961eb1995d2cd13ff00126cb42eb6c5782a9768b24d39d5ad7f8c",
+          "glb": "0d64e0f2db0cae30b8408e698fb931b7da10217998548990044820eeb1f64a70",
+          "frames": [
+            "3618897e64e221ea374c815cc9746936296667a0c85000e1cc92ea51d1c5f375",
+            "f303dd73bfb25fb986d456aa2e3380c4e9952be7304441b58f144f15361a7880",
+            "5f89b850c6d58df4ab42cd414738cc29e4ba97a1bba744d66da885b2af05cd95",
+            "4cca4644acebbb17c1c879cc731ab9ba2b61f63f8b64e4619669e78758c04ae3"
+          ]
+        }
+      },
+      "glb": {
+        "parts": 5,
+        "moving": 1,
+        "primitives": 5,
+        "corners": 1980,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 6.310162332857068e-8,
+        "maxNormalError": 2.7804953053781597e-16,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 660
+      },
+      "verified": true
+    },
+    {
+      "id": "panel-12",
+      "model": "panel",
+      "set": "transfer",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused"
+    }
+  ]
+}

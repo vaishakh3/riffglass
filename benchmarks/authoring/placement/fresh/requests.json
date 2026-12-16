@@ -1,0 +1,338 @@
+[
+  {
+    "id": "finch-01",
+    "model": "finch",
+    "request": "Put the beak on the front of the body.",
+    "expect": {
+      "child": "beak",
+      "support": "body",
+      "side": "front"
+    },
+    "predicted": "old"
+  },
+  {
+    "id": "finch-02",
+    "model": "finch",
+    "request": "Can you give the crest a brushed copper finish?",
+    "expect": null,
+    "reason": "The change concerns a material."
+  },
+  {
+    "id": "finch-03",
+    "model": "finch",
+    "request": "Move the tail to the left side of the left wing.",
+    "expect": {
+      "child": "tail",
+      "support": "left_wing",
+      "side": "left"
+    },
+    "predicted": "new"
+  },
+  {
+    "id": "finch-04",
+    "model": "finch",
+    "request": "I'd like the head on the right of the right wing.",
+    "expect": {
+      "child": "head",
+      "support": "right_wing",
+      "side": "right"
+    },
+    "predicted": "new"
+  },
+  {
+    "id": "finch-05",
+    "model": "finch",
+    "request": "Put the crest above the tail and the beak below the body.",
+    "expect": null,
+    "reason": "Two separate placements are requested."
+  },
+  {
+    "id": "finch-06",
+    "model": "finch",
+    "request": "Bring the right wing around to the front of the body.",
+    "expect": {
+      "child": "right_wing",
+      "support": "body",
+      "side": "front"
+    },
+    "predicted": "new"
+  },
+  {
+    "id": "finch-07",
+    "model": "finch",
+    "request": "Set the beak a centimeter above the perch, with daylight in between.",
+    "expect": null,
+    "reason": "The requested gap cannot be represented by a flush placement."
+  },
+  {
+    "id": "finch-08",
+    "model": "finch",
+    "request": "Attach the tail underneath the perch.",
+    "expect": {
+      "child": "tail",
+      "support": "perch",
+      "side": "below"
+    },
+    "predicted": "old"
+  },
+  {
+    "id": "finch-09",
+    "model": "finch",
+    "request": "Put the left wing against the left side of the head.",
+    "expect": {
+      "child": "left_wing",
+      "support": "head",
+      "side": "left"
+    },
+    "predicted": "new"
+  },
+  {
+    "id": "finch-10",
+    "model": "finch",
+    "request": "Could you tuck a wing under the tail?",
+    "expect": null,
+    "reason": "The wing is ambiguous."
+  },
+  {
+    "id": "finch-11",
+    "model": "finch",
+    "request": "Shift the perch to the right of the right wing.",
+    "expect": {
+      "child": "perch",
+      "support": "right_wing",
+      "side": "right"
+    },
+    "predicted": "new"
+  },
+  {
+    "id": "finch-12",
+    "model": "finch",
+    "request": "Tilt the head down a little so the bird seems curious.",
+    "expect": null,
+    "reason": "A rotation is required."
+  },
+  {
+    "id": "gateau-01",
+    "model": "gateau",
+    "request": "Move the cherry to the right side of the cake.",
+    "expect": {
+      "child": "cherry",
+      "support": "cake",
+      "side": "right"
+    },
+    "predicted": "new"
+  },
+  {
+    "id": "gateau-02",
+    "model": "gateau",
+    "request": "I'd like the plaque on the front of the tier.",
+    "expect": {
+      "child": "plaque",
+      "support": "tier",
+      "side": "front"
+    },
+    "predicted": "old"
+  },
+  {
+    "id": "gateau-03",
+    "model": "gateau",
+    "request": "Make the foot half as tall.",
+    "expect": null,
+    "reason": "The requested edit changes a dimension."
+  },
+  {
+    "id": "gateau-04",
+    "model": "gateau",
+    "request": "Set the tier to the right of the cake.",
+    "expect": {
+      "child": "tier",
+      "support": "cake",
+      "side": "right"
+    },
+    "predicted": "new"
+  },
+  {
+    "id": "gateau-05",
+    "model": "gateau",
+    "request": "Put the plaque on the back of the cake, a little off center to the left.",
+    "expect": null,
+    "reason": "The additional lateral offset cannot be represented by a centered placement."
+  },
+  {
+    "id": "gateau-06",
+    "model": "gateau",
+    "request": "Mount the plaque on the underside of the foot.",
+    "expect": {
+      "child": "plaque",
+      "support": "foot",
+      "side": "below"
+    },
+    "predicted": "new"
+  },
+  {
+    "id": "gateau-07",
+    "model": "gateau",
+    "request": "Could you put the cherry on top of the candle?",
+    "expect": null,
+    "reason": "The proposed support is absent."
+  },
+  {
+    "id": "gateau-08",
+    "model": "gateau",
+    "request": "Attach the stem to the front of the cherry.",
+    "expect": {
+      "child": "stem",
+      "support": "cherry",
+      "side": "front"
+    },
+    "predicted": "new"
+  },
+  {
+    "id": "gateau-09",
+    "model": "gateau",
+    "request": "Move the foot over to the left of the cake.",
+    "expect": {
+      "child": "foot",
+      "support": "cake",
+      "side": "left"
+    },
+    "predicted": "new"
+  },
+  {
+    "id": "gateau-10",
+    "model": "gateau",
+    "request": "Try the plaque on either side of the tier and see which looks better.",
+    "expect": null,
+    "reason": "Two alternatives require a choice."
+  },
+  {
+    "id": "gateau-11",
+    "model": "gateau",
+    "request": "Put the plaque on the back of the cake.",
+    "expect": {
+      "child": "plaque",
+      "support": "cake",
+      "side": "back"
+    },
+    "predicted": "old"
+  },
+  {
+    "id": "gateau-12",
+    "model": "gateau",
+    "request": "Drop the cherry and its stem from this design.",
+    "expect": null,
+    "reason": "The request removes pieces."
+  },
+  {
+    "id": "skate-01",
+    "model": "skate",
+    "request": "Make the wheel bright orange to match the toe.",
+    "expect": null,
+    "reason": "The request changes color."
+  },
+  {
+    "id": "skate-02",
+    "model": "skate",
+    "request": "Move the heel to the right side of the boot.",
+    "expect": {
+      "child": "heel",
+      "support": "boot",
+      "side": "right"
+    },
+    "predicted": "new"
+  },
+  {
+    "id": "skate-03",
+    "model": "skate",
+    "request": "Could you fit the reflector to the front of the toe?",
+    "expect": {
+      "child": "reflector",
+      "support": "toe",
+      "side": "front"
+    },
+    "predicted": "old"
+  },
+  {
+    "id": "skate-04",
+    "model": "skate",
+    "request": "Put a second wheel just behind the first one.",
+    "expect": null,
+    "reason": "The request adds another instance."
+  },
+  {
+    "id": "skate-05",
+    "model": "skate",
+    "request": "Bring the rim down to the front of the toe.",
+    "expect": {
+      "child": "rim",
+      "support": "toe",
+      "side": "front"
+    },
+    "predicted": "new"
+  },
+  {
+    "id": "skate-06",
+    "model": "skate",
+    "request": "Move the lace to the front of the cuff and the reflector to the back of the wheel.",
+    "expect": null,
+    "reason": "Two separate placements are requested."
+  },
+  {
+    "id": "skate-07",
+    "model": "skate",
+    "request": "Set the toe against the front of the cuff.",
+    "expect": {
+      "child": "toe",
+      "support": "cuff",
+      "side": "front"
+    },
+    "predicted": "new"
+  },
+  {
+    "id": "skate-08",
+    "model": "skate",
+    "request": "I'd like the reflector on the back of the cuff.",
+    "expect": {
+      "child": "reflector",
+      "support": "cuff",
+      "side": "back"
+    },
+    "predicted": "new"
+  },
+  {
+    "id": "skate-09",
+    "model": "skate",
+    "request": "Turn the skate around so I can see the heel first.",
+    "expect": null,
+    "reason": "The request concerns viewing direction."
+  },
+  {
+    "id": "skate-10",
+    "model": "skate",
+    "request": "Attach the lace to the front of the toe.",
+    "expect": {
+      "child": "lace",
+      "support": "toe",
+      "side": "front"
+    },
+    "predicted": "new"
+  },
+  {
+    "id": "skate-11",
+    "model": "skate",
+    "request": "Put the reflector on the heel somewhere else.",
+    "expect": null,
+    "reason": "The requested face is unspecified."
+  },
+  {
+    "id": "skate-12",
+    "model": "skate",
+    "request": "Move the lace to the front of the cuff.",
+    "expect": {
+      "child": "lace",
+      "support": "cuff",
+      "side": "front"
+    },
+    "predicted": "old"
+  }
+]

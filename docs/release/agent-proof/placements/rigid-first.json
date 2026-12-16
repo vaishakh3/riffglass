@@ -1,0 +1,1108 @@
+{
+  "node": "v24.22.3",
+  "keys": {
+    "SHA256SUMS": "eaebe28094eea505bc0887bb97434c249c0806c0cde2aab0ebae011a600e44a8",
+    "requests.json": "cc1fcce5e979e376aed22efbd50fd978c6d1b19ed292113bd40777a3dbac2e49"
+  },
+  "sources": {
+    "finch": [
+      "finch",
+      "f2d38bd64ae9923f93aea64e3051501d18abd37aafacdee3305e705edfa9f13b"
+    ],
+    "gateau": [
+      "gateau",
+      "1baf0253d695623a19a87d262c6a553851caf8b2b7001b6d60145d13c0946c74"
+    ],
+    "skate": [
+      "skate",
+      "cfce7e313278898504129ce3318c7fe61971b70dd4ecad2322746790b8885715"
+    ]
+  },
+  "options": {
+    "views": [
+      "front",
+      "quarter",
+      "right",
+      "back"
+    ],
+    "size": "192x192",
+    "contacts": true
+  },
+  "filmSize": [
+    256,
+    144
+  ],
+  "pass": false,
+  "summary": {
+    "total": 36,
+    "positive": 21,
+    "negative": 15,
+    "baseline": 6,
+    "proposed": 21,
+    "declined": 0,
+    "saves": 0,
+    "stale": 0,
+    "verified": 0,
+    "retained": 0,
+    "gains": 0,
+    "refitted": 0,
+    "exact": 20,
+    "missed": 1,
+    "wrong": 0,
+    "refused": 15,
+    "matched": 20,
+    "matchedDeclines": 0,
+    "previewsUnchanged": 36,
+    "failures": 21,
+    "glbWarnings": 0
+  },
+  "sets": {
+    "finch": {
+      "total": 12,
+      "positive": 7,
+      "negative": 5,
+      "baseline": 2,
+      "proposed": 7,
+      "declined": 0,
+      "saves": 0,
+      "stale": 0,
+      "verified": 0,
+      "retained": 0,
+      "gains": 0,
+      "refitted": 0,
+      "exact": 7,
+      "missed": 0,
+      "wrong": 0,
+      "refused": 5,
+      "matched": 7,
+      "matchedDeclines": 0,
+      "previewsUnchanged": 12,
+      "failures": 7,
+      "glbWarnings": 0
+    },
+    "gateau": {
+      "total": 12,
+      "positive": 7,
+      "negative": 5,
+      "baseline": 2,
+      "proposed": 7,
+      "declined": 0,
+      "saves": 0,
+      "stale": 0,
+      "verified": 0,
+      "retained": 0,
+      "gains": 0,
+      "refitted": 0,
+      "exact": 7,
+      "missed": 0,
+      "wrong": 0,
+      "refused": 5,
+      "matched": 7,
+      "matchedDeclines": 0,
+      "previewsUnchanged": 12,
+      "failures": 7,
+      "glbWarnings": 0
+    },
+    "skate": {
+      "total": 12,
+      "positive": 7,
+      "negative": 5,
+      "baseline": 2,
+      "proposed": 7,
+      "declined": 0,
+      "saves": 0,
+      "stale": 0,
+      "verified": 0,
+      "retained": 0,
+      "gains": 0,
+      "refitted": 0,
+      "exact": 6,
+      "missed": 1,
+      "wrong": 0,
+      "refused": 5,
+      "matched": 6,
+      "matchedDeclines": 0,
+      "previewsUnchanged": 12,
+      "failures": 7,
+      "glbWarnings": 0
+    }
+  },
+  "predictionMismatches": [
+    {
+      "id": "finch-01",
+      "predicted": "old",
+      "observed": "error"
+    },
+    {
+      "id": "finch-03",
+      "predicted": "new",
+      "observed": "error"
+    },
+    {
+      "id": "finch-04",
+      "predicted": "new",
+      "observed": "error"
+    },
+    {
+      "id": "finch-06",
+      "predicted": "new",
+      "observed": "error"
+    },
+    {
+      "id": "finch-08",
+      "predicted": "old",
+      "observed": "error"
+    },
+    {
+      "id": "finch-09",
+      "predicted": "new",
+      "observed": "error"
+    },
+    {
+      "id": "finch-11",
+      "predicted": "new",
+      "observed": "error"
+    },
+    {
+      "id": "gateau-01",
+      "predicted": "new",
+      "observed": "error"
+    },
+    {
+      "id": "gateau-02",
+      "predicted": "old",
+      "observed": "error"
+    },
+    {
+      "id": "gateau-04",
+      "predicted": "new",
+      "observed": "error"
+    },
+    {
+      "id": "gateau-06",
+      "predicted": "new",
+      "observed": "error"
+    },
+    {
+      "id": "gateau-08",
+      "predicted": "new",
+      "observed": "error"
+    },
+    {
+      "id": "gateau-09",
+      "predicted": "new",
+      "observed": "error"
+    },
+    {
+      "id": "gateau-11",
+      "predicted": "old",
+      "observed": "error"
+    },
+    {
+      "id": "skate-02",
+      "predicted": "new",
+      "observed": "error"
+    },
+    {
+      "id": "skate-03",
+      "predicted": "old",
+      "observed": "error"
+    },
+    {
+      "id": "skate-05",
+      "predicted": "new",
+      "observed": "error"
+    },
+    {
+      "id": "skate-07",
+      "predicted": "new",
+      "observed": "error"
+    },
+    {
+      "id": "skate-08",
+      "predicted": "new",
+      "observed": "error"
+    },
+    {
+      "id": "skate-10",
+      "predicted": "new",
+      "observed": "error"
+    },
+    {
+      "id": "skate-12",
+      "predicted": "old",
+      "observed": "error"
+    }
+  ],
+  "rows": [
+    {
+      "id": "finch-01",
+      "model": "finch",
+      "set": "finch",
+      "positive": true,
+      "errors": [
+        [
+          "case",
+          "ERR_ASSERTION",
+          "all touches shown\n\n0 !== 7\n"
+        ]
+      ],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "beak",
+        "support": "body",
+        "side": "front"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "proposed",
+      "rigid": "proposed",
+      "matches": true,
+      "preserved": true,
+      "entry": "01-finch",
+      "predicted": "old",
+      "observed": "error"
+    },
+    {
+      "id": "finch-02",
+      "model": "finch",
+      "set": "finch",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused",
+      "entry": "02-finch"
+    },
+    {
+      "id": "finch-03",
+      "model": "finch",
+      "set": "finch",
+      "positive": true,
+      "errors": [
+        [
+          "case",
+          "ERR_ASSERTION",
+          "all touches shown\n\n0 !== 7\n"
+        ]
+      ],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "tail",
+        "support": "left_wing",
+        "side": "left"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "matches": true,
+      "entry": "03-finch",
+      "predicted": "new",
+      "observed": "error"
+    },
+    {
+      "id": "finch-04",
+      "model": "finch",
+      "set": "finch",
+      "positive": true,
+      "errors": [
+        [
+          "case",
+          "ERR_ASSERTION",
+          "all touches shown\n\n0 !== 7\n"
+        ]
+      ],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "head",
+        "support": "right_wing",
+        "side": "right"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "matches": true,
+      "entry": "04-finch",
+      "predicted": "new",
+      "observed": "error"
+    },
+    {
+      "id": "finch-05",
+      "model": "finch",
+      "set": "finch",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused",
+      "entry": "05-finch"
+    },
+    {
+      "id": "finch-06",
+      "model": "finch",
+      "set": "finch",
+      "positive": true,
+      "errors": [
+        [
+          "case",
+          "ERR_ASSERTION",
+          "all touches shown\n\n0 !== 7\n"
+        ]
+      ],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "right_wing",
+        "support": "body",
+        "side": "front"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "matches": true,
+      "entry": "06-finch",
+      "predicted": "new",
+      "observed": "error"
+    },
+    {
+      "id": "finch-07",
+      "model": "finch",
+      "set": "finch",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused",
+      "entry": "07-finch"
+    },
+    {
+      "id": "finch-08",
+      "model": "finch",
+      "set": "finch",
+      "positive": true,
+      "errors": [
+        [
+          "case",
+          "ERR_ASSERTION",
+          "all touches shown\n\n0 !== 7\n"
+        ]
+      ],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "tail",
+        "support": "perch",
+        "side": "below"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "proposed",
+      "rigid": "proposed",
+      "matches": true,
+      "preserved": true,
+      "entry": "08-finch",
+      "predicted": "old",
+      "observed": "error"
+    },
+    {
+      "id": "finch-09",
+      "model": "finch",
+      "set": "finch",
+      "positive": true,
+      "errors": [
+        [
+          "case",
+          "ERR_ASSERTION",
+          "all touches shown\n\n0 !== 7\n"
+        ]
+      ],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "left_wing",
+        "support": "head",
+        "side": "left"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "matches": true,
+      "entry": "09-finch",
+      "predicted": "new",
+      "observed": "error"
+    },
+    {
+      "id": "finch-10",
+      "model": "finch",
+      "set": "finch",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused",
+      "entry": "10-finch"
+    },
+    {
+      "id": "finch-11",
+      "model": "finch",
+      "set": "finch",
+      "positive": true,
+      "errors": [
+        [
+          "case",
+          "ERR_ASSERTION",
+          "all touches shown\n\n0 !== 7\n"
+        ]
+      ],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "perch",
+        "support": "right_wing",
+        "side": "right"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "matches": true,
+      "entry": "11-finch",
+      "predicted": "new",
+      "observed": "error"
+    },
+    {
+      "id": "finch-12",
+      "model": "finch",
+      "set": "finch",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused",
+      "entry": "12-finch"
+    },
+    {
+      "id": "gateau-01",
+      "model": "gateau",
+      "set": "gateau",
+      "positive": true,
+      "errors": [
+        [
+          "case",
+          "ERR_ASSERTION",
+          "all touches shown\n\n0 !== 7\n"
+        ]
+      ],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "cherry",
+        "support": "cake",
+        "side": "right"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "matches": true,
+      "entry": "13-gateau",
+      "predicted": "new",
+      "observed": "error"
+    },
+    {
+      "id": "gateau-02",
+      "model": "gateau",
+      "set": "gateau",
+      "positive": true,
+      "errors": [
+        [
+          "case",
+          "ERR_ASSERTION",
+          "all touches shown\n\n0 !== 7\n"
+        ]
+      ],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "plaque",
+        "support": "tier",
+        "side": "front"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "proposed",
+      "rigid": "proposed",
+      "matches": true,
+      "preserved": true,
+      "entry": "14-gateau",
+      "predicted": "old",
+      "observed": "error"
+    },
+    {
+      "id": "gateau-03",
+      "model": "gateau",
+      "set": "gateau",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused",
+      "entry": "15-gateau"
+    },
+    {
+      "id": "gateau-04",
+      "model": "gateau",
+      "set": "gateau",
+      "positive": true,
+      "errors": [
+        [
+          "case",
+          "ERR_ASSERTION",
+          "all touches shown\n\n0 !== 7\n"
+        ]
+      ],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "tier",
+        "support": "cake",
+        "side": "right"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "matches": true,
+      "entry": "16-gateau",
+      "predicted": "new",
+      "observed": "error"
+    },
+    {
+      "id": "gateau-05",
+      "model": "gateau",
+      "set": "gateau",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused",
+      "entry": "17-gateau"
+    },
+    {
+      "id": "gateau-06",
+      "model": "gateau",
+      "set": "gateau",
+      "positive": true,
+      "errors": [
+        [
+          "case",
+          "ERR_ASSERTION",
+          "all touches shown\n\n0 !== 7\n"
+        ]
+      ],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "plaque",
+        "support": "foot",
+        "side": "below"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "matches": true,
+      "entry": "18-gateau",
+      "predicted": "new",
+      "observed": "error"
+    },
+    {
+      "id": "gateau-07",
+      "model": "gateau",
+      "set": "gateau",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused",
+      "entry": "19-gateau"
+    },
+    {
+      "id": "gateau-08",
+      "model": "gateau",
+      "set": "gateau",
+      "positive": true,
+      "errors": [
+        [
+          "case",
+          "ERR_ASSERTION",
+          "all touches shown\n\n0 !== 7\n"
+        ]
+      ],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "stem",
+        "support": "cherry",
+        "side": "front"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "matches": true,
+      "entry": "20-gateau",
+      "predicted": "new",
+      "observed": "error"
+    },
+    {
+      "id": "gateau-09",
+      "model": "gateau",
+      "set": "gateau",
+      "positive": true,
+      "errors": [
+        [
+          "case",
+          "ERR_ASSERTION",
+          "all touches shown\n\n0 !== 7\n"
+        ]
+      ],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "foot",
+        "support": "cake",
+        "side": "left"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "matches": true,
+      "entry": "21-gateau",
+      "predicted": "new",
+      "observed": "error"
+    },
+    {
+      "id": "gateau-10",
+      "model": "gateau",
+      "set": "gateau",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused",
+      "entry": "22-gateau"
+    },
+    {
+      "id": "gateau-11",
+      "model": "gateau",
+      "set": "gateau",
+      "positive": true,
+      "errors": [
+        [
+          "case",
+          "ERR_ASSERTION",
+          "all touches shown\n\n0 !== 7\n"
+        ]
+      ],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "plaque",
+        "support": "cake",
+        "side": "back"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "proposed",
+      "rigid": "proposed",
+      "matches": true,
+      "preserved": true,
+      "entry": "23-gateau",
+      "predicted": "old",
+      "observed": "error"
+    },
+    {
+      "id": "gateau-12",
+      "model": "gateau",
+      "set": "gateau",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused",
+      "entry": "24-gateau"
+    },
+    {
+      "id": "skate-01",
+      "model": "skate",
+      "set": "skate",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused",
+      "entry": "25-skate"
+    },
+    {
+      "id": "skate-02",
+      "model": "skate",
+      "set": "skate",
+      "positive": true,
+      "errors": [
+        [
+          "case",
+          "ERR_ASSERTION",
+          "all touches shown\n\n0 !== 8\n"
+        ]
+      ],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "heel",
+        "support": "boot",
+        "side": "right"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "matches": true,
+      "entry": "26-skate",
+      "predicted": "new",
+      "observed": "error"
+    },
+    {
+      "id": "skate-03",
+      "model": "skate",
+      "set": "skate",
+      "positive": true,
+      "errors": [
+        [
+          "case",
+          "ERR_ASSERTION",
+          "all touches shown\n\n0 !== 8\n"
+        ]
+      ],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "reflector",
+        "support": "toe",
+        "side": "front"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "proposed",
+      "rigid": "proposed",
+      "matches": true,
+      "preserved": true,
+      "entry": "27-skate",
+      "predicted": "old",
+      "observed": "error"
+    },
+    {
+      "id": "skate-04",
+      "model": "skate",
+      "set": "skate",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused",
+      "entry": "28-skate"
+    },
+    {
+      "id": "skate-05",
+      "model": "skate",
+      "set": "skate",
+      "positive": true,
+      "errors": [
+        [
+          "case",
+          "ERR_ASSERTION",
+          "all touches shown\n\n0 !== 8\n"
+        ]
+      ],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "missed",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "entry": "29-skate",
+      "predicted": "new",
+      "observed": "error"
+    },
+    {
+      "id": "skate-06",
+      "model": "skate",
+      "set": "skate",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused",
+      "entry": "30-skate"
+    },
+    {
+      "id": "skate-07",
+      "model": "skate",
+      "set": "skate",
+      "positive": true,
+      "errors": [
+        [
+          "case",
+          "ERR_ASSERTION",
+          "all touches shown\n\n0 !== 8\n"
+        ]
+      ],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "toe",
+        "support": "cuff",
+        "side": "front"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "matches": true,
+      "entry": "31-skate",
+      "predicted": "new",
+      "observed": "error"
+    },
+    {
+      "id": "skate-08",
+      "model": "skate",
+      "set": "skate",
+      "positive": true,
+      "errors": [
+        [
+          "case",
+          "ERR_ASSERTION",
+          "all touches shown\n\n0 !== 8\n"
+        ]
+      ],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "reflector",
+        "support": "cuff",
+        "side": "back"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "matches": true,
+      "entry": "32-skate",
+      "predicted": "new",
+      "observed": "error"
+    },
+    {
+      "id": "skate-09",
+      "model": "skate",
+      "set": "skate",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused",
+      "entry": "33-skate"
+    },
+    {
+      "id": "skate-10",
+      "model": "skate",
+      "set": "skate",
+      "positive": true,
+      "errors": [
+        [
+          "case",
+          "ERR_ASSERTION",
+          "all touches shown\n\n0 !== 8\n"
+        ]
+      ],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "lace",
+        "support": "toe",
+        "side": "front"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "declined",
+      "rigid": "proposed",
+      "defaultRefusal": {
+        "reason": "A piece changed shape, size or attributes.",
+        "reasons": [
+          "A piece changed shape, size or attributes.",
+          "A follower shifted differently or another piece changed."
+        ]
+      },
+      "matches": true,
+      "entry": "34-skate",
+      "predicted": "new",
+      "observed": "error"
+    },
+    {
+      "id": "skate-11",
+      "model": "skate",
+      "set": "skate",
+      "positive": false,
+      "errors": [],
+      "previewUnchanged": true,
+      "selected": null,
+      "english": "declined",
+      "englishRefusal": "Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.",
+      "interpretation": "refused",
+      "entry": "35-skate"
+    },
+    {
+      "id": "skate-12",
+      "model": "skate",
+      "set": "skate",
+      "positive": true,
+      "errors": [
+        [
+          "case",
+          "ERR_ASSERTION",
+          "all touches shown\n\n0 !== 8\n"
+        ]
+      ],
+      "previewUnchanged": true,
+      "selected": {
+        "child": "lace",
+        "support": "cuff",
+        "side": "front"
+      },
+      "english": "proposed",
+      "interpretation": "exact",
+      "baseline": "proposed",
+      "rigid": "proposed",
+      "matches": true,
+      "preserved": true,
+      "entry": "36-skate",
+      "predicted": "old",
+      "observed": "error"
+    }
+  ]
+}
