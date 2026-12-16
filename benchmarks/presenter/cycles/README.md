@@ -120,6 +120,7 @@ The command requires the same capture, camera bridge, topology, subdivision, ren
 | `--skin-signal` | Include `--portrait-surface` and `--guide-detail`. Preserve small changes in skin pigment and relief after denoising. Needs a nonzero filter. Review pores, freckles and fine creases in motion. |
 | `--compare` | Also keep the guide-filtered image with suffix `.png.rg.png`. Requires a nonzero filter and the optional denoiser. |
 | `--detail` | Attach regional pore relief and oil to the moving face, shape orbital tissue, reflect the window through the cornea and add fine hair at the roots. A positive hair density enables the fibre pass. |
+| `--specialize-skin` | With `--portrait-surface --lid-fit --skin-finish`, let Cycles simplify layers that can never contribute on a given triangle. Uses additional material slots, with the same mesh and samples. Compare a blink, an open vowel and a smile on your machine. Time savings vary and individual pixels can change. |
 | `--skin-finish` | Include `--detail` and vary the surface film and subsurface response across the cheeks, nose and outer eyelids. The film follows the face and softens with compression. Check reflections in a smile and a turn. |
 | `--skin-balance` | Add to `--skin-finish` to vary coat coverage over a smaller physical area while keeping the two reflection widths closer to the base roughness. Compare the same frame and light, especially the forehead and lower eyelids. The original finish remains available. |
 | `--brow-fibres` | Comb the existing brow hairs in small groups along the performer’s arch. Each root keeps its original motion. Check the upright hairs near the nose and the thin outer ends as the brows lift. |
@@ -249,7 +250,7 @@ self-contact within each panel and between-frame jaw motion untested.
 ```sh
 python3 -B -m unittest discover -s "$c"
 node "$c/check-recover.mjs"
-for name in atelier hero_skin skin_finish groom parting hair_locks hair_breakup brow_fibres eye_glint limbus lip_film perfusion fabric
+for name in atelier hero_skin skin_finish skin_variants groom parting hair_locks hair_breakup brow_fibres eye_glint limbus lip_film perfusion fabric
 do
   blender --factory-startup -b -t 1 --python-exit-code 1 --python "$c/test_$name.py"
 done

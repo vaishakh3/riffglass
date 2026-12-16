@@ -56,6 +56,7 @@ def recipe(cfg, stream, header, blender, *, threads, threads_mode):
         "portrait_surface",
         "portrait_fill",
         "skin_finish",
+        "specialize_skin",
         "skin_signal",
         "skin_balance",
         "dentine",

@@ -398,6 +398,11 @@ def shoot(cfg):
             src, eyes, rig.face_subdivision, fit=fit, source_fixate=cfg.source_fixate
         )
 
+    if cfg.specialize_skin:
+        import skin_variants
+
+        skin_variants.bind(rig, folds.relief, lips.film)
+
     def pose(index):
         snapshot = rig.apply(index, adjust=adjust)
         if orbital:
@@ -571,6 +576,11 @@ if __name__ == "__main__":
         help="use regional skin shading, moving orbital folds, corneal light and fine hair",
     )
     parser.add_argument(
+        "--specialize-skin",
+        action="store_true",
+        help="fold zero skin layers on fixed portrait triangles before tracing",
+    )
+    parser.add_argument(
         "--skin-balance",
         action="store_true",
         help="balance the oily and dry regions of the skin (implies --skin-finish)",
@@ -645,6 +655,8 @@ if __name__ == "__main__":
         cfg.detail = cfg.lip_film = cfg.eye_glint = True
     if cfg.skin_balance:
         cfg.skin_finish = True
+    if cfg.specialize_skin and not (cfg.portrait_surface and cfg.lid_fit and cfg.skin_finish):
+        parser.error("--specialize-skin needs --portrait-surface, --lid-fit and --skin-finish")
     if cfg.skin_finish or cfg.iris_light or cfg.pane_glint:
         cfg.detail = True
     if cfg.settle_crown:
