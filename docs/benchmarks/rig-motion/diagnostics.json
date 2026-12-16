@@ -1,0 +1,327 @@
+{
+  "format": "rig-motion/one-corner-1",
+  "reportSha256": "23590dd48b8588842aed5f57dc144f98400f8524aff659688087623efdd84b87",
+  "studyStatus": "fail",
+  "toleranceMm": 0.01,
+  "confirmed": true,
+  "readings": [
+    {
+      "target": "Hero",
+      "clip": "cruise",
+      "timeMs": 2100,
+      "triangle": 3796,
+      "corner": 2,
+      "nativeVertex": 2034,
+      "returnedVertex": 2037,
+      "nativeSha256": "9140dafcd6706a78f73d47eafe83e72fc87da09c67e7b3f98823bfbb58df036d",
+      "returnedSha256": "d668c1a73aa6bd6f28246119516179eb33440d899a66becc70a57db0d4130954",
+      "registered": {
+        "maxMm": 8.26806543718965,
+        "maxAtFrameStartsMm": 0.01912972079704699,
+        "maxAtEndpointMm": 0.007012342226020065,
+        "maxLoopGapMm": 0.000303925246810483
+      },
+      "authoredTimes": 25,
+      "storedTimes": 49,
+      "timestampAlignmentByHz": {
+        "25": {
+          "authored": 13,
+          "stored": 13
+        },
+        "50": {
+          "authored": 25,
+          "stored": 25
+        },
+        "100": {
+          "authored": 25,
+          "stored": 49
+        }
+      },
+      "missingMidpointChannels": [
+        "body/rotation",
+        "mouth/rotation",
+        "port/rotation",
+        "port-mid/rotation",
+        "port-outer/rotation",
+        "port-tip/rotation",
+        "starboard/rotation",
+        "starboard-mid/rotation",
+        "starboard-outer/rotation",
+        "starboard-tip/rotation",
+        "rudder/rotation",
+        "tail/rotation",
+        "whip/rotation"
+      ],
+      "samples": [
+        {
+          "timeMs": 0,
+          "nativeMetres": [
+            2.8283746517228523,
+            -0.4145854332747612,
+            0.8944797507180486
+          ],
+          "returnedMetres": [
+            2.8283747501579137,
+            -0.41458546621020875,
+            0.8944799999853148
+          ],
+          "differenceMm": 0.0002700155088207252
+        },
+        {
+          "timeMs": 2080,
+          "nativeMetres": [
+            2.741815263609279,
+            -0.7421502065683929,
+            0.9118577126589043
+          ],
+          "returnedMetres": [
+            2.741815305373545,
+            -0.7421504814023849,
+            0.9118579893342023
+          ],
+          "differenceMm": 0.0003922081049516026
+        },
+        {
+          "timeMs": 2100,
+          "nativeMetres": [
+            2.7378426377093814,
+            -0.7498452729765459,
+            0.9125796113211155
+          ],
+          "returnedMetres": [
+            2.7412794884034613,
+            -0.742344469119333,
+            0.91204406372591
+          ],
+          "differenceMm": 8.26805977388328
+        },
+        {
+          "timeMs": 2120,
+          "nativeMetres": [
+            2.7403932120322687,
+            -0.7424357746594314,
+            0.9122257514445624
+          ],
+          "returnedMetres": [
+            2.7403927601561495,
+            -0.7424372690383272,
+            0.9122260687861325
+          ],
+          "differenceMm": 0.0015931308744915197
+        },
+        {
+          "timeMs": 2399,
+          "nativeMetres": [
+            2.8279984048843168,
+            -0.41644762287305453,
+            0.8945661146776036
+          ],
+          "returnedMetres": [
+            2.8279985036821955,
+            -0.41644765379339377,
+            0.8945663637100882
+          ],
+          "differenceMm": 0.00026969291171638233
+        },
+        {
+          "timeMs": 2400,
+          "nativeMetres": [
+            2.8283746159386878,
+            -0.41458561086969337,
+            0.8944797589438913
+          ],
+          "returnedMetres": [
+            2.828374714373784,
+            -0.41458564380494906,
+            0.894480008211135
+          ],
+          "differenceMm": 0.00027001547734461297
+        }
+      ],
+      "residuals": {
+        "nativeToReferenceMm": 0.0001747526817728435,
+        "returnedToReaderMm": 0.00011842516598350617
+      },
+      "loopGapMm": {
+        "native": 0.00018135085013088503,
+        "returned": 0.00018135065440543914
+      },
+      "counterfactual": {
+        "nativeResampledMetres": [
+          2.741279712139672,
+          -0.7423435649189241,
+          0.912043765415792
+        ],
+        "nativeToResampledMm": 8.26899239662239,
+        "resampledToReturnedMm": 0.0009780721845290804,
+        "rotationOnlyShiftMm": 8.26899239662239
+      },
+      "checks": {
+        "sameBindPosition": true,
+        "allNativeChannelsLostPeak": true,
+        "sameReportedCorner": true,
+        "largePeakError": true,
+        "closeOnFlankingSamples": true,
+        "closeAtClipEnds": true,
+        "predictedByResampling": true
+      },
+      "confirmed": true
+    },
+    {
+      "target": "Chime",
+      "clip": "ring",
+      "timeMs": 500,
+      "triangle": 48,
+      "corner": 1,
+      "nativeVertex": 105,
+      "returnedVertex": 57,
+      "nativeSha256": "296b0c15703eba813e60fcd95736bc2ff3810d71555b28638b6e1b849343204f",
+      "returnedSha256": "c2681ef34b7aca323b92e6eb957f48306029b8469934d340199a75cfca2b76cb",
+      "registered": {
+        "maxMm": 9.824580992945624,
+        "maxAtFrameStartsMm": 0.003956033790992854,
+        "maxAtEndpointMm": 1.5832483768463135e-05,
+        "maxLoopGapMm": 0
+      },
+      "authoredTimes": 3,
+      "storedTimes": 19,
+      "timestampAlignmentByHz": {
+        "25": {
+          "authored": 2,
+          "stored": 2
+        },
+        "50": {
+          "authored": 3,
+          "stored": 3
+        },
+        "100": {
+          "authored": 3,
+          "stored": 3
+        }
+      },
+      "missingMidpointChannels": [
+        "hinge/rotation",
+        "Chime/weights"
+      ],
+      "samples": [
+        {
+          "timeMs": 0,
+          "nativeMetres": [
+            0.5002081394195557,
+            0.9202081561088562,
+            0.07000000029802322
+          ],
+          "returnedMetres": [
+            0.5002081394195562,
+            0.9202081573068561,
+            0.07000001604671659
+          ],
+          "differenceMm": 1.5794193441354418e-05
+        },
+        {
+          "timeMs": 480,
+          "nativeMetres": [
+            0.4248941004547866,
+            1.1584032021304298,
+            0.08170505789126542
+          ],
+          "returnedMetres": [
+            0.4248937565451548,
+            1.1584032327275167,
+            0.08170508018443176
+          ],
+          "differenceMm": 0.0003459869965995852
+        },
+        {
+          "timeMs": 500,
+          "nativeMetres": [
+            0.4156291953437528,
+            1.1616835250017263,
+            0.08176000061273575
+          ],
+          "returnedMetres": [
+            0.4248937515167178,
+            1.1584032460505198,
+            0.08170508106062094
+          ],
+          "differenceMm": 9.828288113245215
+        },
+        {
+          "timeMs": 520,
+          "nativeMetres": [
+            0.4248940952988775,
+            1.158403203612374,
+            0.08170505789126542
+          ],
+          "returnedMetres": [
+            0.4248937542640578,
+            1.1584032544724812,
+            0.08170508174013928
+          ],
+          "differenceMm": 0.00034563024687136144
+        },
+        {
+          "timeMs": 999,
+          "nativeMetres": [
+            0.4999527443105547,
+            0.920514887737426,
+            0.070000141229867
+          ],
+          "returnedMetres": [
+            0.500007590697841,
+            0.9205637833567937,
+            0.07000535979023464
+          ],
+          "differenceMm": 0.07366234563206202
+        },
+        {
+          "timeMs": 1000,
+          "nativeMetres": [
+            0.5002081394195557,
+            0.9202081561088562,
+            0.07000000029802322
+          ],
+          "returnedMetres": [
+            0.5002081394195562,
+            0.9202081573068561,
+            0.07000001604671659
+          ],
+          "differenceMm": 1.5794193441354418e-05
+        }
+      ],
+      "residuals": {
+        "nativeToReferenceMm": 0.003770787748578476,
+        "returnedToReaderMm": 3.470856365764067e-05
+      },
+      "loopGapMm": {
+        "native": 0.0,
+        "returned": 0.0
+      },
+      "counterfactual": {
+        "nativeResampledMetres": [
+          0.4248941004547866,
+          1.1584032021304298,
+          0.08170505789126542
+        ],
+        "nativeToResampledMm": 9.82863182538921,
+        "resampledToReturnedMm": 0.00035245364117898666,
+        "rotationOnlyShiftMm": 10.009680857358635,
+        "weightOnlyShiftMm": 0.7420492434009223,
+        "nativeOpen": 0.800000011920929,
+        "resampledOpen": 0.7962624118652344,
+        "returnedOpen": 0.7962623238563982
+      },
+      "checks": {
+        "sameBindPosition": true,
+        "allNativeChannelsLostPeak": true,
+        "sameReportedCorner": true,
+        "largePeakError": true,
+        "closeOnFlankingSamples": true,
+        "closeAtClipEnds": true,
+        "predictedByResampling": true,
+        "predictedFailedMorph": true
+      },
+      "confirmed": true
+    }
+  ]
+}
