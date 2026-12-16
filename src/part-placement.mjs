@@ -1,8 +1,10 @@
-// Discover existing relations in checked source. No plan reconstruction or
-// evaluation here. The preview host checks the actual saved and draft meshes.
+// Discover relations in checked source. Only an explicit size adjustment
+// needs the host's saved mesh. It checks the actual draft before returning.
 import { types } from 'node:util';
+import { graphics } from './artifacts.mjs';
 import { reachable } from './compiler.mjs';
 import { Diagnostic } from './diagnostic.mjs';
+import { parse } from './parser.mjs';
 import { affectedTargets, controlRevision } from './project-controls.mjs';
 import { core, hash } from './project.mjs';
 import { readPlacement } from './placement-direction.mjs';
@@ -90,7 +92,7 @@ function placements(project, target) {
     }
     part.support = base.key;
   }
-  return { parts, passive };
+  return { parts, passive, physical, root };
 }
 
 // The revision namespace is disjoint from control IDs (file#name).
@@ -117,7 +119,7 @@ function plain(value, array) {
   const keys = Reflect.ownKeys(value);
   if (array && (value.length > 32 || keys.length !== value.length + 1)) return false;
   return keys.every((key, index) => (array ? key === (index === value.length ? 'length' : String(index)) :
-    ['sheetRevision', 'child', 'support', 'side', 'preserveTargets', 'move'].includes(key)) &&
+    ['sheetRevision', 'child', 'support', 'side', 'preserveTargets', 'move', 'keepPartSizes'].includes(key)) &&
     Object.hasOwn(Object.getOwnPropertyDescriptor(value, key), 'value'));
 }
 
@@ -125,6 +127,9 @@ function validateRequest(request, direction = false) {
   const invalid = () => { throw new Diagnostic('RG429', 'Give sheetRevision, child, support, side and optional preserveTargets.'); };
   if (!plain(request, false) || !Object.hasOwn(request, 'sheetRevision') ||
       typeof request.sheetRevision !== 'string' || !/^[0-9a-f]{64}$/.test(request.sheetRevision)) invalid();
+  if (Object.hasOwn(request, 'keepPartSizes') && request.keepPartSizes !== true) {
+    throw new Diagnostic('RG429', 'Set keepPartSizes to true or omit it.');
+  }
   const fields = ['child', 'support', 'side'];
   if (direction) {
     if (fields.some(key => Object.hasOwn(request, key)) || typeof request.move !== 'string' ||
@@ -151,46 +156,111 @@ export function selectPlacement(project, sources, target, input) {
     'Give one changed relation with a placed part, a face and a named support. Use exact keys for ambiguous names.' };
   const request = { sheetRevision, ...relation };
   if (Object.hasOwn(input, 'preserveTargets')) request.preserveTargets = preserveTargets;
+  if (Object.hasOwn(input, 'keepPartSizes')) request.keepPartSizes = true;
   return { request };
 }
 
 export function placementRevision(project, sources, target, request) {
   const preserve = validateRequest(request);
   const { sheetRevision, child, support, side } = request;
-  return controlRevision(project, sources, target, 'riffglass.placement/1',
-    [sheetRevision, child, support, side, preserve]);
+  const choice = [sheetRevision, child, support, side, preserve];
+  if (Object.hasOwn(request, 'keepPartSizes')) choice.push(true);
+  return controlRevision(project, sources, target, 'riffglass.placement/1', choice);
 }
 
 function stale() {
   throw new Diagnostic('RG411', 'The placement source changed. Review the current sheet and preview again.');
 }
 
+const axes = ['width', 'height', 'depth'];
+const validSize = n => Number.isFinite(n) && n >= 0.001 && n <= 1000;
+
+// Use the same token in the checked declaration and in the source reparse.
+// Parentheses, reordered labels, comments and the axis spelling stay intact.
+function fitToken(call, starts) {
+  if (call?.kind !== 'method' || call.name !== 'fitSize' ||
+      call.target.kind !== 'call' || call.target.callee.name !== 'merge') return;
+  const arg = (name, index) => call.args.find((a, i) => a.name ? a.name === name : i === index)?.value;
+  const size = arg('size', 0), axis = arg('axis', 1);
+  if (size?.kind !== 'number' || size.unit !== 'm' || !validSize(Number(size.value)) ||
+      axis && (axis.kind !== 'string' || !axes.includes(axis.value))) return;
+  const { line, column } = size.loc;
+  return { axis: axis?.value ?? 'height', offset: starts[line - 1] + column - 1, before: size.value + 'm' };
+}
+
+// Uniform positive scale commutes with a centered, zero-gap placement.
+// Project the whole moving branch on the fitted axis in saved metres.
+// A relation-only draft could exceed the scale limits before correction.
+function adjustFit(root, physical, source, starts, proposal, getSavedMesh) {
+  const token = fitToken(root.value, starts);
+  if (!token || root.loc.file !== proposal.path) {
+    return { reason: 'Use a literal fitSize in metres and a literal or default axis in the same module as the child.' };
+  }
+  const { axis, offset, before } = token;
+  if (source.slice(offset, offset + before.length) !== before) stale();
+  const mesh = typeof getSavedMesh === 'function' && getSavedMesh();
+  const mismatch = { reason: 'Use the current fitted mesh and its complete set of named parts.' };
+  if (!Array.isArray(mesh) || mesh.length !== physical.size ||
+      mesh.some(p => !physical.has(p?.key)) || core.triangleCount(mesh) > 65_536) return mismatch;
+  const index = axes.indexOf(axis), face = faces.indexOf(proposal.side);
+  const bounds = new Map(mesh.map(p => [p.key, graphics.bounds([p])[index]]));
+  if (bounds.size !== physical.size) return mismatch;
+  const [a, b] = bounds.get(proposal.child), [c, d] = bounds.get(proposal.support);
+  const shift = index !== (face >> 1) ? ((c - a) + (d - b)) / 2 : face % 2 ? d - a : c - b;
+  const moving = new Set([proposal.child, ...proposal.followers]);
+  const ends = [...bounds].flatMap(([key, pair]) => moving.has(key) ? pair.map(v => v + shift) : pair);
+  const original = [...bounds.values()].flat();
+  const span = values => Math.max(...values) - Math.min(...values);
+  const eps = Math.max(1e-14, 64 * Number.EPSILON * Math.max(...original.map(Math.abs), ...ends.map(Math.abs)));
+  const size = Number(before.slice(0, -1)), extent = span(ends);
+  if (!Number.isFinite(extent) || Math.abs(span(original) - size) > eps) return mismatch;
+  if (Math.abs(extent - size) <= eps) return {};
+  // Suppress last-digit noise. The host still checks the compiled draft at full precision.
+  const after = Number(extent.toPrecision(15));
+  if (!validSize(after)) return { reason: 'Keeping part sizes would put the fitted size outside 0.001m to 1000m.' };
+  return { fit: { axis, before: size, after, declaration: root.name }, edit: { offset, before, after: after + 'm' } };
+}
+
 // For use with a freshly resolved proposal. The save path must regenerate
 // the edits from the reviewed request, never accept patches from the caller.
-export function applyPlacementPatch(source, { path, declaration, expectedSha256, edits, side }) {
+export function applyPlacementPatch(source, { target, path, declaration, expectedSha256, edits, side, fit, keepPartSizes }) {
   if (typeof source !== 'string' || !source.isWellFormed() || hash(source) !== expectedSha256 ||
-      !Array.isArray(edits) || ![1, 2].includes(edits.length)) stale();
+      !Array.isArray(edits) || !(fit === undefined ? [1, 2] : [2, 3]).includes(edits.length)) stale();
   const scope = declarations(path, source).find(d => d.kind === 'const' && d.name === declaration);
   if (!scope) stale();
+  let token;
+  if (fit !== undefined) {
+    if (keepPartSizes !== true || !fit || !validSize(fit.after) || fit.after === fit.before ||
+        fit.declaration !== target || fit.declaration === declaration) stale();
+    const model = parse(path, source).find(d => d.kind === 'const' && d.name === fit.declaration);
+    token = fitToken(model?.value, offsets(source));
+    if (!token || token.axis !== fit.axis || Number(token.before.slice(0, -1)) !== fit.before) stale();
+  }
   let cursor = 0, text = '';
   for (const { offset, before, after } of edits) {
     if (typeof before !== 'string' || !before || before === after || !Number.isSafeInteger(offset) ||
-        offset < scope.start || offset < cursor || offset + before.length > scope.end ||
-        source.slice(offset, offset + before.length) !== before) stale();
-    if (before.startsWith('"') ? !faces.includes(side) || after !== JSON.stringify(side) :
-      !identifier(before) || !identifier(after)) stale();
+        offset < cursor || source.slice(offset, offset + before.length) !== before) stale();
+    if (offset === token?.offset) {
+      if (before !== token.before || after !== fit.after + 'm') stale();
+      token = undefined;
+    } else {
+      if (offset < scope.start || offset + before.length > scope.end) stale();
+      if (before.startsWith('"') ? !faces.includes(side) || after !== JSON.stringify(side) :
+        !identifier(before) || !identifier(after)) stale();
+    }
     text += source.slice(cursor, offset) + after;
     cursor = offset + before.length;
   }
+  if (token) stale();
   return text + source.slice(cursor);
 }
 
-export function proposePlacement(project, sources, target, request) {
+export function proposePlacement(project, sources, target, request, getSavedMesh) {
   const preserve = validateRequest(request);
   const { child, support, side, sheetRevision } = request;
   if (sheetHash(project, sources, target) !== sheetRevision) stale();
   const decline = reason => ({ status: 'declined', target, reason });
-  const { parts, reason } = placements(project, target);
+  const { parts, physical, root, reason } = placements(project, target);
   if (reason) return decline(reason);
   const part = parts.get(child), base = parts.get(support);
   if (!part?.anchor || part.row || !base || base.row) return decline('Choose a placed child and a single support from the sheet.');
@@ -229,10 +299,21 @@ export function proposePlacement(project, sources, target, request) {
     }
     edits.push({ offset, before, after });
   }
-  edits.sort((a, b) => a.offset - b.offset);
   const proposal = { status: 'proposed', target, sheetRevision, child, support, side, previous: { support: part.support, side: part.face.value },
     followers: [...branch].slice(1), affectedTargets: affected, path, declaration: part.decl.name, expectedSha256: hash(source),
     revision: placementRevision(project, sources, target, request), edits };
+  if (Object.hasOwn(request, 'keepPartSizes')) {
+    proposal.keepPartSizes = true;
+    if (root.value.kind === 'method') {
+      const { fit, edit, reason } = adjustFit(root, physical, source, starts, proposal, getSavedMesh);
+      if (reason) return decline(reason);
+      if (fit) {
+        proposal.fit = fit;
+        edits.push(edit);
+      }
+    }
+  }
+  edits.sort((a, b) => a.offset - b.offset);
   if (Buffer.byteLength(applyPlacementPatch(source, proposal)) > 256_000) return decline('The edited module would exceed 256,000 bytes.');
   return proposal;
 }

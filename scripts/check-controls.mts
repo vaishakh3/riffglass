@@ -8,7 +8,11 @@ export function moveLamp(project: Project) {
   if (!lamp?.support) return;
   const request = { sheetRevision, child: lamp.key, support: 'engine', side: 'front' } as const;
   const preview = project.previewPlacement('Model', request, { compare: true, views: ['front', 'back'] });
-  project.previewPlacement('Model', { sheetRevision, move: 'Move the lamp to the front of the engine.' });
+  project.previewPlacement('Model', { sheetRevision, move: 'Move the lamp to the front of the engine.', keepPartSizes: true });
+  const rigid = project.previewPlacement('Model', { ...request, keepPartSizes: true });
+  if (rigid.status === 'proposed' && rigid.fit) rigid.fit.after.toFixed(4);
+  // @ts-expect-error A fit adjustment is calculated from the model.
+  project.previewPlacement('Model', { ...request, keepPartSizes: 0.9 });
   // @ts-expect-error Do not mix a typed placement with a direction.
   project.previewPlacement('Model', { ...request, move: 'Put the lamp behind the engine' });
   // @ts-expect-error A direct face placement cannot target the center.

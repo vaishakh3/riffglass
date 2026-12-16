@@ -553,11 +553,15 @@ export interface PlacementSheet {
   readonly reason?: string;
 }
 export interface PlacementRequest extends PlacementRelation {
+  /** Let the overall fitted size change to keep all pieces at the saved scale. */
+  readonly keepPartSizes?: true;
   readonly sheetRevision: string;
   readonly child: string;
   readonly preserveTargets?: readonly string[];
 }
 export interface PlacementDirection {
+  /** Let the overall fitted size change to keep all pieces at the saved scale. */
+  readonly keepPartSizes?: true;
   readonly sheetRevision: string;
   /** One explicit change of face or support in English. */
   readonly move: string;
@@ -589,6 +593,13 @@ export type PlacementPreview = {
 } | (Omit<PlacementRequest, 'preserveTargets'> & {
   readonly status: 'proposed';
   readonly target: string;
+  /** Present only when the fitted dimension changes. Distances are in metres. */
+  readonly fit?: {
+    readonly declaration: string;
+    readonly axis: 'width' | 'height' | 'depth';
+    readonly before: number;
+    readonly after: number;
+  };
   readonly previous: PlacementRelation;
   readonly followers: readonly string[];
   readonly affectedTargets: readonly string[];

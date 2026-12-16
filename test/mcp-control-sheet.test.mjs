@@ -146,6 +146,43 @@ for (const authoring of [false, true]) {
     assert.deepEqual(disk(), before);
   });
 
+  test(mode + ' MCP keeps a fitted lamp rigid only after reviewing the new overall height', async t => {
+    const { root, put, read } = project(t);
+    put('main.rg', train);
+    const target = 'Model';
+    const { check, preview, apply } = await connect(t, root, { authoring, controlSheet: true, allowWrite: true });
+    const { sheetRevision } = data(await check({ target, sheet: 'placements' }));
+    const request = { sheetRevision, move: 'Put the lamp below the engine.' };
+    const relation = { sheetRevision, child: 'lamp', support: 'engine', side: 'below' };
+    const original = data(await preview({ target, request }));
+    assert.equal(original.status, 'declined');
+    assert.ok(!original.apply && !original.edits);
+    for (const keepPartSizes of [false, 'true', 1]) {
+      assert.ok((await preview({ target, request: { ...request, keepPartSizes } })).isError);
+    }
+    const proposal = data(await preview({ target, request: { ...request, keepPartSizes: true } }));
+    assert.equal(proposal.status, 'proposed');
+    const { fit, apply: edit } = proposal;
+    assert.deepEqual(edit.placement, { ...relation, keepPartSizes: true });
+    assert.deepEqual(fit, { axis: 'height', before: 0.8, after: 1.06666666666667, declaration: 'Model' });
+    assert.deepEqual(proposal.edits.map(e => e.after), ['part_engine', '"below"', fit.after + 'm']);
+    assert.deepEqual(proposal.audit.changed, []);
+    assert.deepEqual(proposal.audit.moved.map(p => p.key), ['lamp']);
+    assert.deepEqual(data(await preview({ target, request: edit.placement })), proposal);
+    const fixed = { ...request, keepPartSizes: true, preserveTargets: ['Film'] };
+    assert.equal(data(await preview({ target, request: fixed })).status, 'declined');
+    for (const change of [{ placement: relation }, { fit }, { placement: { ...edit.placement, fit } }]) {
+      assert.ok((await apply({ ...edit, ...change })).isError);
+    }
+    assert.equal(read('main.rg'), train);
+    assert.equal(data(await apply(edit)).applied, true);
+    const expected = train.replace('place(part_wagon, "back")', 'place(part_engine, "below")')
+      .replace('.fitSize(0.8m)', '.fitSize(1.06666666666667m)');
+    assert.equal(read('main.rg'), expected);
+    assert.ok((await apply(edit)).isError);
+    assert.equal(read('main.rg'), expected);
+  });
+
   test(mode + ' MCP placement apply binds the whole request, sources and both fingerprints', async t => {
     const { root, put, read } = project(t);
     // The write lease is durable even when a reviewed save is rejected.

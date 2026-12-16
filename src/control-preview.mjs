@@ -111,18 +111,19 @@ export function openForPreview(directory, sources) {
       request = choice.request;
     }
     const { withinBudget, savedPlan, draftFor, verify } = reviewInputs(project, sources, initial, name);
-    const propose = placement ? proposePlacement : proposeControl;
-    const patch = placement ? applyPlacementPatch : applyControlPatch;
-    const proposal = propose(project, sources, name, request);
+    let baseline;
+    const proposal = placement
+      ? proposePlacement(project, sources, name, request, () => (baseline ??= savedPlan()).plan.value)
+      : proposeControl(project, sources, name, request);
     if (proposal.status === 'declined') return proposal;
 
-    const draft = draftFor(proposal, patch);
+    const draft = draftFor(proposal, placement ? applyPlacementPatch : applyControlPatch);
     const item = draft.target(name);
-    let baseline, evaluated, movement;
+    let evaluated, movement;
     if (placement) {
       // Fitting can rescale the entire model even if the new faces touch.
       // Reject the change before returning any edits or drawing a sheet.
-      baseline = savedPlan();
+      baseline ??= savedPlan();
       evaluated = draft.plan(item);
       const audit = auditPlacement(baseline.plan.value, evaluated.value, proposal);
       verify();

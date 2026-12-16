@@ -230,3 +230,29 @@ test('an English preview lowers to the same guarded move and refuses stale or ma
   assert.equal(reads, 0);
   assert.equal(read(), train);
 });
+
+test('keepPartSizes pins the original scale and rechecks unchanged and adjusted fits', t => {
+  const { sdk, request, save, read } = setup(t);
+  const { sheetRevision } = request;
+  const fixed = { sheetRevision, keepPartSizes: true, move: 'Put the lamp below the engine' };
+  const preview = sdk.previewPlacement(target, fixed, { ...options, compare: true });
+  assert.equal(preview.status, 'proposed');
+  assert.equal(preview.keepPartSizes, true);
+  assert.equal(preview.fit.axis, 'height');
+  assert.ok(Math.abs(preview.fit.after - 16 / 15) < 1e-12);
+  assert.deepEqual(preview.audit.changed, []);
+  assert.deepEqual(preview.audit.unexpected, []);
+  assert.ok(preview.comparison.changedPixels.some(Boolean));
+  assert.deepEqual(preview.audit.moved.map(r => r.key), ['lamp']);
+  const normal = sdk.previewPlacement(target, request, options);
+  const unchanged = sdk.previewPlacement(target, { ...request, keepPartSizes: true }, options);
+  assert.equal(unchanged.fit, undefined);
+  assert.notEqual(unchanged.revision, normal.revision);
+  assert.deepEqual(unchanged.inspection, normal.inspection);
+  for (const input of [{ ...fixed, fit: preview.fit }, { ...fixed, keepPartSizes: false }]) {
+    assert.throws(() => sdk.previewPlacement(target, input), { code: 'RG429' });
+  }
+  assert.equal(read(), train);
+  save(train.replace('.fitSize(0.8m)', '.fitSize(0.7m)'));
+  assert.throws(() => sdk.previewPlacement(target, fixed), { code: 'RG411' });
+});

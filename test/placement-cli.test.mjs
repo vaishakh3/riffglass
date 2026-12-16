@@ -109,3 +109,14 @@ test('the CLI audits a move in words and refuses incomplete relationships withou
   assert.ok(result.audit.eligible);
   assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), train);
 });
+
+test('inspect reports a changed overall height before a creator accepts a fitted move', t => {
+  const { request, ok, data, root } = setup(t);
+  request({ side: 'below', keepPartSizes: true });
+  const result = data(inspect);
+  assert.equal(result.edits.length, 3);
+  assert.equal(result.fit.axis, 'height');
+  assert.ok(Math.abs(result.fit.after - 16 / 15) < 1e-12);
+  assert.match(ok(inspect), /Fitted height · 0\.8m → 1\.066\d+m · part sizes fixed/);
+  assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), train);
+});

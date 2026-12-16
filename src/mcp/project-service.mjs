@@ -608,14 +608,16 @@ export function projectService(directory) {
     const choice = apply ? { request: input.placement } : selectPlacement(project, sources, target, input.request);
     if (choice.status === 'declined') return decline(choice);
     const { request } = choice;
-    const proposal = proposePlacement(project, sources, target, request);
+    let base;
+    const proposal = proposePlacement(project, sources, target, request,
+      () => (base ??= findTarget(target, fingerprint, project)).plan.value);
     if (proposal.status === 'declined') return decline(proposal);
     const { path, declaration, expectedSha256, revision } = proposal;
     if (apply && (input.revision !== revision || input.expectedSha256 !== expectedSha256)) stale();
     if (apply && (!fingerprint || !input.previewFingerprint)) {
       throw new Diagnostic('RG426', 'Use both fingerprints from the placement preview.');
     }
-    const base = findTarget(target, fingerprint, project);
+    base ??= findTarget(target, fingerprint, project);
     const previous = sources.get(path);
     const text = applyPlacementPatch(previous, proposal);
     let review, picture;

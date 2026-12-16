@@ -145,12 +145,13 @@ function sheetSchemas() {
     z.tuple([key, field, z.literal('by'), length]),
     z.tuple([key, z.literal('color'), z.string().regex(/^#[0-9a-fA-F]{6}$/)]),
   ]).nullable();
-  const placement = request.extend({ child: key, support: key,
+  const attachment = request.extend({ keepPartSizes: z.literal(true).optional() });
+  const placement = attachment.extend({ child: key, support: key,
     side: z.enum(['left', 'right', 'below', 'above', 'back', 'front']) });
   const direction = directionInput.extend({ request: z.union([
     directionInput.shape.request,
     request.extend({ selection: z.tuple([controlInput.shape.id, controlInput.shape.value]).nullable() }),
-    request.extend({ part }), placement, request.extend({ move: z.string().min(1).max(512) }),
+    request.extend({ part }), placement, attachment.extend({ move: z.string().min(1).max(512) }),
   ]) });
 
   // MCP needs one top-level object. Recheck each strict alternative to
@@ -175,7 +176,7 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
     if (authoring && !authoringTools.has(name)) return;
     if (authoring) description = authoringTools.get(name);
     if (controlSheet && name === 'riffglass_check') description += ' Use target with sheet true for controls, "parts" for dimensions and colors or "placements" for attachments.';
-    if (controlSheet && name === 'riffglass_control_preview') description += ' Send sheetRevision with selection [id,value] or part [key,field,"5cm"], [key,field,"by","+1mm"], [key,"color","#rrggbb"]. Use null to decline. For a placement send sheetRevision with child, support and side or one English move. Check audit.moved.';
+    if (controlSheet && name === 'riffglass_control_preview') description += ' Send sheetRevision with selection [id,value] or part [key,field,"5cm"], [key,field,"by","+1mm"], [key,"color","#rrggbb"]. Use null to decline. For a placement send sheetRevision with child, support and side or one English move. Use keepPartSizes:true only to let the overall size change. Check fit and audit.moved.';
     register(server, name, description, ...rest);
   }
   // Printing the expanded UUID grammar on every model request is expensive.

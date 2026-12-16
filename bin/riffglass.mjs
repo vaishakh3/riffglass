@@ -605,6 +605,10 @@ try {
           const lines = [`${output} · ${data.tiles.length} tiles · ${data.distinctImages} distinct · ${data.flagged} flagged`];
           if (proposal) {
             const change = isPlacement(proposal) ? `${proposal.child} → ${proposal.support} (${proposal.side})` : proposal.id;
+            if (proposal.fit) {
+              const { axis, before, after } = proposal.fit;
+              lines.unshift(`Fitted ${axis} · ${before}m → ${after}m · part sizes fixed`);
+            }
             lines.unshift(`Draft · ${change} · affects ${proposal.affectedTargets.join(', ')}`);
             if (comparison) {
               const { saved, changedPixels } = comparison;
