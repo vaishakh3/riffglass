@@ -1,6 +1,6 @@
 // Synthetic replay receipts and a four-picture card film. No gameplay capture.
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -11,7 +11,8 @@ import { hash, json, loadProject, version } from '../src/project.mjs';
 import { verifyFilm } from '../src/verify-film.mjs';
 
 function fixture(t) {
-  const root = mkdtempSync(join(tmpdir(), 'riffglass-delivery-'));
+  // Match the CLI's canonical replay root, including macOS /var → /private/var.
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'riffglass-delivery-')));
   t.after(() => rmSync(root, { force: true, recursive: true }));
   return root;
 }

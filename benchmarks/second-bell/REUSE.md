@@ -20,7 +20,7 @@ do
   mkdir "$out/$engine"
   git archive 2c3c99d34ff3fd4b0de98b48a0f3048af5b5d18a \
     src kernels templates bin package.json package-lock.json docs/examples/tidelands \
-    benchmarks/second-bell benchmarks/campaign.mjs | tar -xC "$out/$engine"
+    benchmarks/second-bell benchmarks/campaign.mjs docs/examples/solstice-campaign | tar -xC "$out/$engine"
   ln -s "$root/node_modules" "$out/$engine/node_modules"
   git archive 7d713414aca786f0e35fbef53438c2b677c0f121 benchmarks/second-bell/deliver.mjs \
     benchmarks/second-bell/DELIVERY.md | tar -xC "$out/$engine"
@@ -33,5 +33,7 @@ cp src/shot-cache.mjs "$out/candidate/src/"
   node benchmarks/second-bell/run.mjs ../after --tokens "$TOOLS" --take ../before/base/takes/evening.take &&
   node benchmarks/second-bell/deliver.mjs ../after ../after-delivery --clean --movie)
 ```
+
+The first candidate command stopped during module import, before opening a project, because the archive omitted the Solstice module used by `benchmarks/campaign.mjs`. Include the same module as in the original archive, as shown above. No measurement or engine setting changed.
 
 Use the pair of `report.json` files in each authoring and delivery directory. Keep each full first result, including any errors, and verify the paired comparison against those reports.
