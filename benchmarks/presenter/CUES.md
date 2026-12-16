@@ -34,3 +34,11 @@ Pass `--delivery candid` to `build.py` for one brief look away from the lens. Th
 The eyes move first, the head follows and the eyes return before the head settles. A blink that would cover the glance moves earlier. In `performance.json`, `glance.afterWord` is the zero-based word index. The four values of `glance.timesMs` mark departure, arrival, return start and renewed eye contact. A null `glance` means no pause qualified. To edit the motion, use `miraLookKeys`, `miraUpKeys` and `miraMotion` in `main.rg`.
 
 With `--probe`, each eye must stay within 2° of the intended point whenever at least half its normal opening is visible. During the glance, the point moves in the lens plane according to the plan in `performance.json`. Each eye’s `glance` rows in `eyeGeometry` report both its actual angle from the lens and its error from the planned point at visible frame starts. The full hold must be visible for at least two frames. Run `python3 test_candid.py` with the presenter build dependencies to check the timeline and the moving iris and lid geometry.
+
+## Jaw motion between lip contacts
+
+Fast speech can turn a short vowel into a one-frame flash of teeth. To soften these peaks, pass `--jaw-inertia` to `build.py`. The builder changes only the `open` curve. It keeps separate controls for lip pressure, pursing, width, the smile and head movement. You can still edit the resulting keys in `main.rg`.
+
+The builder looks 100 ms each way on the original 5 ms grid, giving nearer samples more weight with a Gaussian of standard deviation 34 ms. It reflects the opening curve with opposite sign at the boundaries of each closure. This keeps the jaw closed across the entire contact and stops one vowel from moving the jaw through an intervening M, P or B. The outer ends of the shot hold their original values. The fit keeps the same closure pins and limit of 128 keys per channel.
+
+This is an animation control for a known line. It needs future sounds, so a live microphone would add latency. The time constants are artistic choices. Review a brief vowel next to a consonant, a longer held vowel and a deliberate pause. A smaller jaw excursion can hide a useful emphasis. Compare the signed gap in `timing.py` and watch the two movies at normal speed with the same voice.

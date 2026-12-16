@@ -410,7 +410,53 @@ def _fit(values, pins, error):
     return [[t / 1000, round(values[t], 4)] for t in sorted(kept)]
 
 
-def cues(speech, *, pcm=None, conversational=False, glance=None, independent_cheeks=False):
+def _jaw_path(values, contacts):
+    """Damp short jaw impulses on the regular five millisecond clock.
+
+    Use the same amount of anticipation and carry-over. Reflect the open
+    curve with a negative sign at each contact to bring the jaw to rest
+    without borrowing motion from a vowel on the other side. Hold the
+    original end values beyond the shot. The remaining mouth cues, including
+    lip pressure, are independent of this filter.
+    """
+    kernel = [(dt, math.exp(-0.5 * (dt / 34) ** 2)) for dt in range(-100, 101, 5)]
+    scale = sum(weight for _, weight in kernel)
+
+    def read(t, left, right):
+        if t < left:
+            t, sign = 2 * left - t, -1
+        elif t > right:
+            t, sign = 2 * right - t, -1
+        else:
+            sign = 1
+        if t <= left or t >= right:
+            return 0
+        # Contact pins need not be multiples of five milliseconds. Resolve
+        # the reflected sample against the regular grid, including padding.
+        whole, extra = divmod(max(0, min(t, DURATION)), 5)
+        base = values[whole * 5]
+        if extra:
+            base += (values[whole * 5 + 5] - base) * extra / 5
+        return sign * base
+
+    result = {}
+    upcoming, left = 0, -math.inf
+    for t in values:
+        while upcoming < len(contacts) and contacts[upcoming][1] < t:
+            left = contacts[upcoming][1]
+            upcoming += 1
+        right = contacts[upcoming][0] if upcoming < len(contacts) else math.inf
+        if t >= right:
+            result[t] = 0
+        else:
+            opening = sum(weight * read(t + dt, left, right) for dt, weight in kernel) / scale
+            result[t] = max(0.0, min(1.0, opening))
+    return result
+
+
+def cues(
+    speech, *, pcm=None, conversational=False, glance=None, independent_cheeks=False, jaw_inertia=False
+):
     """Return {channel: [[seconds, value], ...]} with linear interpolation."""
     phones = _phones(speech)
     vowels, accents = _prosody(phones, pcm, speech["sampleRate"])
@@ -443,6 +489,8 @@ def cues(speech, *, pcm=None, conversational=False, glance=None, independent_che
         for name, value in zip(names, (*mouth, *pose)):
             lo, hi = RANGES[name]
             samples[name][t] = min(hi, max(lo, value))
+    if jaw_inertia:
+        samples["open"] = _jaw_path(samples["open"], contacts)
     result = {}
     for name, values in samples.items():
         tolerance = 0.016 if name in MOUTH else 0.008

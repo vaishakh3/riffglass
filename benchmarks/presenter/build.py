@@ -76,6 +76,7 @@ def construct(
     native_mouth=False,
     native_eyes=False,
     independent_cheeks=False,
+    jaw_inertia=False,
     handheld=False,
 ):
     if delivery not in ("measured", "casual", "candid"):
@@ -112,6 +113,7 @@ def construct(
             conversational=delivery != "measured",
             glance=glance,
             independent_cheeks=independent_cheeks,
+            jaw_inertia=jaw_inertia,
         )
         viewpoint = lens.eye
         if handheld:
@@ -121,6 +123,8 @@ def construct(
             tracks = phone.follow(tracks, movement)
             viewpoint = phone.lenses(movement)
         performance = metrics(timing, tracks)
+        if jaw_inertia:
+            performance["jawInertia"] = True
         if handheld:
             performance["handheld"] = dict(seed=actor.seed, views=len(movement))
         if delivery == "candid":
@@ -255,6 +259,9 @@ if __name__ == "__main__":
         help="keep cheek and lid expression independent of lip closures and rounding",
     )
     parser.add_argument(
+        "--jaw-inertia", action="store_true", help="damp quick changes in jaw opening between lip contacts"
+    )
+    parser.add_argument(
         "--handheld", action="store_true", help="move the phone with the recording arm and follow its lens"
     )
     args = parser.parse_args()
@@ -271,5 +278,6 @@ if __name__ == "__main__":
         native_mouth=args.native_mouth,
         native_eyes=args.native_eyes,
         independent_cheeks=args.independent_cheeks,
+        jaw_inertia=args.jaw_inertia,
         handheld=args.handheld,
     )
