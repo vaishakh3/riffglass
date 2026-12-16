@@ -76,6 +76,7 @@ def construct(
     proportions=False,
     mandible=False,
     nasal_shape=False,
+    alar_roll=False,
     smile_shape=False,
     sockets=False,
     chin_shape=False,
@@ -174,7 +175,7 @@ def construct(
 
             head = soften_jaw(head, SOURCE, performer)
             performance["mandible"] = True
-        if nasal_shape:
+        if nasal_shape or alar_roll:
             from nasal_shape import sculpt as shape_nose
 
             head = shape_nose(head, SOURCE, performer)
@@ -202,6 +203,11 @@ def construct(
             performance["independentCheeks"] = True
             poses = split_smile(head, poses, SOURCE)
             lift = "cheek"
+        if alar_roll:
+            from alar_roll import fit as round_rims
+
+            head, poses = round_rims(head, poses, SOURCE, performer)
+            performance["alarRoll"] = True
         if actor == INES:
             clothes = jacket(head, SOURCE["neck"], actor.skin)
         else:
@@ -334,6 +340,11 @@ if __name__ == "__main__":
         help="shape the nasal tip, nostril rims and upper lip transition for each performer",
     )
     parser.add_argument(
+        "--alar-roll",
+        action="store_true",
+        help="round the nostril margins and shape the philtrum (implies --nasal-shape)",
+    )
+    parser.add_argument(
         "--smile-shape",
         action="store_true",
         help="turn the mouth corners inward and lift the cheek pads with the smile",
@@ -395,6 +406,7 @@ if __name__ == "__main__":
         proportions=args.proportions,
         mandible=args.mandible,
         nasal_shape=args.nasal_shape,
+        alar_roll=args.alar_roll,
         smile_shape=args.smile_shape,
         sockets=args.sockets,
         chin_shape=args.chin_shape,
