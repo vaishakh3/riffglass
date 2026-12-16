@@ -61,6 +61,8 @@ riffglass inspect Model --input move.json --compare --views front,quarter,right,
 
 For `proposed`, confirm `child` is `wagon`, `support` is `engine` and `side` is `right`. You can also supply those three fields in place of `move`. Check `audit.moved` for the wagon and lamp. It gives each displacement in metres.
 
+If `fitSize` would resize a part, the move is refused. To keep the pieces at their original sizes and allow the overall dimension to change, add `"keepPartSizes": true`. Review `fit` for the previous and new dimension in metres. The [lamp example](javascript-api.md#keep-part-sizes) shows why the train gets taller.
+
 Both forms need a JSON file and a current placement sheet revision. A `.txt` file or stdin supplies a control direction. `propose` only handles literal control changes.
 
 ## Measure a joint

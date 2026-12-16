@@ -208,6 +208,8 @@ With `--control-sheet`, call `riffglass_check({"target":"Model","sheet":"placeme
 
 Omit `frame` to skip the PNG. A `declined` move returns no patch or save request. For `proposed`, check `apply.placement`. Here `child` is `wagon`, `support` is `engine` and `side` is `right`. You can also preview those three fields in place of `move`. Check `followers` for the lamp, then review `affectedTargets`, `edits` and `audit`.
 
+Only when a different overall size is acceptable, add `"keepPartSizes": true` to the placement request. A changed `fitSize` appears in `fit` with the axis and original and proposed dimensions in metres. Check the [fitted move](javascript-api.md#keep-part-sizes) and its effect on downstream shots. The reviewed choice is part of `apply.placement`.
+
 With `--allow-write`, pass the returned `apply` object unchanged to `riffglass_control_apply`. Saving requires the typed placement. The server reconstructs the edits, checks the source revisions and both render fingerprints, and repeats the geometry check. After a save, `RG411` or `RG426`, read a fresh placement sheet and preview again. Use one import path per edited file so the overlay and saved module affect the same exports.
 
 #### Choose a discovery method
@@ -229,7 +231,7 @@ With named parts, `--control-sheet` adds [558 tokens or 1,898 UTF-8 bytes](https
 
 With typed moves, enabling `--control-sheet` adds [864 tokens or 3,025 bytes](https://github.com/vaishakh3/riffglass/blob/main/docs/benchmarks/authoring/directions/mcp-placements.json) to either catalog. The same Desk edit cost 9,365 tokens with standard preflight, 2,271 with a standard sheet, 1,839 with a focused sheet and 626 with focused search. This rerun measures the effect on an existing control task. Counts include changing source and render digests.
 
-Adding the English `move` option increased that catalog difference to [964 tokens or 3,374 bytes](https://github.com/vaishakh3/riffglass/blob/main/docs/benchmarks/authoring/directions/mcp-move.json). This adds 100 tokens per copy of the sheet-enabled catalog. The repeated Desk edit measured 9,376, 2,281, 1,848 and 637 tokens respectively.
+Adding the English `move` option increased that catalog difference to [964 tokens or 3,374 bytes](https://github.com/vaishakh3/riffglass/blob/main/docs/benchmarks/authoring/directions/mcp-move.json). This adds 100 tokens per copy of the sheet-enabled catalog. The repeated Desk edit measured 9,376, 2,281, 1,848 and 637 tokens respectively. With `keepPartSizes` the difference rose to [1,015 tokens or 3,586 bytes](https://github.com/vaishakh3/riffglass/blob/main/docs/benchmarks/authoring/directions/mcp-rigid.json). The same four Desk calls kept their counts.
 
 ### Find a control without reading the entire target
 

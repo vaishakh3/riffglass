@@ -8,6 +8,8 @@
 
 Try an English request such as “Could the wagon go to the right of the engine?” The [first comparison on three more models](english.md#what-changed-on-three-other-models) resolved 17/21 relations and produced six of seven eligible previews.
 
+When a move would resize the model’s pieces, the [explicit size option](rigid.md) can change the overall dimension. On three new models, 21 of 21 typed moves passed after a correction to the checker, up from six by default.
+
 ## What changed
 
 Each row gives the signed displacement of the named pieces in world metres. Every other part stayed fixed. The columns at right count changed pictures out of four.

@@ -230,7 +230,22 @@ Choose an existing child with a `support`, a single support key and one face (`l
 
 Use a `merge` of named primitive constants from one local module, optionally followed by `fitSize`. Give each child an explicit `.place(anchor, "face")` without offsets, gap or alignment. Repeated rows can stay fixed as `passive` pieces. Both meshes must fit 24 named pieces and 65,536 triangles. The contact check is conservative. Some curved joints or high-detail meshes cannot be verified.
 
-The SDK draws the draft, focusing visibility measurements on the child unless you select another `part`. A proposal includes one or two substitutions at ascending UTF-16 offsets in the original source. No files change. Check all affected exports separately, especially animation and camera framing. The audit covers the selected mesh. English is for preview only. To save the resolved move, use the [MCP review flow](mcp.md#move-a-named-part).
+The SDK draws the draft, focusing visibility measurements on the child unless you select another `part`. A regular move substitutes one or two tokens at ascending UTF-16 offsets in the original source. No files change. Check all affected exports separately, especially animation and camera framing. The audit covers the selected mesh. English is for preview only. To save the resolved move, use the [MCP review flow](mcp.md#move-a-named-part).
+
+### Keep part sizes
+
+Try moving the train’s lamp below its engine. With the original `fitSize(0.8m)`, the extra height would shrink every piece. The default preview declines that move.
+
+```js
+const lamp = project.previewPlacement('Model', {
+  sheetRevision, move: 'Put the lamp below the engine.', keepPartSizes: true,
+}, { compare: true, views: ['front', 'quarter', 'right', 'back'] });
+if (lamp.status === 'proposed') console.log(lamp.fit, lamp.edits);
+```
+
+Here `fit` reports a height change from 0.8 m to about 1.067 m. The draft changes the lamp’s support and face, plus the model’s height literal. The engine, wagon and stack keep their positions and dimensions. Compare the affected shots before saving.
+
+Use `keepPartSizes: true` only when the overall dimension may change. On fitted models this requires the outer `fitSize` to have a literal metre size and a default or literal axis in the child’s module. A new fit must stay within 0.001–1000 m. The host projects the moved pieces onto the fitted axis, recompiles and checks the entire assembly. There is no `fit` entry when the original dimension still works.
 
 ### Edit a portable amplifier
 
