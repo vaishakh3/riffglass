@@ -264,7 +264,11 @@ def shoot(cfg):
         apartment(scene, bob, lamp, shader, box)
     else:
         studio(scene, bob)
-    eyes = cornea.Eyes(rig, lamp, power=1.24, focus=cfg.detail)
+    if cfg.eye_glint:
+        from eye_glint import Eyes
+    else:
+        Eyes = cornea.Eyes
+    eyes = Eyes(rig, lamp, power=1.24, focus=cfg.detail)
     down = Vellus(rig, density=1.0)
     lash = lashes.Lashes(rig, eyes)
     orbital = Orbit(rig, lash, down, take["performer"]) if cfg.detail else None
@@ -334,6 +338,11 @@ if __name__ == "__main__":
     parser.add_argument("--density", type=float, default=0.45)
     parser.add_argument("--fstop", type=float, default=7.1)
     parser.add_argument("--filter", type=float, default=0.79)
+    parser.add_argument(
+        "--eye-glint",
+        action="store_true",
+        help="vary reflected sky light and integrate reflections on the lower tear rim",
+    )
     parser.add_argument(
         "--parting",
         action="store_true",

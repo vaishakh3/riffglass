@@ -42,7 +42,7 @@ class RestartTest(unittest.TestCase):
         baseline = job()
         folder = self.folder / "fixed"
         Frames(folder, baseline, False)
-        for name in ("detail", "dentine", "atelier", "phone_sensor", "lid_follow", "parting"):
+        for name in ("detail", "dentine", "atelier", "phone_sensor", "lid_follow", "parting", "eye_glint"):
             with self.subTest(option=name):
                 self.assertEqual(job(**{name: False}), baseline)
                 alternative = job(**{name: True})
