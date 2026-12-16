@@ -134,6 +134,38 @@ The existing control preview tool also accepts a short [English direction](javas
 
 The preview accepts either `request` (up to 512 UTF-16 code units) or the three typed fields `id`, `value` and `expectedSha256`. Both forms accept `fingerprint` and a zero-based `frame`. Asking for a time after a shortened film clamps to its new final frame. A write always takes typed fields. Keep all three revision pins from an English preview together.
 
+### Preview an orbit start
+
+For the [radio shot with the dial hidden](javascript-api.md#reveal-a-hidden-detail), launch a read-only server from the checkout root.
+
+```sh
+riffglass mcp --project radio-cuts --authoring --orbit-preview
+```
+
+`--orbit-preview` enables control sheets and adds `riffglass_orbit_preview` to either catalog over stdio or [Streamable HTTP](#streamable-http). Call `riffglass_check({"target":"Film","sheet":true})`. Find the start angle in the rows and use the returned `sheetRevision` in these arguments to `riffglass_orbit_preview`.
+
+```json
+{
+  "target": "Film",
+  "shot": "tune-in",
+  "part": "dial",
+  "control": "main.rg#start_tune_in",
+  "sheetRevision": "<digest from check>",
+  "size": "256x144",
+  "limit": 180
+}
+```
+
+Choose the exact part and start control for one shot. Match the authored aspect with even dimensions of 64–320 pixels. `limit` bounds the turn from the saved angle in whole degrees from 0 to 180.
+
+Read `structuredContent.data`. A `declined` result explains why and offers no edit. When a search ran, `search.frames` lists the absolute frame starts and `search.checked` counts checks across all bearings. Trial zero is the saved angle. Each trial reports the minimum and median visible hit counts, the lowest visible fraction as `minimumFraction: [visible, potential]` and any rejection reason. Treat `null` as unmeasured. Use the [JavaScript API](javascript-api.md#reveal-a-hidden-detail) for individual samples.
+
+For `proposed`, inspect `search.trials[search.winner]`, `patch`, `affectedTargets` and both PNG blocks, saved first. `shownFrames` lists up to eight pictured frames and `changedPixels` counts differences per tile excluding labels. MCP writes no pictures.
+
+The returned `selection` pairs the control ID with its proposed value in degrees. With `--allow-write`, pass the entire `apply` object unchanged to `riffglass_control_apply` after review. After a save, a stale sheet, `RG411` or `RG426`, fetch a new sheet and preview again.
+
+The structured reply is limited to 8 KiB. Each PNG can contain up to 1,000,000 bytes before base64 encoding. Orbit previews and `riffglass_inspect` share one cancellable worker. A busy worker or a run exceeding 45 seconds returns `RG410`. HTTP also has a 30-second socket idle timeout.
+
 ### Choose from a control sheet
 
 For a small project, launch either mode with `--control-sheet`. The flag works over stdio and HTTP. It adds no tools or write access.

@@ -271,6 +271,25 @@ riffglass propose CreekCrossing --project bridges --input direction.txt
 printf 'Set creek span to 625cm' | riffglass propose CreekCrossing --project bridges --input - --json
 ```
 
+### Find a part by position
+
+When two knobs look alike, ask for their coordinates before choosing a field. On the same synth, the rightmost cylinder sits 35 cm along +X. The fixed chassis helps orient the other parts.
+
+```js
+const detail = project.partSheet('Model', { spatial: true });
+if ('rows' in detail.spatial) {
+  const knobs = detail.spatial.rows.filter(([, shape]) => shape === 'cylinder');
+  console.log(knobs.sort((a, b) => b[2][0] - a[2][0])[0]);
+  // ['dial_right', 'cylinder', [0.35, 0.26, 0.14], { radius: 0.09, height: 0.12 }, '#fff1cb']
+}
+```
+
+Run `riffglass check Model --project synth --sheet spatial --json` for the same result. `exports` pairs the target and affected export names with their output paths. `spatial.rows` lists up to 128 named primitives, including fixed ones. It gives the local origin [x, y, z], authored dimensions in metres and paint before lighting. A null paint means no explicit paint. These inputs can differ from the bounds of the tessellated mesh.
+
+Use only the outer `rows` to edit. They have the same `sheetRevision` as `--sheet parts`. If a construction cannot be described in full, `spatial.reason` explains why. The sheet skips spatial rows for that assembly and keeps any available fields.
+
+### Use sheets in the CLI
+
 The CLI prints the SDK result, indented by default or one line with `--json`. For English requests use a project-relative UTF-8 `.txt` file or stdin up to 2,048 bytes. For a control or part sheet use `riffglass check <target> --sheet controls` or `--sheet parts`, then pass a project-relative `.json` request to `propose` or `inspect` with `--input`. Both `declined` and `proposed` exit successfully. Inspect `status`. A malformed request or project exits with code 1, an invalid invocation with code 2. To inspect it, add `--input` to [`inspect`](inspection.md#look-at-an-unsaved-change). For a checked write, use [MCP](mcp.md#preview-a-direction).
 
 ## Model GLB
@@ -560,6 +579,20 @@ if (result.status === 'proposed') {
 - Trial zero checks the saved shot at every frame start (1–48 frames). An already clear shot, clipping, an unsafe margin, missing samples or fewer than four potential hits can stop the search. `search` is absent for an invalid request or unsupported source.
 - Candidates refit the camera in alternating 30° steps out to the limit, leaving the signed sweep and timing in place. Each frame needs at least eight visible hits and half the part's potential hits. Both the worst and median hit count must improve. The [ranking and examples](benchmarks/angle-recovery/) show how ties work.
 - Read the samples and both pictures. Only eight frames fit on a sheet. The ray grid treats faces as solid and says nothing about contrast, depth of field or motion between frames. Reopen and recheck the current revision before saving.
+
+To try the same preview in a terminal, run this from the checkout root with the 162° version of `radio-cuts`. Read the revision from the film’s control sheet.
+
+```sh
+revision=$(riffglass check Film --project radio-cuts --sheet controls --json |
+  node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).sheetRevision')
+riffglass preview-orbit Film --project radio-cuts \
+  --shot tune-in --part dial --control 'main.rg#start_tune_in' \
+  --sheet-revision "$revision" --size 256x144 --limit 180 --json
+```
+
+The radio example tests 12 bearings at frames 8–15 for 96 checks. Trial 11 proposes `-18deg` in place of `162deg`. On the 65 × 37 ray grid, the dial’s minimum visible hit count rises from 0 to 395. At the lowest visible fraction in the draft, 395 of the 416 rays intersecting the dial reach it first.
+
+A proposal leaves the source unchanged. Open `images[0].output` for the saved shot and `images[1].output` for the draft. Both paths are relative to the project under `build/_inspection/`. Their names depend on the proposal revision and the two PNGs. A repeat can reuse identical files. A link or conflicting file at either destination stops both writes (`RG401`). A decline writes nothing. [Preview the same shot over MCP](mcp.md#preview-an-orbit-start).
 
 ## Archive a stage capture
 
