@@ -1,0 +1,2871 @@
+{
+  "format": "riffglass.game-confirmation-summary/1",
+  "revision": "b5eb1109a2cd9893e0adf9a335d9014ed6e26f3f",
+  "prior": "70dc1ded07d2d2c353d8e3615e149e1331dd22a5ede87891e835e551352d4d55",
+  "harness": "f93ea43dcad4adbc9b7a4179763e73ef72e46a00988189509e7a6f0e6cbacc54",
+  "engines": {
+    "A": {
+      "core": "bdcac0fefb31d54ac27b220b74a6aa94e76685173c58bb276f1ff67e7ec3b546",
+      "compiler": "8587043ff638b893e82d80cb9abf46954517630f69d20c85a2bcd0d8f4e08ea8",
+      "bytes": 345872,
+      "common": "b045b8cf60049abeed38e846481a031b93a676743671c6aac5db64dbdda86797"
+    },
+    "D": {
+      "core": "e744c5f0ea17783efe06d4f083ae573de24b2575cffa432a8591be2c18e45001",
+      "compiler": "477d0de42f0f511e3f1370d522b2bf3f70b245ab1ba584e2525c5256f504fb13",
+      "bytes": 350202,
+      "common": "b045b8cf60049abeed38e846481a031b93a676743671c6aac5db64dbdda86797"
+    }
+  },
+  "extra": "dceb459f3755b765d65f864fd91ce8cb4c69d7a3e7e8c6ae28716ca13fe8a337",
+  "host": {
+    "node": "v24.22.3",
+    "v8": "13.6.233.17-node.63",
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "platform": "linux",
+    "arch": "x64",
+    "affinity": "2",
+    "flags": [
+      "--single-threaded",
+      "--v8-pool-size=1",
+      "--expose-gc"
+    ],
+    "timer": "threadCpuUsage"
+  },
+  "warmups": 3,
+  "readings": 2,
+  "passes": 6,
+  "checksums": {
+    "001-deck-A.json.gz": "b924fb579fe04db475cde2d66b10bbd630d1891fbc66f258d8e7f8d63f8c4bba",
+    "002-deck-D.json.gz": "3716fb0a7870f044522d5cafd1d6660e015eb3cecd9d18f516d42cbdac6a6f7a",
+    "003-banks-D.json.gz": "bb7d3e0cf52bdda07de553d94876855448791ec4986bd36103dd10d7eb32822a",
+    "004-banks-A.json.gz": "f47ace5727c880c2de1e9ad0e6873251eae679e23be1ceb87d638ef2e5cca4e9",
+    "005-ridge-A.json.gz": "598f36cdd75ecebbfc580799b3cc5866acdb2745dd0b139e8beeb94e24d2f0ff",
+    "006-ridge-D.json.gz": "de13fbbb56b4aa95c74aa5e2290129f31ee898a8b1db83bc54fb80f0876f9ba3",
+    "007-shoal-D.json.gz": "20d88b441f62e663c320f7c18be324e7ffb971ca7ccb59c116d9be7eb95f29bd",
+    "008-shoal-A.json.gz": "ec6c4d2f5f3424a59cf1184b1b87698249f5be562a3cd74e2fd4b5af4f4ec059",
+    "009-keys-A.json.gz": "ffd27ff839c19217736e391e3f3796ae60783fa56ba61e4faf0852aa926c0898",
+    "010-keys-D.json.gz": "072784e4c127e736e6dcfd96130f44fcf2f4ac67867f8ef766bd73998ae650d3",
+    "011-coast-D.json.gz": "d79da5a88b9d8d08772141cdc4cf64d31ee11539ca69bb51a6a9d940c968fe58",
+    "012-coast-A.json.gz": "06508cd887e0db5fa314db51eb3101f55bf976987202f96b6ea9c8110bc94fec",
+    "013-trial-A.json.gz": "684abfa3d96105c7d2f11e9a2582ad140cf61a420bf350bae16b59c9866e9f1d",
+    "014-trial-D.json.gz": "529d9c65a398dff982421511506c2af3e945b60acebec1efc5307daa02d39d9a",
+    "015-flight-D.json.gz": "ccb6245adda5ce7c9bddcb9e61910edab9118e009982dfa26104f15af315ba35",
+    "016-flight-A.json.gz": "81791c7088100bff3f4b16a49a66cedde28b9161d4348e7acea98a0be34c980e",
+    "017-tour-A.json.gz": "d90e18ba77d8b51aa7129ab253b06d31bb8fc06d5b12f04225bd7663334a2a55",
+    "018-tour-D.json.gz": "f123c5d520a3366383055bb561a834aa4d7398a6e0c19516be0a3d7d943cc46a",
+    "019-tour-D.json.gz": "3441cb2bef0e0d357d909752cf16d517739008bf3d23355f2006e47619eaefcd",
+    "020-tour-A.json.gz": "973568c565cb5045762135b5a405dd1569a3c9c7e30bf20d04b414ba4f9f2549",
+    "021-flight-A.json.gz": "eac534440b006af1e729708201fc69034676f74767a9f9e81ac82cae60ab92bf",
+    "022-flight-D.json.gz": "fba77a7e5b10c798a7e6d71e40257f2866ca51e5878fd576bad41b7e45576a13",
+    "023-trial-D.json.gz": "cc8d617ebc939bc273f6f43b2829d2c90d372862521754d9d963197ddc84da17",
+    "024-trial-A.json.gz": "06b9177e6e88931ab8cb3db9318b86c98d1f5ac1fba2a8beceeeae021b0798a0",
+    "025-coast-A.json.gz": "f1e77e749da447f7a276d08193efefbc790ccc0a2e240d48209e2bdf52d44743",
+    "026-coast-D.json.gz": "3c5475c820c49324226dbaa9a4315048ac5b0e410264517bb5b54d1b8b22c15d",
+    "027-keys-D.json.gz": "1bda36b96fee0f1e1c38d644f6f4e6351be6d71720c0a3fa8ed5e2d02d657b5f",
+    "028-keys-A.json.gz": "bd3cba4342846d4b056a198eacc2d4b8598f5066538c4c7e29be001e860eb291",
+    "029-shoal-A.json.gz": "3046e820c142a7672880b4e9f4dfc535aadeaca273227ee963a850cfcf275899",
+    "030-shoal-D.json.gz": "9125ee84eab9ef955c0f3ab93b4619e41e897f76aa6b54ddef7f8cb7cf0ae511",
+    "031-ridge-D.json.gz": "554b8fc53b8cf396647f419ed0472457fbe8d81dddd9839f1a00e020f25dd9c3",
+    "032-ridge-A.json.gz": "1ae2d2a11c0bf30a4af051fadad1afcd286639626830a45b6031d6bd943f5535",
+    "033-banks-A.json.gz": "44122ca20a73bfdd1c26ae62d5b51646a167d8a5a20d69e5fe6497c97ccc3dd9",
+    "034-banks-D.json.gz": "58d15a174f09524c61ed83d188042a9d107dbcf12bab438ea476aa7e20a76f9a",
+    "035-deck-D.json.gz": "633cdf4d58d22731a5e75dd6cc3bced23da3fe90c6a81be8f8eb6f58dbd6e5de",
+    "036-deck-A.json.gz": "41bd28a3db7e57b6446d6d3588d4e803c9f5581b49ae71132f2f8307fc975300",
+    "037-shoal-D.json.gz": "a640ff6c207295d07322892630c599cdc9f46920bf9f5f60cca6fdb494a23704",
+    "038-shoal-A.json.gz": "853d11927f0f21bce9ac947d1bb9101fc89a37a367a2fc82831b4cd4b540af7a",
+    "039-keys-A.json.gz": "7466bddbe513de4d262d33f6a4b6ab68ba70976a6bb57d84f51e17f4aeb4c1ca",
+    "040-keys-D.json.gz": "dcb037fbdd0620d19d7eeeb3a208ba17ac21a0714459c1da19610cac80bfe26e",
+    "041-coast-D.json.gz": "7d7662daa3972e376387d45a1b3ea716ae7defc657f9a5f45a5b7b696208021a",
+    "042-coast-A.json.gz": "2eed8b8e620bc800d40e9bca06e0c03a022dff2d46bab18a37c5a40fa8fba982",
+    "043-trial-A.json.gz": "8e8e9cc8a6aad04dafe0fbba800724c5b27da1be16d1eaac860a39fa6f2c4f50",
+    "044-trial-D.json.gz": "2bed9b48eb78c5b8538ed6a33d2b3bac1d1b40b061cc564ef3fda8b908821f20",
+    "045-flight-D.json.gz": "268d568ed303df6ca21570a9e7b58fe9ea113940f7931366dadae32a7602882d",
+    "046-flight-A.json.gz": "de8112f85cac44ac887be198a9f23d9b369f8de3ae4ea46c9c8b88f9967a289b",
+    "047-tour-A.json.gz": "44ed6a4ffefff0a424a060a338259d9dbc8a692234df39eb05e2404738446f2e",
+    "048-tour-D.json.gz": "0c4e79e17cf4f02804548ebd06382faac9273bbc600f82601db68159600c2ae4",
+    "049-deck-A.json.gz": "e42cc151e298575e756b819e0b16aa572f03616e3fd0fb4cdbaea6d785fe9b8a",
+    "050-deck-D.json.gz": "c38a4e5f67774142afb63e87e00cf7905da003e006d8ff98f42f85bc6ce8fcdb",
+    "051-banks-D.json.gz": "441a20e37762c7bda490c8d5ef5c14a89168a5d37524f7ebe4545b647be0f96d",
+    "052-banks-A.json.gz": "17786f5c13ea8dfa8c7bf660e8accebceb89869fdd5c9bf90ec12ff1ce49a974",
+    "053-ridge-A.json.gz": "00bc0d1c292674d6924cb8fbce9ab5ed8d8a9d1db12cd3aa7c079f1ea8136d09",
+    "054-ridge-D.json.gz": "f7d24bcb2f09cc71e8c3e00c666eed2fd4110ec510ee1c75a3cb65435448e1dc",
+    "055-ridge-D.json.gz": "e6c0db5c622240bc7d44d1dfb9225d2ac928b9d1a0944a3869b0ee31cd6d0783",
+    "056-ridge-A.json.gz": "2b9da953440e58c1239521f5c0a414cbd8d0476004cad3af4c218882100a44d4",
+    "057-banks-A.json.gz": "3cff8229a31accd5c50af468f4fead0faee29a21703e7ba05f9977a639fcb46e",
+    "058-banks-D.json.gz": "005e59051f7b4cef7fac880ce50b048f350676407d8fc2a4c68462ed16b826b9",
+    "059-deck-D.json.gz": "8e2c7c72b0c484a64d84e9ad91c4b1d28eba6a1ea98d00893306515079346eb4",
+    "060-deck-A.json.gz": "4bc93be860630ea18792cba15d64641a40abc16838645cbf26befc6ae44eeeaa",
+    "061-tour-D.json.gz": "75eb30055132b539d97faf7d91bf685972efb14ae0172ad5c2c3124ccfe2fec3",
+    "062-tour-A.json.gz": "cd10239f756bd5ed651894b72b58335a7d1c895e66f73d605781ebeb9314fe3e",
+    "063-flight-A.json.gz": "0168a3e3277cd4681d16bb06ed49cd5763438a29f2e2b8522b4ccef81e0b511a",
+    "064-flight-D.json.gz": "a2bafa65a4f33f206b9bf11a1d1857e396830e218b850488d07b6f36301ab49e",
+    "065-trial-D.json.gz": "60c570254694868a7b778c0ac070ab7065494f9e1f1f6c9bed234743f20d3e68",
+    "066-trial-A.json.gz": "177870d52239ce921cf917b13d70a447703a49d09067e19763ccf4eeae4f4f1f",
+    "067-coast-A.json.gz": "7a8029ffce601a3076361be68ae0138cfd8901325d041bf852c890ad4b792719",
+    "068-coast-D.json.gz": "704b6e70aabbe4ed7755f6a4274998ba686dc586641116ee755583ccc49543d1",
+    "069-keys-D.json.gz": "a6c758b3b0462c2c31d453d36dbed0327f209339d473bce199b8ed47a12087c9",
+    "070-keys-A.json.gz": "bf4c8819ec4a7985c3103d3b097c8472bc28254ccd6be991b0f34efa1c8ced49",
+    "071-shoal-A.json.gz": "f028a2620bcba589c313043b3c40c6f3be82e5864981e1f294fd80f84e4d2299",
+    "072-shoal-D.json.gz": "264cd3ac3a5ee35017974b0225cec98da8303820d97b59f30d8748aa74ac4eb0",
+    "073-trial-A.json.gz": "782548af3cc9c4181ad0e43df1d607be4c14868cc26781c90b514bb41183f5ed",
+    "074-trial-D.json.gz": "b9e6fe116fd7495e518d3eb34be397457f46ba3addb7b6ddee3f46d1f0ab7b1b",
+    "075-flight-D.json.gz": "cf9fbca48e4817ced0978de67a8b0c25b1b60b0a17940269011da6b530a4d827",
+    "076-flight-A.json.gz": "449a1849e7127a027166ab48375edd3252a28b64d8108cfb38704c1e3551769f",
+    "077-tour-A.json.gz": "7dc833e75b7aece114768b65248133f8a80b583cee508751005bf61973be7970",
+    "078-tour-D.json.gz": "c381132bb5f157fba3f27fe6e32af66281ec38446beae64ace71a729959836d5",
+    "079-deck-A.json.gz": "58a3129761395715d53280b2fd9acb3753fa9caf40975f1ff200a99943ad7340",
+    "080-deck-D.json.gz": "41cc6e46595ccf88deb5f285ebc29935fc413d887481dc675540bb9fbbb75d47",
+    "081-banks-D.json.gz": "5288bda31c94eba9faa70eafdf62e2c2cff7dcd9d4dfc1e822b94e41807fde93",
+    "082-banks-A.json.gz": "b770207d9ca6dc7eb9835bdac53ebe0ac530c07d136912460693f083e317b379",
+    "083-ridge-A.json.gz": "906cf8c6ac02c9fed5268bdbb5bd5784c885e79eb358c58b4e17e166a6156bc6",
+    "084-ridge-D.json.gz": "ca6084b8b59e18137858639a77db4990f330c066550a921b3d1fe00310d6e629",
+    "085-shoal-D.json.gz": "1375a827c2310aafdfc769ddede30e24610f5490efbde7f1cabe6f3d4ce586cd",
+    "086-shoal-A.json.gz": "1b163f9f98358a15b7312be0cfd4f18c189a550231418499b85705f0ca30be67",
+    "087-keys-A.json.gz": "f27615d4dfe114c4e2ed1d0fb4f99dec5e97f778b6fe162986e5d3cc041bdcce",
+    "088-keys-D.json.gz": "099fd2549e684ea8f41adfff173fca7190749c5af1db1404da64a9079748746e",
+    "089-coast-D.json.gz": "b159337e8ee4903cded8e22c38e03b0049a09ecc40c6006d1f0635a7c7e6e2ff",
+    "090-coast-A.json.gz": "7ddbe870685f93afb4259bbaac8f9e7e172f69472bf56f288631f385923dbfa7",
+    "091-coast-A.json.gz": "c8d1b83f7812fa8fcf56994782e87c286f2ccd3c42f28d9696514e2a43d7541a",
+    "092-coast-D.json.gz": "c7c1905d95cd5f132d46a40e3a599dbbc67abe2531d2d9b50a2059726f293d8d",
+    "093-keys-D.json.gz": "e6f808ef64e7857c01f3d8edafb93cafd4ef9d9cc802fb44c76ef25696a37113",
+    "094-keys-A.json.gz": "6c518646cadfe5358fd90dfe948a11abbcfe358c10d0999feb20f00445757781",
+    "095-shoal-A.json.gz": "2d075644ae9dac7debe2d1936dbe1899bd8b1ab8f4c003553c848cfbb3154737",
+    "096-shoal-D.json.gz": "aa612d8c20ce2630b39ffc23eb0bf2f91b1927645391adda51f8b8260ff575d9",
+    "097-ridge-D.json.gz": "4bc7de77525cf5044bdd06a87ce7375b63264020d70b184aa19f9c680a779c43",
+    "098-ridge-A.json.gz": "7e48bebc44041bb51e100669d3c901e04d7e3262037998cdd88a0b7c884673e8",
+    "099-banks-A.json.gz": "e265731a57f03223399d0e0196bf01f48a3078df47a252ed915d62bcde55218f",
+    "100-banks-D.json.gz": "3902b961e715d9a0f4475a3516fd06e03be2ff6d4b76580ae17dd70301e23e3c",
+    "101-deck-D.json.gz": "3e1df897e69f692dc9eddb667bd4f14b6b9bba3e8bdf62ce1f46cd58ee394bae",
+    "102-deck-A.json.gz": "4e19b54d8b26eaeca8be6a23d558fee54267c70c66ca59c47d53433e1bc6d174",
+    "103-tour-D.json.gz": "f63a169d3a8c96103ad80c087af0dc73a632935bbc13aa28c7b062efbded178d",
+    "104-tour-A.json.gz": "a0bafd606a3e2c178cd3d70ceeafce450f6ebf975529bea724899a660a049e35",
+    "105-flight-A.json.gz": "9455f1047d062d0a16eb804eb196cf2d9fd87b2a6b24ccdc69dc8daed1db77c7",
+    "106-flight-D.json.gz": "7860359fca12af3c6a1ebd736cd8f3b2e6e23e3877009e3d62021c5e0245ef9c",
+    "107-trial-D.json.gz": "ef8107fc59115996f5cab513afe691ced901f154a66fd9968072659d6c761cb9",
+    "108-trial-A.json.gz": "be92c84de0deca956b89d0db46330801cfdbe15835999539cefa0842db97b8cc"
+  },
+  "routes": {
+    "deck": {
+      "route": {
+        "id": "deck",
+        "game": "Tidelands",
+        "ticks": 360,
+        "hz": 30,
+        "input": "1f84aa4b91a5f0d772ff8c5fcc1cc50914c4835523427b68a4d202e9898a0be5",
+        "project": "docs/examples/tidelands",
+        "section": "alternate"
+      },
+      "finalState": "31d7f32046f1fd5bedd97b8f5e6f16b183e023d38408a7648ad39b6c2693600c",
+      "arms": {
+        "A": {
+          "source": "bdcac0fefb31d54ac27b220b74a6aa94e76685173c58bb276f1ff67e7ec3b546",
+          "compiler": "8587043ff638b893e82d80cb9abf46954517630f69d20c85a2bcd0d8f4e08ea8",
+          "version": "e068f626995452c8599cd0ce6db988590b1c3b9dd60a500600cfee4a8e619f49",
+          "full": {
+            "digest": "f6245226fa5e7ca651f8bc95f0e16739d7079d8c8023b31ec6956a5735b3f662",
+            "bytes": 1176126,
+            "compact": 0,
+            "interaction": 0
+          },
+          "player": {
+            "digest": "100f86f0476b4576aad852dc0bfd6fba7ba58559f46009641aee5829ae48f99d",
+            "bytes": 485766,
+            "compact": 0,
+            "interaction": 0
+          },
+          "proof": {
+            "recorded": {
+              "take": "67ad65708bd0cd798ea7a0dc79c5ca032f07f29605b0a7727094b2640c355584",
+              "replay": "c424e789140d7b9f61263c914ad25ce33526cce80b1ff788a7ea0fa994147b4c",
+              "checkpointHash": "trajectory/1",
+              "final": "7a194d5b9a88c2bf17ba1fb37b55a11410cc9d5e13fac7cd6cdb6eb11c79a465"
+            },
+            "pictures": {
+              "frames": 361,
+              "objects": 81766,
+              "digest": "ae74ea527ab7bb50805984cfe08ca09c21d8cbb6183dea75ebfc5543b94f7082"
+            },
+            "ordinary": {
+              "pictures": {
+                "frames": 361,
+                "objects": 81766,
+                "digest": "ae74ea527ab7bb50805984cfe08ca09c21d8cbb6183dea75ebfc5543b94f7082"
+              },
+              "finalState": "31d7f32046f1fd5bedd97b8f5e6f16b183e023d38408a7648ad39b6c2693600c"
+            },
+            "oldDigest": "100f86f0476b4576aad852dc0bfd6fba7ba58559f46009641aee5829ae48f99d",
+            "fallback": {
+              "pictures": {
+                "frames": 361,
+                "objects": 81766,
+                "digest": "ae74ea527ab7bb50805984cfe08ca09c21d8cbb6183dea75ebfc5543b94f7082"
+              },
+              "finalState": "31d7f32046f1fd5bedd97b8f5e6f16b183e023d38408a7648ad39b6c2693600c"
+            },
+            "packageSize": {
+              "bytes": 2678776,
+              "gzip": 1255308,
+              "digest": "acfadb7203e2b52356f03b6052a8bd6fcd48f010b92bfd30f524809dfb74ecc1"
+            }
+          },
+          "details": {
+            "medianRouteCpuMs": 538.9485,
+            "medianStepMs": 1.142952250000235,
+            "medianP95Ms": 2.1677385000002687,
+            "maximumStepMs": 107.47642899999937,
+            "heapDrops": 24
+          }
+        },
+        "D": {
+          "source": "e744c5f0ea17783efe06d4f083ae573de24b2575cffa432a8591be2c18e45001",
+          "compiler": "477d0de42f0f511e3f1370d522b2bf3f70b245ab1ba584e2525c5256f504fb13",
+          "version": "f822942d372231ec311e48cd983d7bb9e6ec1c962de57297d4eabf012fb1d185",
+          "full": {
+            "digest": "f6245226fa5e7ca651f8bc95f0e16739d7079d8c8023b31ec6956a5735b3f662",
+            "bytes": 1185083,
+            "compact": 673,
+            "interaction": 16
+          },
+          "player": {
+            "digest": "100f86f0476b4576aad852dc0bfd6fba7ba58559f46009641aee5829ae48f99d",
+            "bytes": 491330,
+            "compact": 412,
+            "interaction": 16
+          },
+          "proof": {
+            "recorded": {
+              "take": "67ad65708bd0cd798ea7a0dc79c5ca032f07f29605b0a7727094b2640c355584",
+              "replay": "c424e789140d7b9f61263c914ad25ce33526cce80b1ff788a7ea0fa994147b4c",
+              "checkpointHash": "trajectory/1",
+              "final": "7a194d5b9a88c2bf17ba1fb37b55a11410cc9d5e13fac7cd6cdb6eb11c79a465"
+            },
+            "pictures": {
+              "frames": 361,
+              "objects": 81766,
+              "digest": "ae74ea527ab7bb50805984cfe08ca09c21d8cbb6183dea75ebfc5543b94f7082"
+            },
+            "ordinary": {
+              "pictures": {
+                "frames": 361,
+                "objects": 81766,
+                "digest": "ae74ea527ab7bb50805984cfe08ca09c21d8cbb6183dea75ebfc5543b94f7082"
+              },
+              "finalState": "31d7f32046f1fd5bedd97b8f5e6f16b183e023d38408a7648ad39b6c2693600c"
+            },
+            "oldDigest": "100f86f0476b4576aad852dc0bfd6fba7ba58559f46009641aee5829ae48f99d",
+            "fallback": {
+              "pictures": {
+                "frames": 361,
+                "objects": 81766,
+                "digest": "ae74ea527ab7bb50805984cfe08ca09c21d8cbb6183dea75ebfc5543b94f7082"
+              },
+              "finalState": "31d7f32046f1fd5bedd97b8f5e6f16b183e023d38408a7648ad39b6c2693600c"
+            },
+            "packageSize": {
+              "bytes": 2687370,
+              "gzip": 1256189,
+              "digest": "93a71e7ebe7f0b72a17e8fae52cb34f17031852ddd2861348669ab5954197043"
+            }
+          },
+          "details": {
+            "medianRouteCpuMs": 461.58349999999996,
+            "medianStepMs": 1.013099249999641,
+            "medianP95Ms": 1.8844655000002604,
+            "maximumStepMs": 85.91088800000034,
+            "heapDrops": 12
+          }
+        }
+      },
+      "pairs": [
+        {
+          "pass": 1,
+          "order": "AD",
+          "A": {
+            "cpuMs": 777.4848906506157,
+            "p95Ms": 2.759715103335253,
+            "elapsedMs": 785.7482552062587,
+            "positiveHeapBytesPerTick": 504772.74981521687
+          },
+          "D": {
+            "cpuMs": 463.4889951768006,
+            "p95Ms": 1.9410451291410018,
+            "elapsedMs": 467.18935129563897,
+            "positiveHeapBytesPerTick": 352244.2307867815
+          }
+        },
+        {
+          "pass": 2,
+          "order": "DA",
+          "A": {
+            "cpuMs": 514.0399692757363,
+            "p95Ms": 2.071419317513523,
+            "elapsedMs": 522.2704074346161,
+            "positiveHeapBytesPerTick": 504748.7768508492
+          },
+          "D": {
+            "cpuMs": 445.5016038512094,
+            "p95Ms": 1.9070023391699034,
+            "elapsedMs": 449.1762867351968,
+            "positiveHeapBytesPerTick": 352241.7648333632
+          }
+        },
+        {
+          "pass": 3,
+          "order": "AD",
+          "A": {
+            "cpuMs": 459.60436642616907,
+            "p95Ms": 1.6071759012955862,
+            "elapsedMs": 461.44572606125655,
+            "positiveHeapBytesPerTick": 504727.42152056226
+          },
+          "D": {
+            "cpuMs": 420.42909460692647,
+            "p95Ms": 1.4124953418702484,
+            "elapsedMs": 421.72258881146024,
+            "positiveHeapBytesPerTick": 352262.9078122177
+          }
+        },
+        {
+          "pass": 4,
+          "order": "DA",
+          "A": {
+            "cpuMs": 556.5291835205053,
+            "p95Ms": 2.3256963927275143,
+            "elapsedMs": 560.311818773511,
+            "positiveHeapBytesPerTick": 504750.7396562724
+          },
+          "D": {
+            "cpuMs": 465.0837253387822,
+            "p95Ms": 1.935027630514389,
+            "elapsedMs": 471.01759412552707,
+            "positiveHeapBytesPerTick": 352239.7363682017
+          }
+        },
+        {
+          "pass": 5,
+          "order": "AD",
+          "A": {
+            "cpuMs": 582.3108034237387,
+            "p95Ms": 2.0887271195082993,
+            "elapsedMs": 587.0165761546432,
+            "positiveHeapBytesPerTick": 504763.54590707505
+          },
+          "D": {
+            "cpuMs": 573.3010794303462,
+            "p95Ms": 2.2131738594159085,
+            "elapsedMs": 583.5285394453726,
+            "positiveHeapBytesPerTick": 352264.4156104403
+          }
+        },
+        {
+          "pass": 6,
+          "order": "DA",
+          "A": {
+            "cpuMs": 535.8033260628386,
+            "p95Ms": 2.0954769076276074,
+            "elapsedMs": 539.4945428107402,
+            "positiveHeapBytesPerTick": 504727.28276491753
+          },
+          "D": {
+            "cpuMs": 385.87932921316235,
+            "p95Ms": 1.4211609358154245,
+            "elapsedMs": 390.45227144686964,
+            "positiveHeapBytesPerTick": 352223.951005036
+          }
+        }
+      ],
+      "cpuMs": {
+        "A": 563.1449553918442,
+        "D": 455.5029000888216,
+        "ratio": 0.8088555099847711,
+        "AD": 0.8127581488975175,
+        "DA": 0.8049716104602471,
+        "lower": 6,
+        "higher": 0,
+        "ratios": [
+          0.5961389099007998,
+          0.8666672447259403,
+          0.914763055617019,
+          0.835686140296803,
+          0.9845276372335545,
+          0.7201883796591191
+        ],
+        "win": true
+      },
+      "p95Ms": {
+        "A": 2.1305196693518598,
+        "D": 1.7801365112186622,
+        "ratio": 0.8355409888143441,
+        "AD": 0.8684462424987327,
+        "DA": 0.8038825085824133,
+        "lower": 5,
+        "higher": 1,
+        "ratios": [
+          0.7033498228839463,
+          0.9206259317205839,
+          0.87886792026411,
+          0.8320207386334897,
+          1.0595801810324101,
+          0.6782040549539583
+        ],
+        "spikes": []
+      },
+      "elapsedMs": {
+        "A": 568.0603094396695,
+        "D": 460.1865989394829,
+        "ratio": 0.8101016587365661,
+        "AD": 0.8144088682939475,
+        "DA": 0.8058172289583514,
+        "lower": 6,
+        "higher": 0,
+        "ratios": [
+          0.5945789229566942,
+          0.8600454483751885,
+          0.9139159060181151,
+          0.8406347650430724,
+          0.9940580268923247,
+          0.7237372029986298
+        ]
+      },
+      "positiveHeapBytesPerTick": {
+        "A": 504748.4191361759,
+        "D": 352246.16745890456,
+        "ratio": 0.6978648255337514,
+        "AD": 0.6978781454054801,
+        "DA": 0.6978515059162489,
+        "lower": 6,
+        "higher": 0,
+        "ratios": [
+          0.6978273508538808,
+          0.6978556085485055,
+          0.6979270251475068,
+          0.6978488760770744,
+          0.6978800637780026,
+          0.6978500331417359
+        ]
+      }
+    },
+    "banks": {
+      "route": {
+        "id": "banks",
+        "game": "Aphelion",
+        "ticks": 252,
+        "hz": 24,
+        "input": "d7d5afb2e800b09ada98ab62cfbc36477cd57bb78e3223b5ef180b1cea204885",
+        "project": "docs/examples/aphelion",
+        "section": "alternate"
+      },
+      "finalState": "1c278eed8c470d8fb48a8192b5b1a40cf8efc739544968c0c09a89f048ceb0db",
+      "arms": {
+        "A": {
+          "source": "bdcac0fefb31d54ac27b220b74a6aa94e76685173c58bb276f1ff67e7ec3b546",
+          "compiler": "8587043ff638b893e82d80cb9abf46954517630f69d20c85a2bcd0d8f4e08ea8",
+          "version": "49725e01e95acfdbd7c293f486d3246ecc0f627c9dbe06da6c3882bc3baee3a8",
+          "full": {
+            "digest": "23c943bff7ec7d6575e3c2536fcf98c48c6a77211854084a12c45b7d3a5f64b9",
+            "bytes": 385960,
+            "compact": 0,
+            "interaction": 0
+          },
+          "player": {
+            "digest": "4f7b0168c26599cfffc0a4a72b13e2484008ed4cd4651740f5117bd2321fcfa7",
+            "bytes": 198154,
+            "compact": 0,
+            "interaction": 0
+          },
+          "proof": {
+            "recorded": {
+              "take": "45565250bb1dbe189bed0b16eece29f47150eb5f6cf2d4a134b5d5af5e48db32",
+              "replay": "da2d0e1f760e59b1d166ff920eb401aabd9eac520f68946114d83d013d1c4e06",
+              "checkpointHash": "trajectory/3",
+              "final": "aebd398992782ddd065380444a1126fc945c03ca0d5a9211765335a8ecb76b26"
+            },
+            "pictures": {
+              "frames": 253,
+              "objects": 7084,
+              "digest": "476f6dcccc3f56ae723de57ca2e5b40864b162648386fbb7b4925c53cdf2513a"
+            },
+            "ordinary": {
+              "pictures": {
+                "frames": 253,
+                "objects": 7084,
+                "digest": "476f6dcccc3f56ae723de57ca2e5b40864b162648386fbb7b4925c53cdf2513a"
+              },
+              "finalState": "1c278eed8c470d8fb48a8192b5b1a40cf8efc739544968c0c09a89f048ceb0db"
+            },
+            "oldDigest": "4f7b0168c26599cfffc0a4a72b13e2484008ed4cd4651740f5117bd2321fcfa7",
+            "fallback": {
+              "pictures": {
+                "frames": 253,
+                "objects": 7084,
+                "digest": "476f6dcccc3f56ae723de57ca2e5b40864b162648386fbb7b4925c53cdf2513a"
+              },
+              "finalState": "1c278eed8c470d8fb48a8192b5b1a40cf8efc739544968c0c09a89f048ceb0db"
+            },
+            "packageSize": {
+              "bytes": 3798900,
+              "gzip": 2268564,
+              "digest": "0176cd379b34e9fd6dd027a80c509f02875357d32a7cb5d0b1498fba75c13b3f"
+            }
+          },
+          "details": {
+            "medianRouteCpuMs": 404.6435,
+            "medianStepMs": 0.5802015000001575,
+            "medianP95Ms": 4.368388999999979,
+            "maximumStepMs": 41.31160799999998,
+            "heapDrops": 12
+          }
+        },
+        "D": {
+          "source": "e744c5f0ea17783efe06d4f083ae573de24b2575cffa432a8591be2c18e45001",
+          "compiler": "477d0de42f0f511e3f1370d522b2bf3f70b245ab1ba584e2525c5256f504fb13",
+          "version": "389db672ea7e471170e543e8cf1557f17eaf10c49281442d74707f2b56e64906",
+          "full": {
+            "digest": "23c943bff7ec7d6575e3c2536fcf98c48c6a77211854084a12c45b7d3a5f64b9",
+            "bytes": 388430,
+            "compact": 148,
+            "interaction": 42
+          },
+          "player": {
+            "digest": "4f7b0168c26599cfffc0a4a72b13e2484008ed4cd4651740f5117bd2321fcfa7",
+            "bytes": 200221,
+            "compact": 117,
+            "interaction": 42
+          },
+          "proof": {
+            "recorded": {
+              "take": "45565250bb1dbe189bed0b16eece29f47150eb5f6cf2d4a134b5d5af5e48db32",
+              "replay": "da2d0e1f760e59b1d166ff920eb401aabd9eac520f68946114d83d013d1c4e06",
+              "checkpointHash": "trajectory/3",
+              "final": "aebd398992782ddd065380444a1126fc945c03ca0d5a9211765335a8ecb76b26"
+            },
+            "pictures": {
+              "frames": 253,
+              "objects": 7084,
+              "digest": "476f6dcccc3f56ae723de57ca2e5b40864b162648386fbb7b4925c53cdf2513a"
+            },
+            "ordinary": {
+              "pictures": {
+                "frames": 253,
+                "objects": 7084,
+                "digest": "476f6dcccc3f56ae723de57ca2e5b40864b162648386fbb7b4925c53cdf2513a"
+              },
+              "finalState": "1c278eed8c470d8fb48a8192b5b1a40cf8efc739544968c0c09a89f048ceb0db"
+            },
+            "oldDigest": "4f7b0168c26599cfffc0a4a72b13e2484008ed4cd4651740f5117bd2321fcfa7",
+            "fallback": {
+              "pictures": {
+                "frames": 253,
+                "objects": 7084,
+                "digest": "476f6dcccc3f56ae723de57ca2e5b40864b162648386fbb7b4925c53cdf2513a"
+              },
+              "finalState": "1c278eed8c470d8fb48a8192b5b1a40cf8efc739544968c0c09a89f048ceb0db"
+            },
+            "packageSize": {
+              "bytes": 3803997,
+              "gzip": 2269282,
+              "digest": "c1c72afbe49d76f0556b9acedb4e1de7bed836e07d46a28088326d963eeb7393"
+            }
+          },
+          "details": {
+            "medianRouteCpuMs": 393.23199999999997,
+            "medianStepMs": 0.48375049999992825,
+            "medianP95Ms": 3.8294590000000426,
+            "maximumStepMs": 78.34240399999999,
+            "heapDrops": 12
+          }
+        }
+      },
+      "pairs": [
+        {
+          "pass": 1,
+          "order": "DA",
+          "A": {
+            "cpuMs": 471.9353761374539,
+            "p95Ms": 5.040677500829366,
+            "elapsedMs": 477.0604536066682,
+            "positiveHeapBytesPerTick": 433720.1735108285
+          },
+          "D": {
+            "cpuMs": 457.9047760637576,
+            "p95Ms": 4.209206025179371,
+            "elapsedMs": 463.3172710074598,
+            "positiveHeapBytesPerTick": 435813.1105969267
+          }
+        },
+        {
+          "pass": 2,
+          "order": "AD",
+          "A": {
+            "cpuMs": 452.6130591244576,
+            "p95Ms": 5.364557964021945,
+            "elapsedMs": 461.3072431744379,
+            "positiveHeapBytesPerTick": 433724.39071284625
+          },
+          "D": {
+            "cpuMs": 409.6617560012162,
+            "p95Ms": 4.176922690213392,
+            "elapsedMs": 417.3365453983151,
+            "positiveHeapBytesPerTick": 435811.337832987
+          }
+        },
+        {
+          "pass": 3,
+          "order": "DA",
+          "A": {
+            "cpuMs": 302.92516792270675,
+            "p95Ms": 3.0863079069848056,
+            "elapsedMs": 304.4790125578281,
+            "positiveHeapBytesPerTick": 433714.74733062065
+          },
+          "D": {
+            "cpuMs": 366.2240886028661,
+            "p95Ms": 4.220263956148579,
+            "elapsedMs": 369.50666365271434,
+            "positiveHeapBytesPerTick": 435812.24778395984
+          }
+        },
+        {
+          "pass": 4,
+          "order": "AD",
+          "A": {
+            "cpuMs": 350.153379106928,
+            "p95Ms": 3.3988913259836093,
+            "elapsedMs": 353.425395530655,
+            "positiveHeapBytesPerTick": 433725.6670327398
+          },
+          "D": {
+            "cpuMs": 401.7840416193755,
+            "p95Ms": 4.908303390507946,
+            "elapsedMs": 408.9974209463921,
+            "positiveHeapBytesPerTick": 435807.6728641582
+          }
+        },
+        {
+          "pass": 5,
+          "order": "DA",
+          "A": {
+            "cpuMs": 358.41534544435996,
+            "p95Ms": 4.16565948486449,
+            "elapsedMs": 362.20929338463986,
+            "positiveHeapBytesPerTick": 433720.68259194924
+          },
+          "D": {
+            "cpuMs": 327.5701446255441,
+            "p95Ms": 3.41797528334639,
+            "elapsedMs": 332.6703739262033,
+            "positiveHeapBytesPerTick": 435804.3833244378
+          }
+        },
+        {
+          "pass": 6,
+          "order": "AD",
+          "A": {
+            "cpuMs": 394.41753164635077,
+            "p95Ms": 4.8412392027413205,
+            "elapsedMs": 398.4498260932738,
+            "positiveHeapBytesPerTick": 433722.42558430793
+          },
+          "D": {
+            "cpuMs": 360.306704572646,
+            "p95Ms": 3.3526772478258,
+            "elapsedMs": 367.493959137453,
+            "positiveHeapBytesPerTick": 435809.49725734565
+          }
+        }
+      ],
+      "cpuMs": {
+        "A": 383.9349809245906,
+        "D": 385.0225271719936,
+        "ratio": 1.0028326313085205,
+        "AD": 0.9826139948811751,
+        "DA": 1.0234672940301288,
+        "lower": 4,
+        "higher": 2,
+        "ratios": [
+          0.9702700819156015,
+          0.9051037033568428,
+          1.2089589356811399,
+          1.1474515614960858,
+          0.9139400664316584,
+          0.9135159460804857
+        ],
+        "win": false
+      },
+      "p95Ms": {
+        "A": 4.229022042762603,
+        "D": 4.012496962088566,
+        "ratio": 0.9488002004991696,
+        "AD": 0.9199917659431641,
+        "DA": 0.9785107365003081,
+        "lower": 4,
+        "higher": 2,
+        "ratios": [
+          0.8350476745411327,
+          0.7786145136703577,
+          1.3674150743668352,
+          1.4440895338386632,
+          0.8205124052422585,
+          0.6925246011243088
+        ],
+        "spikes": [
+          3,
+          4
+        ]
+      },
+      "elapsedMs": {
+        "A": 388.11343152458323,
+        "D": 390.9867262209385,
+        "ratio": 1.0074032343716315,
+        "AD": 0.9883979612293958,
+        "DA": 1.0267739477731346,
+        "lower": 4,
+        "higher": 2,
+        "ratios": [
+          0.9711919474873524,
+          0.9046824032643775,
+          1.2135702245898996,
+          1.1572383482298938,
+          0.9184479250037674,
+          0.9223092471658544
+        ]
+      },
+      "positiveHeapBytesPerTick": {
+        "A": 433721.34777957515,
+        "D": 435809.70826645975,
+        "ratio": 1.0048149820099366,
+        "AD": 1.0048079902574165,
+        "DA": 1.0048219738111073,
+        "lower": 0,
+        "higher": 6,
+        "ratios": [
+          1.0048255470091616,
+          1.0048116895540755,
+          1.0048361289678265,
+          1.0048002827355413,
+          1.0048042457187796,
+          1.004811998526998
+        ]
+      }
+    },
+    "ridge": {
+      "route": {
+        "id": "ridge",
+        "game": "Rimepost",
+        "ticks": 484,
+        "hz": 30,
+        "input": "0d305a7bcb96900b2c034724a2bd0b83969dee498d7ff7fe19600b5215ce97b3",
+        "project": "docs/examples/rimepost",
+        "section": "alternate"
+      },
+      "finalState": "c4e6d28c451093e5b4142a0e8da64dd8ce74e3a34f70e16518dd734806768c3c",
+      "arms": {
+        "A": {
+          "source": "bdcac0fefb31d54ac27b220b74a6aa94e76685173c58bb276f1ff67e7ec3b546",
+          "compiler": "8587043ff638b893e82d80cb9abf46954517630f69d20c85a2bcd0d8f4e08ea8",
+          "version": "a5fbf4630f686be9be2adcee87da3975e1d1f1a05bccb33386c0d3577f80a8e3",
+          "full": {
+            "digest": "eb30721f136864230fb3d4a1d88cea1184eab9c3ff23423d664b5bc24c0a21d3",
+            "bytes": 912929,
+            "compact": 0,
+            "interaction": 0
+          },
+          "player": {
+            "digest": "6ea281221e68fcf3008a2f1364dc210cfffdc2436ae1b67b97b3217a5ba03e3e",
+            "bytes": 523744,
+            "compact": 0,
+            "interaction": 0
+          },
+          "proof": {
+            "recorded": {
+              "take": "7122dd922bcb6e02ca8d4cb781096e702907a32cb1275008603ce9e7c47e22f7",
+              "replay": "831017f35af95e76ad497e4d6232ad067e1a9f518ed602c32615ac1c77325893",
+              "checkpointHash": "trajectory/1",
+              "final": "9a7df8643c013355825beb7d8e5ec4f3b7cbefdb4806b160333f08b02e730fdc"
+            },
+            "pictures": {
+              "frames": 485,
+              "objects": 78963,
+              "digest": "41914715f410bc4dc6a92c422c1bae6a455e6f0e24e272cf55faab2f86e96198"
+            },
+            "ordinary": {
+              "pictures": {
+                "frames": 485,
+                "objects": 78963,
+                "digest": "41914715f410bc4dc6a92c422c1bae6a455e6f0e24e272cf55faab2f86e96198"
+              },
+              "finalState": "c4e6d28c451093e5b4142a0e8da64dd8ce74e3a34f70e16518dd734806768c3c"
+            },
+            "oldDigest": "6ea281221e68fcf3008a2f1364dc210cfffdc2436ae1b67b97b3217a5ba03e3e",
+            "fallback": {
+              "pictures": {
+                "frames": 485,
+                "objects": 78963,
+                "digest": "41914715f410bc4dc6a92c422c1bae6a455e6f0e24e272cf55faab2f86e96198"
+              },
+              "finalState": "c4e6d28c451093e5b4142a0e8da64dd8ce74e3a34f70e16518dd734806768c3c"
+            },
+            "packageSize": {
+              "bytes": 2295358,
+              "gzip": 919125,
+              "digest": "eb266dd84018e76ee7e1a8a5be28d79613ceffdb2734d013989f008008608407"
+            }
+          },
+          "details": {
+            "medianRouteCpuMs": 1608.2075,
+            "medianStepMs": 2.158750499999769,
+            "medianP95Ms": 7.471981000000596,
+            "maximumStepMs": 108.08245700000043,
+            "heapDrops": 120
+          }
+        },
+        "D": {
+          "source": "e744c5f0ea17783efe06d4f083ae573de24b2575cffa432a8591be2c18e45001",
+          "compiler": "477d0de42f0f511e3f1370d522b2bf3f70b245ab1ba584e2525c5256f504fb13",
+          "version": "7d1a0b8dd7dce5192d440970866217d16345bcc6adb2360841b4f815994d38c6",
+          "full": {
+            "digest": "eb30721f136864230fb3d4a1d88cea1184eab9c3ff23423d664b5bc24c0a21d3",
+            "bytes": 919000,
+            "compact": 443,
+            "interaction": 24
+          },
+          "player": {
+            "digest": "6ea281221e68fcf3008a2f1364dc210cfffdc2436ae1b67b97b3217a5ba03e3e",
+            "bytes": 528866,
+            "compact": 370,
+            "interaction": 24
+          },
+          "proof": {
+            "recorded": {
+              "take": "7122dd922bcb6e02ca8d4cb781096e702907a32cb1275008603ce9e7c47e22f7",
+              "replay": "831017f35af95e76ad497e4d6232ad067e1a9f518ed602c32615ac1c77325893",
+              "checkpointHash": "trajectory/1",
+              "final": "9a7df8643c013355825beb7d8e5ec4f3b7cbefdb4806b160333f08b02e730fdc"
+            },
+            "pictures": {
+              "frames": 485,
+              "objects": 78963,
+              "digest": "41914715f410bc4dc6a92c422c1bae6a455e6f0e24e272cf55faab2f86e96198"
+            },
+            "ordinary": {
+              "pictures": {
+                "frames": 485,
+                "objects": 78963,
+                "digest": "41914715f410bc4dc6a92c422c1bae6a455e6f0e24e272cf55faab2f86e96198"
+              },
+              "finalState": "c4e6d28c451093e5b4142a0e8da64dd8ce74e3a34f70e16518dd734806768c3c"
+            },
+            "oldDigest": "6ea281221e68fcf3008a2f1364dc210cfffdc2436ae1b67b97b3217a5ba03e3e",
+            "fallback": {
+              "pictures": {
+                "frames": 485,
+                "objects": 78963,
+                "digest": "41914715f410bc4dc6a92c422c1bae6a455e6f0e24e272cf55faab2f86e96198"
+              },
+              "finalState": "c4e6d28c451093e5b4142a0e8da64dd8ce74e3a34f70e16518dd734806768c3c"
+            },
+            "packageSize": {
+              "bytes": 2303510,
+              "gzip": 920090,
+              "digest": "819dc14a88389a1c025c7f2d591d3d203bf0ffacc9e8169077142a6667efc5c0"
+            }
+          },
+          "details": {
+            "medianRouteCpuMs": 1548.33,
+            "medianStepMs": 2.3030544999999165,
+            "medianP95Ms": 5.882488500000363,
+            "maximumStepMs": 130.54779899999994,
+            "heapDrops": 102
+          }
+        }
+      },
+      "pairs": [
+        {
+          "pass": 1,
+          "order": "AD",
+          "A": {
+            "cpuMs": 1674.828365510925,
+            "p95Ms": 6.679434669350122,
+            "elapsedMs": 1726.9258568242783,
+            "positiveHeapBytesPerTick": 1277034.7833007989
+          },
+          "D": {
+            "cpuMs": 1904.5225978339026,
+            "p95Ms": 6.9103064671797245,
+            "elapsedMs": 1938.1574347233204,
+            "positiveHeapBytesPerTick": 1112290.3389827898
+          }
+        },
+        {
+          "pass": 2,
+          "order": "DA",
+          "A": {
+            "cpuMs": 1880.2090936648497,
+            "p95Ms": 7.468195822710099,
+            "elapsedMs": 1909.7764862703648,
+            "positiveHeapBytesPerTick": 1277031.4928791854
+          },
+          "D": {
+            "cpuMs": 1608.3328464422395,
+            "p95Ms": 6.2036915289196894,
+            "elapsedMs": 1626.7139240638162,
+            "positiveHeapBytesPerTick": 1112278.754952674
+          }
+        },
+        {
+          "pass": 3,
+          "order": "AD",
+          "A": {
+            "cpuMs": 1434.940831637319,
+            "p95Ms": 5.4426318330017285,
+            "elapsedMs": 1488.3498772368075,
+            "positiveHeapBytesPerTick": 1277018.235102097
+          },
+          "D": {
+            "cpuMs": 1464.2553545744677,
+            "p95Ms": 5.067049747279864,
+            "elapsedMs": 1475.609542928264,
+            "positiveHeapBytesPerTick": 1112294.4585694587
+          }
+        },
+        {
+          "pass": 4,
+          "order": "DA",
+          "A": {
+            "cpuMs": 1398.4446466771578,
+            "p95Ms": 5.053715185122199,
+            "elapsedMs": 1463.3107101119972,
+            "positiveHeapBytesPerTick": 1277029.8017525494
+          },
+          "D": {
+            "cpuMs": 1592.5279984703552,
+            "p95Ms": 5.483713758444539,
+            "elapsedMs": 1608.339562004383,
+            "positiveHeapBytesPerTick": 1112274.6052184065
+          }
+        },
+        {
+          "pass": 5,
+          "order": "AD",
+          "A": {
+            "cpuMs": 1749.6497898722473,
+            "p95Ms": 8.44676739163756,
+            "elapsedMs": 1844.0427599488849,
+            "positiveHeapBytesPerTick": 1277021.3767917878
+          },
+          "D": {
+            "cpuMs": 1412.111381912914,
+            "p95Ms": 4.862126880360624,
+            "elapsedMs": 1421.8714188009621,
+            "positiveHeapBytesPerTick": 1112174.1387526884
+          }
+        },
+        {
+          "pass": 6,
+          "order": "DA",
+          "A": {
+            "cpuMs": 1628.185516825402,
+            "p95Ms": 8.264221569233227,
+            "elapsedMs": 1641.5483599464117,
+            "positiveHeapBytesPerTick": 1277038.413248421
+          },
+          "D": {
+            "cpuMs": 1570.8728751811839,
+            "p95Ms": 6.273443573257765,
+            "elapsedMs": 1662.4877300533667,
+            "positiveHeapBytesPerTick": 1112295.3952878525
+          }
+        }
+      ],
+      "cpuMs": {
+        "A": 1618.8941654833006,
+        "D": 1584.8177457949241,
+        "ratio": 0.9789508045584899,
+        "AD": 0.9783753256539316,
+        "DA": 0.9795266219588801,
+        "lower": 3,
+        "higher": 3,
+        "ratios": [
+          1.1371449379846792,
+          0.8554010571809986,
+          1.0204290813187744,
+          1.138785151242388,
+          0.8070823030339237,
+          0.9647996858761126
+        ],
+        "win": false
+      },
+      "p95Ms": {
+        "A": 6.7641194508927,
+        "D": 5.755083406558601,
+        "ratio": 0.8508252180258389,
+        "AD": 0.8215106323272119,
+        "DA": 0.881185858274299,
+        "lower": 4,
+        "higher": 2,
+        "ratios": [
+          1.0345645715930125,
+          0.8306814224199682,
+          0.9309925607231965,
+          1.0850856365210741,
+          0.5756198383270518,
+          0.7591088308441649
+        ],
+        "spikes": []
+      },
+      "elapsedMs": {
+        "A": 1670.656180498956,
+        "D": 1614.1530143312864,
+        "ratio": 0.966179057769508,
+        "AD": 0.9502189894789511,
+        "DA": 0.9824071945607575,
+        "lower": 3,
+        "higher": 3,
+        "ratios": [
+          1.122316529724956,
+          0.8517823607937773,
+          0.9914399601173103,
+          1.0991100870718602,
+          0.7710620651987349,
+          1.0127558655095843
+        ]
+      },
+      "positiveHeapBytesPerTick": {
+        "A": 1277029.0171593735,
+        "D": 1112267.947809218,
+        "ratio": 0.8709809509915053,
+        "AD": 0.8709721054615067,
+        "DA": 0.8709897966113385,
+        "lower": 6,
+        "higher": 0,
+        "ratios": [
+          0.8709945520104095,
+          0.8709877251695171,
+          0.8710090647065281,
+          0.8709856290682968,
+          0.8709127027667785,
+          0.8709960356309806
+        ]
+      }
+    },
+    "shoal": {
+      "route": {
+        "id": "shoal",
+        "game": "Pelagic",
+        "ticks": 486,
+        "hz": 30,
+        "input": "6348847998efe4b4209dcb6fc7237e06e68ca3c6bdc3e5a4fa8f8305219e0912",
+        "project": "docs/examples/pelagic",
+        "section": "alternate"
+      },
+      "finalState": "d4857ca5a77ede74707f198bc248f46293156aebc1538064f56acdab27aabcb2",
+      "arms": {
+        "A": {
+          "source": "bdcac0fefb31d54ac27b220b74a6aa94e76685173c58bb276f1ff67e7ec3b546",
+          "compiler": "8587043ff638b893e82d80cb9abf46954517630f69d20c85a2bcd0d8f4e08ea8",
+          "version": "37c07cd42f554633fe15d60877d13467725e733b9cb3a0016c40114a1af9f20d",
+          "full": {
+            "digest": "508bd743616105f133d7277518e6a4472c016bb8944efcf7d77e145a7aea0ccd",
+            "bytes": 1139998,
+            "compact": 0,
+            "interaction": 0
+          },
+          "player": {
+            "digest": "1b3a838e51c5d65c58b6f30271f0fe425c9f833719e7e6180f7644682d8a03a7",
+            "bytes": 572291,
+            "compact": 0,
+            "interaction": 0
+          },
+          "proof": {
+            "recorded": {
+              "take": "69184636bf9e217e06f423267ad7aaae569bf4b0cf16c104d4f32e1eb64c519e",
+              "replay": "78c13644e527a280f83777ccaa238d438bf9feecd0b644ba6ac14dbdf2154215",
+              "checkpointHash": "trajectory/2",
+              "final": "e36d2d0e459dbeb235e6c8b9d7a12c453e44c212012b80a5696d15084d45805c"
+            },
+            "pictures": {
+              "frames": 487,
+              "objects": 118886,
+              "digest": "37e545d2192efaee8d9e06e536ee44c57ae371d9649d10be2f15de2c9a24955d"
+            },
+            "ordinary": {
+              "pictures": {
+                "frames": 487,
+                "objects": 118886,
+                "digest": "37e545d2192efaee8d9e06e536ee44c57ae371d9649d10be2f15de2c9a24955d"
+              },
+              "finalState": "d4857ca5a77ede74707f198bc248f46293156aebc1538064f56acdab27aabcb2"
+            },
+            "oldDigest": "1b3a838e51c5d65c58b6f30271f0fe425c9f833719e7e6180f7644682d8a03a7",
+            "fallback": {
+              "pictures": {
+                "frames": 487,
+                "objects": 118886,
+                "digest": "37e545d2192efaee8d9e06e536ee44c57ae371d9649d10be2f15de2c9a24955d"
+              },
+              "finalState": "d4857ca5a77ede74707f198bc248f46293156aebc1538064f56acdab27aabcb2"
+            },
+            "packageSize": {
+              "bytes": 3479210,
+              "gzip": 1758638,
+              "digest": "f6f3472fefe6602c834b90a13adcd7f5b055b56e4c01ef8f895463ef9e1c4b98"
+            }
+          },
+          "details": {
+            "medianRouteCpuMs": 1687.653,
+            "medianStepMs": 2.4706927500005804,
+            "medianP95Ms": 5.478234999999586,
+            "maximumStepMs": 130.5597400000006,
+            "heapDrops": 84
+          }
+        },
+        "D": {
+          "source": "e744c5f0ea17783efe06d4f083ae573de24b2575cffa432a8591be2c18e45001",
+          "compiler": "477d0de42f0f511e3f1370d522b2bf3f70b245ab1ba584e2525c5256f504fb13",
+          "version": "7f6b98403f173efbfd74e8e87ae42b905987354a53db921389411d64f05e3614",
+          "full": {
+            "digest": "508bd743616105f133d7277518e6a4472c016bb8944efcf7d77e145a7aea0ccd",
+            "bytes": 1150151,
+            "compact": 768,
+            "interaction": 13
+          },
+          "player": {
+            "digest": "1b3a838e51c5d65c58b6f30271f0fe425c9f833719e7e6180f7644682d8a03a7",
+            "bytes": 578687,
+            "compact": 479,
+            "interaction": 13
+          },
+          "proof": {
+            "recorded": {
+              "take": "69184636bf9e217e06f423267ad7aaae569bf4b0cf16c104d4f32e1eb64c519e",
+              "replay": "78c13644e527a280f83777ccaa238d438bf9feecd0b644ba6ac14dbdf2154215",
+              "checkpointHash": "trajectory/2",
+              "final": "e36d2d0e459dbeb235e6c8b9d7a12c453e44c212012b80a5696d15084d45805c"
+            },
+            "pictures": {
+              "frames": 487,
+              "objects": 118886,
+              "digest": "37e545d2192efaee8d9e06e536ee44c57ae371d9649d10be2f15de2c9a24955d"
+            },
+            "ordinary": {
+              "pictures": {
+                "frames": 487,
+                "objects": 118886,
+                "digest": "37e545d2192efaee8d9e06e536ee44c57ae371d9649d10be2f15de2c9a24955d"
+              },
+              "finalState": "d4857ca5a77ede74707f198bc248f46293156aebc1538064f56acdab27aabcb2"
+            },
+            "oldDigest": "1b3a838e51c5d65c58b6f30271f0fe425c9f833719e7e6180f7644682d8a03a7",
+            "fallback": {
+              "pictures": {
+                "frames": 487,
+                "objects": 118886,
+                "digest": "37e545d2192efaee8d9e06e536ee44c57ae371d9649d10be2f15de2c9a24955d"
+              },
+              "finalState": "d4857ca5a77ede74707f198bc248f46293156aebc1538064f56acdab27aabcb2"
+            },
+            "packageSize": {
+              "bytes": 3488636,
+              "gzip": 1759661,
+              "digest": "942f18a2c6341e104df5c1ea1499a6fdb8c06fb01b848112a5f6e2e075095ea4"
+            }
+          },
+          "details": {
+            "medianRouteCpuMs": 1502.8105,
+            "medianStepMs": 2.1795957499994074,
+            "medianP95Ms": 4.861832000000504,
+            "maximumStepMs": 322.7706959999996,
+            "heapDrops": 96
+          }
+        }
+      },
+      "pairs": [
+        {
+          "pass": 1,
+          "order": "DA",
+          "A": {
+            "cpuMs": 1740.8908788806962,
+            "p95Ms": 6.534796349147018,
+            "elapsedMs": 1811.463122062709,
+            "positiveHeapBytesPerTick": 966312.7764102739
+          },
+          "D": {
+            "cpuMs": 2415.152808202414,
+            "p95Ms": 8.027558389037232,
+            "elapsedMs": 2453.6126008078527,
+            "positiveHeapBytesPerTick": 984635.324159983
+          }
+        },
+        {
+          "pass": 2,
+          "order": "AD",
+          "A": {
+            "cpuMs": 1751.68368532906,
+            "p95Ms": 5.646037282863045,
+            "elapsedMs": 1778.4687982903536,
+            "positiveHeapBytesPerTick": 966327.6854199269
+          },
+          "D": {
+            "cpuMs": 1564.471968903886,
+            "p95Ms": 4.393406202495889,
+            "elapsedMs": 1583.3662853633832,
+            "positiveHeapBytesPerTick": 984681.7812474418
+          }
+        },
+        {
+          "pass": 3,
+          "order": "DA",
+          "A": {
+            "cpuMs": 1696.4364680603271,
+            "p95Ms": 4.927673056396958,
+            "elapsedMs": 1708.5482037574318,
+            "positiveHeapBytesPerTick": 966498.9973365426
+          },
+          "D": {
+            "cpuMs": 1480.3127136115538,
+            "p95Ms": 4.22898982514192,
+            "elapsedMs": 1497.7019079087531,
+            "positiveHeapBytesPerTick": 984676.0404112351
+          }
+        },
+        {
+          "pass": 4,
+          "order": "AD",
+          "A": {
+            "cpuMs": 1559.8728220236414,
+            "p95Ms": 4.783760826013511,
+            "elapsedMs": 1591.0792519657718,
+            "positiveHeapBytesPerTick": 966305.7532852024
+          },
+          "D": {
+            "cpuMs": 1264.657317801942,
+            "p95Ms": 3.393555092921043,
+            "elapsedMs": 1277.4725806855035,
+            "positiveHeapBytesPerTick": 984654.441972994
+          }
+        },
+        {
+          "pass": 5,
+          "order": "DA",
+          "A": {
+            "cpuMs": 1715.6954515006444,
+            "p95Ms": 5.3514501467463536,
+            "elapsedMs": 1747.8575412371572,
+            "positiveHeapBytesPerTick": 966311.0006690031
+          },
+          "D": {
+            "cpuMs": 1737.2071330333654,
+            "p95Ms": 6.524290642791904,
+            "elapsedMs": 1762.2693581195556,
+            "positiveHeapBytesPerTick": 984662.2131550409
+          }
+        },
+        {
+          "pass": 6,
+          "order": "AD",
+          "A": {
+            "cpuMs": 1847.8440353503856,
+            "p95Ms": 6.43621088809656,
+            "elapsedMs": 1877.3184329486462,
+            "positiveHeapBytesPerTick": 966280.248527124
+          },
+          "D": {
+            "cpuMs": 1529.3434494390062,
+            "p95Ms": 5.499972594020595,
+            "elapsedMs": 1569.1767566273475,
+            "positiveHeapBytesPerTick": 985422.4239012606
+          }
+        }
+      ],
+      "cpuMs": {
+        "A": 1716.563695170072,
+        "D": 1630.5441412628097,
+        "ratio": 0.9498885161387852,
+        "AD": 0.8430988468668944,
+        "DA": 1.0702045156928004,
+        "lower": 4,
+        "higher": 2,
+        "ratios": [
+          1.3873085542014176,
+          0.8931247016837942,
+          0.872601327242225,
+          0.8107438631832096,
+          1.0125381701711138,
+          0.8276366512442238
+        ],
+        "win": false
+      },
+      "p95Ms": {
+        "A": 5.572902976000866,
+        "D": 5.126980908453529,
+        "ratio": 0.9199838810279571,
+        "AD": 0.778438739983415,
+        "DA": 1.0872664705372894,
+        "lower": 4,
+        "higher": 2,
+        "ratios": [
+          1.2284328325067182,
+          0.7781397788198876,
+          0.8582123401332342,
+          0.7093906272377377,
+          1.2191631172643231,
+          0.8545357959280842
+        ],
+        "spikes": []
+      },
+      "elapsedMs": {
+        "A": 1750.1413620300514,
+        "D": 1655.0765506107737,
+        "ratio": 0.945681638362625,
+        "AD": 0.8422537371537563,
+        "DA": 1.0618103805135846,
+        "lower": 4,
+        "higher": 2,
+        "ratios": [
+          1.3544921621224777,
+          0.890297477743482,
+          0.876593299864185,
+          0.8028968884530368,
+          1.0082454184865648,
+          0.8358607304370255
+        ]
+      },
+      "positiveHeapBytesPerTick": {
+        "A": 966339.4075364879,
+        "D": 984788.6632600423,
+        "ratio": 1.0190919004023538,
+        "AD": 1.0192640325948763,
+        "DA": 1.0189197972793274,
+        "lower": 0,
+        "higher": 6,
+        "ratios": [
+          1.0189613013477634,
+          1.0189936561939017,
+          1.018807099774324,
+          1.0189884916088003,
+          1.0189910002818272,
+          1.019810169361647
+        ]
+      }
+    },
+    "keys": {
+      "route": {
+        "id": "keys",
+        "game": "Carillon",
+        "ticks": 432,
+        "hz": 24,
+        "input": "d29d9e67db055655c6eda2cf145c02670b5e59a67dafa2019f47d972ba7ab0ab",
+        "project": "docs/examples/carillon",
+        "section": "alternate",
+        "script": "keys.json"
+      },
+      "finalState": "042a1ef7d9a169ce1e8d273d2fc6c5ff65968b273915f589f058986b7d76a4fe",
+      "arms": {
+        "A": {
+          "source": "bdcac0fefb31d54ac27b220b74a6aa94e76685173c58bb276f1ff67e7ec3b546",
+          "compiler": "8587043ff638b893e82d80cb9abf46954517630f69d20c85a2bcd0d8f4e08ea8",
+          "version": "ed02e1555c3ec8752abc7ec673411db70ef84f134a94aeda079a5edcb0ee9be8",
+          "full": {
+            "digest": "de4c2cad842e54cf522732870b99b8377a6dd777f1d2651ed005f3c86348cbe7",
+            "bytes": 870066,
+            "compact": 0,
+            "interaction": 0
+          },
+          "player": {
+            "digest": "571ee9fe25d134af20294419623f99c7b05af48f6145de23e1a3ca1f76b8ddcb",
+            "bytes": 275951,
+            "compact": 0,
+            "interaction": 0
+          },
+          "proof": {
+            "recorded": {
+              "take": "80cb3b183edcbc7cba9ba368e12be7025a8aff1e58d3f14f12b1f53a39490f62",
+              "replay": "d9229554db144e63dae6bbeaf0a9cac33df39d7b6b428c023be865ed39190236",
+              "checkpointHash": "trajectory/1",
+              "final": "e650592668dc5a5846215481acc722f11fa0e3763cb381252ae9c7fc5ae94a89"
+            },
+            "pictures": {
+              "frames": 433,
+              "objects": 40279,
+              "digest": "ddf563a6170aea0814dc42e2ae00c97d3bf70f830c4df36d7b67bdd2467b522d"
+            },
+            "ordinary": {
+              "pictures": {
+                "frames": 433,
+                "objects": 40279,
+                "digest": "ddf563a6170aea0814dc42e2ae00c97d3bf70f830c4df36d7b67bdd2467b522d"
+              },
+              "finalState": "042a1ef7d9a169ce1e8d273d2fc6c5ff65968b273915f589f058986b7d76a4fe"
+            },
+            "oldDigest": "571ee9fe25d134af20294419623f99c7b05af48f6145de23e1a3ca1f76b8ddcb",
+            "fallback": {
+              "pictures": {
+                "frames": 433,
+                "objects": 40279,
+                "digest": "ddf563a6170aea0814dc42e2ae00c97d3bf70f830c4df36d7b67bdd2467b522d"
+              },
+              "finalState": "042a1ef7d9a169ce1e8d273d2fc6c5ff65968b273915f589f058986b7d76a4fe"
+            },
+            "packageSize": {
+              "bytes": 2588127,
+              "gzip": 1321111,
+              "digest": "1e8348739868459fc6603b2ec5b916a3d046ccae2521aff06d6f99783394c91e"
+            }
+          },
+          "details": {
+            "medianRouteCpuMs": 819.9775,
+            "medianStepMs": 1.1801064999999653,
+            "medianP95Ms": 2.498548000000028,
+            "maximumStepMs": 274.1586529999995,
+            "heapDrops": 36
+          }
+        },
+        "D": {
+          "source": "e744c5f0ea17783efe06d4f083ae573de24b2575cffa432a8591be2c18e45001",
+          "compiler": "477d0de42f0f511e3f1370d522b2bf3f70b245ab1ba584e2525c5256f504fb13",
+          "version": "d3c49466a6e7af2c0a36399fb45013f2070dea0d941f8f30947bf44ddd8452ac",
+          "full": {
+            "digest": "de4c2cad842e54cf522732870b99b8377a6dd777f1d2651ed005f3c86348cbe7",
+            "bytes": 876410,
+            "compact": 478,
+            "interaction": 10
+          },
+          "player": {
+            "digest": "571ee9fe25d134af20294419623f99c7b05af48f6145de23e1a3ca1f76b8ddcb",
+            "bytes": 279058,
+            "compact": 229,
+            "interaction": 10
+          },
+          "proof": {
+            "recorded": {
+              "take": "80cb3b183edcbc7cba9ba368e12be7025a8aff1e58d3f14f12b1f53a39490f62",
+              "replay": "d9229554db144e63dae6bbeaf0a9cac33df39d7b6b428c023be865ed39190236",
+              "checkpointHash": "trajectory/1",
+              "final": "e650592668dc5a5846215481acc722f11fa0e3763cb381252ae9c7fc5ae94a89"
+            },
+            "pictures": {
+              "frames": 433,
+              "objects": 40279,
+              "digest": "ddf563a6170aea0814dc42e2ae00c97d3bf70f830c4df36d7b67bdd2467b522d"
+            },
+            "ordinary": {
+              "pictures": {
+                "frames": 433,
+                "objects": 40279,
+                "digest": "ddf563a6170aea0814dc42e2ae00c97d3bf70f830c4df36d7b67bdd2467b522d"
+              },
+              "finalState": "042a1ef7d9a169ce1e8d273d2fc6c5ff65968b273915f589f058986b7d76a4fe"
+            },
+            "oldDigest": "571ee9fe25d134af20294419623f99c7b05af48f6145de23e1a3ca1f76b8ddcb",
+            "fallback": {
+              "pictures": {
+                "frames": 433,
+                "objects": 40279,
+                "digest": "ddf563a6170aea0814dc42e2ae00c97d3bf70f830c4df36d7b67bdd2467b522d"
+              },
+              "finalState": "042a1ef7d9a169ce1e8d273d2fc6c5ff65968b273915f589f058986b7d76a4fe"
+            },
+            "packageSize": {
+              "bytes": 2594264,
+              "gzip": 1321862,
+              "digest": "0fbfa7788f3f0f938065d1434ca6da43ab3015e26167d3d9d88883c0cff090e6"
+            }
+          },
+          "details": {
+            "medianRouteCpuMs": 710.3135,
+            "medianStepMs": 1.1121952500000134,
+            "medianP95Ms": 2.456223499999851,
+            "maximumStepMs": 56.97599900000023,
+            "heapDrops": 24
+          }
+        }
+      },
+      "pairs": [
+        {
+          "pass": 1,
+          "order": "AD",
+          "A": {
+            "cpuMs": 945.0687589461418,
+            "p95Ms": 3.233206926680281,
+            "elapsedMs": 957.3676516909999,
+            "positiveHeapBytesPerTick": 532839.3780021225
+          },
+          "D": {
+            "cpuMs": 637.5018335063832,
+            "p95Ms": 2.162373714398237,
+            "elapsedMs": 658.0411294941373,
+            "positiveHeapBytesPerTick": 346030.13478763984
+          }
+        },
+        {
+          "pass": 2,
+          "order": "DA",
+          "A": {
+            "cpuMs": 746.1545252499648,
+            "p95Ms": 2.4907605704275477,
+            "elapsedMs": 760.4982184464998,
+            "positiveHeapBytesPerTick": 532831.4059187113
+          },
+          "D": {
+            "cpuMs": 645.1684552208046,
+            "p95Ms": 2.6213826703229692,
+            "elapsedMs": 669.675764272719,
+            "positiveHeapBytesPerTick": 346024.0383720918
+          }
+        },
+        {
+          "pass": 3,
+          "order": "AD",
+          "A": {
+            "cpuMs": 902.0008898565461,
+            "p95Ms": 2.633435654641602,
+            "elapsedMs": 909.0183768400728,
+            "positiveHeapBytesPerTick": 532826.560024101
+          },
+          "D": {
+            "cpuMs": 705.55939014657,
+            "p95Ms": 2.4473390460108937,
+            "elapsedMs": 729.8377627364588,
+            "positiveHeapBytesPerTick": 346028.5299376012
+          }
+        },
+        {
+          "pass": 4,
+          "order": "DA",
+          "A": {
+            "cpuMs": 757.8095689195277,
+            "p95Ms": 2.568246149331368,
+            "elapsedMs": 767.4771510471958,
+            "positiveHeapBytesPerTick": 532833.1839018157
+          },
+          "D": {
+            "cpuMs": 814.8090462384425,
+            "p95Ms": 2.6404972286198345,
+            "elapsedMs": 829.5665394755989,
+            "positiveHeapBytesPerTick": 346041.6525331495
+          }
+        },
+        {
+          "pass": 5,
+          "order": "AD",
+          "A": {
+            "cpuMs": 730.3472103527195,
+            "p95Ms": 2.3554249005511014,
+            "elapsedMs": 744.9109667872399,
+            "positiveHeapBytesPerTick": 532821.9372934742
+          },
+          "D": {
+            "cpuMs": 571.9895900713578,
+            "p95Ms": 1.7996230503007515,
+            "elapsedMs": 583.582194182773,
+            "positiveHeapBytesPerTick": 346035.04888023203
+          }
+        },
+        {
+          "pass": 6,
+          "order": "DA",
+          "A": {
+            "cpuMs": 893.9829117499951,
+            "p95Ms": 2.8134400744832226,
+            "elapsedMs": 907.740130001957,
+            "positiveHeapBytesPerTick": 532835.216483576
+          },
+          "D": {
+            "cpuMs": 759.704679210942,
+            "p95Ms": 3.2588528170660327,
+            "elapsedMs": 768.9016563431246,
+            "positiveHeapBytesPerTick": 346027.55349851435
+          }
+        }
+      ],
+      "cpuMs": {
+        "A": 824.7448984952676,
+        "D": 684.3781748879221,
+        "ratio": 0.8298058904475281,
+        "AD": 0.7448482421789118,
+        "DA": 0.9244538374785064,
+        "lower": 5,
+        "higher": 1,
+        "ratios": [
+          0.6745560335919575,
+          0.8646579674695005,
+          0.7822158471027472,
+          1.0752160960440018,
+          0.7831748817047125,
+          0.8497977637221277
+        ],
+        "win": true
+      },
+      "p95Ms": {
+        "A": 2.6683244054711217,
+        "D": 2.44726625064716,
+        "ratio": 0.9171546928961467,
+        "AD": 0.7801779205139796,
+        "DA": 1.0781806413430186,
+        "lower": 3,
+        "higher": 3,
+        "ratios": [
+          0.668801522276358,
+          1.0524426560490316,
+          0.9293331476306623,
+          1.0281324589184244,
+          0.7640332960221706,
+          1.1583160582030965
+        ],
+        "spikes": []
+      },
+      "elapsedMs": {
+        "A": 836.8484741084585,
+        "D": 702.0391545397068,
+        "ratio": 0.8389083284015413,
+        "AD": 0.7561510170813934,
+        "DA": 0.9307230534158145,
+        "lower": 5,
+        "higher": 1,
+        "ratios": [
+          0.6873442280317684,
+          0.8805750599136084,
+          0.80288559761962,
+          1.0809006344275973,
+          0.7834254296184294,
+          0.8470504177682074
+        ]
+      },
+      "positiveHeapBytesPerTick": {
+        "A": 532831.2802402487,
+        "D": 346031.1596207842,
+        "ratio": 0.6494197552830644,
+        "AD": 0.6494223257489643,
+        "DA": 0.6494171848273385,
+        "lower": 6,
+        "higher": 0,
+        "ratios": [
+          0.6494079624615534,
+          0.6494062371858035,
+          0.6494205730321504,
+          0.649437127768893,
+          0.6494384421143655,
+          0.6494081899880959
+        ]
+      }
+    },
+    "coast": {
+      "route": {
+        "id": "coast",
+        "game": "Tidemark",
+        "ticks": 486,
+        "hz": 30,
+        "input": "836e1d602b17d6f60fc9066ce2d253235587371193e8b8a30987d841ee99307a",
+        "project": "docs/examples/tidemark",
+        "section": "alternate"
+      },
+      "finalState": "93b1b8b68cc97562654014928516fbc995e64ae95f746ce4499fc4e67ee54712",
+      "arms": {
+        "A": {
+          "source": "bdcac0fefb31d54ac27b220b74a6aa94e76685173c58bb276f1ff67e7ec3b546",
+          "compiler": "8587043ff638b893e82d80cb9abf46954517630f69d20c85a2bcd0d8f4e08ea8",
+          "version": "b72359c03bc200c3c8a89e3b78bf2ea37649b5e3bc018df4d52b7374adbecadc",
+          "full": {
+            "digest": "86087d300d751353bd627ccb6dbf11558f89ddc52143f6cb6304f17edcde5f13",
+            "bytes": 858291,
+            "compact": 0,
+            "interaction": 0
+          },
+          "player": {
+            "digest": "86087d300d751353bd627ccb6dbf11558f89ddc52143f6cb6304f17edcde5f13",
+            "bytes": 858291,
+            "compact": 0,
+            "interaction": 0
+          },
+          "proof": {
+            "recorded": {
+              "take": "26905097797631e2b6b49cbfdaac28e86e3f5986afed1f071ca99420e2f26e0e",
+              "replay": "a04c0557bfa716a9885ca63a5f5b94742115f773210980b811df76c5e4a2220c",
+              "checkpointHash": "trajectory/1",
+              "final": "1093840572c53533532ba446f14cfeea96cc70b605639d323176bfaa907d69cb"
+            },
+            "pictures": {
+              "frames": 487,
+              "objects": 24804,
+              "digest": "10895d6e478bbe3d03759e0c92949d4d753a98d0593f98471a60b98ff3c172c8"
+            },
+            "ordinary": {
+              "pictures": {
+                "frames": 487,
+                "objects": 24804,
+                "digest": "10895d6e478bbe3d03759e0c92949d4d753a98d0593f98471a60b98ff3c172c8"
+              },
+              "finalState": "93b1b8b68cc97562654014928516fbc995e64ae95f746ce4499fc4e67ee54712"
+            },
+            "oldDigest": "86087d300d751353bd627ccb6dbf11558f89ddc52143f6cb6304f17edcde5f13",
+            "fallback": {
+              "pictures": {
+                "frames": 487,
+                "objects": 24804,
+                "digest": "10895d6e478bbe3d03759e0c92949d4d753a98d0593f98471a60b98ff3c172c8"
+              },
+              "finalState": "93b1b8b68cc97562654014928516fbc995e64ae95f746ce4499fc4e67ee54712"
+            },
+            "packageSize": {
+              "bytes": 2387980,
+              "gzip": 788558,
+              "digest": "d33b6085a43175ef9c18b3e3ea41668d82df1fbc76e51f5ef5e0bba3f1b6932a"
+            }
+          },
+          "details": {
+            "medianRouteCpuMs": 471.0065,
+            "medianStepMs": 0.521992249999812,
+            "medianP95Ms": 1.1566255000002457,
+            "maximumStepMs": 158.80456099999992,
+            "heapDrops": 12
+          }
+        },
+        "D": {
+          "source": "e744c5f0ea17783efe06d4f083ae573de24b2575cffa432a8591be2c18e45001",
+          "compiler": "477d0de42f0f511e3f1370d522b2bf3f70b245ab1ba584e2525c5256f504fb13",
+          "version": "6ef86adb46e2b427ef5612aa429826766bb183b0bf348bf79c1fdeb103f3ff32",
+          "full": {
+            "digest": "86087d300d751353bd627ccb6dbf11558f89ddc52143f6cb6304f17edcde5f13",
+            "bytes": 863842,
+            "compact": 409,
+            "interaction": 18
+          },
+          "player": {
+            "digest": "86087d300d751353bd627ccb6dbf11558f89ddc52143f6cb6304f17edcde5f13",
+            "bytes": 863842,
+            "compact": 409,
+            "interaction": 18
+          },
+          "proof": {
+            "recorded": {
+              "take": "26905097797631e2b6b49cbfdaac28e86e3f5986afed1f071ca99420e2f26e0e",
+              "replay": "a04c0557bfa716a9885ca63a5f5b94742115f773210980b811df76c5e4a2220c",
+              "checkpointHash": "trajectory/1",
+              "final": "1093840572c53533532ba446f14cfeea96cc70b605639d323176bfaa907d69cb"
+            },
+            "pictures": {
+              "frames": 487,
+              "objects": 24804,
+              "digest": "10895d6e478bbe3d03759e0c92949d4d753a98d0593f98471a60b98ff3c172c8"
+            },
+            "ordinary": {
+              "pictures": {
+                "frames": 487,
+                "objects": 24804,
+                "digest": "10895d6e478bbe3d03759e0c92949d4d753a98d0593f98471a60b98ff3c172c8"
+              },
+              "finalState": "93b1b8b68cc97562654014928516fbc995e64ae95f746ce4499fc4e67ee54712"
+            },
+            "oldDigest": "86087d300d751353bd627ccb6dbf11558f89ddc52143f6cb6304f17edcde5f13",
+            "fallback": {
+              "pictures": {
+                "frames": 487,
+                "objects": 24804,
+                "digest": "10895d6e478bbe3d03759e0c92949d4d753a98d0593f98471a60b98ff3c172c8"
+              },
+              "finalState": "93b1b8b68cc97562654014928516fbc995e64ae95f746ce4499fc4e67ee54712"
+            },
+            "packageSize": {
+              "bytes": 2396561,
+              "gzip": 789311,
+              "digest": "5b8d7e741b4b9f1896085795e2f7eec97901ff8c1e00f111c7642b0af4b58cc9"
+            }
+          },
+          "details": {
+            "medianRouteCpuMs": 357.961,
+            "medianStepMs": 0.4831315000003542,
+            "medianP95Ms": 0.9777699999999641,
+            "maximumStepMs": 82.24567200000001,
+            "heapDrops": 0
+          }
+        }
+      },
+      "pairs": [
+        {
+          "pass": 1,
+          "order": "DA",
+          "A": {
+            "cpuMs": 495.54811006601545,
+            "p95Ms": 1.3979922370995084,
+            "elapsedMs": 506.1333925739342,
+            "positiveHeapBytesPerTick": 188232.690472954
+          },
+          "D": {
+            "cpuMs": 299.363607257128,
+            "p95Ms": 0.792506912192221,
+            "elapsedMs": 309.6169555823454,
+            "positiveHeapBytesPerTick": 139506.4719436256
+          }
+        },
+        {
+          "pass": 2,
+          "order": "AD",
+          "A": {
+            "cpuMs": 450.4238642478885,
+            "p95Ms": 1.1914104327947759,
+            "elapsedMs": 461.1529874573189,
+            "positiveHeapBytesPerTick": 188231.74862338474
+          },
+          "D": {
+            "cpuMs": 284.07486943585855,
+            "p95Ms": 0.7575132249036944,
+            "elapsedMs": 283.64857297183795,
+            "positiveHeapBytesPerTick": 139507.0619523076
+          }
+        },
+        {
+          "pass": 3,
+          "order": "DA",
+          "A": {
+            "cpuMs": 405.45986707071273,
+            "p95Ms": 1.1783414215498236,
+            "elapsedMs": 420.75180447212574,
+            "positiveHeapBytesPerTick": 188229.45525138942
+          },
+          "D": {
+            "cpuMs": 333.3143239226302,
+            "p95Ms": 1.0016150850975778,
+            "elapsedMs": 339.38180829740986,
+            "positiveHeapBytesPerTick": 139507.02859794145
+          }
+        },
+        {
+          "pass": 4,
+          "order": "AD",
+          "A": {
+            "cpuMs": 500.68095126038094,
+            "p95Ms": 1.2978178076776081,
+            "elapsedMs": 507.8095397755932,
+            "positiveHeapBytesPerTick": 188229.19447016896
+          },
+          "D": {
+            "cpuMs": 396.0955008328166,
+            "p95Ms": 1.2002049323969601,
+            "elapsedMs": 404.62709614882465,
+            "positiveHeapBytesPerTick": 139505.8358172437
+          }
+        },
+        {
+          "pass": 5,
+          "order": "DA",
+          "A": {
+            "cpuMs": 359.5017232587347,
+            "p95Ms": 0.782954671808383,
+            "elapsedMs": 365.8537952470766,
+            "positiveHeapBytesPerTick": 188226.59455171553
+          },
+          "D": {
+            "cpuMs": 371.023595972008,
+            "p95Ms": 1.0624005335678441,
+            "elapsedMs": 376.7470203900756,
+            "positiveHeapBytesPerTick": 139505.54485084288
+          }
+        },
+        {
+          "pass": 6,
+          "order": "AD",
+          "A": {
+            "cpuMs": 378.76241861620827,
+            "p95Ms": 1.1195434600518517,
+            "elapsedMs": 380.9895207789844,
+            "positiveHeapBytesPerTick": 188229.83714395118
+          },
+          "D": {
+            "cpuMs": 307.94387535068785,
+            "p95Ms": 0.921098494877162,
+            "elapsedMs": 307.7844991658936,
+            "positiveHeapBytesPerTick": 139506.0151113502
+          }
+        }
+      ],
+      "cpuMs": {
+        "A": 428.26639991444426,
+        "D": 329.6298006893518,
+        "ratio": 0.7696840115292786,
+        "AD": 0.7402611962378051,
+        "DA": 0.800276281688947,
+        "lower": 5,
+        "higher": 1,
+        "ratios": [
+          0.6041060417267008,
+          0.6306834339477168,
+          0.8220648971517068,
+          0.7911135820839841,
+          1.0320495618458578,
+          0.8130264783812163
+        ],
+        "win": true
+      },
+      "p95Ms": {
+        "A": 1.1432418170300567,
+        "D": 0.9436783303375167,
+        "ratio": 0.8254407040402255,
+        "AD": 0.7850160533920648,
+        "DA": 0.8679470348947522,
+        "lower": 5,
+        "higher": 1,
+        "ratios": [
+          0.5668893511429497,
+          0.6358121467232262,
+          0.8500211116912066,
+          0.9247869194711373,
+          1.356911928393029,
+          0.8227447417132885
+        ],
+        "spikes": []
+      },
+      "elapsedMs": {
+        "A": 436.86063148091546,
+        "D": 334.40613658281285,
+        "ratio": 0.7654755601327772,
+        "AD": 0.7343015849635768,
+        "DA": 0.7979729925132243,
+        "lower": 5,
+        "higher": 1,
+        "ratios": [
+          0.6117299512837767,
+          0.6150856238312681,
+          0.8066080874524056,
+          0.7968087726899222,
+          1.0297748042647537,
+          0.8078555508208906
+        ]
+      },
+      "positiveHeapBytesPerTick": {
+        "A": 188229.92007548801,
+        "D": 139506.32637768835,
+        "ratio": 0.7411485183744466,
+        "AD": 0.7411470623067045,
+        "DA": 0.7411499744450494,
+        "lower": 6,
+        "higher": 0,
+        "ratios": [
+          0.7411383835246749,
+          0.7411452264167943,
+          0.7411540792678976,
+          0.7411487692434073,
+          0.741157460682388,
+          0.7411471912641627
+        ]
+      }
+    },
+    "trial": {
+      "route": {
+        "id": "trial",
+        "game": "Tidemark",
+        "ticks": 486,
+        "hz": 30,
+        "input": "619bef56b898bad802ef86c23c9706a2beabfc247eae921691e694c4ca3617bb",
+        "project": "docs/examples/tidemark",
+        "script": "trial.json",
+        "section": "repeat"
+      },
+      "finalState": "75fcf69dfdf7414431a4fe6ae703878b7b11e05145f5e0b452eeebefb94c28bf",
+      "arms": {
+        "A": {
+          "source": "bdcac0fefb31d54ac27b220b74a6aa94e76685173c58bb276f1ff67e7ec3b546",
+          "compiler": "8587043ff638b893e82d80cb9abf46954517630f69d20c85a2bcd0d8f4e08ea8",
+          "version": "b72359c03bc200c3c8a89e3b78bf2ea37649b5e3bc018df4d52b7374adbecadc",
+          "full": {
+            "digest": "86087d300d751353bd627ccb6dbf11558f89ddc52143f6cb6304f17edcde5f13",
+            "bytes": 858291,
+            "compact": 0,
+            "interaction": 0
+          },
+          "player": {
+            "digest": "86087d300d751353bd627ccb6dbf11558f89ddc52143f6cb6304f17edcde5f13",
+            "bytes": 858291,
+            "compact": 0,
+            "interaction": 0
+          },
+          "proof": {
+            "recorded": {
+              "take": "503ef0848d55b9574e919281c72f4c2fc6b60eb47030c542a92eaecaab3dc27f",
+              "replay": "11061259274343dfbfe2381f6c61af447ee4776450977a9745b131cc73f88eae",
+              "checkpointHash": "trajectory/1",
+              "final": "d6e710557c52299a6129ad78541f7f4698a174df23cdfb6c90ca5ec0cf247f73"
+            },
+            "pictures": {
+              "frames": 487,
+              "objects": 23771,
+              "digest": "815da3559a4eb9419166254e5b75855426d150cdc8f18544a032eaeaef913069"
+            },
+            "ordinary": {
+              "pictures": {
+                "frames": 487,
+                "objects": 23771,
+                "digest": "815da3559a4eb9419166254e5b75855426d150cdc8f18544a032eaeaef913069"
+              },
+              "finalState": "75fcf69dfdf7414431a4fe6ae703878b7b11e05145f5e0b452eeebefb94c28bf"
+            },
+            "oldDigest": "86087d300d751353bd627ccb6dbf11558f89ddc52143f6cb6304f17edcde5f13",
+            "fallback": {
+              "pictures": {
+                "frames": 487,
+                "objects": 23771,
+                "digest": "815da3559a4eb9419166254e5b75855426d150cdc8f18544a032eaeaef913069"
+              },
+              "finalState": "75fcf69dfdf7414431a4fe6ae703878b7b11e05145f5e0b452eeebefb94c28bf"
+            },
+            "packageSize": {
+              "bytes": 2387980,
+              "gzip": 788558,
+              "digest": "d33b6085a43175ef9c18b3e3ea41668d82df1fbc76e51f5ef5e0bba3f1b6932a"
+            }
+          },
+          "details": {
+            "medianRouteCpuMs": 531.1305,
+            "medianStepMs": 0.5417394999999487,
+            "medianP95Ms": 1.2704035000001568,
+            "maximumStepMs": 250.46040999999968,
+            "heapDrops": 12
+          }
+        },
+        "D": {
+          "source": "e744c5f0ea17783efe06d4f083ae573de24b2575cffa432a8591be2c18e45001",
+          "compiler": "477d0de42f0f511e3f1370d522b2bf3f70b245ab1ba584e2525c5256f504fb13",
+          "version": "6ef86adb46e2b427ef5612aa429826766bb183b0bf348bf79c1fdeb103f3ff32",
+          "full": {
+            "digest": "86087d300d751353bd627ccb6dbf11558f89ddc52143f6cb6304f17edcde5f13",
+            "bytes": 863842,
+            "compact": 409,
+            "interaction": 18
+          },
+          "player": {
+            "digest": "86087d300d751353bd627ccb6dbf11558f89ddc52143f6cb6304f17edcde5f13",
+            "bytes": 863842,
+            "compact": 409,
+            "interaction": 18
+          },
+          "proof": {
+            "recorded": {
+              "take": "503ef0848d55b9574e919281c72f4c2fc6b60eb47030c542a92eaecaab3dc27f",
+              "replay": "11061259274343dfbfe2381f6c61af447ee4776450977a9745b131cc73f88eae",
+              "checkpointHash": "trajectory/1",
+              "final": "d6e710557c52299a6129ad78541f7f4698a174df23cdfb6c90ca5ec0cf247f73"
+            },
+            "pictures": {
+              "frames": 487,
+              "objects": 23771,
+              "digest": "815da3559a4eb9419166254e5b75855426d150cdc8f18544a032eaeaef913069"
+            },
+            "ordinary": {
+              "pictures": {
+                "frames": 487,
+                "objects": 23771,
+                "digest": "815da3559a4eb9419166254e5b75855426d150cdc8f18544a032eaeaef913069"
+              },
+              "finalState": "75fcf69dfdf7414431a4fe6ae703878b7b11e05145f5e0b452eeebefb94c28bf"
+            },
+            "oldDigest": "86087d300d751353bd627ccb6dbf11558f89ddc52143f6cb6304f17edcde5f13",
+            "fallback": {
+              "pictures": {
+                "frames": 487,
+                "objects": 23771,
+                "digest": "815da3559a4eb9419166254e5b75855426d150cdc8f18544a032eaeaef913069"
+              },
+              "finalState": "75fcf69dfdf7414431a4fe6ae703878b7b11e05145f5e0b452eeebefb94c28bf"
+            },
+            "packageSize": {
+              "bytes": 2396561,
+              "gzip": 789311,
+              "digest": "5b8d7e741b4b9f1896085795e2f7eec97901ff8c1e00f111c7642b0af4b58cc9"
+            }
+          },
+          "details": {
+            "medianRouteCpuMs": 365.84,
+            "medianStepMs": 0.530120499999839,
+            "medianP95Ms": 0.9904194999999163,
+            "maximumStepMs": 57.00083699999959,
+            "heapDrops": 0
+          }
+        }
+      },
+      "pairs": [
+        {
+          "pass": 1,
+          "order": "AD",
+          "A": {
+            "cpuMs": 555.8139018952297,
+            "p95Ms": 1.5307636339269082,
+            "elapsedMs": 560.5236551574251,
+            "positiveHeapBytesPerTick": 180598.88198206158
+          },
+          "D": {
+            "cpuMs": 355.57878262348555,
+            "p95Ms": 1.0198515519677818,
+            "elapsedMs": 359.68073751700985,
+            "positiveHeapBytesPerTick": 134514.7162777529
+          }
+        },
+        {
+          "pass": 2,
+          "order": "DA",
+          "A": {
+            "cpuMs": 530.1713374938332,
+            "p95Ms": 1.287222553347111,
+            "elapsedMs": 534.9691381596697,
+            "positiveHeapBytesPerTick": 180605.13975197318
+          },
+          "D": {
+            "cpuMs": 365.67975288631993,
+            "p95Ms": 1.0243660269809194,
+            "elapsedMs": 369.9563174438301,
+            "positiveHeapBytesPerTick": 134513.25761635142
+          }
+        },
+        {
+          "pass": 3,
+          "order": "AD",
+          "A": {
+            "cpuMs": 476.68659101552225,
+            "p95Ms": 1.0153627704547237,
+            "elapsedMs": 486.12380381183743,
+            "positiveHeapBytesPerTick": 180601.66398252023
+          },
+          "D": {
+            "cpuMs": 346.5544327807681,
+            "p95Ms": 1.0140397362261444,
+            "elapsedMs": 348.8773155815666,
+            "positiveHeapBytesPerTick": 134514.31081292365
+          }
+        },
+        {
+          "pass": 4,
+          "order": "DA",
+          "A": {
+            "cpuMs": 739.7293541613712,
+            "p95Ms": 1.4716524971822507,
+            "elapsedMs": 752.0898719088967,
+            "positiveHeapBytesPerTick": 180603.04029010946
+          },
+          "D": {
+            "cpuMs": 458.4021253321149,
+            "p95Ms": 1.6511575253787705,
+            "elapsedMs": 466.9584201438069,
+            "positiveHeapBytesPerTick": 134514.98415632753
+          }
+        },
+        {
+          "pass": 5,
+          "order": "AD",
+          "A": {
+            "cpuMs": 564.2811349699721,
+            "p95Ms": 1.1870805303845473,
+            "elapsedMs": 574.4628572635831,
+            "positiveHeapBytesPerTick": 180604.4794049954
+          },
+          "D": {
+            "cpuMs": 297.69829840796876,
+            "p95Ms": 0.902623130747163,
+            "elapsedMs": 301.9196548956363,
+            "positiveHeapBytesPerTick": 134515.63840833431
+          }
+        },
+        {
+          "pass": 6,
+          "order": "DA",
+          "A": {
+            "cpuMs": 495.5460417539421,
+            "p95Ms": 1.1968458280232197,
+            "elapsedMs": 501.85036269432976,
+            "positiveHeapBytesPerTick": 180599.9942427699
+          },
+          "D": {
+            "cpuMs": 306.4014742392731,
+            "p95Ms": 0.9779109218323574,
+            "elapsedMs": 312.47221169001574,
+            "positiveHeapBytesPerTick": 134513.68839922277
+          }
+        }
+      ],
+      "cpuMs": {
+        "A": 554.4620549023854,
+        "D": 351.4420089837749,
+        "ratio": 0.6338432105072498,
+        "AD": 0.6260493839050156,
+        "DA": 0.6417340641726316,
+        "lower": 6,
+        "higher": 0,
+        "ratios": [
+          0.639744312639578,
+          0.6897388203121664,
+          0.7270068831650507,
+          0.6196889751006351,
+          0.5275708861396025,
+          0.618310809536066
+        ],
+        "win": true
+      },
+      "p95Ms": {
+        "A": 1.2693589398425345,
+        "D": 1.0750786257259428,
+        "ratio": 0.8469461174309827,
+        "AD": 0.7968249910928202,
+        "DA": 0.9002199151003502,
+        "lower": 5,
+        "higher": 1,
+        "ratios": [
+          0.6662371181052491,
+          0.7957955866429648,
+          0.9986969837115588,
+          1.1219751459941902,
+          0.7603722811078065,
+          0.8170734266146309
+        ],
+        "spikes": []
+      },
+      "elapsedMs": {
+        "A": 562.2928783358823,
+        "D": 356.2762669184345,
+        "ratio": 0.6336133368305181,
+        "AD": 0.6231981716797806,
+        "DA": 0.6442025648557097,
+        "lower": 6,
+        "higher": 0,
+        "ratios": [
+          0.641686990740814,
+          0.6915470277715553,
+          0.7176717388573006,
+          0.6208811441092923,
+          0.5255686265493493,
+          0.6226402029728896
+        ]
+      },
+      "positiveHeapBytesPerTick": {
+        "A": 180602.19992823695,
+        "D": 134514.4326094718,
+        "ratio": 0.7448105984474286,
+        "AD": 0.7448152871092446,
+        "DA": 0.744805909815128,
+        "lower": 6,
+        "higher": 0,
+        "ratios": [
+          0.7448258527487113,
+          0.7447919688281286,
+          0.7448121343219893,
+          0.7448101866959218,
+          0.7448078743755329,
+          0.7448155741267852
+        ]
+      }
+    },
+    "flight": {
+      "route": {
+        "id": "flight",
+        "game": "Zephyr",
+        "ticks": 224,
+        "hz": 30,
+        "input": "5c79ec34d42523841cd57a022c430a1018c778673244eb0e4dfdc4c86a283b8a",
+        "project": "generated-zephyr",
+        "script": "flight.json",
+        "section": "additional"
+      },
+      "finalState": "266bebdb4ccdb78b17c1a475134a3646c3afe21b7fbca123c4f503ee65d2130e",
+      "arms": {
+        "A": {
+          "source": "bdcac0fefb31d54ac27b220b74a6aa94e76685173c58bb276f1ff67e7ec3b546",
+          "compiler": "8587043ff638b893e82d80cb9abf46954517630f69d20c85a2bcd0d8f4e08ea8",
+          "version": "a03a06c08cb000ecbe2ae0a8f42164955c84f3015751ff0b1da68f9c3bbd0ec3",
+          "full": {
+            "digest": "ea054df9b9f252c755a81015e641d03527fef5712e516d463e00ddad3a59a49b",
+            "bytes": 1445629,
+            "compact": 0,
+            "interaction": 0
+          },
+          "player": {
+            "digest": "67acefeff2e64738f8e8eda348e8ea103f7828fef595c5a0e6771214c88a0763",
+            "bytes": 164501,
+            "compact": 0,
+            "interaction": 0
+          },
+          "proof": {
+            "recorded": {
+              "take": "7316715d0183e060534c41597ff351dabb680007f99aabee8e0c6567b4d7ae04",
+              "replay": "0b8984d523c83508cbb85b8508362365431aa86a584d6932562d4748da92792a",
+              "checkpointHash": "trajectory/1",
+              "final": "930649110c9a5a1e7aa31e88471d01194cf709e0446e72b4241e019fd395c79a"
+            },
+            "pictures": {
+              "frames": 225,
+              "objects": 5400,
+              "digest": "66e409c11c0f9dd2c788b70a46dda9cf48f7af68e881e127dee5a2276fc97938"
+            },
+            "ordinary": {
+              "pictures": {
+                "frames": 225,
+                "objects": 5400,
+                "digest": "66e409c11c0f9dd2c788b70a46dda9cf48f7af68e881e127dee5a2276fc97938"
+              },
+              "finalState": "266bebdb4ccdb78b17c1a475134a3646c3afe21b7fbca123c4f503ee65d2130e"
+            },
+            "oldDigest": "67acefeff2e64738f8e8eda348e8ea103f7828fef595c5a0e6771214c88a0763",
+            "fallback": {
+              "pictures": {
+                "frames": 225,
+                "objects": 5400,
+                "digest": "66e409c11c0f9dd2c788b70a46dda9cf48f7af68e881e127dee5a2276fc97938"
+              },
+              "finalState": "266bebdb4ccdb78b17c1a475134a3646c3afe21b7fbca123c4f503ee65d2130e"
+            },
+            "packageSize": {
+              "bytes": 2112352,
+              "gzip": 1071472,
+              "digest": "9815446b743fa64cbb9f054e33f2c07ba6a675ea6482a00b3cdffddc3fb82bf0"
+            }
+          },
+          "details": {
+            "medianRouteCpuMs": 106.00200000000001,
+            "medianStepMs": 0.3136597499999425,
+            "medianP95Ms": 0.6784209999999575,
+            "maximumStepMs": 26.969704999999976,
+            "heapDrops": 0
+          }
+        },
+        "D": {
+          "source": "e744c5f0ea17783efe06d4f083ae573de24b2575cffa432a8591be2c18e45001",
+          "compiler": "477d0de42f0f511e3f1370d522b2bf3f70b245ab1ba584e2525c5256f504fb13",
+          "version": "9171f0edebbde1ad3e2705f662996d4eac6a88e5e851a6e85b6ac1d0c3b144d9",
+          "full": {
+            "digest": "ea054df9b9f252c755a81015e641d03527fef5712e516d463e00ddad3a59a49b",
+            "bytes": 1453273,
+            "compact": 581,
+            "interaction": 7
+          },
+          "player": {
+            "digest": "67acefeff2e64738f8e8eda348e8ea103f7828fef595c5a0e6771214c88a0763",
+            "bytes": 166243,
+            "compact": 127,
+            "interaction": 7
+          },
+          "proof": {
+            "recorded": {
+              "take": "7316715d0183e060534c41597ff351dabb680007f99aabee8e0c6567b4d7ae04",
+              "replay": "0b8984d523c83508cbb85b8508362365431aa86a584d6932562d4748da92792a",
+              "checkpointHash": "trajectory/1",
+              "final": "930649110c9a5a1e7aa31e88471d01194cf709e0446e72b4241e019fd395c79a"
+            },
+            "pictures": {
+              "frames": 225,
+              "objects": 5400,
+              "digest": "66e409c11c0f9dd2c788b70a46dda9cf48f7af68e881e127dee5a2276fc97938"
+            },
+            "ordinary": {
+              "pictures": {
+                "frames": 225,
+                "objects": 5400,
+                "digest": "66e409c11c0f9dd2c788b70a46dda9cf48f7af68e881e127dee5a2276fc97938"
+              },
+              "finalState": "266bebdb4ccdb78b17c1a475134a3646c3afe21b7fbca123c4f503ee65d2130e"
+            },
+            "oldDigest": "67acefeff2e64738f8e8eda348e8ea103f7828fef595c5a0e6771214c88a0763",
+            "fallback": {
+              "pictures": {
+                "frames": 225,
+                "objects": 5400,
+                "digest": "66e409c11c0f9dd2c788b70a46dda9cf48f7af68e881e127dee5a2276fc97938"
+              },
+              "finalState": "266bebdb4ccdb78b17c1a475134a3646c3afe21b7fbca123c4f503ee65d2130e"
+            },
+            "packageSize": {
+              "bytes": 2117124,
+              "gzip": 1072415,
+              "digest": "62e5e3b22aee96c0de930abfb918372884e21717b6fd8a69513e8562b263921c"
+            }
+          },
+          "details": {
+            "medianRouteCpuMs": 80.006,
+            "medianStepMs": 0.2775722499999347,
+            "medianP95Ms": 0.5689899999999852,
+            "maximumStepMs": 54.21626400000014,
+            "heapDrops": 0
+          }
+        }
+      },
+      "pairs": [
+        {
+          "pass": 1,
+          "order": "DA",
+          "A": {
+            "cpuMs": 105.97812986177854,
+            "p95Ms": 0.6560063094739749,
+            "elapsedMs": 108.38041258931428,
+            "positiveHeapBytesPerTick": 129957.8255807828
+          },
+          "D": {
+            "cpuMs": 123.21192929258112,
+            "p95Ms": 0.9495208554582121,
+            "elapsedMs": 125.99122612836977,
+            "positiveHeapBytesPerTick": 99658.27117930417
+          }
+        },
+        {
+          "pass": 2,
+          "order": "AD",
+          "A": {
+            "cpuMs": 94.9817359759233,
+            "p95Ms": 0.5632033942743789,
+            "elapsedMs": 95.7309883123014,
+            "positiveHeapBytesPerTick": 129960.88910251828
+          },
+          "D": {
+            "cpuMs": 108.08746541574558,
+            "p95Ms": 0.8039951439652981,
+            "elapsedMs": 108.44999666620566,
+            "positiveHeapBytesPerTick": 99660.70141359624
+          }
+        },
+        {
+          "pass": 3,
+          "order": "DA",
+          "A": {
+            "cpuMs": 104.80054629628602,
+            "p95Ms": 0.747621725774561,
+            "elapsedMs": 105.04993078607905,
+            "positiveHeapBytesPerTick": 129958.19226967273
+          },
+          "D": {
+            "cpuMs": 66.92942417203363,
+            "p95Ms": 0.425971043565337,
+            "elapsedMs": 70.03889323111835,
+            "positiveHeapBytesPerTick": 99657.30613349988
+          }
+        },
+        {
+          "pass": 4,
+          "order": "AD",
+          "A": {
+            "cpuMs": 159.40713468976227,
+            "p95Ms": 1.0192731460289595,
+            "elapsedMs": 161.89828739921862,
+            "positiveHeapBytesPerTick": 129956.2746773657
+          },
+          "D": {
+            "cpuMs": 170.693193185903,
+            "p95Ms": 1.2003371618043428,
+            "elapsedMs": 174.06141158648578,
+            "positiveHeapBytesPerTick": 99657.81082738297
+          }
+        },
+        {
+          "pass": 5,
+          "order": "DA",
+          "A": {
+            "cpuMs": 112.19310542542266,
+            "p95Ms": 0.6980288833563748,
+            "elapsedMs": 114.67387455244547,
+            "positiveHeapBytesPerTick": 129955.23506291074
+          },
+          "D": {
+            "cpuMs": 94.28081064034191,
+            "p95Ms": 0.6074075989086407,
+            "elapsedMs": 93.39947339680239,
+            "positiveHeapBytesPerTick": 99659.65091761481
+          }
+        },
+        {
+          "pass": 6,
+          "order": "AD",
+          "A": {
+            "cpuMs": 120.91686413399908,
+            "p95Ms": 0.7674147609722157,
+            "elapsedMs": 119.60899009806913,
+            "positiveHeapBytesPerTick": 129957.70607675806
+          },
+          "D": {
+            "cpuMs": 78.61037122415841,
+            "p95Ms": 0.4815372318678637,
+            "elapsedMs": 79.037408868396,
+            "positiveHeapBytesPerTick": 99658.68312353853
+          }
+        }
+      ],
+      "cpuMs": {
+        "A": 114.7352281392162,
+        "D": 102.02206027380566,
+        "ratio": 0.8891956021564299,
+        "AD": 0.9252921613047473,
+        "DA": 0.8545072053560033,
+        "lower": 3,
+        "higher": 3,
+        "ratios": [
+          1.1626165648825817,
+          1.1379815740906696,
+          0.6386362145748234,
+          1.070800209276113,
+          0.8403440682280833,
+          0.6501191689609404
+        ],
+        "win": false
+      },
+      "p95Ms": {
+        "A": 0.7295833029242196,
+        "D": 0.6965065838549431,
+        "ratio": 0.9546635470730997,
+        "AD": 1.017966575478102,
+        "DA": 0.8952970658021351,
+        "lower": 3,
+        "higher": 3,
+        "ratios": [
+          1.4474264069496448,
+          1.4275395925146206,
+          0.5697681446108549,
+          1.1776403277971172,
+          0.8701754517492253,
+          0.627479762387966
+        ],
+        "spikes": []
+      },
+      "elapsedMs": {
+        "A": 115.87194036872938,
+        "D": 103.5058248126538,
+        "ratio": 0.8932777381933534,
+        "AD": 0.9301836591617014,
+        "DA": 0.8578360947245152,
+        "lower": 3,
+        "higher": 3,
+        "ratios": [
+          1.1624907408849616,
+          1.1328619768596901,
+          0.6667200321506517,
+          1.0751281831491806,
+          0.814479093527852,
+          0.6607982293270104
+        ]
+      },
+      "positiveHeapBytesPerTick": {
+        "A": 129957.68711644935,
+        "D": 99658.73725928436,
+        "ratio": 0.7668552701309969,
+        "AD": 0.7668542357841989,
+        "DA": 0.76685630447919,
+        "lower": 6,
+        "higher": 0,
+        "ratios": [
+          0.7668508666864068,
+          0.7668514897199568,
+          0.7668412771293687,
+          0.7668564759554487,
+          0.7668767700613986,
+          0.7668547416855469
+        ]
+      }
+    },
+    "tour": {
+      "route": {
+        "id": "tour",
+        "game": "Gallery",
+        "ticks": 150,
+        "hz": 30,
+        "input": "f9d98000b94fcf7b3640b2c6835c3181e9596d0492db795dbdbf4bbd41d82dc8",
+        "project": "docs/examples/workshop",
+        "script": "tour.json",
+        "section": "additional"
+      },
+      "finalState": "9f491a7a14ade0151c776facadb1632d973e86701ad3dd0b94d7a8ff4fc56918",
+      "arms": {
+        "A": {
+          "source": "bdcac0fefb31d54ac27b220b74a6aa94e76685173c58bb276f1ff67e7ec3b546",
+          "compiler": "8587043ff638b893e82d80cb9abf46954517630f69d20c85a2bcd0d8f4e08ea8",
+          "version": "5027cc7c6e7202f81327744d700caa322f1479e40e844148cadee08a63747e0a",
+          "full": {
+            "digest": "28fddf5b460cd42347569a07944fe87499d877b22f5ad432c490b40b6a553e23",
+            "bytes": 480537,
+            "compact": 0,
+            "interaction": 0
+          },
+          "player": {
+            "digest": "e4dcd5277fa54613d4087bad79e88e0f628666cc3a05b30248cd8c1f8953ad72",
+            "bytes": 230591,
+            "compact": 0,
+            "interaction": 0
+          },
+          "proof": {
+            "recorded": {
+              "take": "79cf886d1e5555094fc2b92b399d339aefa36b68aab90e54a0ab1bf6e1f97d28",
+              "replay": "3aa10d69e21b32499260a573c513de1c07bbd81225df63132d1a9bd2ebc6418a",
+              "checkpointHash": "trajectory/1",
+              "final": "6a0f920b97826fcbf302ad0cc6f5ca2b090b4b78164db1217c7de7d98925e024"
+            },
+            "pictures": {
+              "frames": 151,
+              "objects": 634,
+              "digest": "2e1cbfa7134e9855eb2a7b1178bcccbbbe8efe59c7f4e5a72c29904c4bf31b73"
+            },
+            "ordinary": {
+              "pictures": {
+                "frames": 151,
+                "objects": 634,
+                "digest": "2e1cbfa7134e9855eb2a7b1178bcccbbbe8efe59c7f4e5a72c29904c4bf31b73"
+              },
+              "finalState": "9f491a7a14ade0151c776facadb1632d973e86701ad3dd0b94d7a8ff4fc56918"
+            },
+            "oldDigest": "e4dcd5277fa54613d4087bad79e88e0f628666cc3a05b30248cd8c1f8953ad72",
+            "fallback": {
+              "pictures": {
+                "frames": 151,
+                "objects": 634,
+                "digest": "2e1cbfa7134e9855eb2a7b1178bcccbbbe8efe59c7f4e5a72c29904c4bf31b73"
+              },
+              "finalState": "9f491a7a14ade0151c776facadb1632d973e86701ad3dd0b94d7a8ff4fc56918"
+            },
+            "packageSize": {
+              "bytes": 1284331,
+              "gzip": 396958,
+              "digest": "67375a3192ff4d62864a6a01d9255ffc8af6d61f255f9f73dc892dc5ab1e6fdb"
+            }
+          },
+          "details": {
+            "medianRouteCpuMs": 65.0085,
+            "medianStepMs": 0.1284054999999853,
+            "medianP95Ms": 0.2843375000000492,
+            "maximumStepMs": 138.98661399999992,
+            "heapDrops": 0
+          }
+        },
+        "D": {
+          "source": "e744c5f0ea17783efe06d4f083ae573de24b2575cffa432a8591be2c18e45001",
+          "compiler": "477d0de42f0f511e3f1370d522b2bf3f70b245ab1ba584e2525c5256f504fb13",
+          "version": "71da7cd33139ac76765452a4911fb38278207648b76c81cfff74ddc2e16240e8",
+          "full": {
+            "digest": "28fddf5b460cd42347569a07944fe87499d877b22f5ad432c490b40b6a553e23",
+            "bytes": 486244,
+            "compact": 433,
+            "interaction": 6
+          },
+          "player": {
+            "digest": "e4dcd5277fa54613d4087bad79e88e0f628666cc3a05b30248cd8c1f8953ad72",
+            "bytes": 233711,
+            "compact": 234,
+            "interaction": 6
+          },
+          "proof": {
+            "recorded": {
+              "take": "79cf886d1e5555094fc2b92b399d339aefa36b68aab90e54a0ab1bf6e1f97d28",
+              "replay": "3aa10d69e21b32499260a573c513de1c07bbd81225df63132d1a9bd2ebc6418a",
+              "checkpointHash": "trajectory/1",
+              "final": "6a0f920b97826fcbf302ad0cc6f5ca2b090b4b78164db1217c7de7d98925e024"
+            },
+            "pictures": {
+              "frames": 151,
+              "objects": 634,
+              "digest": "2e1cbfa7134e9855eb2a7b1178bcccbbbe8efe59c7f4e5a72c29904c4bf31b73"
+            },
+            "ordinary": {
+              "pictures": {
+                "frames": 151,
+                "objects": 634,
+                "digest": "2e1cbfa7134e9855eb2a7b1178bcccbbbe8efe59c7f4e5a72c29904c4bf31b73"
+              },
+              "finalState": "9f491a7a14ade0151c776facadb1632d973e86701ad3dd0b94d7a8ff4fc56918"
+            },
+            "oldDigest": "e4dcd5277fa54613d4087bad79e88e0f628666cc3a05b30248cd8c1f8953ad72",
+            "fallback": {
+              "pictures": {
+                "frames": 151,
+                "objects": 634,
+                "digest": "2e1cbfa7134e9855eb2a7b1178bcccbbbe8efe59c7f4e5a72c29904c4bf31b73"
+              },
+              "finalState": "9f491a7a14ade0151c776facadb1632d973e86701ad3dd0b94d7a8ff4fc56918"
+            },
+            "packageSize": {
+              "bytes": 1290481,
+              "gzip": 397655,
+              "digest": "63b0d816498ef9320c7e3666f419495f3ff13eac07e0cf3983eaa189e312704a"
+            }
+          },
+          "details": {
+            "medianRouteCpuMs": 25.95,
+            "medianStepMs": 0.08728099999999017,
+            "medianP95Ms": 0.2954480000000217,
+            "maximumStepMs": 7.807191999999986,
+            "heapDrops": 0
+          }
+        }
+      },
+      "pairs": [
+        {
+          "pass": 1,
+          "order": "AD",
+          "A": {
+            "cpuMs": 68.22000664761036,
+            "p95Ms": 0.32577084400543016,
+            "elapsedMs": 70.73491372123108,
+            "positiveHeapBytesPerTick": 60030.58648077619
+          },
+          "D": {
+            "cpuMs": 31.576277424674377,
+            "p95Ms": 0.29324595540262405,
+            "elapsedMs": 31.80371440571053,
+            "positiveHeapBytesPerTick": 53886.15648124082
+          }
+        },
+        {
+          "pass": 2,
+          "order": "DA",
+          "A": {
+            "cpuMs": 55.45592558960673,
+            "p95Ms": 0.36543747121092884,
+            "elapsedMs": 62.51824027633853,
+            "positiveHeapBytesPerTick": 60032.62412798506
+          },
+          "D": {
+            "cpuMs": 21.792030653429244,
+            "p95Ms": 0.27760253281078184,
+            "elapsedMs": 23.458906623284896,
+            "positiveHeapBytesPerTick": 53886.2640670514
+          }
+        },
+        {
+          "pass": 3,
+          "order": "AD",
+          "A": {
+            "cpuMs": 40.40955481071278,
+            "p95Ms": 0.2327676170991176,
+            "elapsedMs": 41.77714121681856,
+            "positiveHeapBytesPerTick": 60035.16833934198
+          },
+          "D": {
+            "cpuMs": 24.70670022483779,
+            "p95Ms": 0.4745263898130938,
+            "elapsedMs": 25.244710956752904,
+            "positiveHeapBytesPerTick": 53885.73162824021
+          }
+        },
+        {
+          "pass": 4,
+          "order": "DA",
+          "A": {
+            "cpuMs": 41.57406915374054,
+            "p95Ms": 0.24615678939453897,
+            "elapsedMs": 42.82651353542568,
+            "positiveHeapBytesPerTick": 60032.62412798506
+          },
+          "D": {
+            "cpuMs": 22.31567189219272,
+            "p95Ms": 0.27997168556484703,
+            "elapsedMs": 21.196727452132798,
+            "positiveHeapBytesPerTick": 53886.05075891329
+          }
+        },
+        {
+          "pass": 5,
+          "order": "AD",
+          "A": {
+            "cpuMs": 57.554851289878265,
+            "p95Ms": 0.29955686314617014,
+            "elapsedMs": 54.374122272456056,
+            "positiveHeapBytesPerTick": 60035.58412248669
+          },
+          "D": {
+            "cpuMs": 19.60040601620283,
+            "p95Ms": 0.24842373361859627,
+            "elapsedMs": 20.047472664902173,
+            "positiveHeapBytesPerTick": 53886.15834451298
+          }
+        },
+        {
+          "pass": 6,
+          "order": "DA",
+          "A": {
+            "cpuMs": 52.1631288747138,
+            "p95Ms": 0.26319831105842584,
+            "elapsedMs": 54.671383282298606,
+            "positiveHeapBytesPerTick": 60035.69666789031
+          },
+          "D": {
+            "cpuMs": 21.175837551322495,
+            "p95Ms": 0.2735934423665502,
+            "elapsedMs": 21.05122538713602,
+            "positiveHeapBytesPerTick": 53885.86381854555
+          }
+        }
+      ],
+      "cpuMs": {
+        "A": 51.69342577259377,
+        "D": 23.23796899684489,
+        "ratio": 0.4495343198779626,
+        "AD": 0.45848063230436814,
+        "DA": 0.4407625764527133,
+        "lower": 6,
+        "higher": 0,
+        "ratios": [
+          0.46285948911997715,
+          0.3929612646752649,
+          0.6114073847279287,
+          0.5367690088182027,
+          0.34055176196154646,
+          0.4059541290589172
+        ],
+        "win": true
+      },
+      "p95Ms": {
+        "A": 0.28516989361563677,
+        "D": 0.3004148874377276,
+        "ratio": 1.0534593383221533,
+        "AD": 1.15024533118833,
+        "DA": 0.9648172849800901,
+        "lower": 3,
+        "higher": 3,
+        "ratios": [
+          0.9001602224345652,
+          0.7596444116442316,
+          2.0386271755792813,
+          1.137371373154001,
+          0.829304096088684,
+          1.039495433182384
+        ],
+        "spikes": []
+      },
+      "elapsedMs": {
+        "A": 53.52714201586416,
+        "D": 23.501394900407675,
+        "ratio": 0.43905566438504057,
+        "AD": 0.46442368192652705,
+        "DA": 0.41507331329216335,
+        "lower": 6,
+        "higher": 0,
+        "ratios": [
+          0.4496183388453706,
+          0.37523299631585216,
+          0.6042709056068666,
+          0.4949440358855985,
+          0.3686951039770161,
+          0.3850501692711321
+        ]
+      },
+      "positiveHeapBytesPerTick": {
+        "A": 60033.71394762136,
+        "D": 53886.037516101875,
+        "ratio": 0.8975962667096818,
+        "AD": 0.8975949180443124,
+        "DA": 0.8975976153770777,
+        "lower": 6,
+        "higher": 0,
+        "ratios": [
+          0.897645011322636,
+          0.8976163352807953,
+          0.8975694267009834,
+          0.897612782077163,
+          0.8975703182061586,
+          0.8975637297362461
+        ]
+      }
+    }
+  },
+  "decision": {
+    "status": "inconclusive",
+    "wins": [
+      "deck",
+      "keys",
+      "coast"
+    ],
+    "vetoes": [],
+    "concerns": [
+      "banks/spikes",
+      "tour/p95Ms",
+      "tour/p95Ms/order"
+    ]
+  }
+}

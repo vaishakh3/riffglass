@@ -1,6 +1,6 @@
 # Game dispatch across six routes
 
-**Keep the baseline for now.** The primary change, C, reduced thread CPU on three routes but raised Rimepost’s p95 step time by 17.2%. The replication, B, reduced CPU on all six routes and raised the same p95 by 11.0%. Only the exploratory change, D, passed the [frozen screen](../../../benchmarks/game-steps-3/PROTOCOL.md). D merits a separate confirmation, especially on Tidemark.
+**Keep the baseline for now.** The primary change, C, reduced thread CPU on three routes but raised Rimepost’s p95 step time by 17.2%. The replication, B, reduced CPU on all six routes and raised the same p95 by 11.0%. Only the exploratory change, D, passed the [frozen screen](../../../benchmarks/game-steps-3/PROTOCOL.md). [Confirmation on nine routes](../game-steps-4/) subsequently cleared both Tidemark checks but left Aphelion and Gallery latency concerns.
 
 | Arm | Change from the control | Lower CPU vs A | Higher CPU vs A | Higher p95 vs A | Decision |
 | --- | --- | ---: | ---: | --- | --- |
