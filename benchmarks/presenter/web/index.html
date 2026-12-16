@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>{{displayName}} • Riffglass</title>
+<link rel="preload" as="fetch" href="./config.json" crossorigin>
+<link rel="stylesheet" href="./screen.css">
+<script type="module" src="./play.mjs"></script>
+</head>
+<body>
+<main>
+  <section class="portrait" aria-label="Performance">
+    <video id="video" aria-label="{{displayName}} speaking to camera, rendered video" playsinline preload="auto" hidden></video>
+    <canvas id="stage" width="432" height="768" aria-label="{{displayName}} speaking to camera"></canvas>
+    <p id="status" role="status">Preparing the performance…</p>
+  </section>
+  <section class="desk" aria-labelledby="name">
+    <header><span class="mark" aria-hidden="true"></span>Riffglass<span class="sep">/</span>Performance study</header>
+    <h1 id="name">{{displayName}}</h1>
+    <blockquote id="line"></blockquote>
+    <fieldset id="transport" disabled>
+      <legend>Playback</legend>
+      <div class="bar">
+        <button id="toggle" class="primary">Play</button>
+        <button id="back" aria-label="Previous frame" title="Previous frame">‹</button>
+        <button id="forward" aria-label="Next frame" title="Next frame">›</button>
+        <button id="sound" aria-pressed="false">Mute</button>
+        <output id="clock" for="frame">0.00 s</output>
+      </div>
+      <input type="range" id="frame" aria-label="Seek to frame" min="0" max="119" value="0">
+      <div class="caption"><span id="current">Frame 000</span><span>5 s · 24 fps</span></div>
+      <label class="expression" for="smile">Smile <output id="amount" for="smile">100%</output></label>
+      <input type="range" id="smile" min="0" max="100" step="5" value="100">
+      <p class="hint">Move the smile slider during the last second. The eyes and mouth change together.</p>
+    </fieldset>
+    <footer>
+      <span id="path">Portrait preview</span> · <span id="voice">{{voiceLabel}}</span>
+      <button id="mode" hidden>Open live 3D</button>
+    </footer>
+  </section>
+</main>
+</body>
+</html>
