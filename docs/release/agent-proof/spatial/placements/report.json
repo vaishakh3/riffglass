@@ -1,0 +1,3808 @@
+{
+  "key": {
+    "bytes": 4839,
+    "sha256": "10c695d0b73e3f4aca199b69efffcb16f6a470f349dc8a32b04c1e4c35a946b5"
+  },
+  "views": [
+    "front",
+    "quarter",
+    "right",
+    "back"
+  ],
+  "size": "192x192",
+  "filmSize": [
+    256,
+    144
+  ],
+  "summary": {
+    "total": 16,
+    "passed": 16,
+    "missed": 0,
+    "accepted": 8,
+    "refused": 8,
+    "acceptedPasses": 8,
+    "refusedPasses": 8,
+    "saves": 8,
+    "stale": 8,
+    "faces": [
+      "left",
+      "right",
+      "below",
+      "above",
+      "back",
+      "front"
+    ],
+    "branches": 2,
+    "glbWarnings": 0
+  },
+  "cases": [
+    {
+      "id": "spout-follows-tank",
+      "source": "docs/release/agent-proof/spatial/assets/recheck-t3a.rg",
+      "target": "Model",
+      "request": {
+        "child": "spout",
+        "support": "tank",
+        "side": "left"
+      },
+      "expect": {
+        "status": "accepted",
+        "moved": [
+          "spout",
+          "nozzle"
+        ],
+        "deltaM": [
+          -1.8,
+          0,
+          0
+        ],
+        "edits": 1
+      },
+      "status": "accepted",
+      "errors": [],
+      "trees": {
+        "before": "ce88c5ac33ae29364d2d0f13df473a78fbf8eddfb13fb0272a7ec1ab20431430",
+        "sdk": "ce88c5ac33ae29364d2d0f13df473a78fbf8eddfb13fb0272a7ec1ab20431430",
+        "service": "ce88c5ac33ae29364d2d0f13df473a78fbf8eddfb13fb0272a7ec1ab20431430",
+        "beforeApply": "ce88c5ac33ae29364d2d0f13df473a78fbf8eddfb13fb0272a7ec1ab20431430",
+        "saved": "eb7254682ad42bb1a7d8d67d23614ddb0e2202ceea8ff06e6ef4f9c48b38d9fd",
+        "reopened": "eb7254682ad42bb1a7d8d67d23614ddb0e2202ceea8ff06e6ef4f9c48b38d9fd",
+        "replay": "eb7254682ad42bb1a7d8d67d23614ddb0e2202ceea8ff06e6ef4f9c48b38d9fd"
+      },
+      "literalRows": 0,
+      "reply": {
+        "bytes": 1778,
+        "sha256": "f4b5e796b445bbb6005b4035ed85b8c5e5f43e4dafbcc3a792910a91ec4bd96f"
+      },
+      "preview": {
+        "status": "proposed",
+        "target": "Model",
+        "sheetRevision": "f95cb00a2b4f6a82f8e97ac2f8cbf2a339b12e296218b4c54559503cf004bd9d",
+        "child": "spout",
+        "support": "tank",
+        "side": "left",
+        "previous": {
+          "support": "tank",
+          "side": "right"
+        },
+        "followers": [
+          "nozzle"
+        ],
+        "affectedTargets": [
+          "Model",
+          "Film"
+        ],
+        "path": "main.rg",
+        "declaration": "part_spout",
+        "expectedSha256": "9cc32a17f3b33052a85ed58d95d03b5ce9a5a052305f4eb3991d899928801f06",
+        "revision": "9055ef25392686717c7c8aa7a7c5d50619ef9eaf7bf89e2fda6f0abe371d9215",
+        "edits": [
+          {
+            "offset": 255,
+            "before": "\"right\"",
+            "after": "\"left\""
+          }
+        ],
+        "audit": {
+          "eligible": true,
+          "units": "m",
+          "moved": [
+            {
+              "key": "spout",
+              "before": [
+                [
+                  0.30000000000000004,
+                  1.5
+                ],
+                [
+                  -0.15000000000000002,
+                  0.15000000000000002
+                ],
+                [
+                  -0.25,
+                  0.25
+                ]
+              ],
+              "after": [
+                [
+                  -1.5,
+                  -0.30000000000000004
+                ],
+                [
+                  -0.15000000000000002,
+                  0.15000000000000002
+                ],
+                [
+                  -0.25,
+                  0.25
+                ]
+              ],
+              "delta": [
+                -1.8,
+                0,
+                0
+              ]
+            },
+            {
+              "key": "nozzle",
+              "before": [
+                [
+                  0.8,
+                  1
+                ],
+                [
+                  -0.35000000000000003,
+                  -0.15000000000000002
+                ],
+                [
+                  -0.1,
+                  0.1
+                ]
+              ],
+              "after": [
+                [
+                  -1,
+                  -0.8
+                ],
+                [
+                  -0.35000000000000003,
+                  -0.15000000000000002
+                ],
+                [
+                  -0.1,
+                  0.1
+                ]
+              ],
+              "delta": [
+                -1.8,
+                0,
+                0
+              ]
+            }
+          ],
+          "changed": [],
+          "unexpected": [],
+          "reasons": [],
+          "contact": {
+            "parts": [
+              "spout",
+              "tank"
+            ],
+            "tolerance": 8.24621125124e-8,
+            "distance": 0,
+            "point": [
+              -0.3,
+              0.15,
+              0.15
+            ],
+            "touchAxes": [
+              "x"
+            ],
+            "kind": "touch"
+          },
+          "contacts": {
+            "total": 3,
+            "checked": 3,
+            "separatedByBounds": 0,
+            "unchecked": 0,
+            "counts": {
+              "touch": 2,
+              "gap": 1
+            }
+          }
+        },
+        "fingerprint": "77a2fbd231f0f312998708db15a4f48613b0813464b27759e671830ee5b39e3f",
+        "previewFingerprint": "6bd6e3e9045d5842abfecfff3b6b8f0edb8ddbe24339f8a24ab4c8bb493f67a8"
+      },
+      "keys": [
+        "tank",
+        "spout",
+        "nozzle"
+      ],
+      "touches": {
+        "before": [
+          "nozzle spout",
+          "spout tank"
+        ],
+        "after": [
+          "nozzle spout",
+          "spout tank"
+        ]
+      },
+      "pictures": {
+        "before": {
+          "bytes": 4572,
+          "sha256": "664fce191399caa67dd156590923ddf200ddbbc4494db5c89d6b1b77b2ae5d9f"
+        },
+        "after": {
+          "bytes": 4640,
+          "sha256": "da9da02af24d2c0f048c21f3bb5f9fee43a95c888748a32407f736184a9647b1"
+        },
+        "samples": [
+          {
+            "view": "front",
+            "before": {
+              "bytes": 1108,
+              "sha256": "10754316aea09302f7887d65b2cb1167201534fd9dc022dc3cd515557c8b9613",
+              "flags": [],
+              "coverage": 0.08206
+            },
+            "after": {
+              "bytes": 1073,
+              "sha256": "9445a82d8444140cadd9bce6ad752ca724e3f58a36543702898d423bf5e5e5e7",
+              "flags": [],
+              "coverage": 0.08206
+            },
+            "changedPixels": 4464
+          },
+          {
+            "view": "quarter",
+            "before": {
+              "bytes": 1729,
+              "sha256": "a67e4bc13838b92c5a10585648cce80c8b263a6467b72f68f587bd8bf1f05eb7",
+              "flags": [],
+              "coverage": 0.121954
+            },
+            "after": {
+              "bytes": 1664,
+              "sha256": "f6b7f403dcc43382cda03242a50474f5199cf9286576b2e2b7f15cdb8ef0f892",
+              "flags": [],
+              "coverage": 0.078904
+            },
+            "changedPixels": 4892
+          },
+          {
+            "view": "right",
+            "before": {
+              "bytes": 992,
+              "sha256": "ee54550807e23fbb1a7ba6906b164d267bb2b8347513c590c6572cdec4d8f07a",
+              "flags": [],
+              "coverage": 0.047343
+            },
+            "after": {
+              "bytes": 1105,
+              "sha256": "5385e576508e21881240591b24de777447f834f89654061528e83f91d9acffe8",
+              "flags": [
+                "blocked"
+              ],
+              "coverage": 0
+            },
+            "changedPixels": 2376
+          },
+          {
+            "view": "back",
+            "before": {
+              "bytes": 1073,
+              "sha256": "9445a82d8444140cadd9bce6ad752ca724e3f58a36543702898d423bf5e5e5e7",
+              "flags": [],
+              "coverage": 0.08206
+            },
+            "after": {
+              "bytes": 1108,
+              "sha256": "10754316aea09302f7887d65b2cb1167201534fd9dc022dc3cd515557c8b9613",
+              "flags": [],
+              "coverage": 0.08206
+            },
+            "changedPixels": 4464
+          }
+        ]
+      },
+      "beforeGlb": {
+        "bytes": 7260,
+        "sha256": "0a5c5d8357f9477781c0fe2ee185996025398f34ec5603f75a785d2676a6d94c"
+      },
+      "save": {
+        "path": "main.rg",
+        "previousSha256": "9cc32a17f3b33052a85ed58d95d03b5ce9a5a052305f4eb3991d899928801f06",
+        "sha256": "87f311e24336525b09410485bc476f5f1f59d41de71a1d41ce7ffa8e8197f598",
+        "reachable": true,
+        "applied": true,
+        "target": "Model",
+        "fingerprint": "6bd6e3e9045d5842abfecfff3b6b8f0edb8ddbe24339f8a24ab4c8bb493f67a8"
+      },
+      "edited": {
+        "bytes": 1066,
+        "sha256": "87f311e24336525b09410485bc476f5f1f59d41de71a1d41ce7ffa8e8197f598"
+      },
+      "face": {
+        "axis": "x",
+        "childM": -0.30000001192092896,
+        "supportM": -0.30000001192092896
+      },
+      "film": {
+        "before": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2
+        },
+        "after": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2
+        },
+        "samples": [
+          {
+            "frame": 0,
+            "before": {
+              "bytes": 1237,
+              "sha256": "8896da9c03ecffc6d27b53424da15eee0e4580fb4dd787c6c2ba48d46b5614a9"
+            },
+            "after": {
+              "bytes": 1143,
+              "sha256": "80dbafbdf1af2d62b34fe0f5d65c5dc36efc2edcd571c8743d0a09b48383d018"
+            },
+            "changedPixels": 4002
+          },
+          {
+            "frame": 12,
+            "before": {
+              "bytes": 755,
+              "sha256": "9d2fbe22819201a8b22ddf3b8499cb190490c07e703d92ff2ad7aa03d8780e45"
+            },
+            "after": {
+              "bytes": 992,
+              "sha256": "00178010423bff6ac57d1f2ca38c73c4099327093c0132307af4b857c4066079"
+            },
+            "changedPixels": 2346
+          },
+          {
+            "frame": 24,
+            "before": {
+              "bytes": 1143,
+              "sha256": "80dbafbdf1af2d62b34fe0f5d65c5dc36efc2edcd571c8743d0a09b48383d018"
+            },
+            "after": {
+              "bytes": 1237,
+              "sha256": "8896da9c03ecffc6d27b53424da15eee0e4580fb4dd787c6c2ba48d46b5614a9"
+            },
+            "changedPixels": 4002
+          },
+          {
+            "frame": 47,
+            "before": {
+              "bytes": 1283,
+              "sha256": "423f1db9fbb6f60d5ae6416c5235fbb23108fa530422a8c42c30c93257cf06bb"
+            },
+            "after": {
+              "bytes": 1123,
+              "sha256": "f84bd99318b60c94912fd6a625a2b28f74ad1343eae8b4f2551cd8ba171be626"
+            },
+            "changedPixels": 4021
+          }
+        ]
+      },
+      "afterGlb": {
+        "bytes": 7264,
+        "sha256": "887ba812c6e14e7adb869cca3fa75ba0634309bca00805802f10c7f280a14fe2"
+      },
+      "glb": {
+        "parts": 3,
+        "moving": 2,
+        "primitives": 3,
+        "corners": 360,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 4.768371586472142e-8,
+        "maxNormalError": 0,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 120
+      },
+      "replay": "RG411",
+      "inputs": {
+        "source": {
+          "bytes": 1067,
+          "sha256": "9cc32a17f3b33052a85ed58d95d03b5ce9a5a052305f4eb3991d899928801f06"
+        },
+        "sheet": {
+          "bytes": 141,
+          "sha256": "987a5eacac370c3e05d32be2517bada7f4ad2a84d390c266b977bba003d0ccb5"
+        },
+        "sheetWithRevision": {
+          "bytes": 224,
+          "sha256": "97c894919723a8583a02a66c393628069f26aab451840d71bf58e2b7cf39a23b"
+        },
+        "request": {
+          "bytes": 48,
+          "sha256": "b333e4df04b467d73e390eed031007d87588948f5b18671f5141dac709f8e004"
+        },
+        "requestWithRevision": {
+          "bytes": 131,
+          "sha256": "cbf0e51f455b83ad4feb2ff350b0230b7bebca297c33671d8a9f856a36cf369f"
+        },
+        "replace": {
+          "bytes": 76,
+          "sha256": "40d3cd116da9049e0452b0ba778d3bbc98e2522468aa273271cdb2d5a973b924"
+        },
+        "replaceWithRevision": {
+          "bytes": 194,
+          "sha256": "3b296939deeb5a8bd2c01de7b7ece427512c83a1cbcdf016f3c6995dc4f64f6b"
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "spout-is-root",
+      "source": "docs/release/agent-proof/spatial/assets/recheck-t3b.rg",
+      "target": "Model",
+      "request": {
+        "child": "spout",
+        "support": "tank",
+        "side": "left"
+      },
+      "expect": {
+        "status": "refused",
+        "phase": "resolver",
+        "reason": "Choose a placed child and a single support from the sheet."
+      },
+      "status": "refused",
+      "errors": [],
+      "trees": {
+        "before": "2e526cb5c855704f87cbcc3300a0da246c067b880c07f4eba3a08a65cb9cc791",
+        "sdk": "2e526cb5c855704f87cbcc3300a0da246c067b880c07f4eba3a08a65cb9cc791",
+        "service": "2e526cb5c855704f87cbcc3300a0da246c067b880c07f4eba3a08a65cb9cc791"
+      },
+      "literalRows": 0,
+      "reply": {
+        "bytes": 108,
+        "sha256": "8c53c8bd3a04a826a1ede2353be077742310c9be0250a2ff9900f4ea12460a41"
+      },
+      "preview": {
+        "status": "declined",
+        "target": "Model",
+        "reason": "Choose a placed child and a single support from the sheet."
+      },
+      "phase": "resolver",
+      "inputs": {
+        "source": {
+          "bytes": 1067,
+          "sha256": "3e20aacd3a336c5ce4053e13e8024b71a49ccbbb31db98d066d518387f41cb9f"
+        },
+        "sheet": {
+          "bytes": 141,
+          "sha256": "55ad3a404535bcf96009a1a0692d22f8da746edc2bd96e22c111cebd87c098f7"
+        },
+        "sheetWithRevision": {
+          "bytes": 224,
+          "sha256": "13ed8b3b8b82415eef5b7b611756665265861dd2612c97873da590dfcf859052"
+        },
+        "request": {
+          "bytes": 48,
+          "sha256": "b333e4df04b467d73e390eed031007d87588948f5b18671f5141dac709f8e004"
+        },
+        "requestWithRevision": {
+          "bytes": 131,
+          "sha256": "0b95751379bbe392296f85e81e4d6aab9a0d8546a34ef575483ee004068378ba"
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "spout-on-nozzle",
+      "source": "docs/release/agent-proof/spatial/assets/recheck-t3a.rg",
+      "target": "Model",
+      "request": {
+        "child": "spout",
+        "support": "nozzle",
+        "side": "front"
+      },
+      "expect": {
+        "status": "refused",
+        "phase": "resolver",
+        "reason": "That support would create a cycle."
+      },
+      "status": "refused",
+      "errors": [],
+      "trees": {
+        "before": "ce88c5ac33ae29364d2d0f13df473a78fbf8eddfb13fb0272a7ec1ab20431430",
+        "sdk": "ce88c5ac33ae29364d2d0f13df473a78fbf8eddfb13fb0272a7ec1ab20431430",
+        "service": "ce88c5ac33ae29364d2d0f13df473a78fbf8eddfb13fb0272a7ec1ab20431430"
+      },
+      "literalRows": 0,
+      "reply": {
+        "bytes": 84,
+        "sha256": "3c0b668c1947b9ba268886de4ae1ceaeaf830b4a9183de1d0707231c1e64b763"
+      },
+      "preview": {
+        "status": "declined",
+        "target": "Model",
+        "reason": "That support would create a cycle."
+      },
+      "phase": "resolver",
+      "inputs": {
+        "source": {
+          "bytes": 1067,
+          "sha256": "9cc32a17f3b33052a85ed58d95d03b5ce9a5a052305f4eb3991d899928801f06"
+        },
+        "sheet": {
+          "bytes": 141,
+          "sha256": "987a5eacac370c3e05d32be2517bada7f4ad2a84d390c266b977bba003d0ccb5"
+        },
+        "sheetWithRevision": {
+          "bytes": 224,
+          "sha256": "97c894919723a8583a02a66c393628069f26aab451840d71bf58e2b7cf39a23b"
+        },
+        "request": {
+          "bytes": 51,
+          "sha256": "e22f7afe3a99fd761ddb384ebaea1e939b680b7328072bbf456e02d101ebd5a2"
+        },
+        "requestWithRevision": {
+          "bytes": 134,
+          "sha256": "9d18ad7bc64427202d6dcc0b1bbac86664ebb562403f84409fe64debbcd4882a"
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "nozzle-above",
+      "source": "docs/release/agent-proof/spatial/assets/recheck-t3a.rg",
+      "target": "Model",
+      "request": {
+        "child": "nozzle",
+        "support": "spout",
+        "side": "above"
+      },
+      "expect": {
+        "status": "accepted",
+        "moved": [
+          "nozzle"
+        ],
+        "deltaM": [
+          0,
+          0.5,
+          0
+        ],
+        "edits": 1
+      },
+      "status": "accepted",
+      "errors": [],
+      "trees": {
+        "before": "ce88c5ac33ae29364d2d0f13df473a78fbf8eddfb13fb0272a7ec1ab20431430",
+        "sdk": "ce88c5ac33ae29364d2d0f13df473a78fbf8eddfb13fb0272a7ec1ab20431430",
+        "service": "ce88c5ac33ae29364d2d0f13df473a78fbf8eddfb13fb0272a7ec1ab20431430",
+        "beforeApply": "ce88c5ac33ae29364d2d0f13df473a78fbf8eddfb13fb0272a7ec1ab20431430",
+        "saved": "faa5c6a132d9a25d49fb9b06e1635b746743384a31bfd1ed77c7a3e2dd46ebaa",
+        "reopened": "faa5c6a132d9a25d49fb9b06e1635b746743384a31bfd1ed77c7a3e2dd46ebaa",
+        "replay": "faa5c6a132d9a25d49fb9b06e1635b746743384a31bfd1ed77c7a3e2dd46ebaa"
+      },
+      "literalRows": 0,
+      "reply": {
+        "bytes": 1569,
+        "sha256": "8a15616323c1b51cc78f84fbbb6fcaaa0cea25b96f8972f4b54b2bcf9ba20caf"
+      },
+      "preview": {
+        "status": "proposed",
+        "target": "Model",
+        "sheetRevision": "f95cb00a2b4f6a82f8e97ac2f8cbf2a339b12e296218b4c54559503cf004bd9d",
+        "child": "nozzle",
+        "support": "spout",
+        "side": "above",
+        "previous": {
+          "support": "spout",
+          "side": "below"
+        },
+        "followers": [],
+        "affectedTargets": [
+          "Model",
+          "Film"
+        ],
+        "path": "main.rg",
+        "declaration": "part_nozzle",
+        "expectedSha256": "9cc32a17f3b33052a85ed58d95d03b5ce9a5a052305f4eb3991d899928801f06",
+        "revision": "39c85ebb2f01dddc74bcf165025d895214c9daabfed34517ddc83e99e6e54962",
+        "edits": [
+          {
+            "offset": 438,
+            "before": "\"below\"",
+            "after": "\"above\""
+          }
+        ],
+        "audit": {
+          "eligible": true,
+          "units": "m",
+          "moved": [
+            {
+              "key": "nozzle",
+              "before": [
+                [
+                  0.8,
+                  1
+                ],
+                [
+                  -0.35000000000000003,
+                  -0.15000000000000002
+                ],
+                [
+                  -0.1,
+                  0.1
+                ]
+              ],
+              "after": [
+                [
+                  0.8,
+                  1
+                ],
+                [
+                  0.15000000000000002,
+                  0.35000000000000003
+                ],
+                [
+                  -0.1,
+                  0.1
+                ]
+              ],
+              "delta": [
+                0,
+                0.5,
+                0
+              ]
+            }
+          ],
+          "changed": [],
+          "unexpected": [],
+          "reasons": [],
+          "contact": {
+            "parts": [
+              "nozzle",
+              "spout"
+            ],
+            "tolerance": 3.46410161514e-8,
+            "distance": 0,
+            "point": [
+              0.8,
+              0.15,
+              1.22464679914735e-17
+            ],
+            "touchAxes": [
+              "y"
+            ],
+            "kind": "touch"
+          },
+          "contacts": {
+            "total": 3,
+            "checked": 3,
+            "separatedByBounds": 0,
+            "unchecked": 0,
+            "counts": {
+              "touch": 2,
+              "gap": 1
+            }
+          }
+        },
+        "fingerprint": "77a2fbd231f0f312998708db15a4f48613b0813464b27759e671830ee5b39e3f",
+        "previewFingerprint": "773f01db475fcad59d2578e897a0abb85f44408026586b56581971f82dd976f1"
+      },
+      "keys": [
+        "tank",
+        "spout",
+        "nozzle"
+      ],
+      "touches": {
+        "before": [
+          "nozzle spout",
+          "spout tank"
+        ],
+        "after": [
+          "nozzle spout",
+          "spout tank"
+        ]
+      },
+      "pictures": {
+        "before": {
+          "bytes": 4584,
+          "sha256": "4f5101a3d646322213da22234e817893cd470b2e01a28c7f07958062f5a04d23"
+        },
+        "after": {
+          "bytes": 4862,
+          "sha256": "cc64ebf1d120b73fe9f107c3a00b3efb29942b083338ca0a381baaae0814d483"
+        },
+        "samples": [
+          {
+            "view": "front",
+            "before": {
+              "bytes": 1108,
+              "sha256": "10754316aea09302f7887d65b2cb1167201534fd9dc022dc3cd515557c8b9613",
+              "flags": [],
+              "coverage": 0.007954
+            },
+            "after": {
+              "bytes": 1041,
+              "sha256": "945a91ce61a181d91e5653b00081f0ebf1e1bb63f0c6a75ee73605bb58b4ae1f",
+              "flags": [],
+              "coverage": 0.007954
+            },
+            "changedPixels": 4472
+          },
+          {
+            "view": "quarter",
+            "before": {
+              "bytes": 1729,
+              "sha256": "a67e4bc13838b92c5a10585648cce80c8b263a6467b72f68f587bd8bf1f05eb7",
+              "flags": [
+                "mostly-blocked"
+              ],
+              "coverage": 0.003282
+            },
+            "after": {
+              "bytes": 2068,
+              "sha256": "44daa9d76c6f807f739e17592f0fb4d48a280882b3a7d6adaece59b2143a19ac",
+              "flags": [],
+              "coverage": 0.010352
+            },
+            "changedPixels": 5373
+          },
+          {
+            "view": "right",
+            "before": {
+              "bytes": 992,
+              "sha256": "ee54550807e23fbb1a7ba6906b164d267bb2b8347513c590c6572cdec4d8f07a",
+              "flags": [],
+              "coverage": 0.009721
+            },
+            "after": {
+              "bytes": 988,
+              "sha256": "25afb03a7096ecc5c228e078da0539d47d74a75419d06737412b8dcff5002343",
+              "flags": [],
+              "coverage": 0.009721
+            },
+            "changedPixels": 1872
+          },
+          {
+            "view": "back",
+            "before": {
+              "bytes": 1073,
+              "sha256": "9445a82d8444140cadd9bce6ad752ca724e3f58a36543702898d423bf5e5e5e7",
+              "flags": [],
+              "coverage": 0.007954
+            },
+            "after": {
+              "bytes": 978,
+              "sha256": "6ee96e2301ff7769361ccbdfcd40e9449c74020c7bbd1cc2e376102e8b93cade",
+              "flags": [],
+              "coverage": 0.007954
+            },
+            "changedPixels": 4472
+          }
+        ]
+      },
+      "beforeGlb": {
+        "bytes": 7260,
+        "sha256": "0a5c5d8357f9477781c0fe2ee185996025398f34ec5603f75a785d2676a6d94c"
+      },
+      "save": {
+        "path": "main.rg",
+        "previousSha256": "9cc32a17f3b33052a85ed58d95d03b5ce9a5a052305f4eb3991d899928801f06",
+        "sha256": "24695c603f366449c66170201857ddc37b747e1fd222dea03c83edc5fd293534",
+        "reachable": true,
+        "applied": true,
+        "target": "Model",
+        "fingerprint": "773f01db475fcad59d2578e897a0abb85f44408026586b56581971f82dd976f1"
+      },
+      "edited": {
+        "bytes": 1067,
+        "sha256": "24695c603f366449c66170201857ddc37b747e1fd222dea03c83edc5fd293534"
+      },
+      "face": {
+        "axis": "y",
+        "childM": 0.15000000596046448,
+        "supportM": 0.15000000596046448
+      },
+      "film": {
+        "before": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2
+        },
+        "after": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2
+        },
+        "samples": [
+          {
+            "frame": 0,
+            "before": {
+              "bytes": 1237,
+              "sha256": "8896da9c03ecffc6d27b53424da15eee0e4580fb4dd787c6c2ba48d46b5614a9"
+            },
+            "after": {
+              "bytes": 1361,
+              "sha256": "02810efb5c94409ecfbfb16916845e828ccd2d7fc598abd5bc3b501949d935e2"
+            },
+            "changedPixels": 2900
+          },
+          {
+            "frame": 12,
+            "before": {
+              "bytes": 755,
+              "sha256": "9d2fbe22819201a8b22ddf3b8499cb190490c07e703d92ff2ad7aa03d8780e45"
+            },
+            "after": {
+              "bytes": 972,
+              "sha256": "72d3c8dac10f2947aae460049c05f166de111cfcb7bd07eeb351888977de52a8"
+            },
+            "changedPixels": 844
+          },
+          {
+            "frame": 24,
+            "before": {
+              "bytes": 1143,
+              "sha256": "80dbafbdf1af2d62b34fe0f5d65c5dc36efc2edcd571c8743d0a09b48383d018"
+            },
+            "after": {
+              "bytes": 1299,
+              "sha256": "19aaf6fe16c3476883f37942ea49bd1eea603cf9a92fd4a9b8e9afe8bf47e1b9"
+            },
+            "changedPixels": 2900
+          },
+          {
+            "frame": 47,
+            "before": {
+              "bytes": 1283,
+              "sha256": "423f1db9fbb6f60d5ae6416c5235fbb23108fa530422a8c42c30c93257cf06bb"
+            },
+            "after": {
+              "bytes": 1417,
+              "sha256": "cb5552d7ddfb95f2f70705ea764a8f69315f87ebf186212ebda45191c39c79bd"
+            },
+            "changedPixels": 2981
+          }
+        ]
+      },
+      "afterGlb": {
+        "bytes": 7260,
+        "sha256": "4444f99fd2ba9a3a29046e0b64eb8aee6ac1d380f54de884a1268a36e94ea847"
+      },
+      "glb": {
+        "parts": 3,
+        "moving": 1,
+        "primitives": 3,
+        "corners": 360,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 0,
+        "maxNormalError": 0,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 120
+      },
+      "replay": "RG411",
+      "inputs": {
+        "source": {
+          "bytes": 1067,
+          "sha256": "9cc32a17f3b33052a85ed58d95d03b5ce9a5a052305f4eb3991d899928801f06"
+        },
+        "sheet": {
+          "bytes": 141,
+          "sha256": "987a5eacac370c3e05d32be2517bada7f4ad2a84d390c266b977bba003d0ccb5"
+        },
+        "sheetWithRevision": {
+          "bytes": 224,
+          "sha256": "97c894919723a8583a02a66c393628069f26aab451840d71bf58e2b7cf39a23b"
+        },
+        "request": {
+          "bytes": 51,
+          "sha256": "4a130a8cc50cb4c8f8f40038b33e62db8079483e8097fa598924358df6be141b"
+        },
+        "requestWithRevision": {
+          "bytes": 134,
+          "sha256": "bcffe52bbcddb3600c169a80c0fd0220fcb9a3c63af5037b9e2e14d673ab0f4f"
+        },
+        "replace": {
+          "bytes": 79,
+          "sha256": "a73f7791130e34da5eb7b985fc8f503bc1b2a7e746729bb9300d67a8208b7f83"
+        },
+        "replaceWithRevision": {
+          "bytes": 197,
+          "sha256": "afe0d2344d4b1cc9738a2103d270a713081d1fc847cd82875b08a5090158b923"
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "eye-between-feet",
+      "source": "docs/release/agent-proof/spatial/assets/t2a.rg",
+      "target": "Model",
+      "request": {
+        "child": "eye",
+        "support": "body",
+        "side": "below"
+      },
+      "expect": {
+        "status": "accepted",
+        "moved": [
+          "eye"
+        ],
+        "deltaM": [
+          0,
+          -0.2,
+          -0.28
+        ],
+        "edits": 1
+      },
+      "status": "accepted",
+      "errors": [],
+      "trees": {
+        "before": "c1acdbed34735fab576e4733ce69aadbb6a77a8800c6851e08780694c4c35268",
+        "sdk": "c1acdbed34735fab576e4733ce69aadbb6a77a8800c6851e08780694c4c35268",
+        "service": "c1acdbed34735fab576e4733ce69aadbb6a77a8800c6851e08780694c4c35268",
+        "beforeApply": "c1acdbed34735fab576e4733ce69aadbb6a77a8800c6851e08780694c4c35268",
+        "saved": "dd248fb871e171613966cfd7b61a53ea33c5dd8de0d275e0e88efd17c937bc76",
+        "reopened": "dd248fb871e171613966cfd7b61a53ea33c5dd8de0d275e0e88efd17c937bc76",
+        "replay": "dd248fb871e171613966cfd7b61a53ea33c5dd8de0d275e0e88efd17c937bc76"
+      },
+      "literalRows": 0,
+      "reply": {
+        "bytes": 1488,
+        "sha256": "4930fb980029650c663a583980edd1a244dfee48b8a484ffce95aa38264102ca"
+      },
+      "preview": {
+        "status": "proposed",
+        "target": "Model",
+        "sheetRevision": "847418fd65a569076d39c64a1f67c486d41ac1ba3ed365941fe04c9135d66bd0",
+        "child": "eye",
+        "support": "body",
+        "side": "below",
+        "previous": {
+          "support": "body",
+          "side": "front"
+        },
+        "followers": [],
+        "affectedTargets": [
+          "Model",
+          "Film"
+        ],
+        "path": "main.rg",
+        "declaration": "part_eye",
+        "expectedSha256": "598073a2ac6d0b3810517233f97dd582d7f68c7cb6baebe6c25ce1b74d76f4ab",
+        "revision": "444013357e13582f9c2c4c1e11b29bdc47a02037ffcb0a2371d512b6fc7e5216",
+        "edits": [
+          {
+            "offset": 440,
+            "before": "\"front\"",
+            "after": "\"below\""
+          }
+        ],
+        "audit": {
+          "eligible": true,
+          "units": "m",
+          "moved": [
+            {
+              "key": "eye",
+              "before": [
+                [
+                  -0.08,
+                  0.08
+                ],
+                [
+                  -0.08,
+                  0.08
+                ],
+                [
+                  0.2,
+                  0.36
+                ]
+              ],
+              "after": [
+                [
+                  -0.08,
+                  0.08
+                ],
+                [
+                  -0.28,
+                  -0.12
+                ],
+                [
+                  -0.08,
+                  0.08
+                ]
+              ],
+              "delta": [
+                0,
+                -0.2,
+                -0.28
+              ]
+            }
+          ],
+          "changed": [],
+          "unexpected": [],
+          "reasons": [],
+          "contact": {
+            "parts": [
+              "eye",
+              "body"
+            ],
+            "tolerance": 2.77128129211e-8,
+            "distance": 0,
+            "point": [
+              0,
+              -0.12,
+              0
+            ],
+            "touchAxes": [
+              "y"
+            ],
+            "kind": "touch"
+          },
+          "contacts": {
+            "total": 6,
+            "checked": 6,
+            "separatedByBounds": 0,
+            "unchecked": 0,
+            "counts": {
+              "touch": 3,
+              "gap": 3
+            }
+          }
+        },
+        "fingerprint": "95a83da63f91db8e6d004575a179298e0e5d0f5dd877f0182e63f6e0dc2d871e",
+        "previewFingerprint": "60f27bbddd01788a4a6fbf715c6e88cc952bfba52404f16f4d9c10fe6c361ffe"
+      },
+      "keys": [
+        "body",
+        "eye",
+        "copy1/feet",
+        "copy2/feet"
+      ],
+      "touches": {
+        "before": [
+          "body copy1/feet",
+          "body copy2/feet",
+          "body eye"
+        ],
+        "after": [
+          "body copy1/feet",
+          "body copy2/feet",
+          "body eye"
+        ]
+      },
+      "pictures": {
+        "before": {
+          "bytes": 6808,
+          "sha256": "9bff5fcbe826bb1eab3d7bf7d1cd1e10e0070bc9b93c30d47bfb303525bbcd8c"
+        },
+        "after": {
+          "bytes": 6796,
+          "sha256": "a38adfeb95b667aeff5f3481286dab0d3484a68a48ecf2efb15164f6b115409c"
+        },
+        "samples": [
+          {
+            "view": "front",
+            "before": {
+              "bytes": 1862,
+              "sha256": "b18fa1b48d44ef5955f806951571c96ebd15e3be814a32c869e70cd3dccd8267",
+              "flags": [],
+              "coverage": 0.01313
+            },
+            "after": {
+              "bytes": 1851,
+              "sha256": "ba71505571151d9ab42bbaa571fe2591704ef7a01b822c25effeedefe13dc0c0",
+              "flags": [],
+              "coverage": 0.012751
+            },
+            "changedPixels": 3168
+          },
+          {
+            "view": "quarter",
+            "before": {
+              "bytes": 2448,
+              "sha256": "d5c1359ce58edb1c70919ccdf62a04f671cdc331d83480f07ef025acb1c75fe9",
+              "flags": [],
+              "coverage": 0.012246
+            },
+            "after": {
+              "bytes": 1967,
+              "sha256": "8df8e102919f7459be98ff2e7a86a7cc42a1a48a7dff6044beab1c7e97f96128",
+              "flags": [
+                "mostly-blocked"
+              ],
+              "coverage": 0.002651
+            },
+            "changedPixels": 3242
+          },
+          {
+            "view": "right",
+            "before": {
+              "bytes": 1597,
+              "sha256": "8a44c4d483ef675d7f1fa1aa3e5ea2ca862ccea17cc13180d37991295f5d78e7",
+              "flags": [],
+              "coverage": 0.009973
+            },
+            "after": {
+              "bytes": 990,
+              "sha256": "977e528f05fb47e364cac9492ab3fd51be7478f6d8ff4e7c209d839897017773",
+              "flags": [
+                "blocked"
+              ],
+              "coverage": 0
+            },
+            "changedPixels": 2369
+          },
+          {
+            "view": "back",
+            "before": {
+              "bytes": 958,
+              "sha256": "f29493026a2c4340ac056aad44926e4df113106f68c88c039ba8f1b4a72f9d97",
+              "flags": [
+                "blocked"
+              ],
+              "coverage": 0
+            },
+            "after": {
+              "bytes": 1851,
+              "sha256": "ba71505571151d9ab42bbaa571fe2591704ef7a01b822c25effeedefe13dc0c0",
+              "flags": [],
+              "coverage": 0.012751
+            },
+            "changedPixels": 1504
+          }
+        ]
+      },
+      "beforeGlb": {
+        "bytes": 15780,
+        "sha256": "0dcede3efaaa082e35246e01d87a6904013ce6618317ff8877cce77907d4a8e3"
+      },
+      "save": {
+        "path": "main.rg",
+        "previousSha256": "598073a2ac6d0b3810517233f97dd582d7f68c7cb6baebe6c25ce1b74d76f4ab",
+        "sha256": "0df1d00f5fa78c4899e5e8dcb688401f34ea804753f3360e196a2bdc0648920e",
+        "reachable": true,
+        "applied": true,
+        "target": "Model",
+        "fingerprint": "60f27bbddd01788a4a6fbf715c6e88cc952bfba52404f16f4d9c10fe6c361ffe"
+      },
+      "edited": {
+        "bytes": 1058,
+        "sha256": "0df1d00f5fa78c4899e5e8dcb688401f34ea804753f3360e196a2bdc0648920e"
+      },
+      "face": {
+        "axis": "y",
+        "childM": -0.11999999731779099,
+        "supportM": -0.11999999731779099
+      },
+      "film": {
+        "before": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2
+        },
+        "after": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2
+        },
+        "samples": [
+          {
+            "frame": 0,
+            "before": {
+              "bytes": 2241,
+              "sha256": "b585a28279705ef6d0b8ae942cf735493fc9dbe9e114c69e9a04bb3d573e51ce"
+            },
+            "after": {
+              "bytes": 1680,
+              "sha256": "3016ffead2a72f1510fbc20bc1dd905ba1f469cdee9ad76969e2950f2ac1116a"
+            },
+            "changedPixels": 1038
+          },
+          {
+            "frame": 12,
+            "before": {
+              "bytes": 1727,
+              "sha256": "dc375df650fb90705c2c70a263c5edd740be7a75161736164fcaa8b110046f0f"
+            },
+            "after": {
+              "bytes": 1135,
+              "sha256": "43844b27d44d6718bef9477b59de22630f598d9da022f0aec7315109d27c96d3"
+            },
+            "changedPixels": 229
+          },
+          {
+            "frame": 24,
+            "before": {
+              "bytes": 944,
+              "sha256": "1039533222ffb1679bb34ae012b6de1b81330a7590f76471a20f2b05c426c354"
+            },
+            "after": {
+              "bytes": 1680,
+              "sha256": "3016ffead2a72f1510fbc20bc1dd905ba1f469cdee9ad76969e2950f2ac1116a"
+            },
+            "changedPixels": 328
+          },
+          {
+            "frame": 47,
+            "before": {
+              "bytes": 2384,
+              "sha256": "71f3f48e965d74d121c85c20ac2b49c4db84c926efdb658de617abdf882ead16"
+            },
+            "after": {
+              "bytes": 1830,
+              "sha256": "60e39ee3cf1f87dd8efb1eb44e1a0f50d2b976a53f91664d073592f0f064f0b0"
+            },
+            "changedPixels": 1033
+          }
+        ]
+      },
+      "afterGlb": {
+        "bytes": 15780,
+        "sha256": "faf0bc18ccf7775edea27d3acfc3486a9021abe9b85c60d001db15454335198b"
+      },
+      "glb": {
+        "parts": 4,
+        "moving": 1,
+        "primitives": 4,
+        "corners": 1692,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 1.6366875403013323e-8,
+        "maxNormalError": 3.0634606329614096e-16,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 564
+      },
+      "replay": "RG411",
+      "inputs": {
+        "source": {
+          "bytes": 1058,
+          "sha256": "598073a2ac6d0b3810517233f97dd582d7f68c7cb6baebe6c25ce1b74d76f4ab"
+        },
+        "sheet": {
+          "bytes": 127,
+          "sha256": "612851af5505ff9b7bf9f20ab949a07988b47ac5e3e36058ac65925c9fb6f20c"
+        },
+        "sheetWithRevision": {
+          "bytes": 210,
+          "sha256": "69b8b86b8a0c51959ed7101b70ba45d9c023b5ae78378d838ce63ff7aab8a577"
+        },
+        "request": {
+          "bytes": 47,
+          "sha256": "21abb4e1971c450fbfda10769e3de7eb4a160076ae86c3a6743545b8c1a2e3ac"
+        },
+        "requestWithRevision": {
+          "bytes": 130,
+          "sha256": "3fdfa1946a178eef3261c10483b10a08f582709a7351d86c4104d56d4665ae14"
+        },
+        "replace": {
+          "bytes": 77,
+          "sha256": "69765242220ad5f6521dcc9c133f7dbd6fc7b1d18e9dd76c512db6adc5defcb0"
+        },
+        "replaceWithRevision": {
+          "bytes": 195,
+          "sha256": "bfaaacd02c2194982ab44c49659e48ce219474d3060740781715a53ba1fc1fdd"
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "single-foot",
+      "source": "docs/release/agent-proof/spatial/assets/t2a.rg",
+      "target": "Model",
+      "request": {
+        "child": "copy1/feet",
+        "support": "body",
+        "side": "back"
+      },
+      "expect": {
+        "status": "refused",
+        "phase": "resolver",
+        "reason": "Choose a placed child and a single support from the sheet."
+      },
+      "status": "refused",
+      "errors": [],
+      "trees": {
+        "before": "c1acdbed34735fab576e4733ce69aadbb6a77a8800c6851e08780694c4c35268",
+        "sdk": "c1acdbed34735fab576e4733ce69aadbb6a77a8800c6851e08780694c4c35268",
+        "service": "c1acdbed34735fab576e4733ce69aadbb6a77a8800c6851e08780694c4c35268"
+      },
+      "literalRows": 0,
+      "reply": {
+        "bytes": 108,
+        "sha256": "8c53c8bd3a04a826a1ede2353be077742310c9be0250a2ff9900f4ea12460a41"
+      },
+      "preview": {
+        "status": "declined",
+        "target": "Model",
+        "reason": "Choose a placed child and a single support from the sheet."
+      },
+      "phase": "resolver",
+      "inputs": {
+        "source": {
+          "bytes": 1058,
+          "sha256": "598073a2ac6d0b3810517233f97dd582d7f68c7cb6baebe6c25ce1b74d76f4ab"
+        },
+        "sheet": {
+          "bytes": 127,
+          "sha256": "612851af5505ff9b7bf9f20ab949a07988b47ac5e3e36058ac65925c9fb6f20c"
+        },
+        "sheetWithRevision": {
+          "bytes": 210,
+          "sha256": "69b8b86b8a0c51959ed7101b70ba45d9c023b5ae78378d838ce63ff7aab8a577"
+        },
+        "request": {
+          "bytes": 53,
+          "sha256": "60cbc1b2f36cb2e142a713c02d7588cec9ed21256aecc8f5babdb872fdd9a46b"
+        },
+        "requestWithRevision": {
+          "bytes": 136,
+          "sha256": "392888386f0e614da2255a380a5eb3a2463ce9f04a64ba16315fc5bf40a0cd58"
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "pendant-on-cap",
+      "source": "docs/release/agent-proof/spatial/assets/t1a.rg",
+      "target": "Model",
+      "request": {
+        "child": "pendant",
+        "support": "cap",
+        "side": "above"
+      },
+      "expect": {
+        "status": "accepted",
+        "moved": [
+          "pendant"
+        ],
+        "deltaM": [
+          0,
+          0.65,
+          0
+        ],
+        "edits": 2
+      },
+      "status": "accepted",
+      "errors": [],
+      "trees": {
+        "before": "96ab5b110933150e7203af480e9b44a020d837be5d5d6227e257e2911b9f9708",
+        "sdk": "96ab5b110933150e7203af480e9b44a020d837be5d5d6227e257e2911b9f9708",
+        "service": "96ab5b110933150e7203af480e9b44a020d837be5d5d6227e257e2911b9f9708",
+        "beforeApply": "96ab5b110933150e7203af480e9b44a020d837be5d5d6227e257e2911b9f9708",
+        "saved": "72197a7877705a44b500af2c78bf724c805b82df47fa360a30266ac0c23a9d61",
+        "reopened": "72197a7877705a44b500af2c78bf724c805b82df47fa360a30266ac0c23a9d61",
+        "replay": "72197a7877705a44b500af2c78bf724c805b82df47fa360a30266ac0c23a9d61"
+      },
+      "literalRows": 0,
+      "reply": {
+        "bytes": 1758,
+        "sha256": "17fc46bb381b501a9fada234c8d655ed4693d5d8e7cb9929f001629562d4600e"
+      },
+      "preview": {
+        "status": "proposed",
+        "target": "Model",
+        "sheetRevision": "5086109edeab4d366a8040e504b535b2ae4faaebe52c78fe69db0d355d1ebeb0",
+        "child": "pendant",
+        "support": "cap",
+        "side": "above",
+        "previous": {
+          "support": "shade",
+          "side": "below"
+        },
+        "followers": [],
+        "affectedTargets": [
+          "Model",
+          "Film"
+        ],
+        "path": "main.rg",
+        "declaration": "part_pendant",
+        "expectedSha256": "1196ae532972988685a45e4e85bb3fbae10b752611fc6fc4ae58298d04f3dd52",
+        "revision": "e7d6ccf31d799333a6fb5e1799e9bea35e67b4443bf76e537d0a5912eeace958",
+        "edits": [
+          {
+            "offset": 429,
+            "before": "part_shade",
+            "after": "part_cap"
+          },
+          {
+            "offset": 441,
+            "before": "\"below\"",
+            "after": "\"above\""
+          }
+        ],
+        "audit": {
+          "eligible": true,
+          "units": "m",
+          "moved": [
+            {
+              "key": "pendant",
+              "before": [
+                [
+                  -0.036111111111111115,
+                  0.036111111111111115
+                ],
+                [
+                  -0.2888888888888889,
+                  -0.21666666666666667
+                ],
+                [
+                  -0.036111111111111115,
+                  0.036111111111111115
+                ]
+              ],
+              "after": [
+                [
+                  -0.036111111111111115,
+                  0.036111111111111115
+                ],
+                [
+                  0.36111111111111116,
+                  0.43333333333333335
+                ],
+                [
+                  -0.036111111111111115,
+                  0.036111111111111115
+                ]
+              ],
+              "delta": [
+                0,
+                0.65,
+                0
+              ]
+            }
+          ],
+          "changed": [],
+          "unexpected": [],
+          "reasons": [],
+          "contact": {
+            "parts": [
+              "pendant",
+              "cap"
+            ],
+            "tolerance": 1.25092558324e-8,
+            "distance": 0,
+            "point": [
+              0,
+              0.361111111111111,
+              0
+            ],
+            "touchAxes": [
+              "y"
+            ],
+            "kind": "touch"
+          },
+          "contacts": {
+            "total": 3,
+            "checked": 3,
+            "separatedByBounds": 0,
+            "unchecked": 0,
+            "counts": {
+              "touch": 2,
+              "gap": 1
+            }
+          }
+        },
+        "fingerprint": "b5117a598ba6575d8bbe0299395b71ace4dde82c66e732be637fe41ffc8d0724",
+        "previewFingerprint": "6437f7f81dd68d9f2e04267278147076706671077dd7f0c2721be01e8ecff863"
+      },
+      "keys": [
+        "shade",
+        "cap",
+        "pendant"
+      ],
+      "touches": {
+        "before": [
+          "cap shade",
+          "pendant shade"
+        ],
+        "after": [
+          "cap pendant",
+          "cap shade"
+        ]
+      },
+      "pictures": {
+        "before": {
+          "bytes": 7888,
+          "sha256": "120f88eb95e3e7f85b063eff29e77a74bd1727aa5c3a19c156dbdafa80b16f8f"
+        },
+        "after": {
+          "bytes": 8721,
+          "sha256": "d906ef3c022721b728db33b17a401894e01a1c5601b55ad86810ca44ae47200a"
+        },
+        "samples": [
+          {
+            "view": "front",
+            "before": {
+              "bytes": 2291,
+              "sha256": "32a428b2182341b0dd917eeb860cd79735901d7637a3da2b420db19423a74ac8",
+              "flags": [],
+              "coverage": 0.005429
+            },
+            "after": {
+              "bytes": 2403,
+              "sha256": "cc275dbbc4866fda3c441575d6cf0e717f58989ef54f5f100efa7243f5e69b7f",
+              "flags": [],
+              "coverage": 0.005302
+            },
+            "changedPixels": 3385
+          },
+          {
+            "view": "quarter",
+            "before": {
+              "bytes": 2430,
+              "sha256": "2d6f8222924f309940df838846649973ee41fca2770cecb389924caafc4e3ded",
+              "flags": [],
+              "coverage": 0.004166
+            },
+            "after": {
+              "bytes": 2978,
+              "sha256": "cdabf36bc8563e9dfba762bceb6da6ba8d6ccdb54464aca8b75237d3f5e8edd1",
+              "flags": [],
+              "coverage": 0.007954
+            },
+            "changedPixels": 3557
+          },
+          {
+            "view": "right",
+            "before": {
+              "bytes": 2278,
+              "sha256": "a7b635a6437f4decec411c73c01d14affb6915234e9d1400e4edfd2948fb3dac",
+              "flags": [],
+              "coverage": 0.005429
+            },
+            "after": {
+              "bytes": 2294,
+              "sha256": "8d7b58044320b19ca3648e24da56e11602b37f617daa927e05bf11d3b54c5aac",
+              "flags": [],
+              "coverage": 0.004419
+            },
+            "changedPixels": 2871
+          },
+          {
+            "view": "back",
+            "before": {
+              "bytes": 2291,
+              "sha256": "32a428b2182341b0dd917eeb860cd79735901d7637a3da2b420db19423a74ac8",
+              "flags": [],
+              "coverage": 0.005429
+            },
+            "after": {
+              "bytes": 2403,
+              "sha256": "cc275dbbc4866fda3c441575d6cf0e717f58989ef54f5f100efa7243f5e69b7f",
+              "flags": [],
+              "coverage": 0.005302
+            },
+            "changedPixels": 3385
+          }
+        ]
+      },
+      "beforeGlb": {
+        "bytes": 16228,
+        "sha256": "d54c2c5df48d1638581f80282f4d76f63e130ca1af9c361d901118e6300dba5b"
+      },
+      "save": {
+        "path": "main.rg",
+        "previousSha256": "1196ae532972988685a45e4e85bb3fbae10b752611fc6fc4ae58298d04f3dd52",
+        "sha256": "a3cebab27415de4134b5596b6940cdaa7491382d5ff54ca4aead7bd7b4a167e0",
+        "reachable": true,
+        "applied": true,
+        "target": "Model",
+        "fingerprint": "6437f7f81dd68d9f2e04267278147076706671077dd7f0c2721be01e8ecff863"
+      },
+      "edited": {
+        "bytes": 1070,
+        "sha256": "a3cebab27415de4134b5596b6940cdaa7491382d5ff54ca4aead7bd7b4a167e0"
+      },
+      "face": {
+        "axis": "y",
+        "childM": 0.3611111044883728,
+        "supportM": 0.3611111044883728
+      },
+      "film": {
+        "before": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2
+        },
+        "after": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2
+        },
+        "samples": [
+          {
+            "frame": 0,
+            "before": {
+              "bytes": 1643,
+              "sha256": "77bbe7bb4ebe64537dd313bc0a94867357e6a31794a3b6f23f24adba682abaa4"
+            },
+            "after": {
+              "bytes": 1770,
+              "sha256": "2c8a92fab0b9604363e5864194123200e2fd4f42fa8697d56cc58d096d19c51c"
+            },
+            "changedPixels": 1349
+          },
+          {
+            "frame": 12,
+            "before": {
+              "bytes": 1611,
+              "sha256": "dd075f3058caea49a46dfe52e40cadf6693c602ff29247b636fef646583e64a1"
+            },
+            "after": {
+              "bytes": 1748,
+              "sha256": "c4a661980547f429aee40844454a5ca592e0ca12f44eaa41642a2e0045161d83"
+            },
+            "changedPixels": 1087
+          },
+          {
+            "frame": 24,
+            "before": {
+              "bytes": 1643,
+              "sha256": "77bbe7bb4ebe64537dd313bc0a94867357e6a31794a3b6f23f24adba682abaa4"
+            },
+            "after": {
+              "bytes": 1770,
+              "sha256": "2c8a92fab0b9604363e5864194123200e2fd4f42fa8697d56cc58d096d19c51c"
+            },
+            "changedPixels": 1349
+          },
+          {
+            "frame": 47,
+            "before": {
+              "bytes": 1667,
+              "sha256": "8edc0bc518391ad729d5b37ec31a6ece5ff4dda96155b66c3cd398e84b020dc2"
+            },
+            "after": {
+              "bytes": 1804,
+              "sha256": "c060e639030aab36693aff2296d7e46441c4dd9ab0d605416679387a1edfd015"
+            },
+            "changedPixels": 1398
+          }
+        ]
+      },
+      "afterGlb": {
+        "bytes": 16228,
+        "sha256": "8a8380f68b38d9d46452f456940380a3c3574c839f3db30a17ed352ec3d0864c"
+      },
+      "glb": {
+        "parts": 3,
+        "moving": 1,
+        "primitives": 3,
+        "corners": 1908,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 2.384185793236071e-8,
+        "maxNormalError": 3.94414934854786e-17,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 636
+      },
+      "replay": "RG411",
+      "inputs": {
+        "source": {
+          "bytes": 1072,
+          "sha256": "1196ae532972988685a45e4e85bb3fbae10b752611fc6fc4ae58298d04f3dd52"
+        },
+        "sheet": {
+          "bytes": 142,
+          "sha256": "e925f1597e87646bdda565dfe52ee492120fbf22efa3542af89128bf69e28119"
+        },
+        "sheetWithRevision": {
+          "bytes": 225,
+          "sha256": "352d9226e67e82d555f566ca1c29407d4cc2cdad589058c9352a511dd4fdb643"
+        },
+        "request": {
+          "bytes": 50,
+          "sha256": "39200778a8c1abe0d3b5db93d86fdc1a58da3e6247f5e8d8dff69756fc94bf96"
+        },
+        "requestWithRevision": {
+          "bytes": 133,
+          "sha256": "1d751767211b2893e80f8c4125525226a9e61b2f919f74225fedc45400dc8964"
+        },
+        "replace": {
+          "bytes": 77,
+          "sha256": "6decc9e326d59a5afaff1ecc9cc0ec4ecdc34f347813cae2cc758fd9638f7a95"
+        },
+        "replaceWithRevision": {
+          "bytes": 195,
+          "sha256": "d1d0c61eb3281b5c5fb43b73aad345e40c945aa6ced7f17b122e12b0ff0982ea"
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "pendant-refits-shade",
+      "source": "docs/release/agent-proof/spatial/assets/t1a.rg",
+      "target": "Model",
+      "request": {
+        "child": "pendant",
+        "support": "shade",
+        "side": "front"
+      },
+      "expect": {
+        "status": "refused",
+        "phase": "audit",
+        "reason": "A piece changed shape, size or attributes."
+      },
+      "status": "refused",
+      "errors": [],
+      "trees": {
+        "before": "96ab5b110933150e7203af480e9b44a020d837be5d5d6227e257e2911b9f9708",
+        "sdk": "96ab5b110933150e7203af480e9b44a020d837be5d5d6227e257e2911b9f9708",
+        "service": "96ab5b110933150e7203af480e9b44a020d837be5d5d6227e257e2911b9f9708"
+      },
+      "literalRows": 0,
+      "reply": {
+        "bytes": 1201,
+        "sha256": "186a5c8127a9a4f20aaef876772ce3f2c1aaadef0d05ab93c7e67300cd3823cc"
+      },
+      "preview": {
+        "status": "declined",
+        "target": "Model",
+        "reason": "A piece changed shape, size or attributes.",
+        "audit": {
+          "eligible": false,
+          "units": "m",
+          "moved": [
+            {
+              "key": "cap",
+              "before": [
+                [
+                  -0.10833333333333334,
+                  0.10833333333333334
+                ],
+                [
+                  0.21666666666666667,
+                  0.36111111111111116
+                ],
+                [
+                  -0.07222222222222223,
+                  0.07222222222222223
+                ]
+              ],
+              "after": [
+                [
+                  -0.12187500000000001,
+                  0.12187500000000001
+                ],
+                [
+                  0.24375000000000002,
+                  0.40625
+                ],
+                [
+                  -0.08125,
+                  0.08125
+                ]
+              ],
+              "delta": [
+                0,
+                0.036111111111111094,
+                0
+              ]
+            },
+            {
+              "key": "pendant",
+              "before": [
+                [
+                  -0.036111111111111115,
+                  0.036111111111111115
+                ],
+                [
+                  -0.2888888888888889,
+                  -0.21666666666666667
+                ],
+                [
+                  -0.036111111111111115,
+                  0.036111111111111115
+                ]
+              ],
+              "after": [
+                [
+                  -0.040625,
+                  0.040625
+                ],
+                [
+                  -0.040625,
+                  0.040625
+                ],
+                [
+                  0.040625,
+                  0.12187500000000001
+                ]
+              ],
+              "delta": [
+                0,
+                0.25277777777777777,
+                0.08125
+              ]
+            }
+          ],
+          "changed": [
+            "shade",
+            "cap",
+            "pendant"
+          ],
+          "unexpected": [
+            "shade",
+            "cap"
+          ],
+          "reasons": [
+            "A piece changed shape, size or attributes.",
+            "A follower shifted differently or another piece changed."
+          ],
+          "contact": {
+            "parts": [
+              "pendant",
+              "shade"
+            ],
+            "tolerance": 1.40729128115e-8,
+            "distance": 1.6952336281e-19,
+            "point": [
+              -7.46269143230418e-18,
+              0,
+              0.040625
+            ],
+            "delta": [
+              1.6952336281e-19,
+              0,
+              0
+            ],
+            "touchAxes": [
+              "z"
+            ],
+            "kind": "touch"
+          },
+          "contacts": {
+            "total": 3,
+            "checked": 3,
+            "separatedByBounds": 0,
+            "unchecked": 0,
+            "counts": {
+              "touch": 2,
+              "gap": 1
+            }
+          }
+        }
+      },
+      "phase": "audit",
+      "inputs": {
+        "source": {
+          "bytes": 1072,
+          "sha256": "1196ae532972988685a45e4e85bb3fbae10b752611fc6fc4ae58298d04f3dd52"
+        },
+        "sheet": {
+          "bytes": 142,
+          "sha256": "e925f1597e87646bdda565dfe52ee492120fbf22efa3542af89128bf69e28119"
+        },
+        "sheetWithRevision": {
+          "bytes": 225,
+          "sha256": "352d9226e67e82d555f566ca1c29407d4cc2cdad589058c9352a511dd4fdb643"
+        },
+        "request": {
+          "bytes": 52,
+          "sha256": "7c2e1b81a23759c76c84a346a910390e53a648d06632fcbcfdf74cd37febc83b"
+        },
+        "requestWithRevision": {
+          "bytes": 135,
+          "sha256": "22e24047519eca1e6de5f055c65d79d705702337f1b8c9e194b929af24e53607"
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "front-lens-on-grip",
+      "source": "docs/release/agent-proof/spatial/assets/h2a.rg",
+      "target": "Model",
+      "request": {
+        "child": "lenses_front",
+        "support": "grip",
+        "side": "front"
+      },
+      "expect": {
+        "status": "accepted",
+        "moved": [
+          "lenses_front"
+        ],
+        "deltaM": [
+          1.5,
+          0,
+          0
+        ],
+        "edits": 1
+      },
+      "status": "accepted",
+      "errors": [],
+      "trees": {
+        "before": "d43e93efe015126429ed20177f36ba6deb48cb28c7ebf74119bfe49392505cb3",
+        "sdk": "d43e93efe015126429ed20177f36ba6deb48cb28c7ebf74119bfe49392505cb3",
+        "service": "d43e93efe015126429ed20177f36ba6deb48cb28c7ebf74119bfe49392505cb3",
+        "beforeApply": "d43e93efe015126429ed20177f36ba6deb48cb28c7ebf74119bfe49392505cb3",
+        "saved": "668184c86d8b06f7b18883814527e391aa0bc00f085f79fe1f008ca26393b0a1",
+        "reopened": "668184c86d8b06f7b18883814527e391aa0bc00f085f79fe1f008ca26393b0a1",
+        "replay": "668184c86d8b06f7b18883814527e391aa0bc00f085f79fe1f008ca26393b0a1"
+      },
+      "literalRows": 0,
+      "reply": {
+        "bytes": 1518,
+        "sha256": "1b50d204549c611db8a5e14510ca308b08dd0c12ac56580016c6f9e90b996d84"
+      },
+      "preview": {
+        "status": "proposed",
+        "target": "Model",
+        "sheetRevision": "3e20c36af5b0561650b308798989acb9ea0421a5d37898ee7d5f1666146bd3f3",
+        "child": "lenses_front",
+        "support": "grip",
+        "side": "front",
+        "previous": {
+          "support": "body",
+          "side": "front"
+        },
+        "followers": [],
+        "affectedTargets": [
+          "Model",
+          "Film"
+        ],
+        "path": "main.rg",
+        "declaration": "part_lenses_front",
+        "expectedSha256": "69c2fc27be9024a941eb565bea92fbe46fb03d8c016eb7062329cabc1dcbe676",
+        "revision": "c36b461949dfde4fa2d269e6058cfcb2c6e649fbeeca99df1ab56dece4249f3b",
+        "edits": [
+          {
+            "offset": 261,
+            "before": "part_body",
+            "after": "part_grip"
+          }
+        ],
+        "audit": {
+          "eligible": true,
+          "units": "m",
+          "moved": [
+            {
+              "key": "lenses_front",
+              "before": [
+                [
+                  -0.25,
+                  0.25
+                ],
+                [
+                  -0.25,
+                  0.25
+                ],
+                [
+                  0.5,
+                  1
+                ]
+              ],
+              "after": [
+                [
+                  1.25,
+                  1.75
+                ],
+                [
+                  -0.25,
+                  0.25
+                ],
+                [
+                  0.5,
+                  1
+                ]
+              ],
+              "delta": [
+                1.5,
+                0,
+                0
+              ]
+            }
+          ],
+          "changed": [],
+          "unexpected": [],
+          "reasons": [],
+          "contact": {
+            "parts": [
+              "lenses_front",
+              "grip"
+            ],
+            "tolerance": 8.66025403784e-8,
+            "distance": 0,
+            "point": [
+              1.5,
+              0,
+              0.5
+            ],
+            "touchAxes": [
+              "z"
+            ],
+            "kind": "touch"
+          },
+          "contacts": {
+            "total": 6,
+            "checked": 6,
+            "separatedByBounds": 0,
+            "unchecked": 0,
+            "counts": {
+              "touch": 3,
+              "gap": 3
+            }
+          }
+        },
+        "fingerprint": "7e9b3a580a1dd3f3e53ce7bb4437a05fb5c19370a87d4f2c8f2e3ba762e2e962",
+        "previewFingerprint": "6ae1ea44ba12fbc64b4ea0d64dfccd61047fe37be862fe5371d961378e6bf4bd"
+      },
+      "keys": [
+        "body",
+        "lenses_front",
+        "lenses_back",
+        "grip"
+      ],
+      "touches": {
+        "before": [
+          "body grip",
+          "body lenses_back",
+          "body lenses_front"
+        ],
+        "after": [
+          "body grip",
+          "body lenses_back",
+          "grip lenses_front"
+        ]
+      },
+      "pictures": {
+        "before": {
+          "bytes": 10326,
+          "sha256": "b28487b3949d5b173646e694b9dfb9b61ab8b7386c4484e5886bd52c695efe35"
+        },
+        "after": {
+          "bytes": 11416,
+          "sha256": "7d574e9f1d0501be8daaf31c7b5aee20a1c3b0d2cf7b8cac6eaa0ec4afa89ef0"
+        },
+        "samples": [
+          {
+            "view": "front",
+            "before": {
+              "bytes": 2780,
+              "sha256": "31e9c0a0a7ed261349d854225e0cefae752751c8b114901515ea14a93c0518fd",
+              "flags": [],
+              "coverage": 0.016791
+            },
+            "after": {
+              "bytes": 2842,
+              "sha256": "65618a06b4443546439c366c7fb8d80f9a12639ab59b4455676e9d5d203264bf",
+              "flags": [],
+              "coverage": 0.016791
+            },
+            "changedPixels": 1256
+          },
+          {
+            "view": "quarter",
+            "before": {
+              "bytes": 2895,
+              "sha256": "b67f691e8b91f3e3ae5b4d622a4f09ef2ad48dfab9678a4ec42414d3a0c403dd",
+              "flags": [],
+              "coverage": 0.013003
+            },
+            "after": {
+              "bytes": 3167,
+              "sha256": "67586c18945f547def2c6e09902268133c5959f6fff45cf131539883c3de9f17",
+              "flags": [],
+              "coverage": 0.017043
+            },
+            "changedPixels": 1125
+          },
+          {
+            "view": "right",
+            "before": {
+              "bytes": 2265,
+              "sha256": "1689445bb21e4ee1f28719ed7d9be31da223a74e7269eed4e47a03b6569b24c8",
+              "flags": [],
+              "coverage": 0.006817
+            },
+            "after": {
+              "bytes": 2962,
+              "sha256": "0ad3805fc46159e573c41dce3a4a6992c02a9a82ca4703b36b83f9dd4f455554",
+              "flags": [],
+              "coverage": 0.015907
+            },
+            "changedPixels": 579
+          },
+          {
+            "view": "back",
+            "before": {
+              "bytes": 2748,
+              "sha256": "94cc6b889b00930e0b09ceaacdedbd2ad1fc4e5606a942e996ed71c92acf9c0a",
+              "flags": [
+                "blocked"
+              ],
+              "coverage": 0
+            },
+            "after": {
+              "bytes": 2748,
+              "sha256": "94cc6b889b00930e0b09ceaacdedbd2ad1fc4e5606a942e996ed71c92acf9c0a",
+              "flags": [
+                "blocked"
+              ],
+              "coverage": 0
+            },
+            "changedPixels": 0
+          }
+        ]
+      },
+      "beforeGlb": {
+        "bytes": 24068,
+        "sha256": "56b2245c1e7e84eed8461649623edc203148d00ccce09a674da7bba6a28fc286"
+      },
+      "save": {
+        "path": "main.rg",
+        "previousSha256": "69c2fc27be9024a941eb565bea92fbe46fb03d8c016eb7062329cabc1dcbe676",
+        "sha256": "bf9cb218538ae1f0a91d95c51a977987583b8ebc012c925fad7388ee4cd4a0dd",
+        "reachable": true,
+        "applied": true,
+        "target": "Model",
+        "fingerprint": "6ae1ea44ba12fbc64b4ea0d64dfccd61047fe37be862fe5371d961378e6bf4bd"
+      },
+      "edited": {
+        "bytes": 1296,
+        "sha256": "bf9cb218538ae1f0a91d95c51a977987583b8ebc012c925fad7388ee4cd4a0dd"
+      },
+      "face": {
+        "axis": "z",
+        "childM": 0.5,
+        "supportM": 0.5
+      },
+      "film": {
+        "before": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2
+        },
+        "after": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2
+        },
+        "samples": [
+          {
+            "frame": 0,
+            "before": {
+              "bytes": 2139,
+              "sha256": "eddcc701913004a6a40a450a77eb45299954a8647e8d445d84ddb2fab61b577c"
+            },
+            "after": {
+              "bytes": 2080,
+              "sha256": "cdce890da38c3f56a75b7bc8e59945a61226d46d9150df84f5aa423f3d62e587"
+            },
+            "changedPixels": 782
+          },
+          {
+            "frame": 12,
+            "before": {
+              "bytes": 2524,
+              "sha256": "e4345f23eb564cec8d35e0b1be057f300d9824f23405da2de9ba3220b93f9984"
+            },
+            "after": {
+              "bytes": 2169,
+              "sha256": "766ed0082de72c9c900b932dab9537c2d51aa996b8d80cd1ee4fec2e6f163583"
+            },
+            "changedPixels": 353
+          },
+          {
+            "frame": 24,
+            "before": {
+              "bytes": 2094,
+              "sha256": "c82b25a206ec5d27e0692c2276ec5193360dafaede7cd2a1d3e764e2cb7c40aa"
+            },
+            "after": {
+              "bytes": 2094,
+              "sha256": "c82b25a206ec5d27e0692c2276ec5193360dafaede7cd2a1d3e764e2cb7c40aa"
+            },
+            "changedPixels": 0
+          },
+          {
+            "frame": 47,
+            "before": {
+              "bytes": 2131,
+              "sha256": "5e60aa2691c716627552305795966f30cf4bc597c4faa863a96ed0866c6cd398"
+            },
+            "after": {
+              "bytes": 2241,
+              "sha256": "0b46f25808c18a3782bc4976607d6ef2bc94130310d84ca4c117f7e314678c5d"
+            },
+            "changedPixels": 808
+          }
+        ]
+      },
+      "afterGlb": {
+        "bytes": 24072,
+        "sha256": "6cd492a041723d70644a86cf901db8834744af847fb1f30137a18bac520dbb22"
+      },
+      "glb": {
+        "parts": 4,
+        "moving": 1,
+        "primitives": 4,
+        "corners": 3240,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 5.960464477539063e-8,
+        "maxNormalError": 1.3041015165648842e-15,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 1080
+      },
+      "replay": "RG411",
+      "inputs": {
+        "source": {
+          "bytes": 1296,
+          "sha256": "69c2fc27be9024a941eb565bea92fbe46fb03d8c016eb7062329cabc1dcbe676"
+        },
+        "sheet": {
+          "bytes": 198,
+          "sha256": "ec271d427cc81944ca0a041c0914d4472d6ccf919ca8f76e0385539b22ef7e42"
+        },
+        "sheetWithRevision": {
+          "bytes": 281,
+          "sha256": "3a3f219a38f2fa9e908f178604cb920663cfd0e2eb0db77b58cb1872c07e0c83"
+        },
+        "request": {
+          "bytes": 56,
+          "sha256": "e5debe8373675c5ced2ab7a049e89f4e0e43eff3e3f87dc8179938c1ee6af78a"
+        },
+        "requestWithRevision": {
+          "bytes": 139,
+          "sha256": "ddb5ed8b30e77f499507faeaa00612fd1652740816e7f48360b9952a1c1ed9de"
+        },
+        "replace": {
+          "bytes": 77,
+          "sha256": "e7c3d0344186d94eddec40fe9e0d4f2f09a2925d3cde6e3ad5f152dc0f941844"
+        },
+        "replaceWithRevision": {
+          "bytes": 195,
+          "sha256": "e78b9db6e9299efc641c0989835f9ea0bf17031fd954f022472a829e8845f021"
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "protect-film",
+      "source": "docs/release/agent-proof/spatial/assets/h2a.rg",
+      "target": "Model",
+      "request": {
+        "child": "lenses_front",
+        "support": "grip",
+        "side": "front",
+        "preserveTargets": [
+          "Film"
+        ]
+      },
+      "expect": {
+        "status": "refused",
+        "phase": "resolver",
+        "reason": "An export marked for preservation is unknown or depends on this part."
+      },
+      "status": "refused",
+      "errors": [],
+      "trees": {
+        "before": "d43e93efe015126429ed20177f36ba6deb48cb28c7ebf74119bfe49392505cb3",
+        "sdk": "d43e93efe015126429ed20177f36ba6deb48cb28c7ebf74119bfe49392505cb3",
+        "service": "d43e93efe015126429ed20177f36ba6deb48cb28c7ebf74119bfe49392505cb3"
+      },
+      "literalRows": 0,
+      "reply": {
+        "bytes": 119,
+        "sha256": "d5f690e374455534152a0a8440e6a8a66b6ae0df0af92e4f2a6b96cef089394f"
+      },
+      "preview": {
+        "status": "declined",
+        "target": "Model",
+        "reason": "An export marked for preservation is unknown or depends on this part."
+      },
+      "phase": "resolver",
+      "inputs": {
+        "source": {
+          "bytes": 1296,
+          "sha256": "69c2fc27be9024a941eb565bea92fbe46fb03d8c016eb7062329cabc1dcbe676"
+        },
+        "sheet": {
+          "bytes": 198,
+          "sha256": "ec271d427cc81944ca0a041c0914d4472d6ccf919ca8f76e0385539b22ef7e42"
+        },
+        "sheetWithRevision": {
+          "bytes": 281,
+          "sha256": "3a3f219a38f2fa9e908f178604cb920663cfd0e2eb0db77b58cb1872c07e0c83"
+        },
+        "request": {
+          "bytes": 83,
+          "sha256": "ee3fcfdf7dd7191255d888ce81059fcc24479f37b22878d941ab2e8175cb32b2"
+        },
+        "requestWithRevision": {
+          "bytes": 166,
+          "sha256": "5ffa8d50410853fc3d3aa1a5418f3ae954f4ac7f9472ca99922947bfb942aab3"
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "satellite-on-panel",
+      "source": "docs/release/agent-proof/spatial/assets/h4b.rg",
+      "target": "Model",
+      "request": {
+        "child": "turquoise_cylinder",
+        "support": "silver_box",
+        "side": "above"
+      },
+      "expect": {
+        "status": "accepted",
+        "moved": [
+          "turquoise_cylinder",
+          "orange_sphere"
+        ],
+        "deltaM": [
+          1.2,
+          0,
+          0
+        ],
+        "edits": 1
+      },
+      "status": "accepted",
+      "errors": [],
+      "trees": {
+        "before": "ac5b3b392205319c0b0c7c2446bd12de6c6f817a43b66cc683429f98dfba26d4",
+        "sdk": "ac5b3b392205319c0b0c7c2446bd12de6c6f817a43b66cc683429f98dfba26d4",
+        "service": "ac5b3b392205319c0b0c7c2446bd12de6c6f817a43b66cc683429f98dfba26d4",
+        "beforeApply": "ac5b3b392205319c0b0c7c2446bd12de6c6f817a43b66cc683429f98dfba26d4",
+        "saved": "9bc81928c8694baccfd99d6f7f8ce8c8480968fc9f50f6505a9fd95a34d6af43",
+        "reopened": "9bc81928c8694baccfd99d6f7f8ce8c8480968fc9f50f6505a9fd95a34d6af43",
+        "replay": "9bc81928c8694baccfd99d6f7f8ce8c8480968fc9f50f6505a9fd95a34d6af43"
+      },
+      "literalRows": 0,
+      "reply": {
+        "bytes": 1954,
+        "sha256": "cb3a45a2a023165a083bf02c9431e954c3f3efc1c4ee433969e5d024455a1a1e"
+      },
+      "preview": {
+        "status": "proposed",
+        "target": "Model",
+        "sheetRevision": "792eca701b781846c9d65256490b157647df997ad32744aaf64ee29afb1a317e",
+        "child": "turquoise_cylinder",
+        "support": "silver_box",
+        "side": "above",
+        "previous": {
+          "support": "midnight_box",
+          "side": "above"
+        },
+        "followers": [
+          "orange_sphere"
+        ],
+        "affectedTargets": [
+          "Model",
+          "Film"
+        ],
+        "path": "main.rg",
+        "declaration": "part_turquoise_cylinder",
+        "expectedSha256": "b535dedcdab09da1d2d8c2f7c3c63707d52ed0a75ba8763cfec1d21e78b46023",
+        "revision": "3657cda7bad2f391583554d9527b536531eb30b902b8fda059fbede4a9f1d8b6",
+        "edits": [
+          {
+            "offset": 311,
+            "before": "part_midnight_box",
+            "after": "part_silver_box"
+          }
+        ],
+        "audit": {
+          "eligible": true,
+          "units": "m",
+          "moved": [
+            {
+              "key": "turquoise_cylinder",
+              "before": [
+                [
+                  -0.6000000000000001,
+                  0.6000000000000001
+                ],
+                [
+                  0.4,
+                  1.2000000000000002
+                ],
+                [
+                  -0.6000000000000001,
+                  0.6000000000000001
+                ]
+              ],
+              "after": [
+                [
+                  0.6000000000000001,
+                  1.8
+                ],
+                [
+                  0.4,
+                  1.2000000000000002
+                ],
+                [
+                  -0.6000000000000001,
+                  0.6000000000000001
+                ]
+              ],
+              "delta": [
+                1.2000000000000002,
+                0,
+                0
+              ]
+            },
+            {
+              "key": "orange_sphere",
+              "before": [
+                [
+                  -0.2,
+                  0.2
+                ],
+                [
+                  1.2000000000000002,
+                  1.6
+                ],
+                [
+                  -0.2,
+                  0.2
+                ]
+              ],
+              "after": [
+                [
+                  1,
+                  1.4000000000000001
+                ],
+                [
+                  1.2000000000000002,
+                  1.6
+                ],
+                [
+                  -0.2,
+                  0.2
+                ]
+              ],
+              "delta": [
+                1.2000000000000002,
+                0,
+                0
+              ]
+            }
+          ],
+          "changed": [],
+          "unexpected": [],
+          "reasons": [],
+          "contact": {
+            "parts": [
+              "turquoise_cylinder",
+              "silver_box"
+            ],
+            "tolerance": 1.64924225025e-7,
+            "distance": 0,
+            "point": [
+              0.6,
+              0.4,
+              7.34788079488412e-17
+            ],
+            "touchAxes": [
+              "y"
+            ],
+            "kind": "touch"
+          },
+          "contacts": {
+            "total": 10,
+            "checked": 10,
+            "separatedByBounds": 0,
+            "unchecked": 0,
+            "counts": {
+              "touch": 5,
+              "gap": 5
+            }
+          }
+        },
+        "fingerprint": "2f649999d1c191efcbe40b10b344bc0782878a421661115abc5162ac4afbeb20",
+        "previewFingerprint": "5469903c52e81265835fd0142bfe89b51b7dedc7c9e6c47d84adb6caa9b30688"
+      },
+      "keys": [
+        "midnight_box",
+        "turquoise_cylinder",
+        "orange_sphere",
+        "silver_box",
+        "silver_box_2"
+      ],
+      "touches": {
+        "before": [
+          "midnight_box silver_box",
+          "midnight_box silver_box_2",
+          "midnight_box turquoise_cylinder",
+          "orange_sphere turquoise_cylinder",
+          "silver_box turquoise_cylinder",
+          "silver_box_2 turquoise_cylinder"
+        ],
+        "after": [
+          "midnight_box silver_box",
+          "midnight_box silver_box_2",
+          "midnight_box turquoise_cylinder",
+          "orange_sphere turquoise_cylinder",
+          "silver_box turquoise_cylinder"
+        ]
+      },
+      "pictures": {
+        "before": {
+          "bytes": 8749,
+          "sha256": "f78d81d372fe16193fefda538d008d364c594b5dab0834f320ad69b39fec0c54"
+        },
+        "after": {
+          "bytes": 11141,
+          "sha256": "51e8d2168d2f33cf8eb195bebc24c3c5b93402a7fd2a8fce6c8b32d975e6ff50"
+        },
+        "samples": [
+          {
+            "view": "front",
+            "before": {
+              "bytes": 2322,
+              "sha256": "32a9ff315b333da82123c0427deeec9c43c86ecff676b30ed9cc83244ffcd4e2",
+              "flags": [],
+              "coverage": 0.049362
+            },
+            "after": {
+              "bytes": 2249,
+              "sha256": "f2aafa37e5a359b8f1ed123f544486a74c926e70442d0f06b5cc6069fdd622ef",
+              "flags": [],
+              "coverage": 0.053402
+            },
+            "changedPixels": 4236
+          },
+          {
+            "view": "quarter",
+            "before": {
+              "bytes": 3261,
+              "sha256": "184c451fe09a6bc65a37f930c0e306723417155296b807cf6e00c1074fd5e707",
+              "flags": [],
+              "coverage": 0.061103
+            },
+            "after": {
+              "bytes": 3989,
+              "sha256": "bdfefff650b158aaf682605d348619f6c173dc9c4cc4b5e391d15ae762df3cda",
+              "flags": [],
+              "coverage": 0.075496
+            },
+            "changedPixels": 5259
+          },
+          {
+            "view": "right",
+            "before": {
+              "bytes": 2342,
+              "sha256": "491ad8392904196ecf69717a50d54b87479f10f3f24577176a742b7f56a645d9",
+              "flags": [],
+              "coverage": 0.049362
+            },
+            "after": {
+              "bytes": 2744,
+              "sha256": "774ea02fb0367c71dccf9017951f55a810da616e34bf33e0a2ca5c09a4cd8f58",
+              "flags": [],
+              "coverage": 0.075369
+            },
+            "changedPixels": 2836
+          },
+          {
+            "view": "back",
+            "before": {
+              "bytes": 2322,
+              "sha256": "32a9ff315b333da82123c0427deeec9c43c86ecff676b30ed9cc83244ffcd4e2",
+              "flags": [],
+              "coverage": 0.049362
+            },
+            "after": {
+              "bytes": 2269,
+              "sha256": "311d5dcfbdbbf19852b0c85cf2977c1098a579221471bd3c7480c69e35574450",
+              "flags": [],
+              "coverage": 0.053402
+            },
+            "changedPixels": 4236
+          }
+        ]
+      },
+      "beforeGlb": {
+        "bytes": 19644,
+        "sha256": "d421acb5d6aca42c33242e4fc26805873949ec44dddc968eddfd9404db322725"
+      },
+      "save": {
+        "path": "main.rg",
+        "previousSha256": "b535dedcdab09da1d2d8c2f7c3c63707d52ed0a75ba8763cfec1d21e78b46023",
+        "sha256": "71bbc611f548b058846c0e9921295eb6ad624f7b946df5dddedd48683ef3e1ea",
+        "reachable": true,
+        "applied": true,
+        "target": "Model",
+        "fingerprint": "5469903c52e81265835fd0142bfe89b51b7dedc7c9e6c47d84adb6caa9b30688"
+      },
+      "edited": {
+        "bytes": 1665,
+        "sha256": "71bbc611f548b058846c0e9921295eb6ad624f7b946df5dddedd48683ef3e1ea"
+      },
+      "face": {
+        "axis": "y",
+        "childM": 0.4000000059604645,
+        "supportM": 0.4000000059604645
+      },
+      "film": {
+        "before": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2
+        },
+        "after": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2
+        },
+        "samples": [
+          {
+            "frame": 0,
+            "before": {
+              "bytes": 2177,
+              "sha256": "cc143b2819cd23bee06e99656b152e2940cfeb2b6ce742a17cfdf18f9c95ff5f"
+            },
+            "after": {
+              "bytes": 2672,
+              "sha256": "c2027e4ca350b19f87695ea480f112eda3aa5b3fb099488a61b4170f0e960730"
+            },
+            "changedPixels": 2852
+          },
+          {
+            "frame": 12,
+            "before": {
+              "bytes": 2099,
+              "sha256": "d02c2aaab087fd2cad39c1061488e23d4b19e577a2c6fbd7e929286ed3f7cece"
+            },
+            "after": {
+              "bytes": 1926,
+              "sha256": "8b1d5287270c46468cb95c39bae9d939ffc15fe9c3d0b82614015355534baa27"
+            },
+            "changedPixels": 1456
+          },
+          {
+            "frame": 24,
+            "before": {
+              "bytes": 2177,
+              "sha256": "cc143b2819cd23bee06e99656b152e2940cfeb2b6ce742a17cfdf18f9c95ff5f"
+            },
+            "after": {
+              "bytes": 2432,
+              "sha256": "902eab234a823aaca5d687fd530c4146c4f8c734f7ac66bfa9af600388bfcd7e"
+            },
+            "changedPixels": 2852
+          },
+          {
+            "frame": 47,
+            "before": {
+              "bytes": 2191,
+              "sha256": "0b906e06378e2b45175f6d822a7b7a3acd9ecd02c0ee14db9d2d4190e1a4fe9f"
+            },
+            "after": {
+              "bytes": 2703,
+              "sha256": "17b50a1b839e4ea81a795ddf2f867b05baa34f341e0469ba814de6c1b946daab"
+            },
+            "changedPixels": 2922
+          }
+        ]
+      },
+      "afterGlb": {
+        "bytes": 19676,
+        "sha256": "1018f8ff26ab42ef7bb6123a5446591bced1ea7b192dbc8544ead0acd1f5e4f2"
+      },
+      "glb": {
+        "parts": 5,
+        "moving": 2,
+        "primitives": 5,
+        "corners": 1980,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 7.152557368605983e-8,
+        "maxNormalError": 1.6414262379080941e-15,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 660
+      },
+      "replay": "RG411",
+      "inputs": {
+        "source": {
+          "bytes": 1667,
+          "sha256": "b535dedcdab09da1d2d8c2f7c3c63707d52ed0a75ba8763cfec1d21e78b46023"
+        },
+        "sheet": {
+          "bytes": 313,
+          "sha256": "efeff1e9c8b090441df8adf680a36219c180b2b1cff4f195df7f2b3018456dd5"
+        },
+        "sheetWithRevision": {
+          "bytes": 396,
+          "sha256": "a65409ddc83cd658d20c5d3c058e2853465d568b80a5c66f7fdd73fe632e2d3a"
+        },
+        "request": {
+          "bytes": 68,
+          "sha256": "6c3fd738a397236bfc1805b228d3da1c72a5cd2ae3c6d35b1347e2f2d8ad91ab"
+        },
+        "requestWithRevision": {
+          "bytes": 151,
+          "sha256": "9c543eb626f6d3e81adb360981bfb69d5947b3201a3c13364da4776a9dfa32b6"
+        },
+        "replace": {
+          "bytes": 91,
+          "sha256": "18b8a305146ee0e24c66048d07f5858f3bab851a9693f248ca28e66c071e2930"
+        },
+        "replaceWithRevision": {
+          "bytes": 209,
+          "sha256": "9f9640e8172608acc90c4eae270d516703d90b2d149cf12890184ab73a737951"
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "coincident-panels",
+      "source": "docs/release/agent-proof/spatial/assets/h4b.rg",
+      "target": "Model",
+      "request": {
+        "child": "silver_box_2",
+        "support": "midnight_box",
+        "side": "right"
+      },
+      "expect": {
+        "status": "refused",
+        "phase": "audit",
+        "reason": "The draft contains an overlap or inconclusive clearance.",
+        "riskKind": "coincident"
+      },
+      "status": "refused",
+      "errors": [],
+      "trees": {
+        "before": "ac5b3b392205319c0b0c7c2446bd12de6c6f817a43b66cc683429f98dfba26d4",
+        "sdk": "ac5b3b392205319c0b0c7c2446bd12de6c6f817a43b66cc683429f98dfba26d4",
+        "service": "ac5b3b392205319c0b0c7c2446bd12de6c6f817a43b66cc683429f98dfba26d4"
+      },
+      "literalRows": 0,
+      "reply": {
+        "bytes": 763,
+        "sha256": "ec31d9a858cc3775a40cd2771c4ecab86969c88a4431085276db95c67ad30a6e"
+      },
+      "preview": {
+        "status": "declined",
+        "target": "Model",
+        "reason": "The draft contains an overlap or inconclusive clearance.",
+        "audit": {
+          "eligible": false,
+          "units": "m",
+          "moved": [
+            {
+              "key": "silver_box_2",
+              "before": [
+                [
+                  -1.8,
+                  -0.6000000000000001
+                ],
+                [
+                  -0.4,
+                  0.4
+                ],
+                [
+                  -0.4,
+                  0.4
+                ]
+              ],
+              "after": [
+                [
+                  0.6000000000000001,
+                  1.8
+                ],
+                [
+                  -0.4,
+                  0.4
+                ],
+                [
+                  -0.4,
+                  0.4
+                ]
+              ],
+              "delta": [
+                2.4000000000000004,
+                0,
+                0
+              ]
+            }
+          ],
+          "changed": [],
+          "unexpected": [],
+          "reasons": [
+            "The draft contains an overlap or inconclusive clearance."
+          ],
+          "contact": {
+            "parts": [
+              "silver_box_2",
+              "midnight_box"
+            ],
+            "tolerance": 1.64924225025e-7,
+            "distance": 0,
+            "point": [
+              0.6,
+              -0.4,
+              -0.4
+            ],
+            "touchAxes": [
+              "x"
+            ],
+            "kind": "touch"
+          },
+          "contacts": {
+            "total": 10,
+            "checked": 10,
+            "separatedByBounds": 0,
+            "unchecked": 0,
+            "counts": {
+              "touch": 6,
+              "coincident": 1,
+              "gap": 3
+            }
+          },
+          "risk": {
+            "parts": [
+              "silver_box",
+              "silver_box_2"
+            ],
+            "kind": "coincident"
+          }
+        }
+      },
+      "phase": "audit",
+      "inputs": {
+        "source": {
+          "bytes": 1667,
+          "sha256": "b535dedcdab09da1d2d8c2f7c3c63707d52ed0a75ba8763cfec1d21e78b46023"
+        },
+        "sheet": {
+          "bytes": 313,
+          "sha256": "efeff1e9c8b090441df8adf680a36219c180b2b1cff4f195df7f2b3018456dd5"
+        },
+        "sheetWithRevision": {
+          "bytes": 396,
+          "sha256": "a65409ddc83cd658d20c5d3c058e2853465d568b80a5c66f7fdd73fe632e2d3a"
+        },
+        "request": {
+          "bytes": 64,
+          "sha256": "d509428341cfc2ed65b86a017d992fb9b6af228137edb93f7da92ffb4869fe22"
+        },
+        "requestWithRevision": {
+          "bytes": 147,
+          "sha256": "437e8d5be838e87c38af1dca8d07917ce1618ea0afd25ddf0c4733c2c63489db"
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "retained-edge",
+      "source": "docs/release/agent-proof/fixed-15/holdout/x1-43.rg",
+      "target": "Model",
+      "request": {
+        "child": "c",
+        "support": "a",
+        "side": "back"
+      },
+      "expect": {
+        "status": "accepted",
+        "moved": [
+          "c"
+        ],
+        "deltaM": [
+          0,
+          0,
+          -4.6
+        ],
+        "edits": 1
+      },
+      "status": "accepted",
+      "errors": [],
+      "trees": {
+        "before": "3375be7b37f86917f27a2af2cfb72823f18299f3abc8089ad21a7a541f3fcbdd",
+        "sdk": "3375be7b37f86917f27a2af2cfb72823f18299f3abc8089ad21a7a541f3fcbdd",
+        "service": "3375be7b37f86917f27a2af2cfb72823f18299f3abc8089ad21a7a541f3fcbdd",
+        "beforeApply": "3375be7b37f86917f27a2af2cfb72823f18299f3abc8089ad21a7a541f3fcbdd",
+        "saved": "1cc0586ed83a7224953b0e249ad5669714d64fc12649e224d5332d8bb270d9bc",
+        "reopened": "1cc0586ed83a7224953b0e249ad5669714d64fc12649e224d5332d8bb270d9bc",
+        "replay": "1cc0586ed83a7224953b0e249ad5669714d64fc12649e224d5332d8bb270d9bc"
+      },
+      "literalRows": 0,
+      "reply": {
+        "bytes": 1488,
+        "sha256": "cb469eb646cf29e2871227103f6b35e4d2a6c1f618765564148a8b5235c22367"
+      },
+      "preview": {
+        "status": "proposed",
+        "target": "Model",
+        "sheetRevision": "473cb4ff1e921c209bf93b69c58ad2e8f418333c531ea4064c57d8f6c9f51e91",
+        "child": "c",
+        "support": "a",
+        "side": "back",
+        "previous": {
+          "support": "a",
+          "side": "front"
+        },
+        "followers": [],
+        "affectedTargets": [
+          "Model",
+          "Film"
+        ],
+        "path": "main.rg",
+        "declaration": "part_c",
+        "expectedSha256": "eeafc74115113382132c1f2d3c0c9bcad73f0e369603c297fd071074583d56c2",
+        "revision": "16c5bcf14c3ee64dc6e883cd9e0fc8bda9994c130dfda1abb669423b544aa27b",
+        "edits": [
+          {
+            "offset": 382,
+            "before": "\"front\"",
+            "after": "\"back\""
+          }
+        ],
+        "audit": {
+          "eligible": true,
+          "units": "m",
+          "moved": [
+            {
+              "key": "c",
+              "before": [
+                [
+                  -1.15,
+                  1.15
+                ],
+                [
+                  -1.15,
+                  1.15
+                ],
+                [
+                  1.15,
+                  3.4499999999999997
+                ]
+              ],
+              "after": [
+                [
+                  -1.15,
+                  1.15
+                ],
+                [
+                  -1.15,
+                  1.15
+                ],
+                [
+                  -3.4499999999999997,
+                  -1.15
+                ]
+              ],
+              "delta": [
+                0,
+                0,
+                -4.6
+              ]
+            }
+          ],
+          "changed": [],
+          "unexpected": [],
+          "reasons": [],
+          "contact": {
+            "parts": [
+              "c",
+              "a"
+            ],
+            "tolerance": 3.98371685741e-7,
+            "distance": 0,
+            "point": [
+              -1.15,
+              -1.15,
+              -1.15
+            ],
+            "touchAxes": [
+              "z"
+            ],
+            "kind": "touch"
+          },
+          "contacts": {
+            "total": 3,
+            "checked": 3,
+            "separatedByBounds": 0,
+            "unchecked": 0,
+            "counts": {
+              "touch": 3
+            }
+          }
+        },
+        "fingerprint": "6bdb0fc450a1902bdccc7d2c139d7052ec31dce5915675fa42b738be11b46283",
+        "previewFingerprint": "37115b92367128138d2a1518a760594183e04d132adfe31150c3ef66d30b0025"
+      },
+      "keys": [
+        "a",
+        "b",
+        "c"
+      ],
+      "touches": {
+        "before": [
+          "a b",
+          "a c",
+          "b c"
+        ],
+        "after": [
+          "a b",
+          "a c",
+          "b c"
+        ]
+      },
+      "pictures": {
+        "before": {
+          "bytes": 6417,
+          "sha256": "2b5539002729a6e607d9319f8648d22bc6d3b092888bcf051d6a2642eff6d34b"
+        },
+        "after": {
+          "bytes": 6246,
+          "sha256": "5c3c07105bc9fc5ee4950e0832ee622f76494bdc97d3ca0f3d90ca44b10ccb57"
+        },
+        "samples": [
+          {
+            "view": "front",
+            "before": {
+              "bytes": 1513,
+              "sha256": "6db5e6315d2e0416d7c86e144600d8da5205c8ef88e088874e05dc4e17d47569",
+              "flags": [],
+              "coverage": 0.125237
+            },
+            "after": {
+              "bytes": 1352,
+              "sha256": "b6d2e119ecdd9513e175951aa4647204d818799293f3e3188a455d8f1ee784a5",
+              "flags": [
+                "blocked"
+              ],
+              "coverage": 0
+            },
+            "changedPixels": 5976
+          },
+          {
+            "view": "quarter",
+            "before": {
+              "bytes": 2246,
+              "sha256": "c7b020ffbbcf59994767cf3e3f87f7fb31c70c978443f060abcc0d99d0836c00",
+              "flags": [],
+              "coverage": 0.140891
+            },
+            "after": {
+              "bytes": 2298,
+              "sha256": "6047ac3a8bc100a015f12a919accc687d7c6ce2a0bde4dd0ca925cda774f144b",
+              "flags": [
+                "mostly-blocked"
+              ],
+              "coverage": 0.025754
+            },
+            "changedPixels": 12164
+          },
+          {
+            "view": "right",
+            "before": {
+              "bytes": 1393,
+              "sha256": "af77833b1635e0a424fb58df187cd25d974d91a1b6931cb63abbcca728b065bc",
+              "flags": [],
+              "coverage": 0.078904
+            },
+            "after": {
+              "bytes": 1505,
+              "sha256": "0bebeb6fa81e9cc5f24e2a6872c9fbc7b91ca103dffd9d6394d22a255e4f1273",
+              "flags": [],
+              "coverage": 0.078904
+            },
+            "changedPixels": 9112
+          },
+          {
+            "view": "back",
+            "before": {
+              "bytes": 1398,
+              "sha256": "7869a151e31f982439e2cba2d323426508aac811a41a4eca0c5dd23c48e29f78",
+              "flags": [
+                "blocked"
+              ],
+              "coverage": 0
+            },
+            "after": {
+              "bytes": 1378,
+              "sha256": "80fa62e9ceb36f5cb1cc87222f9a1b95ff7d749c6be51aca32920723159077df",
+              "flags": [],
+              "coverage": 0.125237
+            },
+            "changedPixels": 5976
+          }
+        ]
+      },
+      "beforeGlb": {
+        "bytes": 4764,
+        "sha256": "9b988aa300d53e746401fb7ef8af16308e62dff1c49ca1eb241694e25dc97d5b"
+      },
+      "save": {
+        "path": "main.rg",
+        "previousSha256": "eeafc74115113382132c1f2d3c0c9bcad73f0e369603c297fd071074583d56c2",
+        "sha256": "89c97fcb7d0103b6f557d4078d828534d3d946f9b152555871cfa46c03430e4b",
+        "reachable": true,
+        "applied": true,
+        "target": "Model",
+        "fingerprint": "37115b92367128138d2a1518a760594183e04d132adfe31150c3ef66d30b0025"
+      },
+      "edited": {
+        "bytes": 987,
+        "sha256": "89c97fcb7d0103b6f557d4078d828534d3d946f9b152555871cfa46c03430e4b"
+      },
+      "face": {
+        "axis": "z",
+        "childM": -1.149999976158142,
+        "supportM": -1.149999976158142
+      },
+      "film": {
+        "before": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2
+        },
+        "after": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2
+        },
+        "samples": [
+          {
+            "frame": 0,
+            "before": {
+              "bytes": 1321,
+              "sha256": "b8f94a2019d8c104dae7d0a1606c15bc4bca15ba9f98b35c2168b09430f3dc24"
+            },
+            "after": {
+              "bytes": 1191,
+              "sha256": "47da5704d8a103ad69496feb9e05763834898d2b40d236fa16f87978454c8b8c"
+            },
+            "changedPixels": 5582
+          },
+          {
+            "frame": 12,
+            "before": {
+              "bytes": 1171,
+              "sha256": "da9fbdf268c2edb21b7e7df99c562269e5a58f19d414f5697ae61071eab6126a"
+            },
+            "after": {
+              "bytes": 1244,
+              "sha256": "6f8d2ed4532e43e7f6cccfa7412fb6ca49e87c02c3ce145189b00a22b40d902d"
+            },
+            "changedPixels": 6634
+          },
+          {
+            "frame": 24,
+            "before": {
+              "bytes": 1208,
+              "sha256": "f48858b6d521ac42c792e0837b9f92be48bb9be2e8a3d4bbb1e171a4591124e0"
+            },
+            "after": {
+              "bytes": 1349,
+              "sha256": "592b185a554a6087af50709e7f54e83d3fb440a11cdc0189b64db1dd71ea39d2"
+            },
+            "changedPixels": 5582
+          },
+          {
+            "frame": 47,
+            "before": {
+              "bytes": 1403,
+              "sha256": "dc19362dee7f57347029917445ad5170e5eab4e6051bad08f9e7ee9926e2c251"
+            },
+            "after": {
+              "bytes": 1232,
+              "sha256": "19d1a43c3313f39dd7df0e23d2da993cb033ea43df0ec7614d0b20cdc3e5a4ab"
+            },
+            "changedPixels": 5626
+          }
+        ]
+      },
+      "afterGlb": {
+        "bytes": 4764,
+        "sha256": "75d0efb07fe24fdaa30d5fc56cfe5990e0cc3854173746ab2e60c376d5a92e60"
+      },
+      "glb": {
+        "parts": 3,
+        "moving": 1,
+        "primitives": 3,
+        "corners": 108,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 2.3841858265427618e-8,
+        "maxNormalError": 0,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 36
+      },
+      "replay": "RG411",
+      "inputs": {
+        "source": {
+          "bytes": 988,
+          "sha256": "eeafc74115113382132c1f2d3c0c9bcad73f0e369603c297fd071074583d56c2"
+        },
+        "sheet": {
+          "bytes": 122,
+          "sha256": "25ff7d1eb03c8749360bc429395bb379c932a49d32e2b6febb178ef05b628574"
+        },
+        "sheetWithRevision": {
+          "bytes": 205,
+          "sha256": "c3112caab7c16a039c4dafcd85410f72a1c6a036b61d3e0927ba4e7c82061afc"
+        },
+        "request": {
+          "bytes": 41,
+          "sha256": "c7a904b229b8e070467de093e3d2bfd2be145940b88342d3da9fd71069bc5c8c"
+        },
+        "requestWithRevision": {
+          "bytes": 124,
+          "sha256": "7c55fab221f5deb0bc3a21c8086cb4909bf34923fc898e20da345eaf44af9fb6"
+        },
+        "replace": {
+          "bytes": 70,
+          "sha256": "e473477f0535c3b78e1f936a9ed46eafe769031eb82d065dd094c2d12a521878"
+        },
+        "replaceWithRevision": {
+          "bytes": 188,
+          "sha256": "9ef06945633628bab8b8d0457932baa17f818373cd5c3667a9ef2811344c59e2"
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "new-edge",
+      "source": "docs/release/agent-proof/fixed-15/holdout/x2-83.rg",
+      "target": "Model",
+      "request": {
+        "child": "c",
+        "support": "a",
+        "side": "back"
+      },
+      "expect": {
+        "status": "refused",
+        "phase": "audit",
+        "reason": "Another pair began touching.",
+        "riskKind": "new-touch"
+      },
+      "status": "refused",
+      "errors": [],
+      "trees": {
+        "before": "eecec4cd8581037f93cd4ff1164539db0c97e2db69859418f59b30a185e34a66",
+        "sdk": "eecec4cd8581037f93cd4ff1164539db0c97e2db69859418f59b30a185e34a66",
+        "service": "eecec4cd8581037f93cd4ff1164539db0c97e2db69859418f59b30a185e34a66"
+      },
+      "literalRows": 0,
+      "reply": {
+        "bytes": 604,
+        "sha256": "d0ca8779924e7dec266eb7e434e6607b281fc6910ef2398d383252216e25f349"
+      },
+      "preview": {
+        "status": "declined",
+        "target": "Model",
+        "reason": "Another pair began touching.",
+        "audit": {
+          "eligible": false,
+          "units": "m",
+          "moved": [
+            {
+              "key": "c",
+              "before": [
+                [
+                  -0.75,
+                  -0.25
+                ],
+                [
+                  -0.25,
+                  0.25
+                ],
+                [
+                  -0.25,
+                  0.25
+                ]
+              ],
+              "after": [
+                [
+                  -0.25,
+                  0.25
+                ],
+                [
+                  -0.25,
+                  0.25
+                ],
+                [
+                  -0.75,
+                  -0.25
+                ]
+              ],
+              "delta": [
+                0.5,
+                0,
+                -0.5
+              ]
+            }
+          ],
+          "changed": [],
+          "unexpected": [],
+          "reasons": [
+            "Another pair began touching."
+          ],
+          "contact": {
+            "parts": [
+              "c",
+              "a"
+            ],
+            "tolerance": 8.66025403784e-8,
+            "distance": 0,
+            "point": [
+              -0.25,
+              -0.25,
+              -0.25
+            ],
+            "touchAxes": [
+              "z"
+            ],
+            "kind": "touch"
+          },
+          "contacts": {
+            "total": 3,
+            "checked": 3,
+            "separatedByBounds": 0,
+            "unchecked": 0,
+            "counts": {
+              "touch": 3
+            }
+          },
+          "risk": {
+            "parts": [
+              "b",
+              "c"
+            ],
+            "kind": "new-touch"
+          }
+        }
+      },
+      "phase": "audit",
+      "inputs": {
+        "source": {
+          "bytes": 987,
+          "sha256": "e6a3e2131a1e6c0c9bf1f5cb8e0828d1465c248b08c16f5df84aec848f5e930e"
+        },
+        "sheet": {
+          "bytes": 121,
+          "sha256": "44c24624e81aabb46088abb29f75131ec1234485e6e2b78a0ba4bd9f322ce6fd"
+        },
+        "sheetWithRevision": {
+          "bytes": 204,
+          "sha256": "298aa83253c72810bce3979992334eeef723ac2df416eebafdac4aaff4c150f7"
+        },
+        "request": {
+          "bytes": 41,
+          "sha256": "c7a904b229b8e070467de093e3d2bfd2be145940b88342d3da9fd71069bc5c8c"
+        },
+        "requestWithRevision": {
+          "bytes": 124,
+          "sha256": "c7001d588883093d0ca6d61af68410d398d8ab60bef4e1ac9c69fde35341f254"
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "extend-row",
+      "source": "docs/release/agent-proof/fixed-15/holdout/x2-83.rg",
+      "target": "Model",
+      "request": {
+        "child": "c",
+        "support": "b",
+        "side": "right"
+      },
+      "expect": {
+        "status": "accepted",
+        "moved": [
+          "c"
+        ],
+        "deltaM": [
+          1.5,
+          0,
+          0
+        ],
+        "edits": 2
+      },
+      "status": "accepted",
+      "errors": [],
+      "trees": {
+        "before": "eecec4cd8581037f93cd4ff1164539db0c97e2db69859418f59b30a185e34a66",
+        "sdk": "eecec4cd8581037f93cd4ff1164539db0c97e2db69859418f59b30a185e34a66",
+        "service": "eecec4cd8581037f93cd4ff1164539db0c97e2db69859418f59b30a185e34a66",
+        "beforeApply": "eecec4cd8581037f93cd4ff1164539db0c97e2db69859418f59b30a185e34a66",
+        "saved": "c6e37ada176c844d73583865f3a225a0f28e50f78418d0dd3365f1a7089d7874",
+        "reopened": "c6e37ada176c844d73583865f3a225a0f28e50f78418d0dd3365f1a7089d7874",
+        "replay": "c6e37ada176c844d73583865f3a225a0f28e50f78418d0dd3365f1a7089d7874"
+      },
+      "literalRows": 0,
+      "reply": {
+        "bytes": 1517,
+        "sha256": "655a25192975ba0118c4e6dfccdac6c5be5b8d836d93b4567a65936eb4f795ea"
+      },
+      "preview": {
+        "status": "proposed",
+        "target": "Model",
+        "sheetRevision": "2efd15600eeb99106ff696111fc8cd31d555a671c6bc79d051c226005651a998",
+        "child": "c",
+        "support": "b",
+        "side": "right",
+        "previous": {
+          "support": "a",
+          "side": "left"
+        },
+        "followers": [],
+        "affectedTargets": [
+          "Model",
+          "Film"
+        ],
+        "path": "main.rg",
+        "declaration": "part_c",
+        "expectedSha256": "e6a3e2131a1e6c0c9bf1f5cb8e0828d1465c248b08c16f5df84aec848f5e930e",
+        "revision": "0c9f8fe1215cb794dd2b8b0090ed970b9f435a2f19c3054af68ac306c565728f",
+        "edits": [
+          {
+            "offset": 374,
+            "before": "part_a",
+            "after": "part_b"
+          },
+          {
+            "offset": 382,
+            "before": "\"left\"",
+            "after": "\"right\""
+          }
+        ],
+        "audit": {
+          "eligible": true,
+          "units": "m",
+          "moved": [
+            {
+              "key": "c",
+              "before": [
+                [
+                  -0.75,
+                  -0.25
+                ],
+                [
+                  -0.25,
+                  0.25
+                ],
+                [
+                  -0.25,
+                  0.25
+                ]
+              ],
+              "after": [
+                [
+                  0.75,
+                  1.25
+                ],
+                [
+                  -0.25,
+                  0.25
+                ],
+                [
+                  -0.25,
+                  0.25
+                ]
+              ],
+              "delta": [
+                1.5,
+                0,
+                0
+              ]
+            }
+          ],
+          "changed": [],
+          "unexpected": [],
+          "reasons": [],
+          "contact": {
+            "parts": [
+              "c",
+              "b"
+            ],
+            "tolerance": 8.66025403784e-8,
+            "distance": 0,
+            "point": [
+              0.75,
+              -0.25,
+              -0.25
+            ],
+            "touchAxes": [
+              "x"
+            ],
+            "kind": "touch"
+          },
+          "contacts": {
+            "total": 3,
+            "checked": 3,
+            "separatedByBounds": 0,
+            "unchecked": 0,
+            "counts": {
+              "touch": 2,
+              "gap": 1
+            }
+          }
+        },
+        "fingerprint": "f7a29e5c546cfab1244b34437547a0edac440e35d60258f583b6743b63cfa214",
+        "previewFingerprint": "504e79103ffaf02788c01a79d4fa58053e4d7f7c0d25b2be6066cf8d81652867"
+      },
+      "keys": [
+        "a",
+        "b",
+        "c"
+      ],
+      "touches": {
+        "before": [
+          "a b",
+          "a c"
+        ],
+        "after": [
+          "a b",
+          "b c"
+        ]
+      },
+      "pictures": {
+        "before": {
+          "bytes": 6106,
+          "sha256": "54ffe9d6cf0178acfaab1dbd10e2c50096c1d2dd921827ab7af6ffffaca57fbc"
+        },
+        "after": {
+          "bytes": 6091,
+          "sha256": "eb410cb62392557b9b596a6d9dfb6b500da5e73fdc401a8289336f6f0dc65daf"
+        },
+        "samples": [
+          {
+            "view": "front",
+            "before": {
+              "bytes": 1558,
+              "sha256": "6a2bc396a8860afb1b27970e8cc2eb127e4833c60f75c9620566f5297542ab99",
+              "flags": [],
+              "coverage": 0.078904
+            },
+            "after": {
+              "bytes": 1531,
+              "sha256": "676a8040c577d64fa1028840fe4e8828b6375cba65e4d8f5a93761080581b928",
+              "flags": [],
+              "coverage": 0.078904
+            },
+            "changedPixels": 8748
+          },
+          {
+            "view": "quarter",
+            "before": {
+              "bytes": 2102,
+              "sha256": "39dfa018db1f39c59f5e307572e95954a1087a94f7b77428379ee843dd1196ea",
+              "flags": [],
+              "coverage": 0.053529
+            },
+            "after": {
+              "bytes": 2080,
+              "sha256": "abef1dc00fc755af37b7462bb1d5f7961784dd165b42b7b10aecc61249c4d99a",
+              "flags": [],
+              "coverage": 0.131928
+            },
+            "changedPixels": 9390
+          },
+          {
+            "view": "right",
+            "before": {
+              "bytes": 1027,
+              "sha256": "07e3890934817960f36581c59ba6d50c24aae94b8a81292c759d1b4a9258bc56",
+              "flags": [
+                "blocked"
+              ],
+              "coverage": 0
+            },
+            "after": {
+              "bytes": 1037,
+              "sha256": "40cc02d6d2c69c489e1dbde205a7ffbe446c40edfe54444dc9ce8d6e2a8ede70",
+              "flags": [],
+              "coverage": 0.106173
+            },
+            "changedPixels": 4096
+          },
+          {
+            "view": "back",
+            "before": {
+              "bytes": 1538,
+              "sha256": "80e33e8c1661f942e28114c248c301feabe2723f76e1732b1174d14a548e139a",
+              "flags": [],
+              "coverage": 0.078904
+            },
+            "after": {
+              "bytes": 1563,
+              "sha256": "6aed1605f0a06488f4034bab3cc5c9ed3a3ee455d77b26d4fcea7f8d3eba82f4",
+              "flags": [],
+              "coverage": 0.078904
+            },
+            "changedPixels": 8748
+          }
+        ]
+      },
+      "beforeGlb": {
+        "bytes": 4496,
+        "sha256": "b7074e2514bafa63d3b1a3fd58daa40c385aa5288fd90aff10210ee7475f731f"
+      },
+      "save": {
+        "path": "main.rg",
+        "previousSha256": "e6a3e2131a1e6c0c9bf1f5cb8e0828d1465c248b08c16f5df84aec848f5e930e",
+        "sha256": "2803a27a092e3e0e535a84dbfc763dba57d2945a7b139aa8f3548d4370ae67f0",
+        "reachable": true,
+        "applied": true,
+        "target": "Model",
+        "fingerprint": "504e79103ffaf02788c01a79d4fa58053e4d7f7c0d25b2be6066cf8d81652867"
+      },
+      "edited": {
+        "bytes": 988,
+        "sha256": "2803a27a092e3e0e535a84dbfc763dba57d2945a7b139aa8f3548d4370ae67f0"
+      },
+      "face": {
+        "axis": "x",
+        "childM": 0.75,
+        "supportM": 0.75
+      },
+      "film": {
+        "before": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2
+        },
+        "after": {
+          "frames": 48,
+          "fps": 24,
+          "seconds": 2
+        },
+        "samples": [
+          {
+            "frame": 0,
+            "before": {
+              "bytes": 1451,
+              "sha256": "be9daa7d95f1f78ed79e7a594ebc4955b5eb887609264fe6170e8c831db1804a"
+            },
+            "after": {
+              "bytes": 1170,
+              "sha256": "23e1b982ad9cdc7d18e33b474622cc19fdc34384ab1ce9c26a81276562d2f921"
+            },
+            "changedPixels": 7862
+          },
+          {
+            "frame": 12,
+            "before": {
+              "bytes": 1192,
+              "sha256": "cf6c82f747069434c67e7f994ffdd39c30a675f63fc4db53b2845c0d7535d382"
+            },
+            "after": {
+              "bytes": 898,
+              "sha256": "462cd8d001e1661212ea81bddb0ae1678941238bb754eb9839fa92f2b274339e"
+            },
+            "changedPixels": 5888
+          },
+          {
+            "frame": 24,
+            "before": {
+              "bytes": 1389,
+              "sha256": "6ac12370939197b21a01443538cefd1255150c56e6bee7dee531e9f0231e79c5"
+            },
+            "after": {
+              "bytes": 1133,
+              "sha256": "48ae8fecc5b297cc81958cefbe2e9cc4f779415b0c48c5cf3afce2849c0fd897"
+            },
+            "changedPixels": 7862
+          },
+          {
+            "frame": 47,
+            "before": {
+              "bytes": 1283,
+              "sha256": "d9e14d93c839992dbc736204b95580135187e0b763f13bcfe497b94c16a15b60"
+            },
+            "after": {
+              "bytes": 1167,
+              "sha256": "5d2b7a0d202149d97a960fc686e9274828af0c94af04a633e84ce717345c969a"
+            },
+            "changedPixels": 7793
+          }
+        ]
+      },
+      "afterGlb": {
+        "bytes": 4496,
+        "sha256": "0a077af1e63c171650552658bf985ce36c2abb7bc742f9804a54acffb2f6c798"
+      },
+      "glb": {
+        "parts": 3,
+        "moving": 1,
+        "primitives": 3,
+        "corners": 108,
+        "toleranceM": 0.000001,
+        "maxPositionErrorM": 0,
+        "maxNormalError": 0,
+        "errors": 0,
+        "warnings": 0,
+        "triangles": 36
+      },
+      "replay": "RG411",
+      "inputs": {
+        "source": {
+          "bytes": 987,
+          "sha256": "e6a3e2131a1e6c0c9bf1f5cb8e0828d1465c248b08c16f5df84aec848f5e930e"
+        },
+        "sheet": {
+          "bytes": 121,
+          "sha256": "44c24624e81aabb46088abb29f75131ec1234485e6e2b78a0ba4bd9f322ce6fd"
+        },
+        "sheetWithRevision": {
+          "bytes": 204,
+          "sha256": "298aa83253c72810bce3979992334eeef723ac2df416eebafdac4aaff4c150f7"
+        },
+        "request": {
+          "bytes": 42,
+          "sha256": "ff2437e1eae1838cf8d9ab4f861175f98f9b8a6d142555f0164d920d2f5ac032"
+        },
+        "requestWithRevision": {
+          "bytes": 125,
+          "sha256": "4e95553af3f8c50271f3a5c7dd66032c1e079990286c64bb39df5d6d7aee9f34"
+        },
+        "replace": {
+          "bytes": 70,
+          "sha256": "0776999a10427118fba81b1448c0c6a1f7d5f8754632eb591c0dd56684dcdd2a"
+        },
+        "replaceWithRevision": {
+          "bytes": 188,
+          "sha256": "f4de4015bec6bfcfdf01d308bb325a12f794e56913f9fd05eaa277d9b17d06ec"
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "offset-sign",
+      "source": "docs/release/agent-proof/fixed/signal.rg",
+      "target": "Model",
+      "request": {
+        "child": "signboard",
+        "support": "post",
+        "side": "left"
+      },
+      "expect": {
+        "status": "refused",
+        "phase": "resolver",
+        "reason": "Use direct placements without an at offset, gap or alignment adjustment."
+      },
+      "status": "refused",
+      "errors": [],
+      "trees": {
+        "before": "6ebf2a8adfba606a30ab9688be9a5f688179af3e307cfd5babdbd3b940d05740",
+        "sdk": "6ebf2a8adfba606a30ab9688be9a5f688179af3e307cfd5babdbd3b940d05740",
+        "service": "6ebf2a8adfba606a30ab9688be9a5f688179af3e307cfd5babdbd3b940d05740"
+      },
+      "literalRows": 0,
+      "reply": {
+        "bytes": 122,
+        "sha256": "08aec9ae81a6504ac64ff368479f224ca2bcf1f9e9f9c53c88093b2bf5958470"
+      },
+      "preview": {
+        "status": "declined",
+        "target": "Model",
+        "reason": "Use direct placements without an at offset, gap or alignment adjustment."
+      },
+      "phase": "resolver",
+      "inputs": {
+        "source": {
+          "bytes": 1084,
+          "sha256": "a7bbee1109be45b2b08bbb6621cc6a7d28cfb8b80d0ee06392121e70dcfa3c72"
+        },
+        "sheet": {
+          "bytes": 113,
+          "sha256": "70b08254f19d300949a55223ab172ddba68c550b99a93e0eb8b4e38ba78bff9b"
+        },
+        "sheetWithRevision": {
+          "bytes": 196,
+          "sha256": "017baed2a34038ea7b31ec47d579818083b61465b621835b2a0a2461e8f2b67d"
+        },
+        "request": {
+          "bytes": 52,
+          "sha256": "3c08ed9e466435fec3d152b91fae059ebcf0fafda4991563af0cfa293be08d51"
+        },
+        "requestWithRevision": {
+          "bytes": 135,
+          "sha256": "4a10228b5bea584cb372dc6986eb0ad956de297f2537364b126f7438ebec6072"
+        }
+      },
+      "passed": true
+    }
+  ]
+}

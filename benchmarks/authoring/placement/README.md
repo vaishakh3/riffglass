@@ -1,5 +1,7 @@
 # How much can a named move change?
 
+[Results and reproduction](../../../docs/release/agent-proof/spatial/placements.md) · [Frozen key and protocol](https://github.com/vaishakh3/riffglass/tree/91618c299cf4f9b574ead989d4374b6180cb2212/benchmarks/authoring/placement)
+
 Predict one edit on each of [16 requests](cases.json) covering nine public projects. These are hand-picked regression cases. A second reader wrote the key from source and the proposed rules, before running these requests. The reader saw the implementation. This measures the host and its checked outputs on known assets. It measures neither model accuracy nor performance on unseen users’ requests.
 
 The source paths refer to unchanged fixtures from [f825fb0](https://github.com/vaishakh3/riffglass/tree/f825fb06ba8075a732c4f67c8abef731374bc9db/docs/release/agent-proof). Start each case separately in the asset template. The host adds the freshly read revision, with no access to the answer key. Keep both the original source and the returned move. The existing `partSheet` can offer literal dimensions and colors but cannot express a change of support or face. Generic source replacement is available and does not require a geometry audit.

@@ -1,5 +1,7 @@
 # What the spatial planner delivered
 
+[Move one part in an existing model](placements.md) · Eight saves and eight refusals checked against the original source, film frames and editable GLBs.
+
 **The two readers delivered the same four of eight new descriptions. The newer workflow lost both paint edits.** Each reader handled both descriptions of the lantern and the robot. Both refused the dispenser and the train before producing a plan.
 
 [The repairs](#after-seeing-the-prompts) later passed all eight descriptions and both edits on the same material. Those are regression checks.

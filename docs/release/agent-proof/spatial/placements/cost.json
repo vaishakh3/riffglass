@@ -1,0 +1,595 @@
+{
+  "key": {
+    "bytes": 4839,
+    "sha256": "10c695d0b73e3f4aca199b69efffcb16f6a470f349dc8a32b04c1e4c35a946b5"
+  },
+  "tokenizer": "js-tiktoken@1.0.21/o200k_base",
+  "accepted": {
+    "source": {
+      "n": 8,
+      "bytes": 9202,
+      "tokens": 3125
+    },
+    "sheet": {
+      "n": 8,
+      "bytes": 1305,
+      "tokens": 366
+    },
+    "sheetWithRevision": {
+      "n": 8,
+      "bytes": 1969,
+      "tokens": 688
+    },
+    "request": {
+      "n": 8,
+      "bytes": 403,
+      "tokens": 115
+    },
+    "requestWithRevision": {
+      "n": 8,
+      "bytes": 1067,
+      "tokens": 437
+    },
+    "replace": {
+      "n": 8,
+      "bytes": 617,
+      "tokens": 194
+    },
+    "replaceWithRevision": {
+      "n": 8,
+      "bytes": 1561,
+      "tokens": 616
+    },
+    "reply": {
+      "n": 8,
+      "bytes": 13070,
+      "tokens": 5301
+    }
+  },
+  "refused": {
+    "source": {
+      "n": 8,
+      "bytes": 9298,
+      "tokens": 3147
+    },
+    "sheet": {
+      "n": 8,
+      "bytes": 1296,
+      "tokens": 354
+    },
+    "sheetWithRevision": {
+      "n": 8,
+      "bytes": 1960,
+      "tokens": 668
+    },
+    "request": {
+      "n": 8,
+      "bytes": 444,
+      "tokens": 127
+    },
+    "requestWithRevision": {
+      "n": 8,
+      "bytes": 1108,
+      "tokens": 441
+    },
+    "reply": {
+      "n": 8,
+      "bytes": 3109,
+      "tokens": 1039
+    }
+  },
+  "rows": [
+    {
+      "id": "spout-follows-tank",
+      "expected": "accepted",
+      "source": {
+        "bytes": 1067,
+        "tokens": 367
+      },
+      "sheet": {
+        "bytes": 141,
+        "tokens": 40
+      },
+      "sheetWithRevision": {
+        "bytes": 224,
+        "tokens": 85
+      },
+      "request": {
+        "bytes": 48,
+        "tokens": 14
+      },
+      "requestWithRevision": {
+        "bytes": 131,
+        "tokens": 59
+      },
+      "replace": {
+        "bytes": 76,
+        "tokens": 25
+      },
+      "replaceWithRevision": {
+        "bytes": 194,
+        "tokens": 78
+      },
+      "reply": {
+        "bytes": 1778,
+        "tokens": 759
+      }
+    },
+    {
+      "id": "spout-is-root",
+      "expected": "refused",
+      "source": {
+        "bytes": 1067,
+        "tokens": 367
+      },
+      "sheet": {
+        "bytes": 141,
+        "tokens": 41
+      },
+      "sheetWithRevision": {
+        "bytes": 224,
+        "tokens": 80
+      },
+      "request": {
+        "bytes": 48,
+        "tokens": 14
+      },
+      "requestWithRevision": {
+        "bytes": 131,
+        "tokens": 53
+      },
+      "reply": {
+        "bytes": 108,
+        "tokens": 25
+      }
+    },
+    {
+      "id": "spout-on-nozzle",
+      "expected": "refused",
+      "source": {
+        "bytes": 1067,
+        "tokens": 367
+      },
+      "sheet": {
+        "bytes": 141,
+        "tokens": 40
+      },
+      "sheetWithRevision": {
+        "bytes": 224,
+        "tokens": 85
+      },
+      "request": {
+        "bytes": 51,
+        "tokens": 15
+      },
+      "requestWithRevision": {
+        "bytes": 134,
+        "tokens": 60
+      },
+      "reply": {
+        "bytes": 84,
+        "tokens": 20
+      }
+    },
+    {
+      "id": "nozzle-above",
+      "expected": "accepted",
+      "source": {
+        "bytes": 1067,
+        "tokens": 367
+      },
+      "sheet": {
+        "bytes": 141,
+        "tokens": 40
+      },
+      "sheetWithRevision": {
+        "bytes": 224,
+        "tokens": 85
+      },
+      "request": {
+        "bytes": 51,
+        "tokens": 15
+      },
+      "requestWithRevision": {
+        "bytes": 134,
+        "tokens": 60
+      },
+      "replace": {
+        "bytes": 79,
+        "tokens": 25
+      },
+      "replaceWithRevision": {
+        "bytes": 197,
+        "tokens": 78
+      },
+      "reply": {
+        "bytes": 1569,
+        "tokens": 637
+      }
+    },
+    {
+      "id": "eye-between-feet",
+      "expected": "accepted",
+      "source": {
+        "bytes": 1058,
+        "tokens": 364
+      },
+      "sheet": {
+        "bytes": 127,
+        "tokens": 39
+      },
+      "sheetWithRevision": {
+        "bytes": 210,
+        "tokens": 78
+      },
+      "request": {
+        "bytes": 47,
+        "tokens": 13
+      },
+      "requestWithRevision": {
+        "bytes": 130,
+        "tokens": 52
+      },
+      "replace": {
+        "bytes": 77,
+        "tokens": 23
+      },
+      "replaceWithRevision": {
+        "bytes": 195,
+        "tokens": 77
+      },
+      "reply": {
+        "bytes": 1488,
+        "tokens": 613
+      }
+    },
+    {
+      "id": "single-foot",
+      "expected": "refused",
+      "source": {
+        "bytes": 1058,
+        "tokens": 364
+      },
+      "sheet": {
+        "bytes": 127,
+        "tokens": 39
+      },
+      "sheetWithRevision": {
+        "bytes": 210,
+        "tokens": 78
+      },
+      "request": {
+        "bytes": 53,
+        "tokens": 16
+      },
+      "requestWithRevision": {
+        "bytes": 136,
+        "tokens": 55
+      },
+      "reply": {
+        "bytes": 108,
+        "tokens": 25
+      }
+    },
+    {
+      "id": "pendant-on-cap",
+      "expected": "accepted",
+      "source": {
+        "bytes": 1072,
+        "tokens": 354
+      },
+      "sheet": {
+        "bytes": 142,
+        "tokens": 38
+      },
+      "sheetWithRevision": {
+        "bytes": 225,
+        "tokens": 77
+      },
+      "request": {
+        "bytes": 50,
+        "tokens": 14
+      },
+      "requestWithRevision": {
+        "bytes": 133,
+        "tokens": 53
+      },
+      "replace": {
+        "bytes": 77,
+        "tokens": 24
+      },
+      "replaceWithRevision": {
+        "bytes": 195,
+        "tokens": 73
+      },
+      "reply": {
+        "bytes": 1758,
+        "tokens": 673
+      }
+    },
+    {
+      "id": "pendant-refits-shade",
+      "expected": "refused",
+      "source": {
+        "bytes": 1072,
+        "tokens": 354
+      },
+      "sheet": {
+        "bytes": 142,
+        "tokens": 38
+      },
+      "sheetWithRevision": {
+        "bytes": 225,
+        "tokens": 77
+      },
+      "request": {
+        "bytes": 52,
+        "tokens": 14
+      },
+      "requestWithRevision": {
+        "bytes": 135,
+        "tokens": 53
+      },
+      "reply": {
+        "bytes": 1201,
+        "tokens": 438
+      }
+    },
+    {
+      "id": "front-lens-on-grip",
+      "expected": "accepted",
+      "source": {
+        "bytes": 1296,
+        "tokens": 422
+      },
+      "sheet": {
+        "bytes": 198,
+        "tokens": 54
+      },
+      "sheetWithRevision": {
+        "bytes": 281,
+        "tokens": 96
+      },
+      "request": {
+        "bytes": 56,
+        "tokens": 16
+      },
+      "requestWithRevision": {
+        "bytes": 139,
+        "tokens": 58
+      },
+      "replace": {
+        "bytes": 77,
+        "tokens": 24
+      },
+      "replaceWithRevision": {
+        "bytes": 195,
+        "tokens": 72
+      },
+      "reply": {
+        "bytes": 1518,
+        "tokens": 612
+      }
+    },
+    {
+      "id": "protect-film",
+      "expected": "refused",
+      "source": {
+        "bytes": 1296,
+        "tokens": 422
+      },
+      "sheet": {
+        "bytes": 198,
+        "tokens": 54
+      },
+      "sheetWithRevision": {
+        "bytes": 281,
+        "tokens": 96
+      },
+      "request": {
+        "bytes": 83,
+        "tokens": 23
+      },
+      "requestWithRevision": {
+        "bytes": 166,
+        "tokens": 65
+      },
+      "reply": {
+        "bytes": 119,
+        "tokens": 26
+      }
+    },
+    {
+      "id": "satellite-on-panel",
+      "expected": "accepted",
+      "source": {
+        "bytes": 1667,
+        "tokens": 547
+      },
+      "sheet": {
+        "bytes": 313,
+        "tokens": 81
+      },
+      "sheetWithRevision": {
+        "bytes": 396,
+        "tokens": 115
+      },
+      "request": {
+        "bytes": 68,
+        "tokens": 17
+      },
+      "requestWithRevision": {
+        "bytes": 151,
+        "tokens": 51
+      },
+      "replace": {
+        "bytes": 91,
+        "tokens": 27
+      },
+      "replaceWithRevision": {
+        "bytes": 209,
+        "tokens": 82
+      },
+      "reply": {
+        "bytes": 1954,
+        "tokens": 771
+      }
+    },
+    {
+      "id": "coincident-panels",
+      "expected": "refused",
+      "source": {
+        "bytes": 1667,
+        "tokens": 547
+      },
+      "sheet": {
+        "bytes": 313,
+        "tokens": 81
+      },
+      "sheetWithRevision": {
+        "bytes": 396,
+        "tokens": 115
+      },
+      "request": {
+        "bytes": 64,
+        "tokens": 18
+      },
+      "requestWithRevision": {
+        "bytes": 147,
+        "tokens": 52
+      },
+      "reply": {
+        "bytes": 763,
+        "tokens": 261
+      }
+    },
+    {
+      "id": "retained-edge",
+      "expected": "accepted",
+      "source": {
+        "bytes": 988,
+        "tokens": 352
+      },
+      "sheet": {
+        "bytes": 122,
+        "tokens": 37
+      },
+      "sheetWithRevision": {
+        "bytes": 205,
+        "tokens": 80
+      },
+      "request": {
+        "bytes": 41,
+        "tokens": 13
+      },
+      "requestWithRevision": {
+        "bytes": 124,
+        "tokens": 56
+      },
+      "replace": {
+        "bytes": 70,
+        "tokens": 23
+      },
+      "replaceWithRevision": {
+        "bytes": 188,
+        "tokens": 74
+      },
+      "reply": {
+        "bytes": 1488,
+        "tokens": 610
+      }
+    },
+    {
+      "id": "new-edge",
+      "expected": "refused",
+      "source": {
+        "bytes": 987,
+        "tokens": 352
+      },
+      "sheet": {
+        "bytes": 121,
+        "tokens": 37
+      },
+      "sheetWithRevision": {
+        "bytes": 204,
+        "tokens": 72
+      },
+      "request": {
+        "bytes": 41,
+        "tokens": 13
+      },
+      "requestWithRevision": {
+        "bytes": 124,
+        "tokens": 48
+      },
+      "reply": {
+        "bytes": 604,
+        "tokens": 218
+      }
+    },
+    {
+      "id": "extend-row",
+      "expected": "accepted",
+      "source": {
+        "bytes": 987,
+        "tokens": 352
+      },
+      "sheet": {
+        "bytes": 121,
+        "tokens": 37
+      },
+      "sheetWithRevision": {
+        "bytes": 204,
+        "tokens": 72
+      },
+      "request": {
+        "bytes": 42,
+        "tokens": 13
+      },
+      "requestWithRevision": {
+        "bytes": 125,
+        "tokens": 48
+      },
+      "replace": {
+        "bytes": 70,
+        "tokens": 23
+      },
+      "replaceWithRevision": {
+        "bytes": 188,
+        "tokens": 82
+      },
+      "reply": {
+        "bytes": 1517,
+        "tokens": 626
+      }
+    },
+    {
+      "id": "offset-sign",
+      "expected": "refused",
+      "source": {
+        "bytes": 1084,
+        "tokens": 374
+      },
+      "sheet": {
+        "bytes": 113,
+        "tokens": 24
+      },
+      "sheetWithRevision": {
+        "bytes": 196,
+        "tokens": 65
+      },
+      "request": {
+        "bytes": 52,
+        "tokens": 14
+      },
+      "requestWithRevision": {
+        "bytes": 135,
+        "tokens": 55
+      },
+      "reply": {
+        "bytes": 122,
+        "tokens": 26
+      }
+    }
+  ]
+}
