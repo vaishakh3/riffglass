@@ -276,6 +276,11 @@ def shoot(cfg):
         from lip_film import LipFilm
 
         lips = LipFilm(rig, seed=CAST[take["performer"]].seed)
+    finish = None
+    if cfg.skin_finish:
+        from skin_finish import SkinFinish
+
+        finish = SkinFinish(rig, folds.relief)
     rig.camera.data.dof.use_dof = True
     rig.camera.data.dof.focus_distance = 0.678 if take["camera"] == "phone" else 1.18
     rig.camera.data.dof.aperture_fstop = cfg.fstop
@@ -331,6 +336,8 @@ def shoot(cfg):
             tissue.apply(snapshot)
         if lips:
             lips.apply(snapshot)
+        if finish:
+            finish.apply(snapshot)
         if cfg.yaw or cfg.pitch:
             examine(rig, cfg.yaw, cfg.pitch)
         down.apply()
@@ -448,6 +455,11 @@ if __name__ == "__main__":
         help="use regional skin shading, moving orbital folds, corneal light and fine hair",
     )
     parser.add_argument(
+        "--skin-finish",
+        action="store_true",
+        help="include detailed skin and vary the film and tissue response on the moving face",
+    )
+    parser.add_argument(
         "--dentine",
         action="store_true",
         help="vary the transmission and colour across each tooth",
@@ -478,6 +490,8 @@ if __name__ == "__main__":
         and math.isfinite(cfg.pitch)
     ):
         parser.error("Invalid exposure settings or inspection angle")
+    if cfg.skin_finish:
+        cfg.detail = True
     if cfg.window_light:
         cfg.atelier = True
     if cfg.guide_detail and not cfg.filter:

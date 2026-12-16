@@ -58,6 +58,7 @@ The [encoder](ENCODING.md) checks the render record, frame receipts, decoded vid
 | `--guide-detail` | Recover local fine detail where the traced luminance and the albedo or normal pass agree across neighbouring pixels. Requires a nonzero filter. Runs once on each filtered exposure before the phone sensor and AgX. Check the hair and cheeks in motion for shimmer. |
 | `--compare` | Also keep the guide-filtered image with suffix `.png.rg.png`. Requires a nonzero filter and the optional denoiser. |
 | `--detail` | Attach regional pore relief and oil to the moving face, shape orbital tissue, reflect the window through the cornea and add fine hair at the roots. A positive hair density enables the fibre pass. |
+| `--skin-finish` | Include `--detail` and vary the surface film and subsurface response across the cheeks, nose and outer eyelids. The film follows the face and softens with compression. Check reflections in a smile and a turn. |
 | `--brow-fibres` | Comb the existing brow hairs in small groups along the performer’s arch. Each root keeps its original motion. Check the upright hairs near the nose and the thin outer ends as the brows lift. |
 | `--lid-follow` | Move the upper and lower eyelids over each eye as fixation changes. Full blinks keep their original vertices. The animated GLB is untouched. |
 | `--lid-fit` | Include `--lid-follow` and shape each arch for the performer. A lateral glance carries the arch partway across. A smile draws the outer rims together. |
@@ -117,7 +118,7 @@ Choose a fresh directory for **every** new recipe. When changing the renderer co
 ```sh
 python3 -B -m unittest discover -s "$c"
 node "$c/check-recover.mjs"
-for name in atelier hero_skin groom parting hair_locks hair_breakup brow_fibres eye_glint limbus lip_film perfusion fabric
+for name in atelier hero_skin skin_finish groom parting hair_locks hair_breakup brow_fibres eye_glint limbus lip_film perfusion fabric
 do
   blender --factory-startup -b -t 1 --python-exit-code 1 --python "$c/test_$name.py"
 done

@@ -45,6 +45,7 @@ def recipe(cfg, stream, header, blender):
     settings = {k: getattr(cfg, k) for k in fields}
     for option in (
         "detail",
+        "skin_finish",
         "dentine",
         "atelier",
         "window_light",

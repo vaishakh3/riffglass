@@ -44,6 +44,7 @@ class RestartTest(unittest.TestCase):
         Frames(folder, baseline, False)
         for name in (
             "detail",
+            "skin_finish",
             "dentine",
             "atelier",
             "window_light",
