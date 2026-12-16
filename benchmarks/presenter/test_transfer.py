@@ -200,5 +200,72 @@ class DistortionTests(unittest.TestCase):
         json.dumps([normal, stretched, missing, blank], allow_nan=False)
 
 
+class PigmentDetailTests(unittest.TestCase):
+    def test_selective_absorption_and_procedural_holes(self):
+        args = plane()
+        src = args[0]
+        # Warm pigment, deep mole, neutral shadow, cheek blush and wet lip.
+        src[46:48, 24:26] = [166, 111, 73]
+        src[49, 31] = [96, 46, 29]
+        src[44:51, 65:72] = [173, 121, 91]
+        src[42:51, 72:78] = [197, 126, 105]
+        src[60:72, 31:65] = [169, 90, 81]
+        src[67:71, 42] = [146, 72, 67]
+        before, old_mask, old_report = transfer(*args)
+        after, mask, report = transfer(*args, pigment_detail=True)
+        np.testing.assert_array_equal(mask, old_mask)
+        np.testing.assert_array_equal(before[mask == 0], after[mask == 0])
+        np.testing.assert_array_equal(after[..., 3], before[..., 3])
+        self.assertTrue(report.pop("pigmentDetail"))
+        self.assertEqual(report, old_report)
+        change = after.astype(int) - before
+        self.assertLess(change[47, 25, 1], -2)
+        self.assertGreater(change[47, 25, 1], -15)
+        self.assertLess(abs(change[49, 31, 1]), 3)
+        self.assertLess(abs(change[47, 68, 1]), 2)
+        self.assertGreater(change[46, 75, 0] - change[46, 75, 1], 2)
+        self.assertLess(change[68, 42, 1], change[68, 44, 1])
+
+    def test_neutral_light_and_protected_pixels(self):
+        src, *rest = plane()
+        # In linear light this is a mild broad exposure gradient plus a
+        # localized achromatic shadow. Neither can create a new freckle.
+        y, x = np.indices(src.shape[:2], dtype=float)
+        gain = 0.77 + 0.23 * x / 95 - 0.24 * np.exp(-((x - 26) ** 2 + (y - 48) ** 2) / 7)
+        src = np.rint((src + 255 * 0.055) * gain[..., None] ** (1 / 2.4) - 255 * 0.055).astype(np.uint8)
+        ordinary = transfer(src, *rest)[0]
+        after, mask, meta = transfer(src, *rest, pigment_detail=True)
+        difference = np.abs(after.astype(int) - ordinary)
+        self.assertLessEqual(int(difference[42:52, 20:38].max()), 1)
+        # Different material inputs cannot leak via the chroma or detail filters.
+        src[31:39, 17:40] = 0
+        src[31:39, 55:78] = [252, 204, 84]
+        src[65, 31:65] = 0
+        src[24:27, 17:41] = [151, 82, 41]
+        trial, labels, report = transfer(src, *rest, pigment_detail=True)
+        np.testing.assert_array_equal(trial, after)
+        np.testing.assert_array_equal(mask, labels)
+        self.assertEqual(meta, report)
+
+
+    def test_clipped_highlight_and_grayscale_shadow_do_not_seed_marks(self):
+        src, *rest = plane()
+        # One warm mark and a clipped highlight. The latter cannot seed
+        # a chromatic shift or change nearby pigment estimates.
+        src[44:47, 21:25] = [147, 90, 64]
+        src[47:49, 24:26] = [255, 255, 255]
+        after, cov, report = transfer(src, *rest, pigment_detail=True)
+        self.assertEqual(int(cov[47, 24]), CODES["procedural"])
+        src[47:49, 24:26] = [255, 144, 61]
+        trial, cov2, report2 = transfer(src, *rest, pigment_detail=True)
+        np.testing.assert_array_equal(after, trial)
+        np.testing.assert_array_equal(cov, cov2)
+        self.assertEqual(report, report2)
+        src[:] = 172
+        src[47:49, 24:26] = 116
+        plain, _, _ = transfer(src, *rest)
+        detailed, _, _ = transfer(src, *rest, pigment_detail=True)
+        np.testing.assert_array_equal(plain[40:52], detailed[40:52])
+
 if __name__ == "__main__":
     unittest.main()

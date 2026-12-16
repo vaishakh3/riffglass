@@ -47,7 +47,7 @@ class Appearance:
         xy, depth = project(face["positions"] * 100, self.cam)
         uv, tri = face["uv"], face["triangles"]
         face["texture"], self.coverage, self.report = transfer(
-            self.rgb, xy, depth, uv, tri, face["texture"], self.ann["contours"]
+            self.rgb, xy, depth, uv, tri, face["texture"], self.ann["contours"], pigment_detail=True
         )
         self.report["distortion"] = distortion(xy, depth, uv, tri, self.coverage)
 
@@ -171,6 +171,7 @@ def bake(photo, landmarks, destination, *, size=1024, review=False):
                 assets=atlas,
                 hair=ann["groom"],
                 brows="projected-guides/v1",
+                pigment="local-absorption/v1",
                 appearance=asdict(portrait.actor),
                 geometry="shared neutral in metres, eight additive face targets",
                 calibration={name: list(camera.eye) for name, camera in CAMERAS.items()},

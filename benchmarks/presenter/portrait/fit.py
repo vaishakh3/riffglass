@@ -44,7 +44,7 @@ def _smooth(x):
     return x * x * (3 - 2 * x)
 
 
-def _basis(q, weights, seam):
+def _basis(q, weights, seam, *, posed=None):
     # Compute the support at neutral, once. Transform every pose through the
     # same local affine maps, including both margins of a blink and a seal.
     x, y, z = q.T
@@ -67,28 +67,37 @@ def _basis(q, weights, seam):
         * _smooth((z + 4) / 30)
     )
 
+    # Freeze each vertex's support, including the nose and chin gates.
+    # Only affine coordinate factors should change during a performance.
+    px, py = (x, y) if posed is None else posed[:, :2].T
+
     def vector(dx=sx, dy=sx, dz=sx):
         return np.stack(np.broadcast_arrays(dx, dy, dz), axis=-1)
 
     fields = {
         "eyeSpacing": vector(sign * eye * 1.45),
-        "eyeWidth": vector(eye * sign * (a - 29.2) * 0.064),
-        "eyeSlope": vector(dy=eye * (a - 29.2) * 0.05),
-        "eyeOpening": vector(dy=eye * (y - 727.5) * 0.20),
+        "eyeWidth": vector(eye * (px - sign * 29.2) * 0.064),
+        "eyeSlope": vector(dy=eye * (sign * px - 29.2) * 0.05),
+        "eyeOpening": vector(dy=eye * (py - 727.5) * 0.20),
         "eyeLevel": vector(dy=eye * 1.6),
-        "mouthWidth": vector(x * oral * 0.059),
+        # Arch both lid margins together, fading to zero at the canthi.
+        "lidArc": vector(dy=eye * _smooth(1 - ((a - 29.2) / 12.0) ** 2) * 1.15),
+        "mouthWidth": vector(px * oral * 0.059),
         "mouthLevel": vector(dy=lower * 1.95),
-        "mouthSlope": vector(dy=x * oral * 0.019),
-        "noseWidth": vector(x * nose * 0.081),
+        "mouthSlope": vector(dy=px * oral * 0.019),
+        "noseWidth": vector(px * nose * 0.081),
         "noseLength": vector(dy=nose * 1.62),
-        "height": vector(dy=(y - 727) * 0.031 * body * (1 - eye)),
-        "cheekWidth": vector(x * outer * body * 0.037 * np.exp(-(((y - 711) / 37) ** 2))),
-        "jawWidth": vector(x * outer * body * 0.055 * np.exp(-(((y - 664) / 26) ** 2))),
-        "chinWidth": vector(x * chin * 0.084),
+        # Relative height of the paired alae, without displacing the tip.
+        "alarHeight": vector(dy=nose * _smooth((a - 7) / 8) * 1.55),
+        "height": vector(dy=(py - 727) * 0.031 * body * (1 - eye)),
+        "cheekWidth": vector(px * outer * body * 0.037 * np.exp(-(((y - 711) / 37) ** 2))),
+        "jawWidth": vector(px * outer * body * 0.055 * np.exp(-(((y - 664) / 26) ** 2))),
+        "cheekTaper": vector(dx=sign * outer * body * 1.7 * np.exp(-(((y - 728) / 15) ** 2))),
+        "chinWidth": vector(px * chin * 0.084),
         "chinLength": vector(dy=-chin * 2.6),
         "earWidth": vector(sign * rim * 5.7),
         "earAsymmetry": vector(rim * 1.2),
-        "earHeight": vector(dy=rim * (y - 693) * 0.099),
+        "earHeight": vector(dy=rim * (py - 693) * 0.099),
     }
     field = np.stack(list(fields.values()), axis=2)
     field[seam] = 0
@@ -136,10 +145,17 @@ def _samples(source, keys, q, contours):
     side = outline[len(contours["hairline"]) :]
     # Outline goes from upper right clockwise to upper left.
     k = np.argmax(side[:, 1])
-    scan = side[side[:, 1] < 0.955 * side[k, 1]]
-    sense = np.where(scan[:, 0] > np.mean(outline[:, 0]), 1.0, -1.0)
+    # Select by height relative to the hairline so recropping cannot
+    # change the split. Use traversal order, never held-out x positions.
+    low = side[k, 1]
+    span = low - np.min(outline[: len(contours["hairline"]), 1])
+    take = side[:, 1] < low - 0.06 * span
+    if span <= 0 or not take[:k].any() or not take[k + 1 :].any():
+        raise ValueError("Trace both sides of the face from the hairline to the chin")
+    scan = side[take]
+    sense = np.where(np.flatnonzero(take) < k, 1.0, -1.0)
     bottom = np.flatnonzero((z > 95) & (y < 648) & (abs(x) < 26))
-    return edges, scan, sense, bottom, float(side[k, 1])
+    return edges, scan, sense, bottom, float(low)
 
 
 def _width(xy, e, scan, sense):
@@ -213,7 +229,7 @@ def fit(head, poses, source, annotation):
 
     def move(shape):
         pos = 100 * np.array([shape[i] for i in keys])
-        _, matrix = _basis(pos, weights, seam)
+        _, matrix = _basis(q, weights, seam, posed=pos)
         return dict(zip(keys, (pos + matrix @ p2[7:]) / 100))
 
     return (

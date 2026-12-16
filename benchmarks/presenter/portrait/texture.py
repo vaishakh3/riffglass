@@ -121,7 +121,39 @@ def _mean(field, weight, sigma):
     return gaussian_filter(field * weight, sigma) / np.maximum(total, 1e-6)
 
 
-def _pigment(image, face, lips, span, anchor):
+def _detail(y, chroma, neutral, fine, weight, lips, span, spec):
+    """Bounded, source-locked pigment variation at a fraction of eye spacing."""
+    # Difference of log channels cancels achromatic exposure. Brown marks
+    # absorb more blue than red. Require both a dark spot and a local rise in
+    # log(R/B) before restoring contrast that a broad diffuse lobe can wash out.
+    small = max(0.7, span * 0.0045)
+    skin = weight * (1 - lips)
+    warm = chroma[..., 0] - chroma[..., 2]
+    absorption = _mean(warm, skin, small) - _mean(warm, skin, max(0.85, 0.026 * span))
+    dark = fine - _mean(y, skin, small)
+    brown = _smooth(absorption, 0.01, 0.105) * _smooth(dark, 0.009, 0.065)
+    # Bound the gain on strong individual moles, crease edges and highlights.
+    brown *= (1 - _smooth(dark, 0.18, 0.48)) * (1 - _smooth(fine - y, 0.24, 0.68))
+    brown *= (1 - spec) * (1 - lips) * _smooth(weight, 0.25, 0.95)
+    mark = brown * np.minimum(0.145, 1.01 * np.maximum(0, dark))
+    out = -mark[..., None] * np.array([0.79, 1.07, 1.18], np.float32)
+
+    # A second spectral difference favors local green absorption without
+    # painting the source's key direction into the skin. Keep it low frequency
+    # and small relative to the skin swatch, including in a desaturated input.
+    r, g, b = (chroma - neutral).transpose(2, 0, 1)
+    blush = _mean(r - 2 * g + b, skin, max(1.1, span * 0.026))
+    blush = np.clip(blush, -0.05, 0.132) * (1 - lips) * (1 - spec)
+    out += blush[..., None] * np.array([0.395, -0.25, -0.06], np.float32)
+    # Vermilion is excluded from both skin estimates. Retain small furrows
+    # without adding the wet specular maximum or a second painted seam.
+    groove = y - fine
+    out += (lips * groove.clip(-0.195, 0.07) * 0.57)[..., None]
+    out += lips[..., None] * np.array([0.064, -0.017, 0.015], np.float32)
+    return out
+
+
+def _pigment(image, face, lips, span, anchor, *, pigment_detail=False):
     """Approximate intrinsic colour. Absolute reflectance is underdetermined from one view."""
     linear = _LINEAR[image]
     y = np.log(np.maximum(_luma(linear), 1e-4))
@@ -168,6 +200,8 @@ def _pigment(image, face, lips, span, anchor):
     bias = 0.40 * (neutral - (ref - np.log(max(_luma(anchor), 1e-4)))).clip(-0.20, 0.22)
     variation = (chroma - neutral).clip(-0.42, 0.44)
     variation *= (0.78 - 0.72 * spec)[..., None]
+    if pigment_detail:
+        variation += _detail(y, chroma, neutral, fine, face * good, lips, span, spec)
     colour = np.exp(ref + bias + detail[..., None] + variation)
     return colour, confidence
 
@@ -226,7 +260,7 @@ def _fetch(x, y, inv, slopes, front, source, weight):
     return signal, total, visible
 
 
-def transfer(rgb, xy, depth, uv, tris, fallback, features):
+def transfer(rgb, xy, depth, uv, tris, fallback, features, *, pigment_detail=False):
     """Return a bind-pose RGB(A) atlas, uint8 origin map, and JSON-compatible counts.
 
     XY coordinates are projected source pixel centres, depth is positive
@@ -263,7 +297,9 @@ def transfer(rgb, xy, depth, uv, tris, fallback, features):
     x0, y0 = origin
     crop = rgb[y0 : y0 + mask.shape[0], x0 : x0 + mask.shape[1]]
     anchor = np.percentile(fallback[::4, ::4, :3], 65, axis=(0, 1)).astype(np.uint8)
-    pigment, confidence = _pigment(crop, mask, lips, span, _LINEAR[anchor])
+    pigment, confidence = _pigment(
+        crop, mask, lips, span, _LINEAR[anchor], pigment_detail=pigment_detail
+    )
     del mask, lips
 
     xy = xy - origin
@@ -340,6 +376,8 @@ def transfer(rgb, xy, depth, uv, tris, fallback, features):
         observedFractionOfMapped=round(counts["observed"] / domain, 6) if domain else 0.0,
         sourcePixelsPerTexelP05P50P95=scales,
     )
+    if pigment_detail:
+        report["pigmentDetail"] = True
     return colour, coverage, report
 
 
