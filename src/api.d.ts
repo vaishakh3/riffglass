@@ -507,6 +507,27 @@ export interface ControlSelection {
 
 export type PartLengthField = 'width' | 'height' | 'depth' | 'radius' | 'x' | 'y' | 'z';
 
+type SpatialRow<Shape extends string, Dimensions> = readonly [
+  part: string, shape: Shape, at: readonly [x: number, y: number, z: number],
+  dimensions: Readonly<Dimensions>, paint: string | null
+];
+type BoxDimensions = { width: number; height: number; depth: number };
+export type PartSpaceRow =
+  | SpatialRow<'box', BoxDimensions>
+  | SpatialRow<'roundedBox', BoxDimensions & { bevel: number }>
+  | SpatialRow<'cone' | 'cylinder', { radius: number; height: number }>
+  | SpatialRow<'sphere', { radius: number }>;
+export interface SpatialPartSheet extends PartSheet {
+  /** Editable target followed by the other exports that use its fields. */
+  readonly exports: readonly { readonly name: string; readonly path: string }[];
+  /** Authored primitive inputs in metres. Only entries in the outer rows are editable. */
+  readonly spatial: { readonly reason: string } | {
+    readonly unit: 'm';
+    readonly columns: readonly ['part', 'shape', 'at', 'dimensions', 'paint'];
+    readonly rows: readonly PartSpaceRow[];
+  };
+}
+
 export interface PartSheet {
   readonly target: string;
   readonly sheetRevision: string;
@@ -657,7 +678,8 @@ export interface Project {
   /** Compact controls and a revision bound to this export and all loaded modules. */
   controlSheet(name: string): ControlSheet;
   /** Direct, unique fields of named mesh parts. Unsupported constructions return no rows. */
-  partSheet(name: string): PartSheet;
+  partSheet(name: string, options: { spatial: true }): SpatialPartSheet;
+  partSheet(name: string, options?: { spatial?: boolean }): PartSheet;
   /** List existing face attachments in a direct primitive assembly. */
   placementSheet(name: string): PlacementSheet;
   /** Search a blocked product detail shot for a better start. No file writes. */

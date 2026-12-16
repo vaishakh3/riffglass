@@ -6,6 +6,7 @@ import { applyControlPatch, controlPatch, isHex6 } from './control-value.mjs';
 import { resolveDirection } from './control-direction.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { partFields } from './part-fields.mjs';
+import { partSpace } from './part-space.mjs';
 import { partMetres } from './part-units.mjs';
 import { hash } from './project.mjs';
 
@@ -113,7 +114,7 @@ export function controlSheet(project, sources, target, budget = Infinity) {
 // being applied as a part edit, even with the identical source and target.
 const partVersion = 'riffglass.part-sheet/1';
 
-export function partSheet(project, sources, target, budget = Infinity) {
+export function partSheet(project, sources, target, budget = Infinity, { spatial = false } = {}) {
   const controls = new Map(targetControls(project, sources, target).map(c => [c.id, c]));
   const fields = partFields(project.program, target);
   const others = otherTargets(project.program, target, fields, budget);
@@ -122,8 +123,16 @@ export function partSheet(project, sources, target, budget = Infinity) {
     const c = controls.get(id);
     return [part, field, c.value, field === 'color' ? null : [c.min, c.max], others.get(id)];
   });
-  return { target, sheetRevision: sheetRevision(project, sources, target, partVersion),
+  const sheet = { target, sheetRevision: sheetRevision(project, sources, target, partVersion),
     unit: 'm', columns: ['part', 'field', 'value', 'range', 'also'], rows };
+  if (spatial === true) {
+    const { target: _, ...context } = partSpace(project, sources, target);
+    sheet.spatial = context;
+    const names = new Set([target]);
+    for (const row of rows) for (const name of row[4]) names.add(name);
+    sheet.exports = Array.from(names, name => ({ name, path: project.program.exports.get(name).path }));
+  }
+  return sheet;
 }
 
 const decline = (reason, candidates = []) => ({ reason, candidates });

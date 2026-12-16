@@ -68,7 +68,7 @@ export function openProject(directory) {
     targets: () => [...project.program.exports.values()].map(({ name, type, path }) => ({ name, kind: kinds[type] ?? type, path })),
     controls(name) { return targetControls(project, sources, name); },
     controlSheet(name) { return controlSheet(project, sources, name); },
-    partSheet(name) { return partSheet(project, sources, name); },
+    partSheet(name, options) { return partSheet(project, sources, name, Infinity, options); },
     placementSheet(name) { return placementSheet(project, sources, name); },
     previewOrbit,
     previewPlacement,

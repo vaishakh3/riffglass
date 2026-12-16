@@ -111,7 +111,7 @@ Options:
   --allow-write          Enable checked source writes through MCP or Studio
   --authoring            Focus MCP tools on editing, previews, builds and film verification
   --layout               Return named proportions from draft when the plan fits the layout format
-  --sheet <kind>         Print parts, controls or placements as JSON with check <target>
+  --sheet <kind>         Print parts, spatial, controls or placements as JSON with check <target>
                          Preview placements with inspect <mesh> --input request.json
   --control <id>         Exact orbit start control ID from check <video> --sheet controls
   --sheet-revision <hex> Use that sheet's SHA-256 revision with preview-orbit
@@ -251,9 +251,9 @@ try {
     if (values.layout && (command !== 'draft' || tokens.filter(t => t.kind === 'option' && t.name === 'layout').length !== 1)) {
       throw new Diagnostic('RG000', 'Use --layout once with draft <brief>.');
     }
-    if (values.sheet !== undefined && (command !== 'check' || !name || !['parts', 'controls', 'placements'].includes(values.sheet) ||
+    if (values.sheet !== undefined && (command !== 'check' || !name || !['parts', 'spatial', 'controls', 'placements'].includes(values.sheet) ||
         values['dry-run'] || tokens.filter(t => t.kind === 'option' && t.name === 'sheet').length !== 1)) {
-      throw new Diagnostic('RG000', 'Use check <target> with one --sheet parts, --sheet controls or --sheet placements.');
+      throw new Diagnostic('RG000', 'Use check <target> with one --sheet parts, --sheet spatial, --sheet controls or --sheet placements.');
     }
     if (values['control-sheet'] && (command !== 'mcp' || tokens.filter(t => t.kind === 'option' && t.name === 'control-sheet').length !== 1)) {
       throw new Diagnostic('RG000', 'Use --control-sheet once with mcp.');
@@ -530,8 +530,9 @@ try {
           if (values.sheet) {
             const { controlSheet, partSheet } = await import('../src/project-controls.mjs');
             const sheetFor = values.sheet === 'placements' ? (await import('../src/part-placement.mjs')).placementSheet :
-              values.sheet === 'parts' ? partSheet : controlSheet;
-            const sheet = sheetFor(project, sources, name);
+              values.sheet === 'controls' ? controlSheet : partSheet;
+            const sheet = values.sheet === 'spatial' ? partSheet(project, sources, name, Infinity, { spatial: true }) :
+              sheetFor(project, sources, name);
             report(sheet, JSON.stringify(sheet, null, 2));
             break;
           }

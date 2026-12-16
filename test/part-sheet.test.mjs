@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { openProject } from 'riffglass';
 import { initializeProject } from '../src/templates.mjs';
@@ -134,3 +136,46 @@ test('a signed coordinate can change across zero on a mesh also reused by anothe
   for (const name of ['Second', 'Film']) assert.equal(propose(edit, [name]).status, 'declined');
   for (const z of ['0m', '-20cm']) assert.equal(propose(['panel/dial', 'z', z]).status, 'proposed');
 });
+
+test('spatial rows identify fixed siblings and twins without granting more edits', t => {
+  const { project, root, sheet } = setup(t);
+  const detail = project.partSheet('Model', { spatial: true });
+  const { spatial, exports, ...plain } = detail;
+  assert.deepEqual(plain, sheet);
+  assert.deepEqual(project.partSheet('Model', { spatial: false }), sheet);
+  assert.deepEqual(exports, [{ name: 'Model', path: 'model.glb' }, { name: 'Film', path: 'film.mp4' }]);
+  assert.equal(spatial.rows.length, 6);
+  assert.deepEqual(spatial.rows[5], ['dial_right', 'cylinder', [0.35, 0.26, 0.14],
+    { radius: 0.09, height: 0.12 }, '#fff1cb']);
+  const choose = (part, preserveTargets) => project.proposeControl('Model', {
+    sheetRevision: detail.sheetRevision, part, preserveTargets,
+  });
+  const change = ['dial_right', 'radius', '8cm'];
+  assert.equal(choose(change, []).status, 'proposed');
+  assert.equal(choose(change, ['Film']).status, 'declined');
+  assert.equal(choose(['chassis', 'height', '15cm'], []).status, 'declined');
+  assert.deepEqual(cli(root, 'spatial'), detail);
+  assert.deepEqual(cli(root, 'parts'), sheet);
+  spatial.rows[5][2][0] = -99;
+  assert.equal(project.partSheet('Model', { spatial: true }).spatial.rows[5][2][0], 0.35);
+});
+
+test('an unnamed primitive leaves the editable part sheet intact', t => {
+  const { project, sheet } = setup(t, [
+    'const width: Length = control(0.1m, min = 0.05m, max = 1m, step = 0.01m)',
+    'const Model = merge([box(width, 0.1m, 0.2m).namedPart("sole"), sphere(0.01m)])',
+    'export Model to "model.glb"', '',
+  ].join('\n'));
+  const { spatial, exports, ...rest } = project.partSheet('Model', { spatial: true });
+  assert.deepEqual(rest, sheet);
+  assert.deepEqual(exports, [{ name: 'Model', path: 'model.glb' }]);
+  assert.match(spatial.reason, /part key/);
+  assert.equal('rows' in spatial, false);
+  assert.equal(sheet.rows.length, 1);
+});
+
+function cli(cwd, kind) {
+  const path = fileURLToPath(new URL('../bin/riffglass.mjs', import.meta.url));
+  return JSON.parse(execFileSync(process.execPath, [path, 'check', 'Model', '--sheet', kind, '--json'],
+    { cwd, encoding: 'utf8' }));
+}

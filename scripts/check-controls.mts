@@ -108,6 +108,22 @@ layoutModel({ parts: [{ ...deck, on: 'foot' }] });
 
 export function movePart(project: Project): ControlProposal {
   const { sheetRevision, rows } = project.partSheet('Model');
+  const { spatial, exports } = project.partSheet('Model', { spatial: true });
+  exports[0]?.path.toLowerCase();
+  if ('rows' in spatial) {
+    for (const [, shape, at, dims, paint] of spatial.rows) {
+      if (shape === 'roundedBox') dims.bevel.toFixed();
+      if (shape === 'sphere') {
+        dims.radius.toFixed();
+        // @ts-expect-error Spheres have no width field.
+        dims.width.toFixed();
+      }
+      at[2].toFixed();
+      paint?.toLowerCase();
+    }
+  } else spatial.reason.toLowerCase();
+  // @ts-expect-error The ordinary part sheet has no spatial context.
+  project.partSheet('Model').spatial;
   for (const row of rows) {
     if (row[1] === 'color') row[2].toLowerCase();
     else row[3][0].toFixed(2);
