@@ -188,6 +188,9 @@ def native_hair(parts, face, *, bob):
         # The longer side of the asymmetrical part needs its temple panel
         # too. The other brow panel already reaches the ear.
         panels = [(front, 86), (caps[0, 28:53], 83)] if side == 0 else [(front, 103)]
+        if body.get("groom") == "mara":
+            # The brushed-back brow panels are nearly equal in length.
+            panels = [(front, 86), (caps[side, 28:53], 50)]
         for cap, n in panels:
             roots = wave._hairline(cap, skin, n, rng)
             _ribbons(mesh, roots, [0, 1, 2, 4, 6, 7, 8], 8, roots=True)

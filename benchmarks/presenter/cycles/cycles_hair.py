@@ -927,14 +927,40 @@ _TURNS = {
 }
 
 
-def _interlace(batches, skin, rng, density):
+def _brushed_turns(batches):
+    """Mara's smaller crests follow the brush up from both temples."""
+    turns = {}
+    for index, count in ((0, 15), (1, 7), (3, 15), (4, 7)):
+        paths = []
+        grid = batches[index][0]
+        lip = index in (0, 3)
+        # Sparse overlaid turns emerge from different rows of the central
+        # lip. Keep the opening narrow as the banks pass over one another.
+        if lip:
+            paths.extend([
+                ((0, 1, 1.7), (4, 3, 3.2), (6, 6, 3.8), (8, 11, 2.3), (7, 17, -1.4)),
+                ((0, 4, 1.1), (4, 6, 3.4), (8, 9, 3.9), (6, 15, 2.5), (9, 20, -1.9)),
+                ((0, 8, 1.0), (5, 9, 3.5), (7, 13, 4.1), (9, 17, 2.4), (10, 23, -1.8)),
+            ])
+        for i, start in enumerate(np.linspace(5 if lip else 1, len(grid) - 2, count)):
+            phase = 1.47 * index + 2.39 * i
+            bend = 1.55 * np.sin(phase + np.array([0, 1.1, 2.7, 4.8, 6.9]))
+            lane = np.clip(start + bend, 0, len(grid) - 1)
+            station = np.array([0, 3, 8, 14, 21]) * (0.94 + 0.13 * np.sin(phase))
+            lift = [1.6, 2.5, 3.6 + 0.81 * np.cos(phase), 2.4, -1.9]
+            paths.append(np.column_stack((lane, station, lift)))
+        turns[index] = paths
+    return turns
+
+
+def _interlace(batches, skin, rng, density, turns=_TURNS):
     """Fine split locks with independently twisting fibres and staggered crests."""
     t = np.linspace(0.0, 1.0, 25)[None, :]
     arch = np.sin(np.pi * t)
     scale = np.sqrt(min(1.8, density / 0.45))
-    for index, paths in _TURNS.items():
+    for index, paths in turns.items():
         grid = batches[index][0]
-        front = index in (0, 3)
+        front = index < 6
         center = [0, -0.050, 0.746] if front else [-0.0051, -0.0105, 0.854]
         axis = np.square([0.070, 0.092, 0.090] if front else [0.043, 0.043, 0.034])
 
@@ -1006,11 +1032,12 @@ def _interlace(batches, skin, rng, density):
             yield p[valid].astype("f"), (radius * taper)[valid].astype("f"), tone[valid, 0]
 
 
-def _hairline_turns(batches, skin, rng, density):
+def _hairline_turns(batches, skin, rng, density, *, brushed=False):
     """Small groups curl across the forehead and turn back into different roots."""
     t = np.linspace(0.0, 1.0, 15)[None, :]
     arch = np.sin(np.pi * t)
-    for index, stop, count in ((0, 27, 23), (3, 17, 14)):
+    panels = ((0, 27, 23), (3, 27, 23)) if brushed else ((0, 27, 23), (3, 17, 14))
+    for index, stop, count in panels:
         edge = batches[index][0][: stop + 1, 0, :3].astype(float)
         arc = np.linalg.norm(np.diff(edge, axis=0), axis=1).sum()
         groups = max(3, round(count * (density / 0.45) ** 0.68))
@@ -1155,6 +1182,7 @@ def strand_data(path, *, density=1.0, seed=461017, skin=None, pigment=None):
         guides = np.concatenate((data["xyz"], data["normals"]), axis=1)
         layout = data["grids"]
         fibres, counts = data["fibres"], data["counts"]
+        brushed = data.get("groom", "") == "mara"
     batches, weights = [], np.zeros(len(_TARGET))
     start = 0
     for kind, m, k in layout:
@@ -1163,7 +1191,7 @@ def strand_data(path, *, density=1.0, seed=461017, skin=None, pigment=None):
         weights[kind] += width.sum()
         batches.append((grid, kind, width))
         start += m * k
-    if skin is not None:
+    if skin is not None and not brushed:
         _sweep(batches, fibres, counts)
     segments = np.random.SeedSequence(seed).spawn(len(batches) + 1)
     positions, radii, lengths = [], [], []
@@ -1180,7 +1208,8 @@ def strand_data(path, *, density=1.0, seed=461017, skin=None, pigment=None):
         if skin is not None and kind == 0:
             allocation = (1.27, 1.13, 0.75)[i % 3]
         n = max(2, int(round(density * allocation * _TARGET[kind] * width.sum() / weights[kind])))
-        pack(*_layer(grid, kind, width, n, state, skin is not None and i in (0, 3), skin is not None))
+        parted = skin is not None and not brushed and i in (0, 3)
+        pack(*_layer(grid, kind, width, n, state, parted, skin is not None))
     for p, r in _wisps(
         fibres, counts, np.random.default_rng(segments[-1]), density, skin is not None, skin
     ):
@@ -1193,24 +1222,27 @@ def strand_data(path, *, density=1.0, seed=461017, skin=None, pigment=None):
             pack(p, r)
         for p, r in _strays(batches, rng, density):
             pack(p, r)
-        rng = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=(719,)))
-        pack(*_forelock(batches, skin, rng, density))
+        if not brushed:
+            rng = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=(719,)))
+            pack(*_forelock(batches, skin, rng, density))
         rng = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=(727,)))
         for p, r, shade in _wispy_edges(batches, rng, density):
             pack(p, r, shade)
-        rng = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=(733,)))
-        for p, r, shade in _parting(batches, skin, rng, density):
-            pack(p, r, shade)
-        rng = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=(739,)))
-        for p, r, shade in _loose_turns(batches, rng, density):
-            pack(p, r, shade)
-        rng = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=(743,)))
-        pack(*_closing_hairs(batches, rng, density))
+        if not brushed:
+            rng = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=(733,)))
+            for p, r, shade in _parting(batches, skin, rng, density):
+                pack(p, r, shade)
+            rng = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=(739,)))
+            for p, r, shade in _loose_turns(batches, rng, density):
+                pack(p, r, shade)
+            rng = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=(743,)))
+            pack(*_closing_hairs(batches, rng, density))
         rng = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=(751,)))
-        for p, r, shade in _interlace(batches, skin, rng, density):
+        turns = _brushed_turns(batches) if brushed else _TURNS
+        for p, r, shade in _interlace(batches, skin, rng, density, turns):
             pack(p, r, shade)
         rng = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=(757,)))
-        for p, r, shade in _hairline_turns(batches, skin, rng, density):
+        for p, r, shade in _hairline_turns(batches, skin, rng, density, brushed=brushed):
             pack(p, r, shade)
     return np.concatenate(positions), np.concatenate(radii), np.concatenate(lengths)
 
