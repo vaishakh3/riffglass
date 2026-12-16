@@ -67,6 +67,28 @@ const caption = edit.captionAt(146135)?.text ?? '';
 
 Captions are grouped from aligned words. Reword them without shifting timing by saving a cue-ID map, for example `{"hook.caption.1":"Watch the light"}`, and passing `--captions words.json`. The JSON preserves exact sample intervals. WebVTT uses the nearest millisecond that preserves which 24 fps frame starts lie within each caption. A caption must reach at least one frame start. Optional burned text starts on the first displayed frame in the sample interval.
 
+## Native PNGs
+
+The SDK can render both presenters and the [Néroli insert](insert/README.md). Use self-contained projects in separate folders and a new output directory for each shot. The default is 1080×1920, spatial 1. Spatial 2 evaluates a 2160×3840 grid at that size.
+
+```sh
+node "$p/insert/create.mjs" neroli
+node "$p/insert/check.mjs" neroli
+mkdir png
+render_frames() {
+  node --expose-gc --max-old-space-size=2000 "$p/native-frames.mjs" "$@"
+}
+render_frames hook png/hook --probe 119,0
+render_frames close png/close --probe 119,0
+render_frames neroli png/detail --target Insert --spatial 2 --range 0:120
+render_frames neroli png/detail --target Insert --spatial 2 --resume --probe 198,0
+render_frames neroli png/detail --target Insert --spatial 2 --verify
+```
+
+Ranges are half-open. Omit the range to process the entire film. To preview, set the same smaller `--size 270x480` on all three shots. Resume checks the requested pictures and fills any gaps. Verify checks their receipts without writing files. Probes redraw the specified frames in order and compare PNG bytes. The final JSON separates newly rendered frames from reused files and lists the probes. Timings include setup and probes. Per-frame rows go to standard error.
+
+Keep logs and output outside the generated project. The recipe binds the whole project directory, the SDK source tree, package metadata and lock, driver, platform, Node, zlib, estimate fingerprint, target and sampling settings. Changes require a fresh output folder. Receipts in `.native` precede publication of complete numbered PNGs. Keep `native.json` and the ledger beside the images.
+
 ## Assemble and verify
 
 Supply separate directories of zero-based consecutive numeric PNG files, such as `0000.png`. Use exactly 120 pictures per presenter and enough product pictures for the resolved edit. All images must share one size. Supply 8-bit RGB or opaque RGBA. Pillow checks selected pictures for transparency and repeated RGB pixels before encoding. Delivery requires 1080×1920. Use `--review` for smaller even 9:16 sizes such as 162×288, 216×384 or 540×960.
@@ -77,7 +99,7 @@ python3 -B "$p/assemble.py" hook close png/hook png/detail png/close film \
 python3 -B "$p/sequence_check.py" film hook close
 ```
 
-Pass the same edit options to the assembler that you used for planning. It resolves again from actual media coverage, binds the insert hash and publishes a new directory only after its checks pass. If a presenter directory contains Cycles receipts, the take, recipe and every PNG must agree. A plain PNG directory has no independent binding to a presenter. Confirm its origin before assembly.
+Pass the same edit options to the assembler that you used for planning. It resolves again from actual media coverage, binds the insert hash and publishes a new directory only after its checks pass. If a presenter directory contains Cycles receipts, the take, recipe and every PNG must agree. For native directories the assembler checks the recipe and each supplied picture receipt. It also matches native presenter projects and take seals. The product recipe records the originating project digest. Run `--verify` with that project to check it independently. Use `--detail-frames 120` to assemble only the fixed-cut prefix of a longer insert while later frames are pending. A plain PNG directory has no independent binding to a presenter. Confirm its origin before assembly.
 
 The output includes `sequence.mp4`, `narration.wav`, `captions.vtt`, `sequence.json`, `delivery.json`, `input.sha256` and `check.json`. With `--burn`, it also includes `captions.ass` and requires FFmpeg with libass and DejaVu Sans. The movie uses H.264 BT.709 and AAC-LC stereo. The verifier checks every video timestamp, frame count, selected input hashes, duplicate decoded pictures, sustained freezes, the exact PCM master, AAC priming, decoded padding, both waveform offsets and the silent interval. These checks do not grade performance, product legibility or lighting.
 
@@ -87,7 +109,7 @@ The plan records source, geometry, performance and alignment hashes. Separate ke
 
 ```sh
 (cd benchmarks/presenter && python3 -B -m unittest test_sequence test_assemble)
-node --test benchmarks/presenter/web/sequence.test.mjs
+node --test benchmarks/presenter/web/sequence.test.mjs benchmarks/presenter/native-frames.test.mjs
 (cd benchmarks/presenter && RIFFGLASS_MEDIA_TEST=1 python3 -B -m unittest test_assemble)
 ```
 

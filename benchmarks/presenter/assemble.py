@@ -16,18 +16,24 @@ def _write(path, obj):
     path.write_text(json.dumps(obj, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
 
 
-def pictures(folder):
+def pictures(folder, limit=None):
     """No sorting by spelling or implicit hold when a numbered file is absent."""
+    if limit is not None and (not seq._int(limit) or limit <= 0):
+        raise ValueError("Expected a positive product frame count")
     files = {}
     for path in Path(folder).iterdir():
         match = re.fullmatch(r"([0-9]{1,8})\.png", path.name, re.I)
         if match:
             i = int(match[1])
+            if limit is not None and i >= limit:
+                continue
             if i in files or path.is_symlink() or not path.is_file():
                 raise ValueError(f"Duplicate or invalid PNG {path}")
             files[i] = path
     if not files or sorted(files) != list(range(len(files))):
         raise ValueError(f"Expected consecutive zero-based PNGs in {folder}")
+    if limit is not None and len(files) != limit:
+        raise ValueError(f"Requested {limit} product frames but found {len(files)}")
     return [files[i] for i in range(len(files))]
 
 
@@ -91,6 +97,32 @@ def _cycles(files, hashes, take, dims):
     return digest
 
 
+def _native(folder, name, files, hashes, dims, project, take):
+    """Verify selected native PNGs before encoding and preserve their recipe."""
+    from sequence_check import native_recipe
+
+    root = files[0].parent
+    manifest, records = root / "native.json", root / ".native"
+    if not any(p.exists() or p.is_symlink() for p in (manifest, records)):
+        return None
+    if manifest.is_symlink() or records.is_symlink() or not manifest.is_file() or not records.is_dir():
+        raise ValueError("Missing native render recipe or ledger")
+    recipe, digest = seq._json(manifest)
+    native_recipe(recipe, dims, len(files), project, take)
+    for i, (file, frame) in enumerate(zip(files, hashes, strict=True)):
+        stamp = records / f"{i:04}.json"
+        if file.name != f"{i:04}.png" or stamp.is_symlink() or not stamp.is_file():
+            raise ValueError(f"Missing native receipt: {file.name}")
+        if seq._json(stamp)[0] != dict(render=digest, files={file.name: frame}):
+            raise ValueError(f"Stale native picture: {file.name}")
+    output = f"native-{name}.json"
+    data = seq._bytes(manifest, 1 << 20)
+    if seq._digest(data) != digest:
+        raise ValueError("Changed native recipe during assembly")
+    (folder / output).write_bytes(data)
+    return output
+
+
 def _encode(folder, files, plan, burn):
     # Match the presenter sRGB to limited-range BT.709 conversion. No
     # frame-rate resampling and no soundtrack from the product footage.
@@ -130,6 +162,14 @@ def _stage(folder, plan, files, hashes, dims, hook, close, review, burn):
         name: _cycles(files[name], hashes[name], plan["sources"][name]["take"], dims)
         for name in ("hook", "close")
     }
+    native = {}
+    for name, project in (("hook", hook), ("close", close), ("detail", None)):
+        take = plan["sources"][name]["take"] if project is not None else None
+        receipt = _native(folder, name, files[name], hashes[name], dims, project, take)
+        if receipt:
+            if recipes.get(name):
+                raise ValueError("Ambiguous native and Cycles frame receipts")
+            native[name] = receipt
     pcm = seq.soundtrack(hook, close)
     with wave.open(str(folder / "narration.wav"), "wb") as audio:
         audio.setparams((2, 2, seq.RATE, seq.SAMPLES, "NONE", "not compressed"))
@@ -139,14 +179,14 @@ def _stage(folder, plan, files, hashes, dims, hook, close, review, burn):
     if burn:
         (folder / "captions.ass").write_text(subtitles(plan), encoding="utf-8")
     _encode(folder, files, plan, burn)
-    names = ["sequence.json", "sequence.mp4", "narration.wav", "captions.vtt", "input.sha256"]
+    names = ["sequence.json", "sequence.mp4", "narration.wav", "captions.vtt", "input.sha256", *native.values()]
     if burn:
         names.append("captions.ass")
     ffmpeg = subprocess.check_output(["ffmpeg", "-version"], text=True).splitlines()[0]
     delivery = dict(
         schema="presenter.delivery/1", review=review, width=dims[0], height=dims[1], burn=burn,
         encoder=ffmpeg, renderer=plan["renderer"], png=hashes, cycles=recipes, pcmSha256=seq._digest(pcm),
-        files={name: seq._file(folder / name) for name in names},
+        native=native, files={name: seq._file(folder / name) for name in names},
     )
     _write(folder / "delivery.json", delivery)
     report = check(folder, hook, close)
@@ -156,14 +196,14 @@ def _stage(folder, plan, files, hashes, dims, hook, close, review, burn):
 
 def assemble(
     hook, close, hook_png, detail_png, close_png, destination, *,
-    review=False, edit=None, captions=None, burn=False, renderer="unbound",
+    review=False, edit=None, captions=None, burn=False, renderer="unbound", detail_frames=None,
 ):
     from sequence_check import dimensions
 
     dest = Path(destination).absolute()
     if dest.exists() or dest.is_symlink():
         raise FileExistsError(f"Use a new directory: {dest}")
-    files = {"hook": pictures(hook_png), "detail": pictures(detail_png), "close": pictures(close_png)}
+    files = {"hook": pictures(hook_png), "detail": pictures(detail_png, detail_frames), "close": pictures(close_png)}
     if len(files["hook"]) != seq.TAKE or len(files["close"]) != seq.TAKE:
         raise ValueError("Expected exactly 120 frames in each presenter take")
     dims, hashes = None, {}
@@ -193,6 +233,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("hook", "close", "hook_png", "detail_png", "close_png", "output"):
         parser.add_argument(name, type=Path)
+    parser.add_argument("--detail-frames", type=int, help="use only the first N product frames")
     parser.add_argument("--review", action="store_true", help="allow smaller exact 9:16 frames")
     parser.add_argument("--burn", action="store_true", help="also burn captions at displayed frame starts")
     parser.add_argument("--renderer", default="unbound", help="renderer version and settings label")
@@ -207,7 +248,7 @@ def main():
     report = assemble(
         args.hook, args.close, args.hook_png, args.detail_png, args.close_png, args.output,
         review=args.review, burn=args.burn, renderer=args.renderer, edit=edit,
-        captions=seq._json(args.captions)[0] if args.captions else None,
+        detail_frames=args.detail_frames, captions=seq._json(args.captions)[0] if args.captions else None,
     )
     print(json.dumps(report, indent=2))
 

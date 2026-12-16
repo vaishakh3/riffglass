@@ -166,6 +166,50 @@ def _audio(master, decoded):
     return dict(decodedSamples=samples, endPadding=padding, quietPeak=peak, clips=clips)
 
 
+def _native_project(directory):
+    """Match native-frames.mjs, including lock files, media, alignment and strand guides."""
+    import hashlib
+
+    seal = hashlib.sha256()
+
+    def visit(folder, prefix):
+        for path in sorted(folder.iterdir(), key=lambda x: x.name.encode("utf-16-be")):
+            require(not path.is_symlink(), f"Unexpected native project link: {path}")
+            if path.is_dir():
+                visit(path, prefix + path.name + "/")
+            else:
+                require(path.is_file() and path.stat().st_size <= 64 << 20, "Invalid native project file")
+                item = [prefix + path.name, seq._file(path)]
+                seal.update((json.dumps(item, ensure_ascii=False, separators=(",", ":")) + "\n").encode())
+
+    visit(Path(directory).resolve(), "")
+    return seal.hexdigest()
+
+
+def native_recipe(recipe, dims, count, project=None, take=None):
+    shot, settings, runtime = recipe.get("shot"), recipe.get("settings"), recipe.get("runtime")
+    require(
+        recipe.get("schema") == "presenter.native/1"
+        and all(seq._sha(recipe.get(key)) for key in ("sdk", "project", "fingerprint"))
+        and isinstance(recipe.get("version"), str) and recipe["version"]
+        and isinstance(runtime, dict)
+        and all(isinstance(runtime.get(k), str) and runtime[k] for k in ("node", "zlib", "platform", "arch"))
+        and isinstance(settings, dict) and settings.get("backend") == "software"
+        and seq._int(settings.get("spatial")) and settings["spatial"] in (1, 2)
+        and seq._int(settings.get("temporal")) and settings["temporal"] == 1
+        and isinstance(shot, dict) and (shot.get("width"), shot.get("height")) == dims
+        and shot.get("fps") == seq.FPS and seq._int(shot.get("frames")) and shot["frames"] >= count
+        and isinstance(shot.get("name"), str) and shot["name"] and "take" in shot and shot["take"] == take,
+        "Stale native project or render recipe",
+    )
+    if project is not None:
+        require(
+            take is not None and shot["name"] == "Mira" and shot["frames"] == seq.TAKE
+            and shot.get("seconds") == 5 and recipe["project"] == _native_project(project),
+            "Native render differs from presenter project",
+        )
+
+
 def _picture_inputs(info, selected):
     """Selected RGB bytes and compositing inputs, distinct from the edit plan."""
     return seq._hash([
@@ -182,6 +226,11 @@ def check(directory, hook, close):
     w, h = info["width"], info["height"]
     dimensions(w, h, info["review"])
     names = {"sequence.mp4", "sequence.json", "narration.wav", "captions.vtt", "input.sha256"}
+    native = info.get("native", {})
+    require(isinstance(native, dict) and native.keys() <= {"hook", "detail", "close"}, "Invalid native shots")
+    for name, receipt in native.items():
+        require(receipt == f"native-{name}.json", "Invalid native receipt name")
+        names.add(receipt)
     if info["burn"]:
         names.add("captions.ass")
     require(set(info["files"]) == names, "Unexpected set of delivery files")
@@ -204,6 +253,11 @@ def check(directory, hook, close):
         recipe = info["cycles"][name]
         if recipe is not None:
             require(seq._sha(recipe) and plan["sources"][name]["take"] is not None, "Missing Cycles source")
+    for name, receipt in native.items():
+        require(not info["cycles"].get(name), "Ambiguous native and Cycles frame receipts")
+        take = plan["sources"][name]["take"] if name != "detail" else None
+        project = {"hook": hook, "close": close}.get(name)
+        native_recipe(seq._json(root / receipt)[0], (w, h), len(hashes[name]), project, take)
     inputs = (root / "input.sha256").read_text("ascii")
     fed = re.findall(r",\s*([0-9a-f]{64})$", inputs, re.M)
     expected = [hashes[r["shot"]][r["localFrame"]] for r in plan["frames"]]

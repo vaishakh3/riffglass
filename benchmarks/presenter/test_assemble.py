@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 import zlib
 
-from assemble import _cycles, _inspect, assemble, pictures
+from assemble import _cycles, _inspect, _native, assemble, pictures
 import sequence as seq
 import sequence_check as qa
 from test_sequence import fixture, glass, save
@@ -29,6 +29,23 @@ def _png(i, shot):
     rgb = bg * y + row * 26 + bg * (h - y - 26)
     data = chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rgb)) + chunk(b"IEND", b"")
     return b"\x89PNG\r\n\x1a\n" + data
+
+
+def _receipts(folder, *, count=199, take=None, project=None):
+    shot = dict(name="Insert" if take is None else "Mira", take=take, frames=count, fps=24,
+                seconds=count / 24, width=162, height=288)
+    recipe = dict(
+        schema="presenter.native/1", sdk="a" * 64, fingerprint="b" * 64, shot=shot,
+        project=qa._native_project(project) if project else "c" * 64, version="0.1.0",
+        runtime=dict(node="v22", zlib="1.3", platform="linux", arch="x64"),
+        settings=dict(backend="software", spatial=2, temporal=1),
+    )
+    save(folder / "native.json", recipe)
+    digest = seq._file(folder / "native.json")
+    ledger = folder / ".native"
+    ledger.mkdir()
+    for file in folder.glob("*.png"):
+        save(ledger / (file.stem + ".json"), dict(render=digest, files={file.name: seq._file(file)}))
 
 
 def _voice(seed):
@@ -109,6 +126,48 @@ class AssemblyTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Stale Cycles"):
             _cycles([p], digests, take, dims)
 
+    def test_product_prefix_checks_only_selected_native_ids(self):
+        folder = self.root / "product"
+        folder.mkdir()
+        file = folder / "0000.png"
+        file.write_bytes(_png(0, 1))
+        _receipts(folder)
+        (folder / "0198.png").write_bytes(b"unfinished")
+        files = pictures(folder, 1)
+        self.assertEqual(files, [file])
+        with self.assertRaisesRegex(ValueError, "consecutive"):
+            pictures(folder)
+        with self.assertRaisesRegex(ValueError, "Requested"):
+            pictures(folder, 2)
+        for n in (-1, 0, True):
+            with self.assertRaisesRegex(ValueError, "positive"):
+                pictures(folder, n)
+        dims, hashes = _inspect(files, None)
+        name = _native(self.root, "detail", files, hashes, dims, None, None)
+        self.assertEqual((self.root / name).read_bytes(), (folder / "native.json").read_bytes())
+        with self.assertRaisesRegex(ValueError, "Stale native picture"):
+            _native(self.root, "detail", files, ["f" * 64], dims, None, None)
+        with self.assertRaisesRegex(ValueError, "Stale native project"):
+            _native(self.root, "detail", files, hashes, (1080, 1920), None, None)
+        (folder / ".native/0000.json").unlink()
+        with self.assertRaisesRegex(ValueError, "Missing native receipt"):
+            _native(self.root, "detail", files, hashes, dims, None, None)
+
+    def test_bind_native_presenter_project_and_take(self):
+        folder, project = self.root / "hook", self.root / "project"
+        folder.mkdir()
+        fixture(project, "Watch the light move across the glass.", 14)
+        (folder / "0000.png").write_bytes(_png(0, 0))
+        _receipts(folder, count=120, take="3" * 64, project=project)
+        files = pictures(folder)
+        dims, hashes = _inspect(files, None)
+        with self.assertRaisesRegex(ValueError, "Stale native"):
+            _native(self.root, "hook", files, hashes, dims, project, "2" * 64)
+        self.assertEqual(_native(self.root, "hook", files, hashes, dims, project, "3" * 64), "native-hook.json")
+        (project / "alignment.json").write_text("{}")
+        with self.assertRaisesRegex(ValueError, "differs from presenter"):
+            _native(self.root, "hook", files, hashes, dims, project, "3" * 64)
+
     def test_caption_boundaries_and_plain_text(self):
         cue = dict(id="hook.caption.1", text="&<Hello>", startSample=2001, endSample=5999)
         plan = dict(captions=[cue])
@@ -180,18 +239,24 @@ class AssemblyTests(unittest.TestCase):
             folder.mkdir()
             for i in range(170 if shot == 1 else 120):
                 (folder / f"{i:04}.png").write_bytes(_png(i, shot))
-        result = assemble(hook, close, *folders, out, review=True, burn=True, edit=glass())
+        _receipts(folders[1])
+        (folders[1] / "0198.png").write_bytes(b"unfinished")
+        result = assemble(hook, close, *folders, out, review=True, burn=True, edit=glass(), detail_frames=170)
         self.assertEqual(result["frames"], 360)
         self.assertEqual(result["aac"]["presentedSamples"], 720000)
         self.assertEqual(result["captions"], 4)
         self.assertEqual(result["cuts"][0]["frame"], 70)
         self.assertEqual(json.loads((out / "check.json").read_bytes()), qa.check(out, hook, close))
+        (out / "native-detail.json").write_text("changed")
+        with self.assertRaisesRegex(ValueError, "native-detail"):
+            qa.check(out, hook, close)
+        (out / "native-detail.json").write_bytes((folders[1] / "native.json").read_bytes())
         (out / "captions.vtt").write_text("changed")
         with self.assertRaisesRegex(ValueError, "captions"):
             qa.check(out, hook, close)
         (folders[0] / "0001.png").write_bytes(_png(0, 0))
         with self.assertRaisesRegex(ValueError, "Repeated"):
-            assemble(hook, close, *folders, self.root / "repeat", review=True)
+            assemble(hook, close, *folders, self.root / "repeat", review=True, detail_frames=120)
 
 
 if __name__ == "__main__":

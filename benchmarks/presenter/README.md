@@ -4,6 +4,8 @@ Choose a performer, write one sentence and change the performance in Riffglass. 
 
 **[Fit a portrait once and direct two readings](PORTRAIT.md)** with the fictional Mara fixture. This experimental path uses manual landmarks, an estimated camera and depth-tested texture transfer. It reuses the same speaking rig, browser player and offline film tools.
 
+**[Cut from a presenter to a product](SEQUENCE.md)** with the [Solstice insert](insert/). Make a captioned 15-second film with two readings and a word-timed cut.
+
 **Current limit** — The results still look synthetic. [How to judge realism](REALISM.md) separates geometry checks from a blinded comparison with consenting filmed controls. The [local comparison kit](panel/) has passed a rehearsal with synthetic inputs. We have no independent human-equivalence result.
 
 ## Make your first shot
