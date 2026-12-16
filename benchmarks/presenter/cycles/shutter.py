@@ -306,11 +306,12 @@ def render_exposed(
     comparison=False,
     response=None,
     guide_detail=False,
+    filter_lock=None,
     subject_box=None,
     outer_samples=None,
 ):
     """Use the existing filterlight handoff once, after integrating the shutter."""
-    from filterlight import _filter, _develop
+    from filterlight import filter_exposure, _develop
 
     if guide_detail and not strength:
         raise ValueError("Guide detail requires a nonzero filter strength")
@@ -329,9 +330,8 @@ def render_exposed(
             subject_box=subject_box,
             outer_samples=outer_samples,
         )
-        pixels = _filter(
-            repo, source, layer, strength, oidn if strength else None, threads, guide_detail=guide_detail
+        pixels, reference = filter_exposure(
+            repo, source, layer, strength, oidn, threads,
+            comparison=comparison, guide_detail=guide_detail, filter_lock=filter_lock,
         )
-        if comparison:
-            reference = _filter(repo, source, layer, 0.82, guide_detail=guide_detail)
-    _develop(scene, path, pixels, reference if comparison else None, response, span=span)
+    _develop(scene, path, pixels, reference, response, span=span)

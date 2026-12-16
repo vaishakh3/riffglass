@@ -21,7 +21,7 @@ from render_log import Frames, recipe, verify_models
 from cast import CAMERAS, CAST, eye_lifts, lid_folds, lower_crease
 import drape
 import enamel
-from filterlight import render_filtered
+from filterlight import filter_directory, render_filtered
 from inspect_views import examine
 import source_view
 import portrait_light
@@ -202,7 +202,7 @@ def studio(scene, bob):
     scene.view_settings.exposure = 0.107 if bob else -0.16
 
 
-def shoot(cfg):
+def shoot(cfg, *, filter_lock=None):
     start = time.monotonic()
     take = json.loads((cfg.project / "performance.json").read_bytes())
     if take["performer"] not in CAST or take["camera"] not in CAMERAS:
@@ -427,6 +427,8 @@ def shoot(cfg):
     print("Scene ready", time.monotonic() - start, flush=True)
     scene.render.dither_intensity = 0
     output = dict(strength=cfg.filter, oidn=cfg.oidn, comparison=cfg.compare, guide_detail=cfg.guide_detail)
+    if filter_lock is not None:
+        output["filter_lock"] = filter_lock
     if cfg.subject_box:
         output.update(subject_box=cfg.subject_box, outer_samples=cfg.outer_samples)
     for index in todo:
@@ -470,6 +472,10 @@ if __name__ == "__main__":
     parser.add_argument("--density", type=float, default=0.45)
     parser.add_argument("--fstop", type=float, default=7.1)
     parser.add_argument("--filter", type=float, default=0.79)
+    parser.add_argument(
+        "--filter-lock", type=Path, metavar="DIRECTORY",
+        help="serialize linear filtering using an existing private local Unix directory",
+    )
     parser.add_argument(
         "--guide-detail",
         action="store_true",
@@ -679,4 +685,5 @@ if __name__ == "__main__":
         parser.error("--fine-locks requires positive hair density")
     if cfg.hair_breakup and not cfg.density:
         parser.error("--hair-breakup requires positive hair density")
-    shoot(cfg)
+    with filter_directory(cfg.filter_lock) as lock:
+        shoot(cfg, filter_lock=lock)

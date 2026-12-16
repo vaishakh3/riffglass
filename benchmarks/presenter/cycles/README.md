@@ -47,6 +47,16 @@ node --expose-gc --max-old-space-size=1680 "$c/encode.mjs" --verify "$out/actor"
 
 The [encoder](ENCODING.md) checks the render record, frame receipts, decoded video and the exact stereo WAV against the original project. For a restart keep `render.json` and the hidden `.frames` directory. Each completed image is published via a local hard link from a temporary directory, with a matching receipt. Use a filesystem that supports hard links. Existing mismatched frames, models or recipes stop the run. Pick another output folder for a different recipe. A stopped process can leave an ignored temporary folder. The CPU thread count and Blender’s `FIXED` or `AUTO` mode are part of the recipe. Keep the same `-t` value when resuming. For independent parallel workers, use `-t 1` with disjoint lists of frame numbers after the first worker has created the manifest. Small differences can survive denoising when sampling order changes. Keep the same machine, package versions and environment. The hashes cannot identify changes in a shared library or prove authorship.
 
+When several workers share a memory limit, create one private directory with
+`gate=$(cd "$(mktemp -d)" && pwd -P)` on a local Unix filesystem that supports directory
+`flock`. Pass the same `--filter-lock "$gate"` to each worker. Use the
+physical path without symbolic links and keep the directory in place until
+every worker exits. The directory must belong to you with no group or
+other access. Riffglass only opens it for reading. Each worker waits up
+to five minutes for the filter. Path tracing can still run in parallel.
+Reserve space for each worker’s scene and temporary EXR. The lock
+coordinates scheduling only, so its path stays out of the render recipe.
+
 ### Check lash clearance
 
 Use a project from a fitted portrait and its matching SDK capture. The stock actor above lacks the fitted eyelids required here. Set `portrait` to the folder containing `shot.bin` and the `project` subdirectory. The [lash check](check_lashes.py) assumes the fitted lid, orbital surface and upper lash fan. It runs on the CPU with Python, NumPy and SciPy.
