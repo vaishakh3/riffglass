@@ -214,3 +214,34 @@ const lamp = point3(0m, 0m, 2m)
     assert.notDeepEqual(at(0.2), off);
   }
 });
+
+test('panel projection preserves callback coordinates and recurrent lighting', () => {
+  const lights = [panel, { ...panel, at: [-0.8, 0.5, 1.7] }];
+  const shade = graphics.panels.prepare(lights, white.linear);
+  const normal = [0.96, 0, 0.28], eye = [0, 0, 1];
+  const diffuse = [0.75, 0.47, 0.67], base = [0.04, 0.19, 0.43];
+  function sample(light, point = origin, rough = 0.37) {
+    const color = [0, 0, 0];
+    light(color, point, normal, eye, diffuse, base, rough);
+    return color;
+  }
+  // One panel crosses the horizon here. A visibility query may inspect
+  // its corners after the specular transform or shade another point.
+  const snapshots = [];
+  let nested = false;
+  const visible = graphics.panels.prepare(lights, white.linear, (point, x, y, n, corners) => {
+    snapshots.push([corners, corners.map(c => c.slice())]);
+    if (!nested) {
+      nested = true;
+      assert.deepEqual(sample(visible, [0.2, 0.1, -0.4], 0.85), sample(shade, [0.2, 0.1, -0.4], 0.85));
+      nested = false;
+    }
+    return 1;
+  });
+  const first = sample(shade);
+  assert.ok(first.every(x => x > 0));
+  assert.deepEqual(sample(visible), first);
+  assert.deepEqual(sample(shade), first);
+  assert.ok(snapshots.length >= 2);
+  for (const [corners, saved] of snapshots) assert.deepEqual(corners, saved);
+});

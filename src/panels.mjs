@@ -32,20 +32,19 @@ export function createPanels(encoded) {
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const saturated = x => Math.max(0, Math.min(x, 1));
 
-  function coefficients(roughness, view) {
+  function coefficients(roughness, view, fit = []) {
     const d = data();
     const x = 31 * saturated((roughness - 0.045) / 0.955);
     const y = 31 * Math.sqrt(1 - Math.sqrt(saturated(view)));
     const u = Math.min(30, Math.floor(x)), v = Math.min(30, Math.floor(y));
     const fx = x - u, fy = y - v;
     const base = 4 * (32 * v + u);
-    const fit = [];
     for (let i = 0; i < 6; i++) {
       const offset = base + (i >> 1);
       const shift = (i & 1) * 16;
-      const read = index => (d[offset + index] >>> shift) & 65535;
-      fit.push(((read(0) * (1 - fx) + read(4) * fx) * (1 - fy) +
-        (read(128) * (1 - fx) + read(132) * fx) * fy) / 65535);
+      const a = (d[offset] >>> shift) & 65535, b = (d[offset + 4] >>> shift) & 65535;
+      const c = (d[offset + 128] >>> shift) & 65535, e = (d[offset + 132] >>> shift) & 65535;
+      fit[i] = ((a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + e * fx) * fy) / 65535;
     }
     return fit;
   }
@@ -54,9 +53,9 @@ export function createPanels(encoded) {
   // arcs of its boundary. Intersect with the upper hemisphere, closing the
   // polygon along the horizon even when just one corner is above it.
   function arc(a, b) {
-    const v = cross(a, b);
-    const length = Math.sqrt(dot(v, v));
-    return length ? v[2] * Math.atan2(length, dot(a, b)) / length : 0;
+    const x = a[1] * b[2] - a[2] * b[1], y = a[2] * b[0] - a[0] * b[2], z = a[0] * b[1] - a[1] * b[0];
+    const length = Math.sqrt(x * x + y * y + z * z);
+    return length ? z * Math.atan2(length, dot(a, b)) / length : 0;
   }
   function integral(corners) {
     let first, last, sum = 0, a = corners[3];
@@ -112,6 +111,10 @@ export function createPanels(encoded) {
       return { at, face: cross(right, up), radiance: values.slice(i * 16 + 12, i * 16 + 15),
         corners: [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)] };
     });
+    // Reuse the four projected corners for this shader. A visibility callback
+    // receives its own coordinates and can retain them or evaluate another light.
+    const quad = () => [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    const projected = quad(), fitValues = [];
     // The inverse LTC maps incoming directions to the cosine hemisphere.
     // Align the tangent to the view, then rotate the fitted reflection axis
     // to +Z. A material's coat can have its own normal and lobe width.
@@ -127,7 +130,7 @@ export function createPanels(encoded) {
         rows = fit.rows;
         shine = base.map(f0 => f0 * fit.energy + (1 - f0) * fit.edge);
       } else if (base) {
-        const fit = coefficients(rough, view);
+        const fit = coefficients(rough, view, fitValues);
         const width = 2 * rough * rough;
         const phi = Math.acos(view) + width * (1.6 * fit[2] - 1.5);
         sx = 1.1 * fit[0];
@@ -139,19 +142,36 @@ export function createPanels(encoded) {
       }
       for (const { at, face, radiance, corners } of sources) {
         if (dot(face, at) <= dot(face, point)) continue;
-        const local = corners.map(corner => {
-          const dir = [corner[0] - point[0], corner[1] - point[1], corner[2] - point[2]];
-          return [dot(dir, xAxis), dot(dir, yAxis), dot(dir, normal)];
-        });
-        if (local.every(v => v[2] <= 0)) continue;
+        const local = visibility ? quad() : projected;
+        let above = false;
+        for (let i = 0; i < 4; i++) {
+          const corner = corners[i], dir = local[i];
+          const x = corner[0] - point[0], y = corner[1] - point[1], z = corner[2] - point[2];
+          dir[0] = x * xAxis[0] + y * xAxis[1] + z * xAxis[2];
+          dir[1] = x * yAxis[0] + y * yAxis[1] + z * yAxis[2];
+          dir[2] = x * normal[0] + y * normal[1] + z * normal[2];
+          if (!(dir[2] <= 0)) above = true;
+        }
+        if (!above) continue;
         const matte = diffuse || visibility ? integral(local) : 0;
         const open = visibility ? visibility(point, xAxis, yAxis, normal, local, matte) : 1;
-        const spec = base ? integral(local.map(dir => {
-          if (rows) return rows.map(row => dot(row, dir));
-          const [x, y, z] = dir;
-          const across = sx * (c * x + s * z);
-          return [across, y, sz * (-s * x + c * z) + skew * across];
-        })) : 0;
+        let spec = 0;
+        if (base) {
+          for (let i = 0; i < 4; i++) {
+            const dir = local[i], out = projected[i];
+            if (rows) {
+              const a = dot(rows[0], dir), b = dot(rows[1], dir), d = dot(rows[2], dir);
+              out[0] = a; out[1] = b; out[2] = d;
+            } else {
+              const x = dir[0], y = dir[1], z = dir[2];
+              const across = sx * (c * x + s * z);
+              out[0] = across;
+              out[1] = y;
+              out[2] = sz * (-s * x + c * z) + skew * across;
+            }
+          }
+          spec = integral(projected);
+        }
         for (let i = 0; i < 3; i++) color[i] += open * radiance[i] * ((diffuse ? diffuse[i] * matte : 0) + (base ? shine[i] * spec : 0));
       }
     };
