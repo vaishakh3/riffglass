@@ -4,6 +4,8 @@
 
 These are **native Riffglass software renders** at 432 × 768 with 2× spatial sampling. They show the same person speaking and smiling, including several problems. The brows break into dots, the hairline and neck have sharp boundaries and the upper cheeks look sculpted. The stock voice sounds synthetic. The geometry checks below establish timing and rig behavior. [A realism evaluation](../../../benchmarks/presenter/REALISM.md) is still outstanding.
 
+See [the panel and roughness benchmarks](frame-cost.md) for a later, separate development version.
+
 ## What changed
 
 At [b2da896](https://github.com/vaishakh3/riffglass/commit/b2da896fea4f4b789c9ac380a7f9210bebfe0153) we used the same six generated models for “Hi, I'm Mira. Even this smile was made with code.” and “Be honest. Would you keep this take, or try one more?” Both use the stock Flite SLT voice at 48 kHz. Both are five-second development takes at 24 fps. Frames start at zero.

@@ -2494,8 +2494,34 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       }
       return light;
     };
+    // A horizontal or vertical pair has the same roughness contribution
+    // at both ends. Compute it while shading the first pixel in raster
+    // order, retaining the GPU's left-to-right and bottom-to-top signs.
+    function flat(at, length) {
+      const normal = records[owner[at]].normal;
+      const i = at * 5;
+      return Math.abs(varying[i] * normal[0] + varying[i + 1] * normal[1] + varying[i + 2] * normal[2]) > length * 0.999999;
+    }
+    function curvature(from, to, index, length) {
+      const other = from === index ? to : from;
+      if (other >= owner.length || to % width < from % width || owner[other] < 0 ||
+          records[owner[other]].part !== records[owner[index]].part) return 0;
+      const i = other * 5;
+      const size = Math.hypot(varying[i], varying[i + 1], varying[i + 2]);
+      const a = from === index ? length : size, b = to === index ? length : size;
+      // A step between two flat facets is not curvature inside a triangle.
+      if (owner[from] !== owner[to] && flat(from, a) && flat(to, b)) return 0;
+      const x = from * 5, y = to * 5;
+      const change = [varying[y] / b - varying[x] / a, varying[y + 1] / b - varying[x + 1] / a,
+        varying[y + 2] / b - varying[x + 2] / a];
+      return Math.max(Math.abs(dot(change, right)), Math.abs(dot(change, up)), Math.abs(dot(change, forward)));
+    }
     // Shades every pixel that has an owner, over what the frame already holds.
     const shadeOwned = () => {
+    // Tags prevent reuse across holes and unshaded surfaces. Each pane
+    // starts with new owners, so nothing here survives a shading pass.
+    const vertical = new Float64Array(width), below = new Int32Array(width).fill(-1);
+    let horizontal, beside;
     for (let index = 0; index < owner.length; index++) {
       if (owner[index] < 0) continue;
       const record = records[owner[index]];
@@ -2571,21 +2597,16 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       let curve = 0;
       if (record.surface) {
         const column = index % width;
-        const pair = [index - (column & 1), index - (column & 1) + 1, index - ((height - 1 - (index - column) / width) & 1 ? -width : 0)];
-        pair.push(pair[2] - width);
-        for (const [from, to] of [[pair[0], pair[1]], [pair[2], pair[3]]]) {
-          if (to % width < from % width || from < 0 || to < 0 || from >= owner.length || to >= owner.length) continue;
-          if (owner[from] < 0 || owner[to] < 0 || records[owner[from]].part !== record.part || records[owner[to]].part !== record.part) continue;
-          const sizes = [from, to].map(at => Math.hypot(varying[at * 5], varying[at * 5 + 1], varying[at * 5 + 2]));
-          // The step between two flat facets is not a curve: a GPU measures the change inside one triangle, where a facet has none.
-          if (owner[from] !== owner[to] && [from, to].every((at, side) => {
-            const flat = records[owner[at]].normal;
-            return Math.abs(varying[at * 5] * flat[0] + varying[at * 5 + 1] * flat[1] + varying[at * 5 + 2] * flat[2]) > sizes[side] * 0.999999;
-          })) continue;
-          const change = [0, 1, 2].map(axis => varying[to * 5 + axis] / sizes[1] - varying[from * 5 + axis] / sizes[0]);
-          // Measured along the camera's axes, as Three.js measures it.
-          for (const axis of [right, up, forward]) curve = Math.max(curve, Math.abs(dot(change, axis)));
-        }
+        if (!(column & 1)) {
+          beside = index + 1;
+          horizontal = curvature(index, beside, index, length);
+          curve = horizontal;
+        } else if (beside === index) curve = horizontal;
+        if ((height - 1 - (index - column) / width) & 1) {
+          below[column] = index + width;
+          vertical[column] = curvature(index + width, index, index, length);
+          curve = Math.max(curve, vertical[column]);
+        } else if (below[column] === index) curve = Math.max(curve, vertical[column]);
       }
       // glTF's layout: green scales roughness, blue scales metallic, and a glow map's color scales the glow.
       if (record.surfaceMap) {

@@ -1,0 +1,450 @@
+{
+  "source": {
+    "main.rg": "275164f93f8a6130d2d2fac92ae3d8905fb32a88e8be4f0176a8d2748e6d0044",
+    "brows.glb": "22c8df1ffbbce5236c7211802de4caed68dbfc0a1bab3840498a30e268311fb9",
+    "eyes.glb": "243d9fd5863037b46dd33d7be9d100a9728575142500e96ea47bcb59aa511e19",
+    "face.glb": "391d2a71425d186ea9db9cd6a00d337530bc91c00478c2270e64c61b1db18f36",
+    "hair.glb": "0c9c4d93f7104c2a33a83bb0809333b0a8ef915c7aec94352016d636c727d97c",
+    "oral.glb": "c10209516e8edcb292c7b25a890fb9336d4a1fffcf3d322a0bfefc2d80af99f5",
+    "outfit.glb": "fbe1a5fbfaa6fe08c83901911592aeef89a2ca982ea57a9b06c23e0ed4db5b8a"
+  },
+  "script": "benchmarks/presenter/frame-cost.mjs",
+  "host": {
+    "node": "24.22.3",
+    "platform": "linux",
+    "maxOldSpaceMiB": 1390,
+    "width": 432,
+    "height": 768,
+    "spatial": 2
+  },
+  "panels": {
+    "baseRevision": "b2cd6b5e4474d6b8f1d7fae10b43d4c2db429e4d",
+    "revision": "25a34aab07ca5eadc1167dc35bded0a361a2be92",
+    "processor": 0,
+    "runs": [
+      [
+        {
+          "stage": "load",
+          "time": 1797414377740,
+          "wall": 9256,
+          "rss": 620,
+          "mem": {
+            "rss": 620,
+            "heapTotal": 458,
+            "heapUsed": 356,
+            "external": 151,
+            "arrayBuffers": 14
+          }
+        },
+        {
+          "frame": 104,
+          "time": 1797414402991,
+          "wall": 24847,
+          "cpu": 20105,
+          "bytes": 375940,
+          "sha": "130ef5d5fc091addf689d2590b491f68de6714ff9c53db000a60821ac0492e41",
+          "rss": 921,
+          "mem": {
+            "rss": 921,
+            "heapTotal": 695,
+            "heapUsed": 610,
+            "external": 240,
+            "arrayBuffers": 103
+          }
+        },
+        {
+          "frame": 55,
+          "time": 1797414434774,
+          "wall": 30496,
+          "cpu": 21371,
+          "bytes": 375092,
+          "sha": "f3779800bb3b55bd6a2b008d52c41a3eddf4c4b3b66cf995494a63c71c663bc7",
+          "rss": 1055,
+          "mem": {
+            "rss": 1055,
+            "heapTotal": 826,
+            "heapUsed": 699,
+            "external": 241,
+            "arrayBuffers": 103
+          }
+        },
+        {
+          "frame": 0,
+          "time": 1797414464111,
+          "wall": 27080,
+          "cpu": 20559,
+          "bytes": 374537,
+          "sha": "d0f8619c772d2e32fe25c29707949b9df036f486e1f27516c00846999d07a1e7",
+          "rss": 1150,
+          "mem": {
+            "rss": 1150,
+            "heapTotal": 886,
+            "heapUsed": 787,
+            "external": 241,
+            "arrayBuffers": 103
+          }
+        },
+        {
+          "frame": 104,
+          "time": 1797414491952,
+          "wall": 26266,
+          "cpu": 19417,
+          "bytes": 375940,
+          "sha": "130ef5d5fc091addf689d2590b491f68de6714ff9c53db000a60821ac0492e41",
+          "rss": 1172,
+          "mem": {
+            "rss": 1172,
+            "heapTotal": 880,
+            "heapUsed": 760,
+            "external": 241,
+            "arrayBuffers": 103
+          }
+        }
+      ],
+      [
+        {
+          "stage": "load",
+          "time": 1797414552199,
+          "wall": 19310,
+          "rss": 590,
+          "mem": {
+            "rss": 590,
+            "heapTotal": 456,
+            "heapUsed": 366,
+            "external": 151,
+            "arrayBuffers": 14
+          }
+        },
+        {
+          "frame": 104,
+          "time": 1797414582618,
+          "wall": 29266,
+          "cpu": 23070,
+          "bytes": 375940,
+          "sha": "130ef5d5fc091addf689d2590b491f68de6714ff9c53db000a60821ac0492e41",
+          "rss": 914,
+          "mem": {
+            "rss": 914,
+            "heapTotal": 697,
+            "heapUsed": 588,
+            "external": 240,
+            "arrayBuffers": 103
+          }
+        },
+        {
+          "frame": 55,
+          "time": 1797414605317,
+          "wall": 21844,
+          "cpu": 17479,
+          "bytes": 375092,
+          "sha": "f3779800bb3b55bd6a2b008d52c41a3eddf4c4b3b66cf995494a63c71c663bc7",
+          "rss": 1046,
+          "mem": {
+            "rss": 1046,
+            "heapTotal": 826,
+            "heapUsed": 726,
+            "external": 241,
+            "arrayBuffers": 103
+          }
+        },
+        {
+          "frame": 0,
+          "time": 1797414627939,
+          "wall": 21596,
+          "cpu": 17174,
+          "bytes": 374537,
+          "sha": "d0f8619c772d2e32fe25c29707949b9df036f486e1f27516c00846999d07a1e7",
+          "rss": 1131,
+          "mem": {
+            "rss": 1131,
+            "heapTotal": 886,
+            "heapUsed": 793,
+            "external": 241,
+            "arrayBuffers": 103
+          }
+        },
+        {
+          "frame": 104,
+          "time": 1797414650179,
+          "wall": 20084,
+          "cpu": 15713,
+          "bytes": 375940,
+          "sha": "130ef5d5fc091addf689d2590b491f68de6714ff9c53db000a60821ac0492e41",
+          "rss": 1158,
+          "mem": {
+            "rss": 1158,
+            "heapTotal": 882,
+            "heapUsed": 781,
+            "external": 241,
+            "arrayBuffers": 103
+          }
+        }
+      ]
+    ]
+  },
+  "curvature": {
+    "baseGraphicsSha256": "d3312b4e3ed3f30b28db16d240b77ea599ed130731a2c3e26efdaa93f733298d",
+    "graphicsSha256": "806739c8f5cbcfaece5a618a41dd9538eee03a4c7e3f35eb12431662e17ab4ed",
+    "processor": 3,
+    "order": [
+      "A1",
+      "B1",
+      "B2",
+      "A2"
+    ],
+    "runs": [
+      [
+        {
+          "stage": "load",
+          "time": 1797416418090,
+          "wall": 11563,
+          "rss": 595,
+          "mem": {
+            "rss": 595,
+            "heapTotal": 450,
+            "heapUsed": 384,
+            "external": 151,
+            "arrayBuffers": 14
+          }
+        },
+        {
+          "frame": 104,
+          "time": 1797416441097,
+          "wall": 22358,
+          "cpu": 17642,
+          "bytes": 375940,
+          "sha": "130ef5d5fc091addf689d2590b491f68de6714ff9c53db000a60821ac0492e41",
+          "rss": 914,
+          "mem": {
+            "rss": 914,
+            "heapTotal": 694,
+            "heapUsed": 605,
+            "external": 240,
+            "arrayBuffers": 103
+          }
+        },
+        {
+          "frame": 55,
+          "time": 1797416463183,
+          "wall": 21304,
+          "cpu": 16653,
+          "bytes": 375092,
+          "sha": "f3779800bb3b55bd6a2b008d52c41a3eddf4c4b3b66cf995494a63c71c663bc7",
+          "rss": 1056,
+          "mem": {
+            "rss": 1056,
+            "heapTotal": 826,
+            "heapUsed": 728,
+            "external": 241,
+            "arrayBuffers": 103
+          }
+        },
+        {
+          "frame": 0,
+          "time": 1797416479338,
+          "wall": 14915,
+          "cpu": 11723,
+          "bytes": 374537,
+          "sha": "d0f8619c772d2e32fe25c29707949b9df036f486e1f27516c00846999d07a1e7",
+          "rss": 1140,
+          "mem": {
+            "rss": 1140,
+            "heapTotal": 886,
+            "heapUsed": 797,
+            "external": 241,
+            "arrayBuffers": 103
+          }
+        }
+      ],
+      [
+        {
+          "stage": "load",
+          "time": 1797416491845,
+          "wall": 10294,
+          "rss": 576,
+          "mem": {
+            "rss": 576,
+            "heapTotal": 459,
+            "heapUsed": 351,
+            "external": 151,
+            "arrayBuffers": 14
+          }
+        },
+        {
+          "frame": 104,
+          "time": 1797416515429,
+          "wall": 23038,
+          "cpu": 17925,
+          "bytes": 375940,
+          "sha": "130ef5d5fc091addf689d2590b491f68de6714ff9c53db000a60821ac0492e41",
+          "rss": 908,
+          "mem": {
+            "rss": 908,
+            "heapTotal": 696,
+            "heapUsed": 594,
+            "external": 240,
+            "arrayBuffers": 103
+          }
+        },
+        {
+          "frame": 55,
+          "time": 1797416534840,
+          "wall": 18509,
+          "cpu": 14560,
+          "bytes": 375092,
+          "sha": "f3779800bb3b55bd6a2b008d52c41a3eddf4c4b3b66cf995494a63c71c663bc7",
+          "rss": 1051,
+          "mem": {
+            "rss": 1051,
+            "heapTotal": 826,
+            "heapUsed": 714,
+            "external": 241,
+            "arrayBuffers": 103
+          }
+        },
+        {
+          "frame": 0,
+          "time": 1797416552284,
+          "wall": 16273,
+          "cpu": 12744,
+          "bytes": 374537,
+          "sha": "d0f8619c772d2e32fe25c29707949b9df036f486e1f27516c00846999d07a1e7",
+          "rss": 1135,
+          "mem": {
+            "rss": 1135,
+            "heapTotal": 881,
+            "heapUsed": 774,
+            "external": 241,
+            "arrayBuffers": 103
+          }
+        }
+      ],
+      [
+        {
+          "stage": "load",
+          "time": 1797416562843,
+          "wall": 8905,
+          "rss": 579,
+          "mem": {
+            "rss": 579,
+            "heapTotal": 453,
+            "heapUsed": 383,
+            "external": 150,
+            "arrayBuffers": 13
+          }
+        },
+        {
+          "frame": 104,
+          "time": 1797416582642,
+          "wall": 18842,
+          "cpu": 14796,
+          "bytes": 375940,
+          "sha": "130ef5d5fc091addf689d2590b491f68de6714ff9c53db000a60821ac0492e41",
+          "rss": 892,
+          "mem": {
+            "rss": 892,
+            "heapTotal": 695,
+            "heapUsed": 593,
+            "external": 240,
+            "arrayBuffers": 103
+          }
+        },
+        {
+          "frame": 55,
+          "time": 1797416598740,
+          "wall": 15346,
+          "cpu": 12142,
+          "bytes": 375092,
+          "sha": "f3779800bb3b55bd6a2b008d52c41a3eddf4c4b3b66cf995494a63c71c663bc7",
+          "rss": 1029,
+          "mem": {
+            "rss": 1029,
+            "heapTotal": 825,
+            "heapUsed": 704,
+            "external": 241,
+            "arrayBuffers": 103
+          }
+        },
+        {
+          "frame": 0,
+          "time": 1797416613706,
+          "wall": 14120,
+          "cpu": 10996,
+          "bytes": 374537,
+          "sha": "d0f8619c772d2e32fe25c29707949b9df036f486e1f27516c00846999d07a1e7",
+          "rss": 1091,
+          "mem": {
+            "rss": 1091,
+            "heapTotal": 881,
+            "heapUsed": 765,
+            "external": 241,
+            "arrayBuffers": 103
+          }
+        }
+      ],
+      [
+        {
+          "stage": "load",
+          "time": 1797416626838,
+          "wall": 12325,
+          "rss": 582,
+          "mem": {
+            "rss": 582,
+            "heapTotal": 454,
+            "heapUsed": 360,
+            "external": 151,
+            "arrayBuffers": 14
+          }
+        },
+        {
+          "frame": 104,
+          "time": 1797416654604,
+          "wall": 27197,
+          "cpu": 21035,
+          "bytes": 375940,
+          "sha": "130ef5d5fc091addf689d2590b491f68de6714ff9c53db000a60821ac0492e41",
+          "rss": 896,
+          "mem": {
+            "rss": 896,
+            "heapTotal": 696,
+            "heapUsed": 600,
+            "external": 240,
+            "arrayBuffers": 103
+          }
+        },
+        {
+          "frame": 55,
+          "time": 1797416677453,
+          "wall": 21642,
+          "cpu": 16886,
+          "bytes": 375092,
+          "sha": "f3779800bb3b55bd6a2b008d52c41a3eddf4c4b3b66cf995494a63c71c663bc7",
+          "rss": 1033,
+          "mem": {
+            "rss": 1033,
+            "heapTotal": 826,
+            "heapUsed": 724,
+            "external": 241,
+            "arrayBuffers": 103
+          }
+        },
+        {
+          "frame": 0,
+          "time": 1797416696851,
+          "wall": 18004,
+          "cpu": 14091,
+          "bytes": 374537,
+          "sha": "d0f8619c772d2e32fe25c29707949b9df036f486e1f27516c00846999d07a1e7",
+          "rss": 1118,
+          "mem": {
+            "rss": 1118,
+            "heapTotal": 881,
+            "heapUsed": 791,
+            "external": 241,
+            "arrayBuffers": 103
+          }
+        }
+      ]
+    ]
+  }
+}
