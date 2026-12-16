@@ -8,7 +8,97 @@ function ramp(x) {
   return t*t*(3 - 2*t)
 }
 
-export function recover({ width: w, height: h, guides: g, coverage }, rgba) {
+export function recover(frame, rgba) {
+  recoverSurface(frame, rgba)
+  retainHair(frame, rgba)
+}
+
+// The two view-space components of the integrated strand tangent lose
+// length at crossings, on end-on curves and where few rays hit the groom.
+// Follow them on the visible surface only, in the EXR's top-down frame.
+export function retainHair({width: w, height: h, guides: g}, rgba) {
+  const {hair, mean, inverseDepth: depth} = g
+  if (!hair) return
+  const n = w*h
+  if (hair.length !== 4*n || mean.length !== n || depth.length !== n || rgba.length !== 4*n)
+    throw Error('Invalid hair signal dimensions')
+  if (w < 3 || h < 3) return
+  const tx = new Float32Array(n), ty = new Float32Array(n)
+  const pigment = new Float32Array(n)
+  const light = new Float32Array(n), ratio = new Float32Array(n)
+  const pixel = i => 4*((h-1-Math.floor(i/w))*w + i%w)
+  for (let i = 0; i < n; ++i) {
+    const v = light[i] = .021 + max(0, luminance(rgba, pixel(i)))
+    pigment[i] = hair[4*i+2]/max(.15, hair[4*i+3])
+    ratio[i] = .57*max(-.74, min(.8, (mean[i] - (v-.021))/v))
+  }
+  // Low-pass only the *direction*. A 1:2:1 stencil reduces sample noise
+  // while the original hit fraction still gates the final correction.
+  for (let y = 1; y < h-1; ++y) for (let x = 1; x < w-1; ++x) {
+    const i = y*w+x
+    for (let k = 4*i; k < 4*i+2; ++k) {
+      const a = 4*w
+      const near = hair[k-4] + hair[k+4] + hair[k-a] + hair[k+a]
+      const far = hair[k-a-4] + hair[k-a+4] + hair[k+a-4] + hair[k+a+4]
+      const value = .45*hair[k] + .55*(4*hair[k]+2*near+far)/16
+      if (k === 4*i) tx[i] = value
+      else ty[i] = -value
+    }
+  }
+  const weights = [.98, .93, .82, .69, .55, .37, .21]
+  function read(v, i, u, t) {
+    return (1-t)*((1-u)*v[i] + u*v[i+1]) + t*((1-u)*v[i+w] + u*v[i+w+1])
+  }
+  // Average a narrow cross section of each tuft. Melanin differences
+  // between neighbouring strands survive a change of path-tracing seed
+  // better than the raw light residual. Protect corners and silhouettes.
+  for (let y = 2; y < h-2; ++y) for (let x = 2; x < w-2; ++x) {
+    const i = y*w+x, a = sqrt(tx[i]**2 + ty[i]**2)
+    if (a <= .14 || hair[4*i+3] <= .06) continue
+    let delta = 0
+    for (let side = -1; side <= 1; side += 2) {
+      const px = x + side*1.35*ty[i]/a, py = y - side*1.35*tx[i]/a
+      const xi = Math.floor(px), yi = Math.floor(py)
+      delta += pigment[i] - read(pigment,yi*w+xi,px-xi,py-yi)
+    }
+    ratio[i] -= max(-.62, min(.62, 5.1*delta))
+  }
+  for (let y = 1; y < h-1; ++y) for (let x = 1; x < w-1; ++x) {
+    const i = y*w+x
+    if (hair[4*i+3] <= .06 || depth[i] <= 0) continue
+    const a = sqrt(tx[i]**2 + ty[i]**2)
+    if (a <= .24) continue
+    const dx = tx[i]/a, dy = ty[i]/a, z = 1/depth[i]
+    let sum = .92*ratio[i], support = 0
+    for (let side = -1; side <= 1; side += 2) {
+      let px = x, py = y, ux = dx, uy = dy
+      for (const weight of weights) {
+        px += side*ux
+        py += side*uy
+        if (px < 0 || py < 0 || px >= w-1 || py >= h-1) break
+        const xi = Math.floor(px), yi = Math.floor(py), j = yi*w+xi, u = px-xi, t = py-yi
+        const xx = read(tx,j,u,t), yy = read(ty,j,u,t), norm = sqrt(xx*xx+yy*yy)
+        const hit = read(depth,j,u,t)
+        if (norm <= .14 || hit <= 0 || abs(1/hit-z) >= .037) break
+        const align = ramp(((xx*dx+yy*dy)/norm-.44)/.52)
+        if (!align) break
+        const surface = ramp((.037-abs(1/hit-z))/.025)
+        const change = abs(Math.log((read(light,j,u,t)+.009)/(light[i]+.009)))
+        const gain = weight*align*surface*ramp((norm-.14)/.39)*ramp((.96-change)/.54)
+        sum += gain*read(ratio,j,u,t)
+        support += gain
+        ux = .56*ux + .44*xx/norm
+        uy = .56*uy + .44*yy/norm
+      }
+    }
+    const gate = ramp((support-1.4)/4.6)*ramp((a-.24)/.46)*ramp((hair[4*i+3]-.06)/.46)
+    const correction = gate*max(-.48, min(.54, sum/(.92+support)))
+    const j = pixel(i)
+    for (let c = j; c < j+3; ++c) rgba[c] *= 1+correction
+  }
+}
+
+function recoverSurface({ width: w, height: h, guides: g, coverage }, rgba) {
   if (coverage.some(a => abs(a - 1) > 1e-6)) throw Error('Guide detail needs opaque Cycles passes')
   const n = w*h, paint = new Float32Array(n), residual = new Float32Array(n)
   const fields = new Float32Array(6*n)

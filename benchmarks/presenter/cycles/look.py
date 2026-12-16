@@ -209,6 +209,8 @@ def shoot(cfg):
         raise ValueError("Expected a presenter project from build.py")
     if cfg.portrait_surface and "identity" not in take:
         raise ValueError("--portrait-surface needs a baked portrait identity")
+    if cfg.portrait_hair and ("identity" not in take or take["performer"] != "mira"):
+        raise ValueError("--portrait-hair needs a fitted portrait using the Mira rig")
     verify_models(cfg.project, take)
     bob = take["performer"] == "ines"
     if bob:
@@ -372,6 +374,10 @@ def shoot(cfg):
         from hair_breakup import finish as finish_hair
 
         finish_hair(fibre, rig, bob=bob, weathering=float(cfg.weathering))
+    if fibre and cfg.portrait_hair:
+        import portrait_hair
+
+        portrait_hair.fit(fibre, rig, cfg.project / "guides.npz", cfg.density, scene)
     flex = WaveMotion(rig, fibre) if fibre and bob else None
 
     adjust = None
@@ -505,6 +511,11 @@ if __name__ == "__main__":
         help="vary cuticle highlights by tuft and thin the fitted hairline",
     )
     parser.add_argument(
+        "--portrait-hair",
+        action="store_true",
+        help="fit fine flowing roots to a traced hairline and recover detail along the visible strands",
+    )
+    parser.add_argument(
         "--fine-locks",
         action="store_true",
         help="separate light and dark locks, lift short wisps and break up the part",
@@ -621,6 +632,8 @@ if __name__ == "__main__":
         cfg.skin_finish = True
     if cfg.skin_finish or cfg.iris_light or cfg.pane_glint:
         cfg.detail = True
+    if cfg.portrait_hair:
+        cfg.hair_breakup = cfg.guide_detail = True
     if cfg.weathering:
         cfg.hair_breakup = True
     if cfg.pane_glint:

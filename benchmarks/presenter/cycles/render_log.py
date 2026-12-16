@@ -67,6 +67,7 @@ def recipe(cfg, stream, header, blender):
         "parting",
         "fine_locks",
         "hair_breakup",
+        "portrait_hair",
         "weathering",
         "eye_glint",
         "iris_light",

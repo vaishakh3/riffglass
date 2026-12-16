@@ -46,6 +46,9 @@ export function decode(exr, layer) {
     if (!channels.has(key)) throw Error('Missing Cycles channel ' + key)
     return channels.get(key) * width * 4
   }
+  const hair = channels.has(layer+'.HairFlow.R')
+    ? ['R','G','B','A'].map(c => channel('HairFlow.'+c)) : null
+  const strands = hair && new Float32Array(4*n)
   const [r,g,b,a,ar,ag,ab,nx,ny,nz,z] = [
     'Combined.R','Combined.G','Combined.B','Combined.A',
     'Denoising Albedo.R','Denoising Albedo.G','Denoising Albedo.B',
@@ -74,6 +77,11 @@ export function decode(exr, layer) {
       guides.albedo[j] = exr.readFloatLE(p+ar)
       guides.albedo[j+1] = exr.readFloatLE(p+ag)
       guides.albedo[j+2] = exr.readFloatLE(p+ab)
+      if (hair) for (let c = 0; c < 4; c++) {
+        const value = exr.readFloatLE(p+hair[c])
+        if (!Number.isFinite(value)) throw Error('Invalid hair pass')
+        strands[4*i+c] = value
+      }
       guides.normal[j] = exr.readFloatLE(p+nx)
       guides.normal[j+1] = exr.readFloatLE(p+ny)
       guides.normal[j+2] = exr.readFloatLE(p+nz)
@@ -86,6 +94,7 @@ export function decode(exr, layer) {
       guides.inverseDepth[i] = depth > 0 ? 1/depth : 0
     }
   }
+  if (hair) guides.hair = strands
   return { width, height, rgb, guides, coverage }
 }
 

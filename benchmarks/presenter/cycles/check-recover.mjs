@@ -88,6 +88,40 @@ recover(streak, uniform)
 let added = 0
 for (let i = 0; i < n; ++i) added += (uniform[4*i]-.23)**2
 assert.ok(Math.sqrt(added/n) < .00025)
+// Recover coherent strands only on camera-visible fibres. Reversed EXR
+// rows, tangents, contours and a zero-coverage neighbour are deliberate.
+{
+  const f = sample(0, 'flat')
+  const hair = f.guides.hair = plane(4)
+  const base = plane(4)
+  const mid = 13*width+33
+  for (let i = 0; i < n; ++i) {
+    hair.set([0, 1, i%width === 33 ? -.033 : 0, 1], 4*i)
+    base.set([.4, .2, .1, 1], 4*i)
+    f.guides.mean[i] = .23532 + (i%width === 33 ? .13 : -.014)
+  }
+  function draw() {
+    const out = base.slice()
+    recover(f, out)
+    return out
+  }
+  const vertical = draw()
+  assert.deepEqual(vertical, draw())
+  assert.ok(vertical[pixel(mid)] > .52)
+  assert.ok(vertical[pixel(mid-1)] < .4)
+  assert.equal(vertical[pixel(mid)+3], 1)
+  assert.equal(vertical[pixel(mid)], 2*vertical[pixel(mid)+1])
+  for (let i = 0; i < n; ++i) hair.set([1, 0, i%width === 33 ? -.033 : 0, 1], 4*i)
+  assert.ok(draw()[pixel(mid)] < .43)
+  hair[4*mid+3] = 0
+  assert.equal(draw()[pixel(mid)], base[pixel(mid)])
+  hair[4*mid+3] = 1
+  f.guides.inverseDepth[mid] = .3
+  assert.equal(draw()[pixel(mid)], base[pixel(mid)])
+  f.guides.hair = plane()
+  assert.throws(draw, /hair signal dimensions/)
+}
+
 const transparent = sample(0, 'flat')
 transparent.coverage[1] = .5
 assert.throws(() => recover(transparent, plane(4)), /opaque/)
