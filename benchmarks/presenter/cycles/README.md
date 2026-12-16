@@ -55,6 +55,7 @@ The [encoder](ENCODING.md) checks the render record, frame receipts, decoded vid
 | `--fstop 7.1` | Nine-blade aperture. Fixed focus at 0.678 m for phone and 1.18 m for studio. |
 | `--density 0.45` | Scale the number of hair strands. Zero keeps the raster hair. Some root and flyaway counts are rounded. |
 | `--filter 0.79` | Without another executable, use the Riffglass guide filter. Zero disables filtering. With `--oidn /path/to/oidnDenoise` this is the share of the denoised result blended into the filtered image in linear light. |
+| `--guide-detail` | Recover local fine detail where the traced luminance and the albedo or normal pass agree across neighbouring pixels. Requires a nonzero filter. Runs once on each filtered exposure before the phone sensor and AgX. Check the hair and cheeks in motion for shimmer. |
 | `--compare` | Also keep the guide-filtered image with suffix `.png.rg.png`. Requires a nonzero filter and the optional denoiser. |
 | `--detail` | Attach regional pore relief and oil to the moving face, shape orbital tissue, reflect the window through the cornea and add fine hair at the roots. A positive hair density enables the fibre pass. |
 | `--lid-follow` | Move the upper and lower eyelids over each eye as fixation changes. Full blinks keep their original vertices. The animated GLB is untouched. |
@@ -105,6 +106,7 @@ Choose a fresh directory for **every** new recipe. When changing the renderer co
 
 ```sh
 python3 -B -m unittest discover -s "$c"
+node "$c/check-recover.mjs"
 for name in atelier hero_skin groom parting hair_locks eye_glint lip_film perfusion fabric
 do
   blender --factory-startup -b -t 1 --python-exit-code 1 --python "$c/test_$name.py"

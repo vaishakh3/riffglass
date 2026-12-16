@@ -47,6 +47,7 @@ class RestartTest(unittest.TestCase):
             "dentine",
             "atelier",
             "phone_sensor",
+            "guide_detail",
             "lid_follow",
             "parting",
             "fine_locks",

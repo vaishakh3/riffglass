@@ -7,7 +7,8 @@ import tempfile
 import numpy as np
 
 
-def _filter(repo, source, layer, strength, oidn=None, threads=1):
+def _filter(repo, source, layer, strength, oidn=None, threads=1, *, guide_detail=False):
+    options = ["--guide-detail"] if guide_detail else []
     if oidn:
         data = subprocess.check_output(
             [
@@ -19,6 +20,7 @@ def _filter(repo, source, layer, strength, oidn=None, threads=1):
                 str(strength),
                 str(Path(repo).resolve()),
                 str(threads),
+                *options,
             ]
         )
     else:
@@ -30,6 +32,7 @@ def _filter(repo, source, layer, strength, oidn=None, threads=1):
                 str(source),
                 layer,
                 str(strength),
+                *options,
             ]
         )
     width, height = np.frombuffer(data, np.uint32, count=2)
@@ -68,7 +71,16 @@ def _develop(scene, path, pixels, reference, response, *, span=0.5):
 
 
 def render_filtered(
-    scene, path, repo, *, strength=1.0, oidn=None, threads=1, comparison=False, response=None
+    scene,
+    path,
+    repo,
+    *,
+    strength=1.0,
+    oidn=None,
+    threads=1,
+    comparison=False,
+    response=None,
+    guide_detail=False,
 ):
     """Render a single-layer Cycles still, guide it in linear RGB and save a PNG.
 
@@ -77,6 +89,8 @@ def render_filtered(
     """
     import bpy
 
+    if guide_detail and not strength:
+        raise ValueError("Guide detail requires a nonzero filter strength")
     if not 0 <= strength <= 1:
         raise ValueError("Expected a strength between zero and one")
     if scene.render.engine != "CYCLES":
@@ -102,9 +116,17 @@ def render_filtered(
         with tempfile.TemporaryDirectory() as temp:
             source = Path(temp) / "passes.exr"
             bpy.data.images["Render Result"].save_render(str(source), scene=scene)
-            pixels = _filter(repo, source, layer.name, strength, oidn if strength else None, threads)
+            pixels = _filter(
+                repo,
+                source,
+                layer.name,
+                strength,
+                oidn if strength else None,
+                threads,
+                guide_detail=guide_detail,
+            )
             if comparison:
-                reference = _filter(repo, source, layer.name, 0.82)
+                reference = _filter(repo, source, layer.name, 0.82, guide_detail=guide_detail)
     finally:
         settings.file_format = "PNG"
         (

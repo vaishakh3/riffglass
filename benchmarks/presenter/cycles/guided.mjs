@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { recover } from './recover.mjs'
 
 export function decode(exr, layer) {
   let pos = 8
@@ -135,9 +136,10 @@ export async function filter(repo, frame, strength) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const [repo, file, layer, amount] = process.argv.slice(2)
+  const [repo, file, layer, amount, detail] = process.argv.slice(2)
   const frame = decode(readFileSync(file), layer)
   const rgba = await filter(repo, frame, Number(amount))
+  if (detail === '--guide-detail') recover(frame, rgba)
   const size = new Uint32Array([frame.width, frame.height])
   process.stdout.write(Buffer.from(size.buffer))
   process.stdout.write(Buffer.from(rgba.buffer))

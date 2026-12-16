@@ -35,6 +35,7 @@ def recipe(cfg, stream, header, blender):
         + [
             HERE / "guided.mjs",
             HERE / "pfm.mjs",
+            HERE / "recover.mjs",
             HERE.parents[2] / "src" / "path-filter.mjs",
             HERE.parent / "cast.py",
             HERE.parent / "source" / "portrait.json.gz",
@@ -47,6 +48,7 @@ def recipe(cfg, stream, header, blender):
         "dentine",
         "atelier",
         "phone_sensor",
+        "guide_detail",
         "lid_follow",
         "parting",
         "fine_locks",

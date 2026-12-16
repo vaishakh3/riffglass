@@ -330,7 +330,9 @@ def shoot(cfg):
 
     print("Scene ready", time.monotonic() - start, flush=True)
     scene.render.dither_intensity = 0
-    output = dict(strength=cfg.filter, oidn=cfg.oidn, comparison=cfg.compare)
+    output = dict(
+        strength=cfg.filter, oidn=cfg.oidn, comparison=cfg.compare, guide_detail=cfg.guide_detail
+    )
     for index in todo:
         if cfg.phone_sensor:
             from phone_sensor import capture
@@ -362,6 +364,11 @@ if __name__ == "__main__":
     parser.add_argument("--density", type=float, default=0.45)
     parser.add_argument("--fstop", type=float, default=7.1)
     parser.add_argument("--filter", type=float, default=0.79)
+    parser.add_argument(
+        "--guide-detail",
+        action="store_true",
+        help="recover fine surface detail supported by the linear paths and Cycles guides",
+    )
     parser.add_argument(
         "--fabric",
         action="store_true",
@@ -433,6 +440,8 @@ if __name__ == "__main__":
         and math.isfinite(cfg.pitch)
     ):
         parser.error("Invalid exposure settings or inspection angle")
+    if cfg.guide_detail and not cfg.filter:
+        parser.error("--guide-detail requires nonzero --filter")
     if cfg.compare and (not cfg.filter or not cfg.oidn):
         parser.error("--compare requires --oidn and nonzero --filter")
     if cfg.parting and not cfg.density:

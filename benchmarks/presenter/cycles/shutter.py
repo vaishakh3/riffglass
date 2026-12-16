@@ -200,16 +200,21 @@ def render_exposed(
     threads=1,
     comparison=False,
     response=None,
+    guide_detail=False,
 ):
     """Use the existing filterlight handoff once, after integrating the shutter."""
     from filterlight import _filter, _develop
 
+    if guide_detail and not strength:
+        raise ValueError("Guide detail requires a nonzero filter strength")
     if not 0 <= strength <= 1 or scene.render.image_settings.file_format != "PNG":
         raise ValueError("Use PNG output and a filter strength from zero to one")
     with tempfile.TemporaryDirectory() as temp:
         source = Path(temp) / "exposure.exr"
         layer = expose(scene, source, index, frames, pose, taps=taps, span=span)
-        pixels = _filter(repo, source, layer, strength, oidn if strength else None, threads)
+        pixels = _filter(
+            repo, source, layer, strength, oidn if strength else None, threads, guide_detail=guide_detail
+        )
         if comparison:
-            reference = _filter(repo, source, layer, 0.82)
+            reference = _filter(repo, source, layer, 0.82, guide_detail=guide_detail)
     _develop(scene, path, pixels, reference if comparison else None, response, span=span)
