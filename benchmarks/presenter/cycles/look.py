@@ -43,7 +43,7 @@ def shader(name):
     return mat, tree, base
 
 
-def material(actor, part, info, maps, *, bob, density, finish=pores.finish):
+def material(actor, part, info, maps, *, bob, density, finish=pores.finish, soft_limbus=False):
     """One independent shader per original named part."""
     mat, tree, bs = shader(actor + "." + part)
     link = tree.links.new
@@ -66,6 +66,10 @@ def material(actor, part, info, maps, *, bob, density, finish=pores.finish):
         image = node("TexImage")
         image.image = maps[slot]
         image.interpolation = "Linear"
+        if soft_limbus and slot == "texture" and part in ("EyeR", "EyeL"):
+            from limbus import scatter
+
+            return scatter(tree, image)
         return image.outputs[0]
 
     def color_mult(a, b):
@@ -247,7 +251,9 @@ def shoot(cfg):
         import hero_skin as skin
         from orbit import Orbit
 
-    mat = partial(material, bob=bob, density=cfg.density, finish=skin.finish)
+    mat = partial(
+        material, bob=bob, density=cfg.density, finish=skin.finish, soft_limbus=cfg.soft_limbus
+    )
     if cfg.fabric:
         import fabric
 
@@ -384,6 +390,11 @@ if __name__ == "__main__":
         "--lip-film",
         action="store_true",
         help="let lip creases and surface sheen respond to the shape of the mouth",
+    )
+    parser.add_argument(
+        "--soft-limbus",
+        action="store_true",
+        help="scatter the outer pigment radially across the cornea and sclera boundary",
     )
     parser.add_argument(
         "--eye-glint",

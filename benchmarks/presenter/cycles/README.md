@@ -63,6 +63,7 @@ The [encoder](ENCODING.md) checks the render record, frame receipts, decoded vid
 | `--fabric` | Ease the neckline and shoulder folds with each breath. Use a paler reverse weave on the denim collar. This changes the display geometry, leaving the captured rig and its timing intact. |
 | `--perfusion` | Anchor a fine branching vascular pattern to each face. Compression gently lightens skin and reduces the contrast of the surface vessels. This is a shading approximation. Check the nose, temples and cheeks for conspicuous lines or flashing color during speech. |
 | `--lip-film` | Let the wet band move as the lips part. Lip creases respond to local stretch. Keep checking the lower lip for flashes in oblique views. |
+| `--soft-limbus` | Soften the dark iris border with four extra taps on each globe texture. The pupil, transparent opening and recessed pigment remain fixed. Check for a pale halo on an open eye. |
 | `--eye-glint` | Vary the reflected window with viewing angle, soften the sclera and integrate the reflected light over the wet lower lid. This affects camera rays at the rim. Check a blink and a change of gaze for flashes. |
 | `--parting` | Comb the roots to either side of a fitted line on the scalp before the hair starts moving. Requires positive `--density`. Inspect under side light for a bright gap or a ridge at the first bend. |
 | `--fine-locks` | Gather small groups along the existing shafts, vary their pigment and lift short curls. Requires positive `--density`. With `--parting`, this runs after the roots have been combed. Check the bright rim, the part and the tips during a turn. |
@@ -110,7 +111,7 @@ Choose a fresh directory for **every** new recipe. When changing the renderer co
 ```sh
 python3 -B -m unittest discover -s "$c"
 node "$c/check-recover.mjs"
-for name in atelier hero_skin groom parting hair_locks eye_glint lip_film perfusion fabric
+for name in atelier hero_skin groom parting hair_locks eye_glint limbus lip_film perfusion fabric
 do
   blender --factory-startup -b -t 1 --python-exit-code 1 --python "$c/test_$name.py"
 done

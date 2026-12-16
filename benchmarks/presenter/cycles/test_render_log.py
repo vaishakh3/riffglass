@@ -53,6 +53,7 @@ class RestartTest(unittest.TestCase):
             "parting",
             "fine_locks",
             "eye_glint",
+            "soft_limbus",
             "lip_film",
             "perfusion",
             "fabric",

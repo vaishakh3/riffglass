@@ -54,6 +54,7 @@ def recipe(cfg, stream, header, blender):
         "parting",
         "fine_locks",
         "eye_glint",
+        "soft_limbus",
         "lip_film",
         "perfusion",
         "fabric",
