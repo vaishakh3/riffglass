@@ -2,9 +2,9 @@
 
 **Eight moves saved as predicted. Eight declined as predicted.** The [frozen cases](../../../../benchmarks/authoring/placement/) cover nine familiar projects. A reader wrote the expected answers from the source and implementation. This checks the host's behavior when given exact names and faces. There were no model calls.
 
-![Saved and moved parts for eight changes, including a nozzle carried to the left with its spout](placements/placements.png)
+![Saved and moved parts for eight changes, including a nozzle carried to the left with its spout](placements.png)
 
-[Four model views](placements/pictures.png) · [Four film frames](placements/film.png) · [All measurements](placements/report.json) · [Input sizes](placements/cost.json) · [Try a move](../../../javascript-api.md#move-a-named-part)
+[Four model views](pictures.png) · [Four film frames](film.png) · [All measurements](report.json) · [Input sizes](cost.json) · [Try a move](../../../javascript-api.md#move-a-named-part)
 
 ## What changed
 
