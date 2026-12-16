@@ -193,7 +193,8 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       });
       const { indices } = groups.get(group);
       for (const [at, face] of graphics.faces(part).entries()) {
-        const polygon = face.points.map((point, index) => {
+        const vertex = (index, mirrored) => {
+          const point = face.points[index];
           const rgb = colors && (part.colors?.[at][index].map(v => Math.round(v * 65535)) ?? white);
           const normal = (face.normals?.[index] ?? face.normal).map(Math.fround);
           for (let axis = 0; axis < 3; axis++) {
@@ -224,7 +225,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
             + (rgb ? '/' + rgb.join(',') : '')
             + (uvs1 ? '/' + uv1.map(Math.fround).join(',') : '')
             + (normalUvs ? '/' + detail.map(Math.fround).join(',') : '')
-            + (tangent ? '/' + tangent.map(Math.fround).join(',') : '')
+            + (tangent ? '/' + tangent.map(Math.fround).join(',') : mirrored ? '/mirrored' : '')
             + (shifts.length ? '/' + shifts.join(',') : '');
           if (!vertices.has(key)) {
             vertices.set(key, positions.length / 3);
@@ -249,9 +250,21 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
             }
           }
           return vertices.get(key);
-        });
-        for (let index = 1; index + 1 < polygon.length; index++) {
-          indices.push(polygon[0], polygon[index], polygon[index + 1]);
+        };
+        // A UV fold may reuse the same positions, normals and UVs on its edge.
+        // Split the two orientations before averaging generated tangents.
+        const layout = part.normalMap && !face.tangents && (face.channels?.normalMap ?? face.uvs);
+        const polygon = [];
+        let reverse;
+        for (let index = 1; index + 1 < face.points.length; index++) {
+          let mirrored = false;
+          if (layout) {
+            const [u, v] = layout[0], [s, t] = layout[index], [x, y] = layout[index + 1];
+            mirrored = (s - u) * (y - v) > (t - v) * (x - u);
+          }
+          const corners = mirrored ? (reverse ??= []) : polygon;
+          indices.push(corners[0] ??= vertex(0, mirrored), corners[index] ??= vertex(index, mirrored),
+            corners[index + 1] ??= vertex(index + 1, mirrored));
         }
       }
     }

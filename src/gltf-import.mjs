@@ -865,24 +865,21 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
                 return turned.map(value => Math.round(value / length * 1e5) / 1e5);
               }));
               if (tangents) tangents.push(picked.map((item, corner) => {
-                // Tangents follow the linear map, normals the inverse transpose.
-                // Restore a unit perpendicular pair after rounding and mirror w
-                // with the winding when the node has a negative determinant.
+                // Tangents follow the forward map. A held normal edit can
+                // leave a component along the new normal. Projecting the
+                // base alone would change the meaning of every later offset.
                 const [x, y, z, hand] = vectors.slice(item * 4, item * 4 + 4);
                 const along = [0, 1, 2].map(row => matrix[row] * x + matrix[4 + row] * y + matrix[8 + row] * z);
-                // A textureless primitive can carry a placeholder tangent
-                // parallel to a face normal (e.g. AnimatedMorphCube).
-                // It has no normal map to project, but its targets and
-                // a later GLB export still need this nonzero base vector.
-                if (!normal && targets.length) {
-                  const length = Math.hypot(...along);
-                  if (length > 1e-12 && Number.isFinite(length)) return [...along.map(v => v / length), determinant < 0 ? -hand : hand];
-                }
                 const n = leans.at(-1)[corner];
                 const projected = along.reduce((sum, value, axis) => sum + value * n[axis], 0) / (n[0] ** 2 + n[1] ** 2 + n[2] ** 2);
-                const t = along.map((value, axis) => value - projected * n[axis]);
+                const across = along.map((value, axis) => value - projected * n[axis]);
+                const t = targets.length ? along : across;
                 const length = Math.hypot(...t);
-                if (!(length > 1e-12 && Number.isFinite(length))) fail('A GLB tangent has no direction across its surface.');
+                // A textureless morph can carry a parallel placeholder
+                // (AnimatedMorphCube). A mapped base still needs a direction.
+                if (!(length > 1e-12 && Number.isFinite(length)) || normal && targets.length && !(Math.hypot(...across) > 1e-12)) {
+                  fail('A GLB tangent has no direction across its surface.');
+                }
                 return [...t.map(value => value / length), determinant < 0 ? -hand : hand];
               }));
               if (leans.at(-1).some(lean => Math.hypot(lean[0] - cross[0], lean[1] - cross[1], lean[2] - cross[2]) > 1e-3)) curved = true;

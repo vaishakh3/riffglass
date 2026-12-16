@@ -247,6 +247,33 @@ test('a rig rotates the morphed surface frame, keeps its hand and lights it cons
   }
 });
 
+test('a held normal edit preserves the space of remaining tangent offsets on reimport', async () => {
+  const row = v => [Array(4).fill(v)];
+  const still = row([0, 0, 0]);
+  const model = encoded([{
+    ...quad([1, 0, 0, 1]), normals: row([0, 0, 1]),
+    shapes: [
+      { name: 'tilt', moves: still, normalDeltas: row([0.8, 0, -0.4]) },
+      { name: 'turn', moves: still, tangentDeltas: row([-1, 1, 0]) },
+    ],
+  }]);
+  const held = 'model.shaped("tilt", 1)';
+  const again = encoded(imported(model, held));
+  const { issues } = await validator.validateBytes(again);
+  assert.deepEqual([issues.numErrors, issues.numWarnings], [0, 0], JSON.stringify(issues.messages));
+  const mirrored = changeModel(again, doc => { doc.nodes[0].scale = [-2, 3, 1]; });
+  for (const w of [0, 0.5, 1]) {
+    const turn = '.shaped("turn", ' + w + ')';
+    const direct = imported(model, held + turn);
+    const reopened = imported(again, 'model' + turn);
+    nearVector(reopened[0].tangents[0][0], [...unit([1 - w, w, 0]), 1]);
+    nearVector(imported(mirrored, 'model' + turn)[0].tangents[0][0], [...unit([-2 * (1 - w), 3 * w, 0]), -1]);
+    assert.equal(center(scene(reopened)), center(scene(direct)));
+  }
+  const invalid = encoded([{ ...quad([0, 0, 1, 1]), shapes: [{ name: 'turn', moves: still }] }]);
+  assert.throws(() => imported(invalid), { code: 'RG443', message: /tangent/ });
+});
+
 test('invalid basis morphs fail at the import and take boundaries', () => {
   const asset = encoded([tiltedPanel(false)]);
   for (const mutate of [
@@ -287,4 +314,20 @@ test('withShape carries both imported directions into a new target and keeps the
     doc.meshes[0].extras.targetNames = ['Lean', 'lean-3', 'Lean'];
   });
   assert.deepEqual(imported(colliding)[0].shapes.map(s => s.name), ['lean', 'lean-3', 'lean-4']);
+});
+
+test('generated tangents split a shared edge across mirrored normal UVs', async () => {
+  const mesh = quad();
+  delete mesh.tangents;
+  const [a, b, c, d] = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [-1, 0, 0]];
+  const [u, v, w] = [[0, 1], [1, 1], [0, 0]];
+  mesh.polygons = [[a, b, c], [a, c, d]];
+  mesh.uvs = [[u, v, w], [u, w, v]];
+  const bytes = encoded([mesh]);
+  const result = await validator.validateBytes(bytes);
+  assert.deepEqual([result.issues.numErrors, result.issues.numWarnings], [0, 0]);
+  for (const [i, face] of imported(bytes)[0].tangents.entries()) {
+    const side = i === 0 ? 1 : -1;
+    for (const t of face) nearVector(t, [side, 0, 0, side]);
+  }
 });
