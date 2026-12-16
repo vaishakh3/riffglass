@@ -58,7 +58,7 @@ def _basis(q, weights, seam, *, posed=None):
     sx = np.zeros_like(x)
     body = _smooth((z - 22) / 60)
     jaw = _smooth((z - 60) / 47) * _smooth((726 - y) / 48)
-    eye, oral, lip, lateral, dry = weights
+    eye, oral, lip, lateral, dry, side = weights
     nx = np.exp(-((a / 24) ** 4 + ((y - 695) / 15) ** 4)) * _smooth((z - 111) / 26)
     nose = nx * (1 - oral) * (1 - eye)
     outer = _smooth((a - 20) / 30) * (1 - eye) * (1 - oral)
@@ -103,12 +103,16 @@ def _basis(q, weights, seam, *, posed=None):
         "earWidth": vector(sign * rim * 5.7),
         "earAsymmetry": vector(rim * 1.2),
         "earHeight": vector(dy=rim * (py - 693) * 0.099),
-        # Keep these last. The local fit starts at mouthCentre. A positive
+        # The local fit starts at mouthCentre. A positive
         # roll exposes more vermilion. Bow width peaks near x = ±5 mm.
         "mouthCentre": vector(lateral * 0.85),
         "upperRoll": vector(dy=np.maximum(lip, 0) * 1.40),
         "bowWidth": vector(np.maximum(lip, 0) * (x / 5) * np.exp(0.5 - (x / 5) ** 2 / 2) * 0.70),
         "lowerRoll": vector(dy=np.minimum(lip, 0) * 1.40),
+        # Shift both jaw angles together, and vary the width below the
+        # cheekbones. Tie the two sides to avoid fitting each single scan.
+        "jawContourShift": vector(side * np.exp(-(((y - 646) / 18) ** 2))),
+        "cheekContourWidth": vector(sign * side * np.exp(-(((y - 693) / 18) ** 2))),
     }
     # Tilt across the two peaks, a soft notch between them, and a taper
     # toward the commissures. The dry support is fixed in donor space.
@@ -151,7 +155,14 @@ def _support(q, keys, source):
     # new fields off the lining, the inner rings and the lower hinge.
     dry = _smooth((height - 2.5) / 3.5) * _smooth((17 - height) / 7) * _smooth((z - 142) / 3)
     dry[[index[i] for i in sorted(protected)]] = 0
-    return (e, m, lip, lateral, dry), [index[i] for i in source["neck"]]
+    # Slide only the outer soft tissue. The mandible and throat lining
+    # belong to the original oral fit, even where they reach into the jaw.
+    side = 1.6 * _smooth((a - 25) / 22) * _smooth((z - 62) / 22)
+    side *= _smooth((715 - y) / 15) * _smooth((y - 620) / 20)
+    # Fade below both sockets before the independent lid pass.
+    side *= 1 - _smooth((y - 692) / 9) * _smooth((66 - a) / 10)
+    side[[index[i] for i in sorted(protected)]] = 0
+    return (e, m, lip, lateral, dry, side), [index[i] for i in source["neck"]]
 
 
 def _camera(p, centre, f0):
@@ -337,7 +348,8 @@ def fit(head, poses, source, annotation, *, stock_lids=False):
     broad = solve(np.r_[p1, np.zeros_like(pad)], np.r_[p0 - cam_box, -pad], np.r_[p0 + cam_box, pad])
     cam = _camera(broad, centre, f0)
     anchors = base + modes[:, :, :split] @ broad[7:]
-    local = modes[:, :, split : -len(BOW_LIMITS)]
+    outline = names.index("jawContourShift")
+    local = modes[:, :, split:outline]
     seam_id = list(ANCHORS).index("seam")
     lateral = use & (local[:, 0] != 0).any(1)
     upper = use & np.isin(list(ANCHORS), ["leftPeak", "rightPeak", "upperLip"])
@@ -358,12 +370,24 @@ def fit(head, poses, source, annotation, *, stock_lids=False):
         return np.concatenate(terms)
 
     limits = np.full(local.shape[-1], 1.65)
-    p2 = np.r_[broad, solve(np.zeros_like(limits), -limits, limits, refine), np.zeros(len(BOW_LIMITS))]
+    p2 = np.r_[broad, solve(np.zeros_like(limits), -limits, limits, refine), np.zeros(len(names) - outline)]
     if upper.any() and use[seam_id] and not lower.any():
         column = names.index("lowerRoll")
         y = q[:, 1] + B[:, 1] @ p2[7:]
         p2[7 + column] = _lower_roll(y, B[:, 1, column], index)
     p2[-len(BOW_LIMITS) :] = _bow(q + B @ p2[7:], index, cam, points, weight, use)
+
+    # Reuse the original alternating fit scanlines. Freeze camera,
+    # landmark fit and mouth while updating the silhouette at every step.
+    neutral = q + B @ p2[7:]
+    contour = B[:, :, outline : -len(BOW_LIMITS)]
+
+    def envelope(m):
+        xy = project(neutral + contour @ m, cam)[0]
+        delta = _width(xy, edges, scan[etake], sense[etake]) - scan[etake, 0]
+        return np.r_[delta / sigma, m]
+
+    p2[7 + outline : -len(BOW_LIMITS)] = solve(np.zeros(contour.shape[-1]), -1, 1, envelope)
 
     def move(shape):
         pos = 100 * np.array([shape[i] for i in keys])

@@ -15,7 +15,7 @@ import rig
 from head import SOURCE
 from portrait import asset, source
 from portrait.diagnostics import geometry, measure
-from portrait.fit import fit, project
+from portrait.fit import ANCHORS, _basis, _samples, _support, _width, fit, project
 
 MARA = Path(__file__).resolve().parent / "portrait" / "fixtures" / "mara"
 
@@ -252,6 +252,49 @@ class Registration(unittest.TestCase):
         for ix in (4, 5):
             np.testing.assert_array_equal(moved[ix], unobserved[ix])
         np.testing.assert_array_equal(list(moved[0].values()), list(unobserved[0].values()))
+
+    def test_held_outline_abscissas_do_not_move_the_jaw(self):
+        ann = deepcopy(self.ann)
+        contours = ann["contours"]
+        outline = contours["outline"]
+        samples = _samples(SOURCE, list(self.head), 100 * np.array(list(self.head.values())), contours)
+        held = {tuple(row) for row in samples[1][1::2]}
+        changed = 0
+        for point in outline[len(contours["hairline"]) :]:
+            if tuple(point) in held:
+                point[0] += 50
+                changed += 1
+        self.assertGreater(changed, 1)
+        candidate = fit(self.head, {}, SOURCE, ann)
+        np.testing.assert_array_equal(candidate[5], self.candidate[5])
+        np.testing.assert_array_equal(list(candidate[0].values()), list(self.candidate[0].values()))
+
+    def test_outer_contour_leaves_landmarks_and_oral_rig_fixed(self):
+        _, _, cam, names, _, params, _, after = self.candidate
+        q = 100 * np.array(list(self.head.values()))
+        keys = list(self.head)
+        index = {i: j for j, i in enumerate(keys)}
+        columns = [names.index(k) for k in ("jawContourShift", "cheekContourWidth")]
+        support = _support(q, keys, SOURCE)
+        _, modes = _basis(q, *support)
+        lateral = modes[:, :, columns]
+        fixed = {i for j in SOURCE["regions"]["mouth"] for i, _ in SOURCE["f"][j]}
+        fixed.update(i for row in SOURCE["rings"]["mouth"] for i in row)
+        fixed.update(i for row in ANCHORS.values() for i in row)
+        fixed.update(SOURCE["neck"])
+        np.testing.assert_array_equal(lateral[[index[i] for i in fixed]], 0)
+        np.testing.assert_array_equal(lateral[:, 1:], 0)
+        for pose in self.basis.values():
+            posed = 100 * np.array([pose[i] for i in keys])
+            _, shape = _basis(q, *support, posed=posed)
+            np.testing.assert_array_equal(shape[:, :, columns], lateral)
+
+        controls = params[7:].copy()
+        controls[columns] = 0
+        edges, scan, sense, *_ = _samples(SOURCE, keys, q, self.ann["contours"])
+        before = _width(project(q + modes @ controls, cam)[0], edges, scan, sense) - scan[:, 0]
+        for group in (slice(None, None, 2), slice(1, None, 2)):
+            self.assertLess(abs(after[2][group]).mean(), abs(before[group]).mean())
 
     def test_neck_and_fold_guards(self):
         original = self.head
