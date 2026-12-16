@@ -57,11 +57,32 @@ def _view(weights, origin, lift, camera):
     return np.stack((right, np.cross(front, right), front)) @ turn
 
 
+def _silhouette(surface, lips, padding):
+    """Classify empty edge rays outside a padded box of the posed lips.
+
+    A cheek silhouette can enter this fixed grid in a three-quarter view.
+    Keep every oral hit and every interior hole, even far from the seam.
+    Never flood across the protected lip box into an apparent opening.
+    """
+    from scipy.ndimage import binary_propagation
+
+    y, x = np.ogrid[: surface.shape[0], : surface.shape[1]]
+    low = lips.min(0) - padding
+    high = lips.max(0) + padding
+    outside = (x < low[0]) | (x > high[0]) | (y < low[1]) | (y > high[1])
+    empty = outside & (surface < 0)
+    border = np.zeros_like(empty)
+    border[[0, -1], :] = True
+    border[:, [0, -1]] = True
+    return binary_propagation(empty & border, mask=empty)
+
+
 def check_contacts(head, poses, tracks, kits, *, camera=STUDIO.eye):
     """Probe the selected view at frame starts and three frontal poses.
 
     The aperture counts rays missing facial skin, including any exposed oral
-    geometry. The signed vertical gap uses the central lip landmarks. The
+    geometry. Only empty border regions outside the padded lip projection
+    are excluded. The signed vertical gap uses central landmarks. The
     orthographic grid approximates visibility before shading or subdivision.
     """
     points = [521, 524]
@@ -74,6 +95,14 @@ def check_contacts(head, poses, tracks, kits, *, camera=STUDIO.eye):
         if not np.allclose(vertices[lip], [model[i] for i in points], atol=1.0e-5, rtol=0):
             raise ValueError(f"Mismatched {key} lip landmarks")
 
+    # Import can split and reorder vertices. Match the donor lip rings by
+    # position in the rest face, just as for the two centre marks above.
+    from head import SOURCE
+
+    rings = [head[i] for row in SOURCE["rings"]["mouth"] for i in row]
+    rim = np.array([np.argmin(np.sum((skin - v) ** 2, axis=1)) for v in rings])
+    if not np.allclose(skin[rim], rings, atol=1.0e-5, rtol=0):
+        raise ValueError("Mismatched lip rings")
     regions = []
     for name in ("Face", "Mouth", "OralUpper", "OralLower", "OralTongue"):
         obj = parts[name]
@@ -104,6 +133,8 @@ def check_contacts(head, poses, tracks, kits, *, camera=STUDIO.eye):
                 gap = (posed[lip[0]] - posed[lip[1]]) @ view[1]
             xyz = (posed @ view.T) * (100 / step)
             xyz[:, :2] += [width / 2 - 0.5, 20 / step - 0.5]
+            if tag == 0:
+                lips = xyz[rim, :2]
             for at, d in _hits(xyz, triangles, width, height):
                 np.maximum.at(depth, at, d)
                 surface[at[d >= depth[at]]] = tag
@@ -112,9 +143,18 @@ def check_contacts(head, poses, tracks, kits, *, camera=STUDIO.eye):
         def area(mask):
             return round(float(mask.sum()) * step**2, 4)
 
+        aperture = surface != 0
+        excluded = {}
+        if np.any(surface < 0):
+            background = _silhouette(surface.reshape(height, width), lips, 2.0 / step)
+            aperture &= ~background.ravel()
+            if background.any():
+                excluded["backgroundMm2"] = area(background)
+
         return dict(
             centreGapMm=round(float(gap) * 100, 4),
-            openingMm2=area(surface != 0),
+            openingMm2=area(aperture),
+            **excluded,
             teethMm2=area(teeth),
             tongueMm2=area(surface == 4),
             maxToothColumnMm=round(float(teeth.reshape(height, width).sum(0).max()) * step, 3),
