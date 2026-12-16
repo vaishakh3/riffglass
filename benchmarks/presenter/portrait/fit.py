@@ -44,6 +44,11 @@ def _smooth(x):
     return x * x * (3 - 2 * x)
 
 
+# Secondary upper-lip fields come last. Solve these only after the jaw,
+# lining and lip roll are registered. Values are in mm along the Y axis.
+BOW_LIMITS = {"bowTilt": 0.70, "bowDip": 0.60, "bowTaper": 0.80}
+
+
 def _basis(q, weights, seam, *, posed=None):
     # Compute the support at neutral, once. Transform every pose through the
     # same local affine maps, including both margins of a blink and a seal.
@@ -53,7 +58,7 @@ def _basis(q, weights, seam, *, posed=None):
     sx = np.zeros_like(x)
     body = _smooth((z - 22) / 60)
     jaw = _smooth((z - 60) / 47) * _smooth((726 - y) / 48)
-    eye, oral, lip, lateral = weights
+    eye, oral, lip, lateral, dry = weights
     nx = np.exp(-((a / 24) ** 4 + ((y - 695) / 15) ** 4)) * _smooth((z - 111) / 26)
     nose = nx * (1 - oral) * (1 - eye)
     outer = _smooth((a - 20) / 30) * (1 - eye) * (1 - oral)
@@ -105,6 +110,11 @@ def _basis(q, weights, seam, *, posed=None):
         "bowWidth": vector(np.maximum(lip, 0) * (x / 5) * np.exp(0.5 - (x / 5) ** 2 / 2) * 0.70),
         "lowerRoll": vector(dy=np.minimum(lip, 0) * 1.40),
     }
+    # Tilt across the two peaks, a soft notch between them, and a taper
+    # toward the commissures. The dry support is fixed in donor space.
+    fields["bowTilt"] = vector(dy=dry * sign * np.interp(a, [0, 5, 12], [0, 1, 0]))
+    fields["bowDip"] = vector(dy=dry * _smooth(1 - a / 4.5))
+    fields["bowTaper"] = vector(dy=dry * _smooth((a - 5) / 5) * _smooth((20 - a) / 9))
     field = np.stack(list(fields.values()), axis=2)
     field[seam] = 0
     return list(fields), field
@@ -137,7 +147,11 @@ def _support(q, keys, source):
     lateral[[index[i] for i in sorted(protected)]] = 1
     protected.update(i for row in source["rings"]["mouth"][:3] for i in row)
     lip[[index[i] for i in sorted(protected)]] = 0
-    return (e, m, lip, lateral), [index[i] for i in source["neck"]]
+    # The upper vermilion rolls forward over the contact line. Keep the
+    # new fields off the lining, the inner rings and the lower hinge.
+    dry = _smooth((height - 2.5) / 3.5) * _smooth((17 - height) / 7) * _smooth((z - 142) / 3)
+    dry[[index[i] for i in sorted(protected)]] = 0
+    return (e, m, lip, lateral, dry), [index[i] for i in source["neck"]]
 
 
 def _camera(p, centre, f0):
@@ -212,6 +226,45 @@ def _lower_roll(y, column, index):
     return np.clip((1.25 * upper - lower) / unit, -1.65, 1.65)
 
 
+def _bow(mesh, index, cam, points, weight, use):
+    """Refine a visible bow while leaving the dental and contact fit alone."""
+    peaks = [list(ANCHORS).index(k) for k in ("rightPeak", "leftPeak")]
+    if not use[peaks].all():
+        return np.zeros(len(BOW_LIMITS))
+    # Correct the opposing component at the two peaks. Common vertical
+    # motion is already owned by mouthLevel and upperRoll.
+    cp = mesh[[index[i] for i in (461, 7220)]]
+    uv, depth = project(cp, cam)
+    err = (uv[:, 1] - points[peaks, 1]) * depth * 1000 / cam["f"]
+    trust = weight[peaks].min()
+    tilt = (err[1] - err[0]) / 2
+
+    def rim(i, j):
+        return (2 * mesh[index[i]] + mesh[index[j]]) / 3
+
+    # Approximate the central dip from peak height. The group mean
+    # ratio 1.29 in doi:10.1007/s00266-024-04299-1 comes from a selected
+    # cohort of adult models. Prefer an explicit central measurement.
+    peaks3 = np.array([rim(461, 451), rim(7220, 7211)])
+    mid = mesh[[index[i] for i in ANCHORS["seam"]], 1].mean()
+    dip = mid + (peaks3[:, 1].mean() - mid) / 1.29 - rim(467, 456)[1]
+    if use[list(ANCHORS).index("upperLip")]:
+        dip = 0.0
+
+    # Relax one third of the bulge above the chord from each peak to
+    # its own corner. Leave the deepest part of the seam unchanged.
+    corners = np.array(
+        [mesh[[index[i] for i in ANCHORS[k]]].mean(0) for k in ("rightCorner", "leftCorner")]
+    )
+    shoulders = np.array([rim(452, 410), rim(7212, 7170)])
+    chord = peaks3 - corners
+    along = (shoulders[:, 0] - corners[:, 0]) / chord[:, 0]
+    target = corners[:, 1] + np.clip(along, 0, 1) * chord[:, 1]
+    taper = (target - shoulders[:, 1]).mean() / 3
+    limits = np.array(list(BOW_LIMITS.values()))
+    return np.clip(trust * np.array([tilt, dip, taper]), -limits, limits)
+
+
 def fit(head, poses, source, annotation):
     im = annotation["image"]
     centre = (np.array([im["width"], im["height"]]) - 1) / 2
@@ -280,7 +333,7 @@ def fit(head, poses, source, annotation):
     broad = solve(np.r_[p1, np.zeros_like(pad)], np.r_[p0 - cam_box, -pad], np.r_[p0 + cam_box, pad])
     cam = _camera(broad, centre, f0)
     anchors = base + modes[:, :, :split] @ broad[7:]
-    local = modes[:, :, split:]
+    local = modes[:, :, split : -len(BOW_LIMITS)]
     seam_id = list(ANCHORS).index("seam")
     lateral = use & (local[:, 0] != 0).any(1)
     upper = use & np.isin(list(ANCHORS), ["leftPeak", "rightPeak", "upperLip"])
@@ -301,11 +354,12 @@ def fit(head, poses, source, annotation):
         return np.concatenate(terms)
 
     limits = np.full(local.shape[-1], 1.65)
-    p2 = np.r_[broad, solve(np.zeros_like(limits), -limits, limits, refine)]
+    p2 = np.r_[broad, solve(np.zeros_like(limits), -limits, limits, refine), np.zeros(len(BOW_LIMITS))]
     if upper.any() and use[seam_id] and not lower.any():
         column = names.index("lowerRoll")
         y = q[:, 1] + B[:, 1] @ p2[7:]
         p2[7 + column] = _lower_roll(y, B[:, 1, column], index)
+    p2[-len(BOW_LIMITS) :] = _bow(q + B @ p2[7:], index, cam, points, weight, use)
 
     def move(shape):
         pos = 100 * np.array([shape[i] for i in keys])

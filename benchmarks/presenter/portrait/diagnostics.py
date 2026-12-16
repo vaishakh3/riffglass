@@ -3,7 +3,7 @@
 import numpy as np
 from PIL import Image, ImageDraw
 
-from .fit import ANCHORS, project, _basis, _samples, _support
+from .fit import ANCHORS, BOW_LIMITS, project, _basis, _samples, _support
 
 
 def geometry(pair, source):
@@ -83,7 +83,7 @@ def _vermilion(ann, source, template, cam, names, p2):
         return project(rim, cam)[0]
 
     broad = p2[7:].copy()
-    local = ["mouthCentre", "bowWidth", "upperRoll", "lowerRoll"]
+    local = ["mouthCentre", "bowWidth", "upperRoll", "lowerRoll", *BOW_LIMITS]
     broad[[names.index(k) for k in local]] = 0
     before, after = contour(broad), contour(p2[7:])
     grid = np.vstack((trace, before, after))
@@ -95,7 +95,7 @@ def _vermilion(ann, source, template, cam, names, p2):
     return dict(
         proxy="neutral skin at half authored lip pigment support",
         lowerSource=lower,
-        atLimit=[k for k in local if abs(p2[7 + names.index(k)]) >= 1.65 - 1e-6],
+        atLimit=[k for k in local if abs(p2[7 + names.index(k)]) >= BOW_LIMITS.get(k, 1.65) - 1e-6],
         broad=_boundary(before, trace, grid=grid),
         fitted=_boundary(after, trace, grid=grid),
     )
