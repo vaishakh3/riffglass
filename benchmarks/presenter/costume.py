@@ -68,7 +68,7 @@ def _normal_tex(height, sx, sy):
 
 
 @lru_cache(None)
-def _knit(rib, yarn):
+def _knit(rib, yarn, *, crew=False):
     """Periodic fine merino. Model stitch height separately from dyed yarn."""
     n = 320
     y, x = (np.mgrid[:n, :n].astype(np.float32) + 0.5) / n
@@ -122,12 +122,29 @@ def _knit(rib, yarn):
         nap = [31.0, 76.0, 79.0]
     sheen = (loft - 0.30) * 0.171 + 0.016 * fine + 0.031 * slub + marl
     shade = (0.063 if rib else 0.036) * ((1.0 - wale) ** 2 - 0.375)
+    if crew:
+        # Model alternating legs and the recessed return of each loop.
+        # Use the same phase as the relief so these shadows track the yarn.
+        crossed = (loop - loop.mean()) * (0.65 + 0.35 * twist)
+        under = (twist - 0.5) * (1.02 - 0.52 * loop)
+        crossing = 0.23 * crossed + 0.18 * under + 0.047 * slub + 0.022 * fine
+        if yarn == "slate":
+            sheen = 0.82 * sheen + 0.56 * crossing
+        elif yarn != "teal":
+            sheen += crossing
+        loft += 0.49 * crossing
+        if yarn == "mulberry":
+            dye = [76.0, 41.0, 48.0] if rib else [88.0, 48.0, 55.0]
+            nap = [116.0, 85.0, 95.0]
+        elif yarn == "forest":
+            dye = [21.0, 35.0, 29.0] if rib else [21.0, 35.0, 28.0]
+            nap = [52.0, 77.0, 67.0]
     color = _rgb(dye + (sheen - shade)[..., None] * nap)
     return color, _normal_tex(loft, 1.19 if rib else 0.97, 1.11)
 
 
 @lru_cache(None)
-def _stitch(yarn):
+def _stitch(yarn, *, crew=False):
     """Inside-out raglan welt with two rows of matching fine thread."""
     y, x = (np.mgrid[:128, :128].astype(np.float32) + 0.5) / 128.0
     u, v = x, y * 10
@@ -144,11 +161,18 @@ def _stitch(yarn):
         "mulberry": ([116, 56, 67], [34, 23, 26]),
         "teal": ([19, 75, 81], [18, 25, 25]),
     }[yarn]
+    if crew and yarn == "mulberry":
+        dye = [88, 48, 55]
+    if crew and yarn == "forest":
+        dye = [21, 35, 28]
     return _rgb(np.array(dye) + h[..., None] * shine), _normal_tex(h, 1.9, 0.70)
 
 
-def _fabric(name, p, uv, n, grade, yarn, *, rib=False, seam=False):
-    tex, bump = _stitch(yarn) if seam else _knit(rib, yarn)
+def _fabric(name, p, uv, n, grade, yarn, *, rib=False, seam=False, crew=False):
+    tex, bump = _stitch(yarn, crew=crew) if seam else _knit(rib, yarn, crew=crew)
+    if crew and rib and yarn == "slate":
+        # Keep the slate marl. Packed ribs gather more light-blocking nap.
+        grade = 0.774 * grade
     tint = np.clip(grade, 0, 1)[..., None] * np.ones(3) * 255.0
     mesh = _grid(name, p, uv=uv, texture=tex, normals=n, colors=tint, rough=0.875 if rib else 0.89)
     mesh.update(normalMap=bump, normalScale=0.68 if rib else (0.44 if seam else 0.57))
@@ -444,6 +468,7 @@ def _body(yarn, *, crew=False, rise=0.0, band=0.0):
                 np.broadcast_to(grade[:, idx : idx + 1], trim.shape[:2]),
                 yarn,
                 seam=True,
+                crew=crew,
             )
         )
         pos = full[:, b : cursor + 1]
@@ -462,7 +487,7 @@ def _body(yarn, *, crew=False, rise=0.0, band=0.0):
             )
             u[:, k] = u[:, adj] + (u[:, k] - u[:, adj]) * frac
         uv = np.stack((u / 0.381, v / 0.362), axis=-1)
-        panels.append(_fabric(name, pos, uv, nf[:, b : cursor + 1], grade[:, inds], yarn))
+        panels.append(_fabric(name, pos, uv, nf[:, b : cursor + 1], grade[:, inds], yarn, crew=crew))
     return panels + welt
 
 

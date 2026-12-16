@@ -105,6 +105,33 @@ class CrewTests(unittest.TestCase):
             self.assertFalse(np.array_equal(teal[part]["normalMap"], slate[part]["normalMap"]))
             self.assertGreater(slate[part]["texture"][:, :, 1].std(), teal[part]["texture"][:, :, 1].std())
 
+    def test_crew_dye_and_loop_contrast(self):
+        for yarn in ("forest", "mulberry", "slate"):
+            with self.subTest(yarn=yarn):
+                high, crew = [
+                    costume(self.head, SOURCE["neck"], MIRA.skin, yarn=yarn, crew=active)
+                    for active in (False, True)
+                ]
+                for i in (1, 2):
+                    ref, panel = high[i], crew[i]
+                    # Both the alternating legs and the recessed return of
+                    # the loop survive a 2x2 box filter at half resolution.
+                    def contrast(p):
+                        green = p["texture"][..., 1].astype(float)
+                        reduced = green.reshape(160, 2, 160, 2).mean((1, 3))
+                        return np.mean(abs(np.diff(reduced, axis=1)))
+
+                    self.assertGreater(contrast(panel), contrast(ref))
+                    self.assertFalse(np.array_equal(panel["normalMap"], ref["normalMap"]))
+                    self.assertLess(np.mean(panel["texture"] == 0), 0.01)
+                if yarn == "mulberry":
+                    self.assertLess(crew[1]["texture"][..., 0].mean(), 85)
+                if yarn == "slate":
+                    self.assertLess(crew[1]["colors"].mean(), 202)
+                # The welts use the dye of the body panel.
+                body, seam = [p["texture"].mean((0, 1)) for p in (crew[2], crew[-1])]
+                np.testing.assert_allclose(body, seam, atol=3)
+
     def _seam(self, lower):
         count = len(SOURCE["neck"]) + 1
         cut = lower["positions"][:count]

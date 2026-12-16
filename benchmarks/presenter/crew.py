@@ -146,7 +146,7 @@ def _collar(outer, a, yarn, rise, band):
     grade = np.full_like(t + a, 0.984)
     grade[:6] *= np.array([0.64, 0.72, 0.80, 0.85, 0.90, 0.96])[:, None]
     grade[-3:] *= np.array([0.98, 0.97, 0.96])[:, None]
-    return _fabric("Roll", p, uv, _close(_normals(p[:, :-1])), grade, yarn, rib=True)
+    return _fabric("Roll", p, uv, _close(_normals(p[:, :-1])), grade, yarn, rib=True, crew=True)
 
 
 def pullover(head, neck, skin, yarn, panels, rise, band):
