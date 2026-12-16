@@ -21,39 +21,66 @@ const suffix = / (?:face|side|surface|end)$/;
 function names(key) {
   const literal = controlKey(key);
   const words = controlKey(key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[-_]+/g, ' '));
-  return new Set([literal, words].filter(name => /[a-z0-9]/.test(name)));
+  const labels = new Set([literal, words].filter(name => /[a-z0-9]/.test(name)));
+  // A directional suffix may read more naturally before a noun. Every
+  // alias participates in ambiguity checks, even on an immovable root.
+  const suffix = /^(.+) (left|right|front|back|rear|top|bottom)$/.exec(words);
+  if (suffix) labels.add(suffix[2] + ' ' + suffix[1]);
+  return labels;
+}
+
+function faceName(text) {
+  const name = text.replace(suffix, '').replace(/^(left|right)[ -]hand$/, '$1');
+  return faces.get(name);
 }
 
 function relation(tail, name) {
-  // The support can follow the face or own it.
+  // Adverbs don't specify a displacement or a second direction.
+  tail = tail.replace(/^(?:directly|immediately|exactly) /, '')
+    .replace(/^(?:over|around) (?=to )/, '');
   const marker = name + "'s ";
   const rest = tail.replace(preposition, '');
-  if (rest.startsWith(marker)) return faces.get(rest.slice(marker.length).replace(suffix, ''));
+  if (rest.startsWith(marker)) return faceName(rest.slice(marker.length));
   if (!tail.endsWith(' ' + name)) return;
   const before = tail.slice(0, -name.length - 1).replace(/ the$/, '');
   const direct = before.replace(/^to /, '');
   if (relative.has(direct)) return relative.get(direct);
-  // "attach the knob to the panel on the left" is ambiguous about
-  // which panel. Only an explicit relationship or face can qualify.
   if (!before.endsWith(' of')) return;
-  const face = before.slice(0, -3).replace(preposition, '').replace(suffix, '').replace(/^(left|right)[ -]hand$/, '$1');
-  return faces.get(face);
+  return faceName(before.slice(0, -3).replace(preposition, ''));
+}
+
+function instruction(text) {
+  const phrase = controlKey(text).replaceAll('’', "'").replace(/[.?!]$/, '')
+    .replace(/^please,? /, '').replace(/,? please$/, '')
+    .replace(/^(?:can|could|would|will) you (?:please )?/, '')
+    .replace(/^(?:i'd like|i would like|i want|let's|we'd like|we want) /, '');
+  if (reserved.test(phrase)) return;
+  const subject = phrase.replace(/^(?:can|could|would|should) /, '');
+  const action = phrase.replace(verb, '');
+  if (phrase !== subject) return { subject, question: true };
+  return { subject: action, command: action !== phrase };
+}
+
+function predicate(tail, { question, command }) {
+  if (command) return tail;
+  // Keep the rest of the sentence intact. A condition, measurement,
+  // extra clause or unknown verb won't match any complete relationship.
+  const link = /^(?:be (?:moved|placed|positioned|attached|mounted|set|put)|go|sit|be|rest) /;
+  if (question) return link.test(tail) ? tail.replace(link, '') : '';
+  const goal = tail.replace(/^(?:should|must|needs to|has to|to) /, '');
+  if (goal !== tail) return goal.replace(link, '');
+  return tail.replace(/^(?:goes|belongs|moved|placed|mounted|positioned|attached) /, '');
 }
 
 export function readPlacement({ parts }, text) {
-  const phrase = controlKey(text).replaceAll('’', "'").replace(/[.?!]$/, '')
-    .replace(/^(?:can|could|would) you /, '').replace(/^please,? /, '').replace(/,? please$/, '');
-  if (reserved.test(phrase)) return;
-  const action = phrase.replace(verb, '');
-  const subjects = new Set([action, action.replace(article, '')]);
+  const input = instruction(text);
+  if (!input) return;
+  const subjects = new Set([input.subject, input.subject.replace(article, '')]);
   const labels = parts.flatMap(part => [...names(part.key)].map(name => ({ part, name })));
   const matches = [];
   for (const body of subjects) for (const { part, name } of labels) {
     if (!body.startsWith(name + ' ')) continue;
-    let tail = body.slice(name.length + 1);
-    if (action === phrase) {
-      tail = tail.replace(/^(?:(?:should|must|needs to) (?:go|sit|be placed|be attached|be moved|be)|goes|belongs) /, '');
-    }
+    const tail = predicate(body.slice(name.length + 1), input);
     for (const label of labels) {
       const side = relation(tail, label.name);
       if (side) matches.push({ child: part.key, support: label.part.key, side });

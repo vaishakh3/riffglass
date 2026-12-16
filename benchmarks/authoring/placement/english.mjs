@@ -9,12 +9,21 @@ import { initializeProject } from '../../../src/templates.mjs';
 import { hash, loadProject } from '../../../src/project.mjs';
 import { selectPlacement } from '../../../src/part-placement.mjs';
 
-const key = readFileSync(new URL('english.json', import.meta.url));
-assert.equal(hash(key), '599da6af28208cca3824bd6a15c005cfd662ec702cc3218c49c89a6232360656');
+const transfer = process.argv[3] === '--transfer';
+assert(process.argv.length === 3 || (transfer && process.argv.length === 4), 'Use OUTPUT [--transfer]');
+const key = readFileSync(new URL(transfer ? 'transfer.json' : 'english.json', import.meta.url));
+assert.equal(hash(key), transfer ? '6b52e0732f38790b2e52d0e87595c252ff73d290e9d98d09524f644aed42d749'
+  : '599da6af28208cca3824bd6a15c005cfd662ec702cc3218c49c89a6232360656');
 const tasks = JSON.parse(key);
-assert.equal(tasks.length, 24);
+const fixture = transfer ? { lamp: 't1a', camera: 'h2a', panel: 'h4b' }
+  : { train: 'recheck-t4a', dispenser: 'recheck-t3a' };
+assert.equal(tasks.length, transfer ? 36 : 24);
 assert.equal(new Set(tasks.map(r => r.id)).size, tasks.length);
-const fixture = { train: 'recheck-t4a', dispenser: 'recheck-t3a' };
+for (const name of Object.keys(fixture)) {
+  const rows = tasks.filter(r => r.model === name);
+  assert.equal(rows.length, 12);
+  assert.equal(rows.filter(r => r.expect).length, 7);
+}
 const options = { compare: true, views: ['front', 'quarter', 'right', 'back'], size: '192x192' };
 const dir = resolve(process.argv[2]);
 mkdirSync(dir);
@@ -30,7 +39,7 @@ function record(task) {
   const root = join(dir, id);
   const row = { id };
   const item = fixture[model];
-  assert(item && /^[a-z]+-\d+$/.test(id));
+  assert(Object.hasOwn(fixture, model) && /^[a-z]+-\d+$/.test(id));
   const src = readFileSync(new URL(`../../../docs/release/agent-proof/spatial/assets/${item}.rg`, import.meta.url));
   row.source = hash(src);
   initializeProject(root, 'asset');
@@ -109,4 +118,4 @@ const summary = {
 const data = { sha256: hash(key), options, summary, rows };
 writeFileSync(join(dir, 'english.json'), JSON.stringify(data, null, 2) + '\n');
 console.log(summary);
-if (summary.failures || summary.exact < 12 || summary.refused !== 10 || summary.wrong) process.exitCode = 1;
+if (summary.failures || summary.exact < (transfer ? 18 : 12) || summary.refused !== (transfer ? 15 : 10) || summary.wrong) process.exitCode = 1;
