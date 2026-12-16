@@ -37,11 +37,14 @@ class PeripheryTests(unittest.TestCase):
                 coverage[1::3] = CODES["uncertain"]
                 skin = dict(self.face, texture=pixels.copy())
                 kits = dict(face=[skin, self.upper.copy()], outfit=[self.lower.copy()])
-                report = periphery.finish(kits, coverage, MIRA.skin)
+                with patch("portrait.periphery._join", return_value=0):
+                    report = periphery.finish(kits, coverage, MIRA.skin)
                 out = skin["texture"]
                 np.testing.assert_array_equal(out[..., 3], pixels[..., 3])
                 np.testing.assert_array_equal(out[coverage != 0], pixels[coverage != 0])
-                np.testing.assert_array_equal(out[::scale, ::scale][protected], pixels[::scale, ::scale][protected])
+                np.testing.assert_array_equal(
+                    out[::scale, ::scale][protected], pixels[::scale, ::scale][protected]
+                )
                 changed = np.any(out != pixels, axis=-1)
                 self.assertEqual(changed.sum(), report["proceduralEarTexels"])
                 for side in (x < 0, x > 0):
@@ -51,7 +54,10 @@ class PeripheryTests(unittest.TestCase):
         upper, lower = self.upper["texture"], self.lower["texture"]
         a, b = upper.copy(), lower.copy()
         kit = dict(face=[self.face, self.upper.copy()], outfit=[self.lower.copy()])
-        with patch("portrait.periphery._pinna", return_value=0):
+        with (
+            patch("portrait.periphery._pinna", return_value=0),
+            patch("portrait.periphery._join", return_value=0),
+        ):
             periphery.finish(kit, None, MIRA.skin)
         top, bottom = kit["face"][1]["texture"], kit["outfit"][0]["texture"]
         np.testing.assert_array_equal(upper, a)
@@ -64,3 +70,53 @@ class PeripheryTests(unittest.TestCase):
         self.assertGreater(np.mean(bottom[neck, :, 2]), np.mean(b[neck, :, 2]))
         self.assertEqual(top.dtype, np.uint8)
         np.testing.assert_array_equal(top, periphery._throat(a))
+
+    def test_jaw_cut_matches_over_the_full_uv_span(self):
+        # A row of bilinear samples per cut segment checks both charts,
+        # including the material corners at either copy of the nape split.
+        from scipy.ndimage import map_coordinates
+
+        x, y, z = self.xyz
+        for scale in (1, 2):
+            size = 512 * scale
+            color = np.zeros((size, size, 3), dtype=np.uint8)
+            coverage = np.full((size, size), CODES["procedural"], dtype=np.uint8)
+            face = dict(self.face, texture=color)
+            neck = dict(self.upper, texture=np.full_like(self.upper["texture"], 255))
+            kits = dict(face=[face, neck], outfit=[self.lower.copy()])
+            report = periphery.finish(kits, coverage, MIRA.skin)
+            self.assertGreater(report["proceduralSeamTexels"], 0)
+            protected = (z > 100) | ((abs(x) < 54) & (y > 680))
+            self.assertFalse(color[::scale, ::scale][protected].any())
+            for part, other in ((face, neck), (neck, face)):
+                points = set(map(tuple, other["positions"]))
+                shared = [tuple(p) in points for p in part["positions"]]
+                self.assertEqual(sum(shared), 49)
+                # The neck chart is angular. On the face chart the cut
+                # bends, so use the mesh boundaries to order the corners.
+                a, count = np.unique(
+                    np.sort(
+                        np.vstack([part["triangles"][:, [i, (i + 1) % 3]] for i in range(3)]), axis=1
+                    ),
+                    axis=0,
+                    return_counts=True,
+                )
+                pair = a[(count == 1) & np.asarray(shared)[a].all(axis=1)]
+                self.assertEqual(len(pair), 48)
+                start, end = part["uv"][pair].transpose(1, 0, 2)
+                rgb = part["texture"]
+                xy = np.linspace(start, end, 80).reshape(-1, 2) * rgb.shape[1::-1] - 0.5
+                for channel, wanted in zip(
+                    rgb.transpose(2, 0, 1), bytes.fromhex(MIRA.skin[1:]), strict=True
+                ):
+                    values = map_coordinates(channel, xy[:, ::-1].T, mode="grid-wrap", order=1)
+                    self.assertTrue((values == wanted).all())
+
+    def test_join_honours_future_projected_observations(self):
+        # A side view could extend source coverage to the jaw border.
+        rgba = np.zeros((512, 512, 4), dtype=np.uint8)
+        observed = np.full((512, 512), CODES["observed"], dtype=np.uint8)
+        observed[1::2] = CODES["uncertain"]
+        skin = dict(self.face, texture=rgba)
+        self.assertEqual(periphery._join(skin, self.upper, np.ones(3), observed), 0)
+        self.assertFalse(rgba.any())

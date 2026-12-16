@@ -1,7 +1,7 @@
 """Soften the baked colour casts in the unobserved ears and throat of an adult portrait."""
 
 import numpy as np
-from scipy.ndimage import zoom
+from scipy.ndimage import distance_transform_edt, zoom
 
 from complexion import samples
 from .texture import CODES, _LINEAR, _encode, _smooth
@@ -48,6 +48,41 @@ def _throat(texture):
     return _encode(c + weight[..., None] * (tone - c))
 
 
+def _join(part, other, swatch, coverage=None):
+    """Feather only the procedural texels at the head-to-throat UV cut."""
+    # Retain both copies of the nape seam. Only boundary edges shared with
+    # the other material participate, excluding internal quad diagonals.
+    points = set(map(tuple, other["positions"]))
+    shared = np.array([tuple(p) in points for p in part["positions"]])
+    tri = part["triangles"]
+    edges = np.column_stack((tri.ravel(), np.roll(tri, -1, axis=1).ravel()))
+    cut = np.sort(edges[shared[edges].all(axis=1)], axis=1)
+    edge, count = np.unique(cut, axis=0, return_counts=True)
+    border = edge[count == 1]
+    if len(border) != 48:
+        raise ValueError("Expected the 48-edge junction of the face and upper neck")
+    color = part["texture"]
+    h, w = color.shape[:2]
+    a, b = (part["uv"][border] * [w, h]).transpose(1, 0, 2)
+    # Trace each edge at least twice per texel. Both bilinear footprints
+    # sample the same swatch, with a soft return into the existing maps.
+    steps = int(np.ceil(2 * np.linalg.norm(a - b, axis=1).max())) + 1
+    u, v = np.floor(np.linspace(a, b, steps)).astype(int).T
+    lo, hi = max(0, v.min() - 6), min(h, v.max() + 7)
+    field = np.ones((hi - lo, w), dtype=bool)
+    field[v.clip(lo, hi - 1) - lo, u.clip(0, w - 1)] = False
+    color = color[lo:hi]
+    weight = 1 - _smooth(distance_transform_edt(field), 1.5, 5.5)
+    keep = weight > 0
+    if coverage is not None:
+        keep &= coverage[lo:hi] == CODES["procedural"]
+    before = _LINEAR[color[keep, :3]]
+    after = _encode(before + weight[keep, None] * (swatch - before))
+    changed = np.any(after != color[keep, :3], axis=1)
+    color[keep, :3] = after
+    return int(changed.sum())
+
+
 def finish(kits, coverage, skin):
     """Adjust fallback after transfer, leaving the source anchor and observations unchanged."""
     tint = _LINEAR[np.frombuffer(bytes.fromhex(skin.lstrip("#")), dtype=np.uint8)]
@@ -57,4 +92,5 @@ def finish(kits, coverage, skin):
     # throat._maps is cached and its arrays are shared with stock takes.
     for part in (upper, lower):
         part["texture"] = _throat(part["texture"])
-    return dict(method=METHOD, proceduralEarTexels=count)
+    seam = _join(face, upper, tint, coverage) + _join(upper, face, tint)
+    return dict(method=METHOD, proceduralEarTexels=count, proceduralSeamTexels=seam)
