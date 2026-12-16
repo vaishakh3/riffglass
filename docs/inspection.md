@@ -21,6 +21,18 @@ The first sheet is `radio/build/_inspection/Model.png`. Use `--out build/_inspec
 - `parts` lists unique named groups or generated piece numbers. `partIndices` and `unsampledParts` use zero-based indices into that order. The first 128 labels, first 64 hits per tile and first 64 misses are listed. A corresponding `Total` field indicates truncation.
 - A part can be visible on the asset and missing from every film sample. A miss can indicate a thin feature, an occluder, clipping or an enclosed solid. Zoom in or use more angles before deciding.
 
+## Check a named part
+
+Which pieces hide the radio’s rear port? Keep the whole model in view and compare the rays that reach the port with those that would reach it in isolation.
+
+```sh
+node bin/riffglass.mjs inspect Model --project radio --part port --views front,back --size 144x96 --json
+```
+
+From the front, the dial and pointer block all 41 rays to the port. From the back, 45 of 61 rays reach it and the socket blocks the rest. Check `tiles[].subject.visible`, `potential` and `blockers` for those counts. The full model still determines the camera, `tile.coverage` and `partIndices`. The label changes color on a flagged view.
+
+Use an exact, case-sensitive key such as `pair/stud`. All pieces with that key count together. Generated numbers such as `#1` cannot select a part. A missing key produces `missing-part`. The 89×89 grid treats surfaces as opaque. With zero hits in isolation (`unsampled`) or just one to three (`sparse`), `subject.visibility` is `null`. Up to eight blockers are listed in descending hit count, with `blockersTotal` if more were found.
+
 ## Look at an unsaved change
 
 ```sh

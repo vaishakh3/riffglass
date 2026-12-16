@@ -359,7 +359,7 @@ export interface InspectionOptions {
   count?: number;
   shot?: string;
   subject?: string;
-  /** Exact named part of the subject for film visibility and margin checks. */
+  /** Exact named part of a mesh or of the selected film subject for visibility checks. */
   part?: string;
   /** Optional event field indicating contact time within the recorded tick, from 0 to 1. */
   eventFraction?: string;
@@ -374,6 +374,7 @@ export interface InspectionTile {
   camera?: { mode: string; eye: Vector3; target: Vector3; size: number; roll?: number; shift?: number[] };
   objectCount?: number; visible?: string[]; visibleTotal?: number; unsampled?: string[]; unsampledTotal?: number;
   pose?: { position: Vector3; yaw: number; scale: number; spin?: number[] };
+  /** Film subject or selected mesh part. Mesh coverage above always measures the full model. */
   subject?: FramingSample['subject'] & { blockersTotal?: number };
 }
 export type ContactKind = 'crossing' | 'coincident' | 'inside' | 'clearance' | 'gap' | 'touch';

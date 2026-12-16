@@ -104,6 +104,10 @@ test('proxy, accessor, subclass and callback options stay on the two-sheet path'
   assert.equal(run({ ...options, get views() { return ['front']; } }).draws, 2);
   assert.equal(run(new Proxy(options, {})).draws, 2);
   assert.equal(run({ ...options, contacts: ['deck', 'west/rail'] }).draws, 2);
+  const focused = run({ ...options, part: 'deck' });
+  assert.equal(focused.draws, 2);
+  assert.equal(focused.result.comparison.saved.report.part, 'deck');
+  assert.equal(focused.result.inspection.report.part, 'deck');
   assert.throws(() => run({ ...options, views: ['front', 'front'] }), { code: 'RG405' });
 });
 

@@ -26,7 +26,7 @@ function setup(item, plan, options) {
   if (!options || typeof options !== 'object' || Array.isArray(options)) fail('Give an inspection options object.');
   const video = item.type === 'Video';
   if (!video && item.type !== 'Mesh') throw new Diagnostic('RG404', 'Choose an exported mesh or video for inspection.');
-  const fields = video ? ['count', 'frames', 'subject', 'part', 'shot', 'margin', 'eventFraction'] : ['views', 'contacts'];
+  const fields = video ? ['count', 'frames', 'subject', 'part', 'shot', 'margin', 'eventFraction'] : ['views', 'contacts', 'part'];
   if (Object.keys(options).some(k => k !== 'size' && !fields.includes(k))) {
     fail(`For ${item.type} inspection use size and ${fields.join(', ')}.`);
   }
@@ -55,7 +55,7 @@ function setup(item, plan, options) {
     Array.from(list).some(value => video ? !Number.isSafeInteger(value) || value < 0 : !inspectionViews.includes(value)))) {
     fail(video ? 'Choose 1 to 8 distinct, nonnegative frame indices.' : `Choose 1 to 8 distinct views from ${inspectionViews.join(', ')}.`);
   }
-  return { target: item.name, type: item.type, fingerprint: plan.fingerprint, tile: { width, height }, focus: focusPart(subject, options.part) };
+  return { target: item.name, type: item.type, fingerprint: plan.fingerprint, tile: { width, height }, focus: focusPart(video ? subject : 'model', options.part) };
 }
 
 // Orient the camera around the *bounds* center. A model exported in world
@@ -112,9 +112,16 @@ function sceneFacts(scene, data, rays, options, parts) {
     }, data.focus);
   const facts = { kind: base.kind, ...(composite && { composite }), flags: report.flags };
   if (model) {
-    for (const id of sampled.keys()) data.seen.add(id);
+    // Keep the whole silhouette and visible part list when the second
+    // ray query isolates just one part, even if its key is missing.
+    let hits = 0;
+    for (const [id, count] of sampled) {
+      data.seen.add(id);
+      hits += count;
+    }
     limited([...sampled.keys()].sort((a, b) => a - b), 64, facts, 'partIndices');
-    facts.coverage = report.subject?.coverage;
+    facts.coverage = data.focus ? rounded(hits / (data.grid[0] * data.grid[1])) : report.subject?.coverage;
+    if (data.focus && report.subject) facts.subject = report.subject;
   } else {
     facts.camera = camera(base.view);
     const ids = base.objects.map(o => o.id);
@@ -123,7 +130,6 @@ function sceneFacts(scene, data, rays, options, parts) {
     if (found.size < ids.length) limited(ids.filter(id => !found.has(id)), 16, facts, 'unsampled');
     if (subject) {
       facts.subject = report.subject;
-      if (facts.subject) limited(facts.subject.blockers, 8, facts.subject, 'blockers');
       const actor = base.objects.find(o => o.id === subject);
       if (actor) {
         facts.pose = pose(actor);
@@ -132,6 +138,7 @@ function sceneFacts(scene, data, rays, options, parts) {
       }
     }
   }
+  if (facts.subject) limited(facts.subject.blockers, 8, facts.subject, 'blockers');
   return facts;
 }
 
@@ -208,7 +215,7 @@ function pack(data, entries, sceneFor, options, parts, observeTile) {
   const rows = Math.ceil(entries.length / columns);
   const sheet = graphics.raster(columns * width, rows * (height + band));
   sheet.rect(0, 0, sheet.width, sheet.height, '#0d1421');
-  const rays = positionRays(graphics.faces, Boolean(options.subject));
+  const rays = positionRays(graphics.faces, Boolean(options.subject || data.focus));
   const frames = new Set();
   const tiles = entries.map((entry, i) => {
     const x = i % columns * width, y = Math.floor(i / columns) * (height + band);

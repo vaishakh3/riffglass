@@ -262,7 +262,7 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
         const data = controlData(details);
         return result(typeof args.request === 'object' ? boundedControls(data) : data, bytes ? [{ type: 'image', mimeType: 'image/png', data: bytes.toString('base64') }] : []);
       });
-    tool(server, 'riffglass_inspect', 'PNG contact sheet. For mesh views, contacts true or [partA, partB] measures surface gaps and crossings in metres. For video (auto-select by default) give a subject ID for poses, occlusion and margin. Add part for an exact key on that subject. Optional draft previews an unsaved patch. Tile size 64–320 even pixels.',
+    tool(server, 'riffglass_inspect', 'PNG contact sheet. For mesh views, contacts true or [partA, partB] measures surface gaps and crossings in metres. For video (auto-select by default) give a subject ID for poses, occlusion and margin. Add part to check visibility and blockers of an exact key on a mesh or film subject. Optional draft previews an unsaved patch. Tile size 64–320 even pixels.',
       inspectionInput, readOnly, async (args, request) => {
         const { png, report } = await sheets.inspect(args, request.signal);
         return result(report, [{ type: 'image', mimeType: 'image/png', data: png.toString('base64') }]);

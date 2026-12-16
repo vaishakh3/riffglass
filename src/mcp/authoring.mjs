@@ -14,7 +14,7 @@ export const authoringTools = new Map(Object.entries({
   fixes: 'Find compiler-checked fixes for source or a draft.',
   control_preview: 'Try one English request or id/value/expectedSha256. Optional frame PNG. Review affectedTargets.',
   control_apply: 'Set one checked value or pass the preview’s apply object.',
-  inspect: 'PNG. Mesh contacts true or [partA, partB] measures gaps and crossings. Video frames or highlights with subject visibility. part selects an exact key on subject. size 64–320 even. draft tries a patch.',
+  inspect: 'PNG. Mesh contacts true or [partA, partB] measures gaps and crossings. Video frames or highlights with subject visibility. part checks a mesh key or a key on a film subject. size 64–320 even. draft tries a patch.',
   preview_frame: 'PNG at zero-based frame. Default authored, layout is fastest.',
   initialize: 'Create project in selected directory. Never overwrites.',
   job_start: 'Start build, render or verify-film on the returned manifest. Pass id to job_wait.',

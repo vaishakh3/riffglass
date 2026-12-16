@@ -69,7 +69,7 @@ function extent({ axes, position, scale, mesh }, view, basis, span, aspect, marg
 export function focusPart(subject, part) {
   if (part === undefined) return;
   if (!subject || !core.validPartKey(part)) {
-    throw new Diagnostic('RG405', 'Choose a subject and an exact part key of up to 128 characters with slash-separated identifiers.');
+    throw new Diagnostic('RG405', 'Use an exact part key of up to 128 characters with slash-separated identifiers. For video also choose a subject.');
   }
   return { key: part, rays: positionRays(piece => piece.key === part ? graphics.faces(piece) : []) };
 }

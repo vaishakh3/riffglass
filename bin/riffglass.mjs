@@ -86,7 +86,7 @@ Options:
   --budget <limits>      Cap delivery work, e.g. frames=24,samplePixels=3200000
   --shutter <degrees>    Set the fallback exposure angle, 1–360 (default 180 with temporal sampling)
   --subject <id>         Check this object in framing or film inspection
-  --part <key>           Focus on an exact named part of --subject
+  --part <key>           Check visibility of a named mesh part or part of a film --subject
   --margin <fraction>    Check the entire subject against the frame edges (0 to less than 0.5)
   --clearance <metres>   Flag geometry closer than this camera depth (default 0.25)
   --stride <frames>      Sample every Nth frame in framing (default 1)
@@ -604,6 +604,13 @@ try {
             }
           }
           project.write(output, png);
+          if (data.type === 'Mesh' && data.part) {
+            for (const { view, subject, flags } of data.tiles) {
+              const blocker = subject?.blockers[0];
+              lines.push([data.part, view, ...flags, subject?.potential && `${subject.visible}/${subject.potential} rays clear`,
+                blocker && `behind ${blocker.part ?? 'unnamed part'} (${blocker.count})`].filter(Boolean).join(' · '));
+            }
+          }
           if (data.contacts) {
             const { checked, total, separatedByBounds, unchecked, shown, limited } = data.contacts;
             const note = limited ? ' · limited by ' + limited.join(', ') : '';
