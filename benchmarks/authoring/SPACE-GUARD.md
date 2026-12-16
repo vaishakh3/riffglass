@@ -8,4 +8,14 @@ Each of 12 requests gets all six editable part and field combinations. The reque
 
 All 80 synthetic probes pass without restrictions. Export locks block 12. The part check blocks 36 more, including all 18 remaining wrong-twin substitutions on supported edits. Both requests for two changes omit the direction, so two matching boxes cause an ambiguity refusal. A host must still check whether a request needs several edits.
 
-All eight intended edits pass, as do 16 wrong fields and eight wrong values on the correct part. Check the field and amount separately. These are regression counts over deliberately chosen substitutions. They measure neither model accuracy nor explicit refusals.
+The part check alone keeps all eight intended edits, 16 wrong fields and eight wrong values on the correct part. Run `node --test test/space-change.test.mjs test/part-change.test.mjs` to repeat the same probes with [`requireChange`](../../docs/javascript-api.md#check-a-part-selection).
+
+| Cumulative constraints | Proposals left | Intended edits left |
+| --- | ---: | ---: |
+| Valid part tuple | 80 | 8 |
+| Protect other exports | 68 | 8 |
+| Match the part | 32 | 8 |
+| Match the field | 16 | 8 |
+| Match the resulting value | 8 | 8 |
+
+A trusted host must supply the field and measurement independently. For instance, when the user has entered `120 mm` as a diameter in a form, the host can require `["diameter", "120mm"]`. A radius of `6cm` passes and `12cm` fails. Copying the model’s own proposed value into the constraint would defeat the check. These counts come from deliberately chosen substitutions, with no new model calls. The [original study](../../docs/release/agent-proof/space/) scores are unchanged.

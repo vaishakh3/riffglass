@@ -307,6 +307,22 @@ The SDK checks all saved parts, including fixed ones, and never substitutes anot
 
 This checks the selected key before the edit. It cannot verify the intended amount, screen position or visibility. Pass the same request to `previewControl` or save it as `synth/request.json` and run `riffglass propose Model --project synth --input request.json --json`.
 
+### Check the field and measurement
+
+If the app already knows the whole tuple, submit it directly. Use `requireChange` when a designer chooses a field or measurement and delegates finding the part. Keep the requirement in the host. A model that supplies both the proposal and its constraints could repeat the same mistake.
+
+```js
+const checked = project.proposeControl('Model', {
+  sheetRevision: detail.sheetRevision,
+  part: ['dial_right', 'radius', '6cm'], // candidate
+  requireChange: ['diameter', '120mm'], // designer's measurement
+});
+```
+
+Use `['width']` for the field alone, `['x', '-4cm']` for a final position, or `['width', 'by', '+5cm']` for a change from the selected part’s saved width. Equivalent absolute and relative edits pass when the [exact measurement](#edit-one-named-part-with-a-measurement) gives the same stored value. Diameter and radius share a field. `['color', '#338ad6']` checks the new paint case-insensitively.
+
+This check alone allows any editable part with that field. Combine it with `requirePart` to check the key and current paint, and `preserveTargets` for locked exports. A mismatch declines without suggesting a control. A malformed tuple raises `RG429`. Invalid or inexact measurements decline. The same JSON works for `previewControl` and CLI `propose` or `inspect` with `--input`.
+
 ### Use sheets in the CLI
 
 The CLI prints the SDK result, indented by default or one line with `--json`. For English requests use a project-relative UTF-8 `.txt` file or stdin up to 2,048 bytes. For a control or part sheet use `riffglass check <target> --sheet controls` or `--sheet parts`, then pass a project-relative `.json` request to `propose` or `inspect` with `--input`. Both `declined` and `proposed` exit successfully. Inspect `status`. A malformed request or project exits with code 1, an invalid invocation with code 2. To inspect it, add `--input` to [`inspect`](inspection.md#look-at-an-unsaved-change). For a checked write, use [MCP](mcp.md#preview-a-direction).

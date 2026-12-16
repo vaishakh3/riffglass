@@ -137,11 +137,13 @@ export function partSheet(project, sources, target, budget = Infinity, { spatial
 
 const decline = (reason, candidates = []) => ({ reason, candidates });
 
+const storedField = field => field === 'diameter' ? 'radius' : field;
+
 function partChoice(program, target, controls, selection) {
   const [part, field] = selection, by = selection.length === 4;
   const diameter = field === 'diameter';
   const binding = partFields(program, target).find(row =>
-    row.part === part && row.field === (diameter ? 'radius' : field));
+    row.part === part && row.field === storedField(field));
   if (!binding) return decline('Choose a part and field from this sheet. A radius also accepts diameter.');
   const control = controls.find(c => c.id === binding.id);
   const amount = selection.at(-1);
@@ -161,7 +163,7 @@ function partChoice(program, target, controls, selection) {
 
 // Require plain data. Reject sparse or extended tuples, inherited properties,
 // getters and proxies before accessing any proposed control or literal.
-function plain(object, array, fields = ['sheetRevision', 'selection', 'part', 'preserveTargets', 'requirePart']) {
+function plain(object, array, fields = ['sheetRevision', 'selection', 'part', 'preserveTargets', 'requirePart', 'requireChange']) {
   if (!object || typeof object !== 'object' || types.isProxy(object) || Array.isArray(object) !== array ||
       Object.getPrototypeOf(object) !== (array ? Array.prototype : Object.prototype)) return false;
   const keys = Reflect.ownKeys(object);
@@ -225,6 +227,29 @@ function checkPart(project, sources, target, key, { shape, paint, extreme }) {
   }
 }
 
+function changeRequirement(input, byPart) {
+  if (!Object.hasOwn(input, 'requireChange')) return;
+  const rule = input.requireChange;
+  if (!byPart || !plain(rule, true) || rule.length < 1 || rule.length > 3 || rule.some(v => typeof v !== 'string') ||
+      !['width', 'height', 'depth', 'radius', 'diameter', 'x', 'y', 'z', 'color'].includes(rule[0]) ||
+      (rule.length === 3 && (rule[1] !== 'by' || rule[0] === 'color'))) {
+    throw new Diagnostic('RG429', 'Use requireChange with a part tuple. Give [field], [field, value] or [lengthField, "by", signedDelta].');
+  }
+  return rule;
+}
+
+// Compare the resulting literal on this binding, so 12 cm in diameter
+// agrees with a 60 mm radius and a delta uses the saved field value.
+function matchesChange(rule, field, { control, value }) {
+  if (!control || storedField(rule[0]) !== storedField(field)) return false;
+  if (field === 'color') {
+    return isHex6(value) && (rule.length === 1 || (isHex6(rule[1]) && value.toLowerCase() === rule[1].toLowerCase()));
+  }
+  return rule.length === 1 || value === partMetres(rule.at(-1), {
+    diameter: rule[0] === 'diameter', from: rule.length === 3 ? control.value : undefined,
+  });
+}
+
 function selectControl(project, sources, target, controls, input) {
   const invalid = () => {
     throw new Diagnostic('RG429', 'Supply sheetRevision with one selection or part tuple (or null) and optional preserveTargets.');
@@ -233,6 +258,7 @@ function selectControl(project, sources, target, controls, input) {
   const byPart = Object.hasOwn(input, 'part');
   if (byPart === Object.hasOwn(input, 'selection')) invalid();
   const requirement = partRequirement(input, byPart);
+  const change = changeRequirement(input, byPart);
   const revision = input.sheetRevision;
   const preserve = Object.hasOwn(input, 'preserveTargets') ? input.preserveTargets : [];
   if (typeof revision !== 'string' || !/^[0-9a-f]{64}$/.test(revision) || !plain(preserve, true) ||
@@ -252,6 +278,9 @@ function selectControl(project, sources, target, controls, input) {
       if (refusal) return refusal;
     }
     const result = partChoice(project.program, target, controls, selection);
+    if (change && !matchesChange(change, selection[1], result)) {
+      return decline('The proposed field or value does not match requireChange.');
+    }
     if (!result.control) return result;
     ({ control, value } = result);
   } else {
@@ -283,10 +312,13 @@ export function proposeControl(project, sources, target, request) {
     ? resolveDirection(controls, request, id => affected = affectedTargets(project.program, id), target, project.program.exports.keys(),
       project.program.exports.get(target).type)
     : selectControl(project, sources, target, controls, request);
-  if (!decision.control) return { target, status: 'declined', ...decision };
+  const guarded = typeof request !== 'string' && Object.hasOwn(request, 'requireChange');
+  if (!decision.control) return { target, status: 'declined', ...decision, ...(guarded && { candidates: [] }) };
   const { control, value } = decision;
   const { id, name, path, type, sha256: expectedSha256 } = control;
-  const decline = reason => ({ target, status: 'declined', reason, candidates: [id] });
+  const decline = reason => guarded
+    ? { target, status: 'declined', reason: 'Cannot propose the required change.', candidates: [] }
+    : { target, status: 'declined', reason, candidates: [id] };
   if (control.readOnly) return decline('This control belongs to a locked package.');
   const source = sources.get(path);
   let patch;

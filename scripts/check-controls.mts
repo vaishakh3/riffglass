@@ -1,6 +1,28 @@
 // Type-check the public package entry and its discriminated unions without emitting JavaScript.
 import { composeModel, draftLayout, layoutModel, openProject } from 'riffglass';
-import type { ControlPreview, ControlProposal, PartRequirement, PartSelection, Project, ProjectControl } from 'riffglass';
+import type { ControlPreview, ControlProposal, PartChangeRequirement, PartRequirement, PartSelection, Project, ProjectControl } from 'riffglass';
+
+export function checkMeasurements(project: Project) {
+  const sheetRevision = project.partSheet('Model').sheetRevision;
+  const part = ['dial_right', 'radius', '6cm'] as const;
+  const requireChange = ['diameter', 'by', '-6cm'] as const satisfies PartChangeRequirement;
+  const request = { sheetRevision, part, requireChange } as const satisfies PartSelection;
+  project.proposeControl('Model', request);
+  project.previewControl('Model', request);
+  project.proposeControl('Model', { sheetRevision, part, requireChange: ['diameter', '120mm'] });
+  project.proposeControl('Model', { sheetRevision, part, requireChange: ['z'] });
+  project.proposeControl('Model', { sheetRevision, part, requireChange: ['color', '#ffffff'] });
+  // @ts-expect-error A field is required.
+  project.proposeControl('Model', { sheetRevision, part, requireChange: [] });
+  // @ts-expect-error Colors have no relative edits.
+  project.proposeControl('Model', { sheetRevision, part, requireChange: ['color', 'by', '#111111'] });
+  // @ts-expect-error Attachment faces are not fields.
+  project.proposeControl('Model', { sheetRevision, part, requireChange: ['right'] });
+  // @ts-expect-error A measurement must be a string.
+  project.proposeControl('Model', { sheetRevision, part, requireChange: ['z', 0.1] });
+  // @ts-expect-error Control ID requests cannot carry a part change requirement.
+  project.proposeControl('Model', { sheetRevision, selection: ['main.rg#a', 0.1], requireChange });
+}
 
 export function preserveMotion(project: Project) {
   const film = project.film('Mira');

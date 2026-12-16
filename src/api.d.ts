@@ -523,6 +523,7 @@ export interface ControlSelection {
   readonly sheetRevision: string;
   readonly selection: readonly [id: string, value: ProjectControl['value']] | null;
   readonly requirePart?: never;
+  readonly requireChange?: never;
   readonly preserveTargets?: readonly string[];
 }
 
@@ -571,7 +572,14 @@ export type PartRequirement = {
   [K in keyof PartCriteria]: Pick<PartCriteria, K> & Partial<PartCriteria>
 }[keyof PartCriteria];
 
+export type PartChangeRequirement =
+  | readonly [field: PartLengthField | 'diameter' | 'color']
+  | readonly [field: PartLengthField | 'diameter' | 'color', value: string]
+  | readonly [field: PartLengthField | 'diameter', operation: 'by', signedDelta: string];
+
 export interface PartSelection {
+  /** Independent field and optional final value or change from the saved value. Does not select a part. */
+  readonly requireChange?: PartChangeRequirement;
   /** Independent host constraint. Decline unless the selected key is the unique match. */
   readonly requirePart?: PartRequirement;
   readonly sheetRevision: string;
