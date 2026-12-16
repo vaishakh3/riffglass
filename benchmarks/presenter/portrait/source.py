@@ -219,6 +219,15 @@ def validate(ann, im):
         raise ValueError("Check left and right (subject's own sides), eye, nose and mouth positions")
     if not any(i["set"] == "hold" and i["visible"] and i["confidence"] > 0 for i in points.values()):
         raise ValueError("Reserve at least one visible landmark for evaluation")
+    if "skin" in ann:
+        if not isinstance(ann["skin"], str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", ann["skin"]):
+            raise ValueError("Supply skin as a six-digit sRGB colour, e.g. #af7154")
+        if "skinExposureEV" in ann:
+            raise ValueError("Choose skin or skinExposureEV, not both")
+    if "skinExposureEV" in ann and (not number(ann["skinExposureEV"]) or abs(ann["skinExposureEV"]) > 2):
+        raise ValueError("Choose skinExposureEV between -2 and 2 stops")
+    if ann.get("sweater", "mulberry") not in ("mulberry", "teal"):
+        raise ValueError("Choose a mulberry or teal sweater")
     ann.setdefault("groom", "knot")
     if ann["groom"] not in ("knot", "coil"):
         raise ValueError("Choose the knot or coil groom")

@@ -71,6 +71,8 @@ def manifest(folder, expected):
         raise ValueError("Expected portrait geometry, guides and template hashes")
     if type(info.get("textureSize")) != int or info["textureSize"] not in (512, 1024):
         raise ValueError("Unsupported atlas size")
+    if info.get("sweater", "mulberry") not in ("mulberry", "teal"):
+        raise ValueError("Unknown portrait sweater")
     models = info.get("models")
     if not isinstance(models, dict) or set(models) != set(NAMES) | {"eyes-studio"}:
         raise ValueError("Expected six portrait models and a studio eye calibration")
@@ -115,6 +117,8 @@ def instantiate(folder, expected, camera, out, performance):
         files[key] = info["models"][slot]
     (out / "guides.npz").write_bytes(guide)
     performance.update(dict.fromkeys(FLAGS, True))
+    if "sweater" in info:
+        performance["sweater"] = info["sweater"]
     if info["textureSize"] == 1024:
         performance["portraitMap"] = True
     performance.update(

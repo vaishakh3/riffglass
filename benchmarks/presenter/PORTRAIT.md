@@ -117,6 +117,31 @@ one photo. A source-specific brow fit generates individual moving fibres.
 The hair, iris pattern, cloth, oral anatomy and unobserved skin come from
 procedural priors.
 
+### Calibrate materials
+
+Under even, neutral frontal light, [eight skin patches](portrait/swatches.py)
+provide a common exposure and colour anchor for face, ears and throat.
+The calibration uses the response of the stock skin under the `front`
+setup described below. Speculars, shadows, heavy makeup and colour casts
+can bias that estimate. Inspect the reported medians, patch positions and
+spread in `transfer.json`. The `review` flag highlights weak support or a
+wide spread. At least five of the eight patches must be usable.
+
+To adjust the result add `"skinExposureEV": -0.25` to the top level of the
+annotation before baking. A one-stop increase doubles the estimated linear
+skin reflectance, up to the display gamut. Range is −2 to +2. For direct
+control of the procedural base, use `"skin": "#af7154"` instead. Local
+pigment still transfers. Use `"sweater": "teal"` to change the default
+mulberry knit.
+
+The [iris sampler](portrait/iris.py) searches for the limbus in both
+annotated apertures. It excludes the pupil, lids and bright reflections,
+samples two bands of the lower iris, then adjusts exposure with a bounded
+gain based on the nearby eye white. Both eyes share the accepted pair
+of colours. Low resolution, obstruction, inconsistent radii or incompatible
+palettes retain the prior brown colours. See `transfer.json` for fallback
+reasons. Striations and wet surfaces remain procedural.
+
 ## Files and invalidation
 
 - `identity.json` binds the v1 ID and rig, source and annotation hashes, template,

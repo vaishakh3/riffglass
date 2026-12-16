@@ -304,6 +304,11 @@ def paint(
         pigment = np.array([134 / 175.0, 80 / 113.0, 59 / 84.0], dtype=np.float32)
         pigment = pigment + (np.array([0.81, 0.68, 0.74]) - pigment) * edge[..., None]
         color = color * pigment
+    elif actor.skin != SKIN:
+        # Keep the tonal relationships on the eyelids and nose, grade the
+        # wet vermilion more gently and meet the same neck swatch at the cut.
+        ratio = rgb(actor.skin) / rgb(SKIN)
+        color *= ratio + (ratio**0.82 - ratio) * edge[..., None]
     color = mix(color, actor.skin, (6.45 - y) * 4.0 * np.clip((1.1 - z) * 5, 0, 1))
     surface = np.zeros_like(color)
     wet = moisture + 0.074 * spot(0.027, 7.057, 0.175, 0.155) + 0.055 * spot(0.023, 7.425, 0.134, 0.211)

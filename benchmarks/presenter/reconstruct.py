@@ -18,6 +18,8 @@ from head import SOURCE
 from meshfile import glb
 from native_shade import native_shade
 from portrait import asset, source
+from portrait.iris import iris_swatches
+from portrait.swatches import skin_swatch
 from portrait.diagnostics import geometry, measure, overlays
 from portrait.fit import fit, project
 from portrait.texture import distortion, transfer
@@ -29,7 +31,12 @@ class Appearance:
         self.rgb = pixels
         self.ann = annotation
         self.cam = camera
-        self.actor = replace(MIRA, iris_edge=(54.0, 41.0, 29.0), iris_inner=(92.0, 59.0, 35.0))
+        skin, self.skin = skin_swatch(pixels, annotation)
+        inner, edge, self.iris = iris_swatches(
+            pixels, annotation["contours"], fallback_edge=(54, 41, 29), fallback_inner=(92, 59, 35)
+        )
+        self.actor = replace(MIRA, skin=skin, iris_edge=edge, iris_inner=inner)
+        self.sweater = annotation.get("sweater", "mulberry")
         self.coverage = None
         self.report = None
 
@@ -49,6 +56,7 @@ class Appearance:
         face["texture"], self.coverage, self.report = transfer(
             self.rgb, xy, depth, uv, tri, face["texture"], self.ann["contours"], pigment_detail=True
         )
+        self.report.update(skin=self.skin, iris=self.iris)
         self.report["distortion"] = distortion(xy, depth, uv, tri, self.coverage)
 
 
@@ -173,6 +181,12 @@ def bake(photo, landmarks, destination, *, size=1024, review=False):
                 brows="projected-guides/v1",
                 pigment="local-absorption/v1",
                 appearance=asdict(portrait.actor),
+                sweater=portrait.sweater,
+                palette=dict(
+                    skin=portrait.skin["method"],
+                    iris=portrait.iris["method"],
+                    fallback=portrait.iris["fallback"],
+                ),
                 geometry="shared neutral in metres, eight additive face targets",
                 calibration={name: list(camera.eye) for name, camera in CAMERAS.items()},
             ),

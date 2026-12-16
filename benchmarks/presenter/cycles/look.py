@@ -45,7 +45,7 @@ def shader(name):
     return mat, tree, base
 
 
-def material(actor, part, info, maps, *, bob, density, finish=pores.finish, soft_limbus=False):
+def material(actor, part, info, maps, *, bob, density, finish=pores.finish, soft_limbus=False, mulberry=True):
     """One independent shader per original named part."""
     mat, tree, bs = shader(actor + "." + part)
     link = tree.links.new
@@ -126,7 +126,7 @@ def material(actor, part, info, maps, *, bob, density, finish=pores.finish, soft
         tone = (
             jacket_shade.shade(tree, bs, part, tone)
             if bob
-            else drape.shade(tree, bs, part, tone, mulberry=True)
+            else drape.shade(tree, bs, part, tone, mulberry=mulberry)
         )
     elif part in ("EyeR", "EyeL"):
         tone = cornea.shade(tree, bs, tone)
@@ -258,7 +258,10 @@ def shoot(cfg):
         import hero_skin as skin
         from orbit import Orbit
 
-    mat = partial(material, bob=bob, density=cfg.density, finish=skin.finish, soft_limbus=cfg.soft_limbus)
+    mat = partial(
+        material, bob=bob, density=cfg.density, finish=skin.finish, soft_limbus=cfg.soft_limbus,
+        mulberry=take.get("sweater", "mulberry") == "mulberry",
+    )
     if cfg.fabric:
         import fabric
 
