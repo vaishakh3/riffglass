@@ -27,10 +27,30 @@ def _rings(model):
     j = 2 + np.arange(4)[:, None] * 2 + 9 * np.arange(4)
     rings = np.concatenate((root[:, None], np.roll(tris[:, j, 2], 1, axis=2)), axis=1)
     tip = tris[:, 10, 2]
-    if not np.array_equal(tris[:, 10::9, 2], np.repeat(tip[:, None], 4, axis=1)):
-        raise ValueError("Unexpected brow triangle order")
-    if len(np.unique(np.r_[rings.ravel(), tip])) != len(model.vertices):
+    # An SDK export can duplicate a corner at a hard normal. Check *each*
+    # extra index against its original station, including all position targets
+    # and joint weights. Coincident roots alone do not imply the same hair.
+    station = np.column_stack((rings.reshape(len(tris), 20), tip))
+    if len(np.unique(station)) != station.size or not np.array_equal(
+        np.unique(faces), np.arange(len(model.vertices))
+    ):
         raise ValueError("Unexpected brow vertices")
+    cross = [(0, 2, 1), (0, 3, 2)]
+    for side in range(4):
+        for row in range(0, 16, 4):
+            a, b = row + side, row + (side + 1) % 4
+            cross.extend(((a, b, b + 4), (a, b + 4, a + 4)))
+        cross.append((16 + side, 16 + (side + 1) % 4, 20))
+    expected = station[:, np.asarray(cross)]
+    split = tris != expected
+    if split.any():
+        left, right = tris[split], expected[split]
+        values = [model.vertices, model.colors, *getattr(model, "shares", ())]
+        values.extend(d for d, _ in getattr(model, "deltas", ()))
+        if np.intersect1d(left, station).size or any(
+            v is not None and not np.array_equal(v[left], v[right]) for v in values
+        ):
+            raise ValueError("Unexpected brow triangle order or inconsistent corner motion")
     return rings, tip
 
 

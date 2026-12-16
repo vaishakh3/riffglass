@@ -69,6 +69,28 @@ def _fixture(actor=MIRA):
 
 
 class BrowTest(unittest.TestCase):
+    def test_normal_split_only_when_the_entire_station_moves_together(self):
+        src, _, _, _ = _fixture()
+        obj = src.actors["brows"]
+        rings, tips = lashes._rings(obj)
+        faces = obj.parts[0].faces
+        old = faces[2, 0]
+        faces[2, 0] = len(obj.vertices)
+        obj.vertices = np.vstack([obj.vertices, obj.vertices[old]])
+        obj.colors = np.vstack([obj.colors, obj.colors[old]])
+        obj.shares = [np.ones((len(obj.vertices), 1))]
+        obj.deltas = [(np.zeros_like(obj.vertices), np.zeros_like(obj.vertices))]
+        obj.deltas[0][1][-1, 0] = 0.5  # shading only
+        new_rings, new_tips = lashes._rings(obj)
+        np.testing.assert_array_equal(new_rings, rings)
+        np.testing.assert_array_equal(new_tips, tips)
+        for arr in (obj.vertices, obj.colors, obj.shares[0], obj.deltas[0][0]):
+            value = arr[-1, 0]
+            arr[-1, 0] += 0.000001
+            with self.assertRaisesRegex(ValueError, "corner motion"):
+                lashes._rings(obj)
+            arr[-1, 0] = value
+
     def test_opt_in_and_taper(self):
         src, detail, frame, centers = _fixture()
         rig = SimpleNamespace(source=src, face_subdivision=detail)
