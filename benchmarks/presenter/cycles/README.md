@@ -77,6 +77,24 @@ python3 -B "$c/check_flicker.py" "$out/images" "$out/timing.json" \
 
 Both checks use display luma on an 8-bit scale. The motion allowance scales with width. The filters and thresholds are fixed in pixels and code values, so compare takes at the same size and detector setting. Sample windows follow the eyes and mouth or use the wardrobe framing. They can include other materials. A glint, an occlusion or fast motion can produce a candidate. A persistent speck, a subtle color change or a reversal hidden by a nearby edge may escape detection. Review the actual triplets and [check the encoded film](../filmcheck.py) separately.
 
+### Track skin detail through motion
+
+Use [the surface check](check_skin_motion.py) with the same SDK capture and verified front-facing Cycles images. It needs NumPy, SciPy and Pillow. The default covers all 120 frames. To inspect a short run, list increasing frame numbers.
+
+```sh
+python3 -B "$c/check_skin_motion.py" "$out/shot.bin" "$out/images" > "$out/skin-motion.json"
+python3 -B "$c/check_skin_motion.py" "$out/shot.bin" "$out/images" --frames 4 5 6
+```
+
+The checker places a 0.5 mm grid on three rectangles in bind-space XY, stores triangle coordinates on the subdivided face, then projects those 3D points through each frame’s animated camera. It rejects clipped, glancing and self-occluded samples. The patches avoid the eyes, lips and hairline by design. Check for foreground hair or props yourself. Display-only orbital corrections and shutter integration are omitted from the tracking model.
+
+The signal is local contrast in 8-bit luma, measured by subtracting Gaussian filters with σ 0.22 and 0.95 mm after bilinear sampling. The outer 2 mm of each grid are discarded. At widths above 540 px a Gaussian prefilter uses σ = width / 1080 px. Match resolution, framing, model, lighting, shutter, sensor, filter settings and frame selection when comparing recipes.
+
+* `detailRms` includes both texture and noise. `meanMapRms` measures the averaged map, and `temporalRms` measures departures from it. Their squared values sum to the squared detail RMS.
+* `sharedPower` averages the pointwise product across **distinct** frames in squared luma levels. Independent zero-mean noise cancels in expectation. A negative value is possible. Persistent lighting and denoising artifacts can contribute as well.
+* `pairs` shows the measured spacing, projected motion and contrast changes. Compare `trackedDeltaRms` against `screenDeltaRms`, which keeps the previous frame’s screen coordinates. Small motion weakens this control.
+* Only consecutive selections receive `adjacent` metrics. With at least three consecutive frames, `triplets.middleErrorRms` compares each middle map with the mean of its two neighbors. Inspect the triplet around `peakFrame`. Shading, resampling, occlusion, motion blur and sensor noise can all raise this value. A smooth, featureless face can score zero.
+
 ## Choose the look
 
 | Control | Meaning |
