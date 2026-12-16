@@ -47,6 +47,22 @@ node --expose-gc --max-old-space-size=1680 "$c/encode.mjs" --verify "$out/actor"
 
 The [encoder](ENCODING.md) checks the render record, frame receipts, decoded video and the exact stereo WAV against the original project. For a restart keep `render.json` and the hidden `.frames` directory. Each completed image is published via a local hard link from a temporary directory, with a matching receipt. Use a filesystem that supports hard links. Existing mismatched frames, models or recipes stop the run. Pick another output folder for a different recipe. A stopped process can leave an ignored temporary folder. Keep the same machine, package versions and environment. The hashes cannot identify changes in a shared library or prove authorship.
 
+### Inspect a sequence for flicker
+
+[Check the original pictures](check_flicker.py) before encoding. Use a front-facing phone take at 72 to 1080 pixels wide, its [timing report](../timing.py), NumPy and Pillow. The command below reads 24 consecutive PNGs, verifies each against the render receipt and scores frames 13 through 34. Omit the range to check a complete sequence. Only interior frames have two neighbors.
+
+```sh
+python3 -B "$p/timing.py" "$out/actor" "$out/timing.json" --capture "$out/shot.bin"
+python3 -B "$c/check_flicker.py" "$out/images" "$out/timing.json" \
+  --first 12 --last 35 > "$out/flicker.json"
+```
+
+* **Point** finds a brief bright or dark speck. At 540 pixels wide it must exceed both neighboring frames’ 7 × 7 ranges and the current 3 × 3 local mean by at least 28 levels in the same direction.
+* **Patch** inspects 7 × 7 box averages for changes of at least nine levels beyond the two neighboring ranges. It also responds to intended expression changes. A blink may be the strongest change in the whole clip.
+* Read `full.brightFrames` and `full.darkFrames` within each section for the count and largest excursion in each affected frame. Coordinates start at the upper left. Counts measure pixels across frames. The largest signed changes per window are listed even below threshold. Eye or mouth regions get a `Moving` suffix when the respective opening spans at least 1 mm over three frames.
+
+Both checks use display luma on an 8-bit scale. The motion allowance scales with width. The filters and thresholds are fixed in pixels and code values, so compare takes at the same size and detector setting. Sample windows follow the eyes and mouth or use the wardrobe framing. They can include other materials. A glint, an occlusion or fast motion can produce a candidate. A persistent speck, a subtle color change or a reversal hidden by a nearby edge may escape detection. Review the actual triplets and [check the encoded film](../filmcheck.py) separately.
+
 ## Choose the look
 
 | Control | Meaning |
