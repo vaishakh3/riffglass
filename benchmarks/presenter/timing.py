@@ -18,6 +18,8 @@ from types import SimpleNamespace
 
 import numpy as np
 
+from cast import eye_lifts
+
 
 FPS = 24
 TIME = np.arange(120) / FPS
@@ -257,7 +259,7 @@ def opening(lids, pupil, camera):
     return np.subtract(*np.array(y).T)
 
 
-def ocular(face, eyes, shot, ids, tag):
+def ocular(face, eyes, shot, ids, tag, pivot_mm=0.0):
     (iris,) = np.flatnonzero(np.max(abs(eyes.attr(tag, "TEXCOORD_0") - 0.5), axis=1) < 1e-6)
     base, pupil = eyes.points(tag, iris, shot.w)
     rim, moving = face.points("Face", ids, shot.w)
@@ -265,7 +267,7 @@ def ocular(face, eyes, shot, ids, tag):
     (top, z1), (bottom, z2) = [
         [np.interp(x, e[:, 0], e[:, j]) for j in (1, 2)] for e in (row[row[:, 0].argsort()] for row in rim)
     ]
-    center = np.array([x, bottom + 0.52 * (top - bottom), 0.5 * (z1 + z2) - 0.0123])
+    center = np.array([x, bottom + 0.52 * (top - bottom) + pivot_mm / 1000, 0.5 * (z1 + z2) - 0.0123])
     optical = shot.spin(unit(pupil - center))
     target = unit(shot.eye - shot.world(center))
     right = unit(np.cross([0, 1, 0], target))
@@ -277,10 +279,13 @@ def ocular(face, eyes, shot, ids, tag):
     return gap, angle, xy, shot.box(base, (33, 15))
 
 
-def geometry(project, root, shot):
+def geometry(project, root, shot, *, pivots=(0, 0)):
     face, eyes = [Mesh(project / f"{part}.glb") for part in ("face", "eyes")]
     ids, seams = landmark_map(root, face)
-    eye = [ocular(face, eyes, shot, side, tag) for side, tag in zip(seams, ("EyeR", "EyeL"))]
+    eye = [
+        ocular(face, eyes, shot, side, tag, mm)
+        for side, tag, mm in zip(seams, ("EyeR", "EyeL"), pivots, strict=True)
+    ]
     gaps, angles, xy, boxes = [np.stack(lane, axis=1) for lane in zip(*eye)]
     base, pose = face.points("Face", [ids[521], ids[524]], shot.w)
     # Only use rigid landmarks. The chin and throat may have mixed skin weights.
@@ -486,7 +491,8 @@ def inspect(project, root, capture=None):
     rms = np.sqrt(np.mean(pcm**2, axis=1))
     shot = Shot(text)
     sys.path.insert(0, str(root / "cycles"))
-    lids, gaze, gaze_xy, lips, nose, boxes = geometry(project, root, shot)
+    pivots = eye_lifts(perf.get("identity", {}))
+    lids, gaze, gaze_xy, lips, nose, boxes = geometry(project, root, shot, pivots=pivots)
     chest, delta = breathing(project, shot)
     frames = []
     for i, t in enumerate(TIME):

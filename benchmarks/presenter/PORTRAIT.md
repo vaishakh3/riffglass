@@ -142,6 +142,13 @@ of colours. Low resolution, obstruction, inconsistent radii or incompatible
 palettes retain the prior brown colours. See `transfer.json` for fallback
 reasons. Striations and wet surfaces remain procedural.
 
+The baked eye pivots follow the fitted opening. Each eye moves up by
+`clamp(0.48 × gapMm − 3.12, 0, 1.32)` millimetres to let the upper lid
+cover more of the iris. The constants are rig choices. The [calibration](eyes.py)
+uses the undeformed lid edges, without fitting the annotated pupil positions.
+Use `--stock-pivots` during reconstruction for a paired comparison.
+Existing caches retain the calibration with which they were built.
+
 ## Files and invalidation
 
 - `identity.json` binds the v1 ID and rig, source and annotation hashes, template,

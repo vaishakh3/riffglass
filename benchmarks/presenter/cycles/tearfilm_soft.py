@@ -376,14 +376,14 @@ def _front(grid, x, y):
     return p + a * (q - p) + b * (r - p) + np.maximum(0.0, a + b - 1) * (s + p - q - r)
 
 
-def _pivot(rows):
+def _pivot(rows, pivot_mm=0.0):
     x = 0.95 * rows[0, 7, 0] + 0.05 * rows[0, 8, 0]
     ys, zs = [], []
     for line in rows:
         edge = line[line[:, 0].argsort()]
         ys.append(np.interp(x, edge[:, 0], edge[:, 1]))
         zs.append(np.interp(x, edge[:, 0], edge[:, 2]))
-    return np.array([x, ys[1] + 0.52 * (ys[0] - ys[1]), 0.5 * sum(zs) - 0.0123])
+    return np.array([x, ys[1] + 0.52 * (ys[0] - ys[1]) + pivot_mm / 1000, 0.5 * sum(zs) - 0.0123])
 
 
 def _disc(n=96):
@@ -609,7 +609,8 @@ class Eyes:
     """Install once, then update from the current Bridge snapshot after rig.apply."""
 
     def __init__(
-        self, rig, lamp, power=1.72, *, bounce_fraction=0.38, focus=False, iris_light=False, opening=None
+        self, rig, lamp, power=1.72, *, bounce_fraction=0.38, focus=False, iris_light=False, opening=None,
+        pivots=(0, 0),
     ):
         self.iris_light = iris_light
         self.opening = opening
@@ -623,7 +624,10 @@ class Eyes:
         model = rig.source.actors["eyes"]
         self.bind = model.inverse[list(model.joints).index("head")]
         self.seams = _seams(rig.face_subdivision)
-        self.pivot = [_pivot(rig.source.actors["face"].vertices[row].astype(float)) for row in self.seams]
+        self.pivot = [
+            _pivot(rig.source.actors["face"].vertices[row].astype(float), mm)
+            for row, mm in zip(self.seams, pivots, strict=True)
+        ]
         self.globe, self.grids = [], []
         self.stroma = [_stroma(side) for side in (-1, 1)]
         self.iris, self.duct, self.parts = [], [], []

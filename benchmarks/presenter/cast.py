@@ -29,6 +29,24 @@ INES = Performer(
 CAST = {"mira": MIRA, "ines": INES}
 
 
+# The two offsets are in mm, ordered by the subject's right and left.
+MAX_EYE_LIFT_MM = 1.32
+
+
+def eye_lifts(identity):
+    """Recover the optional calibrated pivots. Legacy rigs use their unshifted sockets."""
+    if not isinstance(identity, dict):
+        raise ValueError("Expected a portrait identity")
+    values = identity.get("eyePivotLiftMm", [0.0, 0.0])
+    if (
+        not isinstance(values, list)
+        or len(values) != 2
+        or not all(type(x) in (int, float) and 0 <= x <= MAX_EYE_LIFT_MM for x in values)
+    ):
+        raise ValueError("Invalid portrait eye pivot calibration")
+    return tuple(values)
+
+
 @dataclass(frozen=True)
 class Camera:
     eye: tuple

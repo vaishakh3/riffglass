@@ -92,6 +92,8 @@ def calibration(folder, take, project):
     key = info.pop("sha256", None)
     body = json.dumps(info, sort_keys=True, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
     fields = ("id", "format", "rig", "neutralSha256", "guidesSha256")
+    if "eyePivotLiftMm" in info:
+        fields += ("eyePivotLiftMm",)
     if (
         info.get("format") != "riffglass.portrait/v1"
         or info.get("rig") != "adult-hm08-split/v1"
@@ -204,7 +206,7 @@ def _aim(pivot, apex, delta, target):
     )
 
 
-def _fixation(actors, target):
+def _fixation(actors, target, pivots=(0, 0)):
     from face_subdivision import FaceSubdivision
     from tearfilm_soft import _grid, _pivot, _seams
 
@@ -213,7 +215,10 @@ def _fixation(actors, target):
     face, eyes = actors["face"], actors["eyes"]
     archive = Path(__file__).resolve().parents[1] / "source" / "portrait.json.gz"
     detail = FaceSubdivision(face, archive, strength=0, protected=False)
-    pivot = np.array([_pivot(face.vertices[row].astype(float)) for row in _seams(detail)])
+    pivot = np.array([
+        _pivot(face.vertices[row].astype(float), mm)
+        for row, mm in zip(_seams(detail), pivots, strict=True)
+    ])
     parts = {p.name: p.faces for p in eyes.parts}
     indices = [_grid(eyes, parts[k])[10, 24] for k in ("EyeR", "EyeL")]
     moves = [eyes.deltas[eyes.shapes.index(k)][0][indices] for k in ("look", "up")]
@@ -255,7 +260,8 @@ class Inspection:
         self.gaze = None
         if cfg.source_fixate:
             target = self.lens.camera[:3, 3]
-            self.info["fixation"] = _fixation(self.actors, target)
+            offsets = take["identity"].get("eyePivotLiftMm", (0, 0))
+            self.info["fixation"] = _fixation(self.actors, target, offsets)
             self.gaze = self.info["fixation"]["weights"]
 
     def at(self, index):

@@ -17,6 +17,7 @@ import numpy as np
 
 import sequence
 import timing
+from cast import eye_lifts
 from timing import require
 
 
@@ -300,6 +301,7 @@ def bind_identity(folder, proof, perf, guide_digest):
     info = manifest(folder, identity["id"])
     for field in ("sha256", "format", "rig", "neutralSha256", "guidesSha256"):
         require(identity[field] == info[field], "Different identity field " + field)
+    require(identity.get("eyePivotLiftMm") == info.get("eyePivotLiftMm"), "Stale eye calibration")
     require(timing.digest(folder / "guides.npz") == guide_digest, "Hair guides changed")
     for name, actual in proof["geometry"].items():
         key = "eyes-studio" if (name, perf["camera"]) == ("eyes", "studio") else name
@@ -445,7 +447,8 @@ def audit(project, capture=None, identity=None):
     bind_identity(identity, proof, perf, guides)
     shot = timing.Shot(src)
     parts, metrics = geometry(project)
-    lids, gaze, xy, lips, *_ = timing.geometry(project, timing.HERE, shot)
+    pivots = eye_lifts(perf.get("identity", {}))
+    lids, gaze, xy, lips, *_ = timing.geometry(project, timing.HERE, shot, pivots=pivots)
     result = controls(shot, speech, perf, lids, gaze, xy, lips)
     seek_info = poses(shot, result, parts, capture, proof["take"])
     return dict(

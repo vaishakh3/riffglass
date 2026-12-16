@@ -131,6 +131,28 @@ class InspectionTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             Inspection(self.src, self.take, self.cfg)
 
+    def test_pivots_are_bound_to_identity_and_used_for_fixation(self):
+        from unittest.mock import patch
+        from tearfilm_soft import _pivot
+
+        x = np.linspace(0.014, 0.041, 15)
+        rims = np.array([np.column_stack((x, x * 0 + y, x * 0 + 0.130)) for y in (0.734, 0.726)])
+        np.testing.assert_allclose(_pivot(rims, 1.25) - _pivot(rims), [0, 0.00125, 0], atol=1e-12)
+        path = self.path / "identity.json"
+        meta = json.loads(path.read_bytes())
+        del meta["sha256"]
+        lifts = meta["eyePivotLiftMm"] = [1.25, 0.62]
+        body = json.dumps(meta, sort_keys=True, separators=(",", ":")).encode()
+        self.take["identity"]["sha256"] = meta["sha256"] = sha256(body).hexdigest()
+        path.write_text(json.dumps(meta))
+        with self.assertRaisesRegex(ValueError, "identity"):
+            Inspection(self.src, self.take, self.cfg)
+        self.take["identity"]["eyePivotLiftMm"] = lifts
+        self.cfg.source_fixate = True
+        with patch("source_view._fixation", return_value={"weights": {}}) as fn:
+            Inspection(self.src, self.take, self.cfg)
+            self.assertEqual(fn.call_args.args[2], lifts)
+
     def test_stills_are_separate_from_film_and_other_recipes(self):
         base = dict(version=1, shot=dict(name="Mira", frames=120), settings=dict(compare=False))
         folder = self.path / "stills"

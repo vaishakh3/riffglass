@@ -141,6 +141,45 @@ class Registration(unittest.TestCase):
             self.assertLess(stats["neckShiftMm"], 1e-8)
             self.assertGreater(stats["minProjectedAreaRatio"], 0.25)
 
+    def test_independent_globe_pivots_preserve_gaze_and_lid_motion(self):
+        from unittest.mock import patch
+
+        from cast import CAMERAS, MAX_EYE_LIFT_MM, eye_lifts
+        from eye_check import _centre
+        from eyes import _Cornea, eyes, fit_eye_lifts
+        from lid_rings import SEAMS
+
+        head, poses = self.candidate[:2]
+        pivots = fit_eye_lifts(head)
+        self.assertTrue(all(0 < v <= MAX_EYE_LIFT_MM for v in pivots))
+        self.assertEqual(eye_lifts({}), (0, 0))
+        narrow = {k: p * [1, 0.5, 1] for k, p in head.items()}
+        self.assertEqual(fit_eye_lifts(narrow), [0, 0])
+        for view in CAMERAS.values():
+            def generate(**kwargs):
+                with patch.object(_Cornea, "texture", return_value=None):
+                    parts = eyes(
+                        head, poses["blink"], poses["cheek"], camera=view.eye,
+                        lift="cheek", sockets=True, **kwargs
+                    )
+                return {part["name"]: part for part in parts}
+
+            original, raised = generate(), generate(pivots=pivots)
+            for tag, rows, mm in zip(("R", "L"), SEAMS, pivots, strict=True):
+                for names in ("EyeUpper", "EyeLower"):
+                    raw, fit = original[names + tag], raised[names + tag]
+                    np.testing.assert_array_equal(raw["positions"], fit["positions"])
+                    for k in ("blink", "cheek"):
+                        np.testing.assert_array_equal(raw["poses"][k], fit["poses"][k])
+                globe = raised["Eye" + tag]
+                (i,) = np.flatnonzero((globe["uv"] == 0.5).all(axis=1))
+                rim = np.array([[head[j] for j in row] for row in rows[:2]])
+                pivot = _centre(rim, mm)
+                axis = globe["positions"][i] - pivot
+                lens = np.asarray(view.eye) * 10 - pivot
+                np.testing.assert_allclose(axis / 0.1253, lens / np.linalg.norm(lens), atol=1e-11)
+                self.assertGreater(globe["positions"][i, 1], original["Eye" + tag]["positions"][i, 1])
+
     def test_withheld_and_unseen_points_do_not_steer_the_camera_or_identity(self):
         ann = deepcopy(self.ann)
         for point in ann["points"].values():
@@ -217,6 +256,21 @@ class IdentityCache(unittest.TestCase):
         ]:
             with self.assertRaises(ValueError):
                 read.binding(actor, path, stock)
+
+    def test_cache_binds_only_valid_pivot_offsets(self):
+        seed = {k: v for k, v in self.info.items() if k not in ("format", "rig", "sha256")}
+        for invalid in (None, "1", [0], [0, True], [0, -0.01], [1.4, 0], [1, 1, 1]):
+            asset.complete(self.root, dict(seed, eyePivotLiftMm=invalid))
+            with self.assertRaisesRegex(ValueError, "eye pivot"):
+                asset.instantiate(self.root, "mara", "phone", self.output, {})
+            self.assertFalse(list(self.output.iterdir()))
+        shifts = [1.3, 0.96]
+        baked = asset.complete(self.root, dict(seed, eyePivotLiftMm=shifts))
+        self.assertNotEqual(baked["sha256"], self.info["sha256"])
+        for lens in ("studio", "phone"):
+            performance = {}
+            asset.instantiate(self.root, "mara", lens, self.output, performance)
+            self.assertEqual(performance["identity"]["eyePivotLiftMm"], shifts)
 
     def test_check_every_playback_file_before_use(self):
         for name in ("hair.glb", "eyes-studio.glb", "guides.npz"):

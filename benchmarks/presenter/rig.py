@@ -121,7 +121,8 @@ def assemble(head, poses, performer, camera, performance, *, portrait=None):
             painted_brow=portrait is None,
         ),
         eyes=eyes(
-            head, poses["blink"], poses[lift], actor=actor, camera=lens.eye, lift=lift, sockets=sockets
+            head, poses["blink"], poses[lift], actor=actor, camera=lens.eye, lift=lift, sockets=sockets,
+            pivots=performance.get("eyePivotLiftMm", (0, 0)),
         ),
         oral=oral(head, poses, incisor_contours=incisor_contours),
         hair=portrait.hair(head) if portrait else (waves(head) if actor == INES else hair(head)),

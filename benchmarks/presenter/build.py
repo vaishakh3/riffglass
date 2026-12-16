@@ -11,7 +11,7 @@ import sys
 import tempfile
 import wave
 
-from cast import CAMERAS, CAST
+from cast import CAMERAS, CAST, eye_lifts
 from cues import ATTITUDES, cues, metrics, thought_glance
 from direct import direct
 from rig import template, assemble, publish
@@ -194,7 +194,10 @@ def construct(
             performance.update(check_contacts(head, poses, tracks, kits, camera=viewpoint))
             screen = direction["screen"] if direction else None
             performance.update(
-                check_eyes(head, poses, tracks, kits, camera=viewpoint, glance=glance, screen=screen)
+                check_eyes(
+                    head, poses, tracks, kits, camera=viewpoint, glance=glance, screen=screen,
+                    pivots=eye_lifts(performance.get("identity", {})),
+                )
             )
         if native_window:
             performance["nativeWindow"] = True

@@ -13,7 +13,7 @@ from PIL import Image
 
 import rig
 from cast import CAMERAS, MIRA
-from eyes import eyes
+from eyes import eyes, fit_eye_lifts
 from head import SOURCE
 from meshfile import glb
 from native_shade import native_shade
@@ -75,7 +75,7 @@ def geometry_views(folder, template, head, face, camera):
     compare(*pair, tris, camera, folder / "clay", ids=ids)
 
 
-def bake(photo, landmarks, destination, *, size=1024, review=False):
+def bake(photo, landmarks, destination, *, size=1024, review=False, stock_pivots=False):
     start = time.monotonic()
     if size not in (512, 1024):
         raise ValueError("Use a 512 or 1024 pixel atlas")
@@ -107,6 +107,9 @@ def bake(photo, landmarks, destination, *, size=1024, review=False):
     options["nativeShade"] = dict(mouth=True, eyes=True)
     mark("template")
     head, poses, cam, names, p1, p2, initial, final = fit(template, basis, SOURCE, ann)
+    # Bind one calibration before constructing either lens-specific globe.
+    calibration = {} if stock_pivots else {"eyePivotLiftMm": fit_eye_lifts(head)}
+    options.update(calibration)
     report = measure(ann, SOURCE, template, cam, names, p1, p2, initial, final)
     report["geometry"] = {"neutral": geometry((template, head), SOURCE)}
     for k in poses:
@@ -131,6 +134,7 @@ def bake(photo, landmarks, destination, *, size=1024, review=False):
             camera=CAMERAS["studio"].eye,
             lift="cheek",
             sockets=True,
+            pivots=calibration.get("eyePivotLiftMm", (0.0, 0.0)),
         )
         studio = native_shade(head, {"eyes": studio}, eyes=True)["eyes"]
         data = glb(studio)
@@ -189,6 +193,7 @@ def bake(photo, landmarks, destination, *, size=1024, review=False):
                 ),
                 geometry="shared neutral in metres, eight additive face targets",
                 calibration={name: list(camera.eye) for name, camera in CAMERAS.items()},
+                **calibration,
             ),
         )
         mark("mapsAndDiagnostics")
@@ -213,6 +218,11 @@ def main():
     parser.add_argument("landmarks", type=Path)
     parser.add_argument("destination", type=Path)
     parser.add_argument("--size", type=int, choices=(512, 1024), default=1024)
+    parser.add_argument(
+        "--stock-pivots",
+        action="store_true",
+        help="use the legacy eye centres for a controlled comparison",
+    )
     parser.add_argument(
         "--review",
         action="store_true",

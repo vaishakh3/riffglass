@@ -9,7 +9,7 @@ from scipy.interpolate import CubicSpline
 from scipy.ndimage import gaussian_filter, gaussian_filter1d
 
 from lid_rings import SEAMS
-from cast import MIRA, STUDIO
+from cast import MAX_EYE_LIFT_MM, MIRA, STUDIO
 
 
 def _step(a, b, x):
@@ -41,10 +41,24 @@ def _lid(edge, x):
     return np.stack([np.interp(x, edge[order, 0], edge[order, i]) for i in (1, 2)], -1)
 
 
+def fit_eye_lifts(head):
+    """Register each globe to the bind aperture, without consulting the marked pupils."""
+    shifts = []
+    for rows in SEAMS:
+        top, bottom = [np.array([head[i] for i in row]) for row in rows[:2]]
+        x = 0.95 * top[7, 0] + 0.05 * top[8, 0]
+        gap = 100 * (_lid(top, x)[0] - _lid(bottom, x)[0])
+        # Let the upper margin overlap the limbus. Keep room for vertical
+        # saccades, convergence and cheek-driven narrowing on smaller eyes.
+        # The 3.12 mm reserve and upper bound are artistic rig parameters.
+        shifts.append(float(np.clip(0.48 * gap - 3.12, 0.0, MAX_EYE_LIFT_MM)))
+    return shifts
+
+
 class _Cornea:
     """Extend a smooth visible globe patch past the lid margin into the socket."""
 
-    def __init__(self, top, bottom, side, *, camera=STUDIO.eye, sockets=False):
+    def __init__(self, top, bottom, side, *, camera=STUDIO.eye, sockets=False, pivot_mm=0.0):
         self.side = side
         self.sockets = sockets
         self.top, self.bottom = top, bottom
@@ -53,6 +67,7 @@ class _Cornea:
         x = 0.95 * top[7, 0] + 0.05 * top[8, 0]
         (hi, zhi), (lo, zlo) = (_lid(lid, x) for lid in (top, bottom))
         centre = np.array([x, lo + 0.52 * (hi - lo), 0.5 * (zhi + zlo) - 0.123])
+        centre[1] += pivot_mm / 100
         self.axis = _unit(10.0 * np.asarray(camera) - centre)
         self.radius = 0.1253
         self.x, self.y, self.vertex = centre + self.radius * self.axis
@@ -346,17 +361,20 @@ def _lashes(name, upper, edges, side, rng, lift="smile"):
     )
 
 
-def eyes(head, blink, smile=None, *, actor=MIRA, camera=STUDIO.eye, lift="smile", sockets=False):
+def eyes(
+    head, blink, smile=None, *, actor=MIRA, camera=STUDIO.eye, lift="smile", sockets=False,
+    pivots=(0.0, 0.0),
+):
     """Build independent CCW GLB primitives from absolute head poses."""
     out = []
-    for side, rows, tag in zip((-1, 1), SEAMS, ("R", "L")):
+    for side, rows, tag, mm in zip((-1, 1), SEAMS, ("R", "L"), pivots, strict=True):
         rng = np.random.default_rng(3913 + side)
 
         def points(pose):
             return [np.array([pose[i] for i in row]) for row in rows]
 
         poses = [points(pose) for pose in (head, blink, smile) if pose is not None]
-        globe = _Cornea(*poses[0][:2], side, camera=camera, sockets=sockets)
+        globe = _Cornea(*poses[0][:2], side, camera=camera, sockets=sockets, pivot_mm=mm)
         out.append(globe.globe("Eye" + tag, actor))
         out.append(globe.catches("EyeCatch" + tag))
         for i, part in enumerate(("Upper", "Lower")):

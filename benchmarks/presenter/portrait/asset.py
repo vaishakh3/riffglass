@@ -7,7 +7,7 @@ import re
 
 import numpy as np
 
-from cast import CAMERAS
+from cast import CAMERAS, eye_lifts
 from .source import check_name, decode, read_bytes
 
 FORMAT = "riffglass.portrait/v1"
@@ -67,6 +67,7 @@ def manifest(folder, expected):
     if digest != fingerprint(info):
         raise ValueError("Identity metadata has changed. Bake a fresh portrait.")
     info["sha256"] = digest
+    eye_lifts(info)
     if not all(_digest(info.get(k)) for k in ("neutralSha256", "guidesSha256", "template")):
         raise ValueError("Expected portrait geometry, guides and template hashes")
     if type(info.get("textureSize")) != int or info["textureSize"] not in (512, 1024):
@@ -132,6 +133,8 @@ def instantiate(folder, expected, camera, out, performance):
             guidesSha256=info["guidesSha256"],
         ),
     )
+    if "eyePivotLiftMm" in info:
+        performance["identity"]["eyePivotLiftMm"] = info["eyePivotLiftMm"]
     return files
 
 

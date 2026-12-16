@@ -29,7 +29,7 @@ def _animated(part, ids, weights):
     return points
 
 
-def _centre(rim):
+def _centre(rim, pivot_mm=0.0):
     # The 12.3 mm eye pivot in eyes._Cornea comes from the bind waterlines,
     # independently of the iris mesh and its gaze targets.
     x = 0.95 * rim[0, 7, 0] + 0.05 * rim[0, 8, 0]
@@ -37,7 +37,7 @@ def _centre(rim):
         [np.interp(x, edge[:, 0], edge[:, j]) for j in (1, 2)]
         for edge in (row[row[:, 0].argsort()] for row in rim)
     ]
-    return np.array([x, bottom + 0.52 * (top - bottom), 0.5 * (a + b) - 0.123])
+    return np.array([x, bottom + 0.52 * (top - bottom) + pivot_mm / 100, 0.5 * (a + b) - 0.123])
 
 
 def _opening(lids, pupil, camera):
@@ -63,14 +63,14 @@ def _opening(lids, pupil, camera):
     return a[0] - b[0], min(a[0], -b[0]), area, positive.max()
 
 
-def _measure(tag, ids, face, eye, weights, camera, aim):
+def _measure(tag, ids, face, eye, weights, camera, aim, pivot_mm=0.0):
     uv = np.asarray(eye["uv"])
     centre_ids = np.flatnonzero(np.max(np.abs(uv - 0.5), axis=1) < 1.0e-6)
     if len(centre_ids) != 1:
         raise ValueError(f"{tag} needs one iris centre at UV (0.5, 0.5)")
     pupil = _animated(eye, centre_ids[0], weights)
     lids = _animated(face, ids, weights)
-    centre = _centre(np.asarray(face["positions"])[ids])
+    centre = _centre(np.asarray(face["positions"])[ids], pivot_mm)
     sight = pupil - centre
     radius = np.linalg.norm(sight, axis=1) * 100.0
     if not ((radius >= 11.0) & (radius <= 14.0)).all():
@@ -165,7 +165,7 @@ def _report(tag, data, blink, travel, display=None):
     return result
 
 
-def check_eyes(head, poses, tracks, kits, *, camera=STUDIO.eye, glance=None, screen=None):
+def check_eyes(head, poses, tracks, kits, *, camera=STUDIO.eye, glance=None, screen=None, pivots=(0, 0)):
     """Return JSON-ready measurements. Camera gives one lens position in metres or one per frame."""
     time = np.arange(5 * FPS) / FPS
     weights = {name: np.interp(time, *np.asarray(keys).T) for name, keys in tracks.items()}
@@ -200,7 +200,7 @@ def check_eyes(head, poses, tracks, kits, *, camera=STUDIO.eye, glance=None, scr
     face = parts["Face"]
     tree = cKDTree(face["positions"])
     report = dict(frames=len(time))
-    for tag, rows in zip(("EyeR", "EyeL"), SEAMS):
+    for tag, rows, mm in zip(("EyeR", "EyeL"), SEAMS, pivots, strict=True):
         # Match the anatomical landmarks to the actual UV-split mesh vertices.
         def points(model):
             return np.array([[model[i] for i in row] for row in rows[:2]])
@@ -210,6 +210,6 @@ def check_eyes(head, poses, tracks, kits, *, camera=STUDIO.eye, glance=None, scr
             np.asarray(face["poses"]["blink"])[ids], points(poses["blink"]), atol=1.0e-5, rtol=0
         ):
             raise ValueError(f"{tag} lid seam differs from the authored head")
-        data = _measure(tag, ids, face, parts[tag], weights, local, aim)
+        data = _measure(tag, ids, face, parts[tag], weights, local, aim, mm)
         report[tag] = _report(tag, data, weights["blink"], travel, display)
     return {"eyeGeometry": report}

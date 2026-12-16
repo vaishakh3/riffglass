@@ -18,7 +18,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent)]
 
 from bridge import Source, Bridge
 from render_log import Frames, recipe, verify_models
-from cast import CAMERAS, CAST
+from cast import CAMERAS, CAST, eye_lifts
 import drape
 import enamel
 from filterlight import render_filtered
@@ -316,7 +316,10 @@ def shoot(cfg):
         from atelier import FROSTED
 
         opening = FROSTED
-    eyes = Eyes(rig, eye_lamp, power=1.24, focus=cfg.detail, iris_light=cfg.iris_light, opening=opening)
+    eyes = Eyes(
+        rig, eye_lamp, power=1.24, focus=cfg.detail, iris_light=cfg.iris_light, opening=opening,
+        pivots=eye_lifts(take.get("identity", {})),
+    )
     down = Vellus(rig, density=1.0)
     brow_fit = CAST[take["performer"]] if cfg.brow_fibres else None
     lash = lashes.Lashes(
