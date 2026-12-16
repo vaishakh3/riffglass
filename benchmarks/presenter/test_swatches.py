@@ -43,10 +43,10 @@ class SkinCalibration(unittest.TestCase):
         self.assertTrue(np.all(np.diff(values, axis=0) > 0))
         self.assertTrue(np.all(np.abs(np.diff(gains, axis=0)) < 0.012))
         np.testing.assert_array_equal(gains[205:], 1.0)
-        np.testing.assert_allclose(gains[110], [0.65, 0.943, 1.07])
+        np.testing.assert_allclose(gains[110], [0.685, 1.069, 1.31])
         colour, profile = skin_swatch(np.full_like(self.rgb, (163, 98, 64)), self.ann)
         self.assertLess(int(colour[1:3], 16), 124)
-        self.assertEqual(profile["method"], "front-softbox/v2")
+        self.assertEqual(profile["method"], "front-softbox/v3")
 
     def test_foreground_only(self):
         from portrait.swatches import _face

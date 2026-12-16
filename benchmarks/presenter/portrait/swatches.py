@@ -54,7 +54,7 @@ def diffuse_gain(rgb):
     red = float(rgb[0])
     t = np.clip((205.0 - red) / 48.0, 0.0, 1.0)
     level = t * t * (3.0 - 2.0 * t)
-    return np.array([1 - 0.35 * level, 1 - 0.057 * level, 1 + 0.07 * level])
+    return np.array([1 - 0.315 * level, 1 + 0.069 * level, 1 + 0.31 * level])
 
 
 def skin_swatch(rgb, annotation):
@@ -105,7 +105,7 @@ def skin_swatch(rgb, annotation):
     skin = "#" + bytes(_encode(linear)).hex()
     spread = np.median(np.abs(samples - swatch), axis=0)
     return skin, dict(
-        method="front-softbox/v2",
+        method="front-softbox/v3",
         linearGain=gain.round(5).tolist(),
         skin=skin,
         exposureEV=exposure,
