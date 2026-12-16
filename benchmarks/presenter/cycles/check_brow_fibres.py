@@ -67,7 +67,7 @@ def _profile(groom, bind):
     return area.sum(), np.average(groom.pigment, weights=area)
 
 
-def check(capture, project):
+def check(capture, project, *, portrait_surface=False):
     take = json.loads((project / "performance.json").read_bytes())
     seal = hashlib.sha256()
     for name in ("performance.json", "main.rg", "guides.npz"):
@@ -81,12 +81,23 @@ def check(capture, project):
     archive = Path(face_subdivision.__file__).resolve().parent.parent / "source" / "portrait.json.gz"
     detail = face_subdivision.FaceSubdivision(face, archive, brows=brows)
     original = _Brows(brows, np.random.default_rng(630528))
-    groom = BrowFibres(src, detail, CAST[take["performer"]])
     bind = SimpleNamespace(poses=src.actors)
     old, before = _profile(original, bind)
-    new, after = _profile(groom, bind)
-    if not (0.80 < new / old < 1.25 and abs(before - after) < 0.04):
-        raise ValueError("Unexpected change to brow area or pigment")
+    if portrait_surface:
+        from portrait_strands import profile
+
+        if "identity" not in take:
+            raise ValueError("--portrait-surface needs a baked portrait identity")
+        groom = _Brows(brows, np.random.default_rng(630528))
+        groom.radius, color = profile(brows, groom.rings, groom.tip)
+        new, _ = _profile(groom, bind)
+        if not np.all((0 < color) & (color < 1)) or not np.all((0 < groom.radius) & (groom.radius < 71e-6)):
+            raise ValueError("Invalid portrait brow radius or colour")
+    else:
+        groom = BrowFibres(src, detail, CAST[take["performer"]])
+        new, after = _profile(groom, bind)
+        if not (0.80 < new / old < 1.25 and abs(before - after) < 0.04):
+            raise ValueError("Unexpected change to brow area or pigment")
     support = _Support(detail, detail.evaluate(face.vertices), _samples(groom.positions(bind)))
     radius = _samples(groom.radius)
     inverse = face.inverse[list(face.joints).index("head")]
@@ -111,7 +122,10 @@ def check(capture, project):
         clearance = np.minimum(clearance, [margin[:, 0].min(), margin[:, 1:].min()])
     np.testing.assert_array_equal(first, groom.positions(src.at(0)))
     print("Checked poses and anchored curves", src.frames, len(first))
-    print("Summed frontal area ratio and change in weighted melanin", new / old, after - before)
+    if portrait_surface:
+        print("Summed frontal area ratio and median linear hair RGB", new / old, np.median(color, axis=0))
+    else:
+        print("Summed frontal area ratio and change in weighted melanin", new / old, after - before)
     print("Minimum root cover and free shaft gap in mm", clearance * 1000)
 
 
@@ -119,5 +133,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture", type=Path)
     parser.add_argument("project", type=Path)
+    parser.add_argument("--portrait-surface", action="store_true", help="check fitted portrait curves")
     args = parser.parse_args()
-    check(args.capture, args.project)
+    check(args.capture, args.project, portrait_surface=args.portrait_surface)

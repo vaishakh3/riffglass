@@ -332,6 +332,10 @@ def shoot(cfg):
     lash = lashes.Lashes(
         rig, eyes, brow_fit=brow_fit, sockets=take.get("sockets", False), lash_fan=cfg.lash_fan
     )
+    if cfg.portrait_surface and not cfg.brow_fibres:
+        import portrait_strands
+
+        portrait_strands.apply(lash, src)
     orbital = None
     if cfg.detail and (not cfg.source_view or cfg.source_smooth):
         creases = lid_folds(take.get("identity", {})) if cfg.lid_fit else None

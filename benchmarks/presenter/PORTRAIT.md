@@ -392,6 +392,14 @@ lip film and eye glints with portrait-specific settings. Compare the same
 capture with `--detail --lip-film --eye-glint` to isolate changes to the
 material response. The optional finish does not modify the cached meshes.
 
+The [portrait brow pass](cycles/portrait_strands.py) reads the shaft widths
+and linear colours from the fitted brow mesh. It gives neighbouring hairs
+related weights, tapers the bridge and leaves all six moving controls in
+place. Hair colour is an estimate for dark brows under the studio light.
+Explicit `--brow-fibres` selects the stock comb instead. To sample the fitted
+roots and free shafts against the animated forehead, run
+`python3 -B "$c/check_brow_fibres.py" "$m/a540.bin" "$m/a/project" --portrait-surface`.
+
 On fitted identities `--lid-fit` uses a smaller correction to the fitted
 aperture. Stock Mira and Inés keep their own corrections. Use
 `python3 -B "$c/check_lid_follow.py" "$m/a540.bin" --fit portrait`
