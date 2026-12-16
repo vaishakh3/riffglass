@@ -44,8 +44,9 @@ def _lid(edge, x):
 class _Cornea:
     """Extend a smooth visible globe patch past the lid margin into the socket."""
 
-    def __init__(self, top, bottom, side, *, camera=STUDIO.eye):
+    def __init__(self, top, bottom, side, *, camera=STUDIO.eye, sockets=False):
         self.side = side
+        self.sockets = sockets
         self.top, self.bottom = top, bottom
         # Anchor the globe behind the centre of the aperture. Aim both eyes
         # at the same camera point. A parallel gaze reads as distant focus.
@@ -88,6 +89,13 @@ class _Cornea:
         lateral = 0.133 + self.side * (x - self.top[-1, 0])
         z -= 0.019 * (_step(0.111, 0.157, lateral) + _step(-0.111, -0.161, edge))
         z -= 0.014 * _step(0.130, 0.159, lateral)
+        if self.sockets:
+            # The fitted lid moves farther than the brow-side crease. Recess
+            # the hidden sclera there and behind the outer corner. Stay clear
+            # of the visible seam and the corneal apex as the gaze turns.
+            above = y - _lid(self.top, x)[..., 0]
+            z -= 0.010 * _step(0.040, 0.088, lateral) * _step(0.010, 0.032, above)
+            z -= 0.008 * _step(0.140, 0.162, lateral)
         return z
 
     def _pressure(self, x):
@@ -338,7 +346,7 @@ def _lashes(name, upper, edges, side, rng, lift="smile"):
     )
 
 
-def eyes(head, blink, smile=None, *, actor=MIRA, camera=STUDIO.eye, lift="smile"):
+def eyes(head, blink, smile=None, *, actor=MIRA, camera=STUDIO.eye, lift="smile", sockets=False):
     """Build independent CCW GLB primitives from absolute head poses."""
     out = []
     for side, rows, tag in zip((-1, 1), SEAMS, ("R", "L")):
@@ -348,7 +356,7 @@ def eyes(head, blink, smile=None, *, actor=MIRA, camera=STUDIO.eye, lift="smile"
             return [np.array([pose[i] for i in row]) for row in rows]
 
         poses = [points(pose) for pose in (head, blink, smile) if pose is not None]
-        globe = _Cornea(*poses[0][:2], side, camera=camera)
+        globe = _Cornea(*poses[0][:2], side, camera=camera, sockets=sockets)
         out.append(globe.globe("Eye" + tag, actor))
         out.append(globe.catches("EyeCatch" + tag))
         for i, part in enumerate(("Upper", "Lower")):

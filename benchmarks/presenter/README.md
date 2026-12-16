@@ -88,7 +88,7 @@ Both projects use the same recording and the same models. Inspect the middle of 
 | `--structure` | Change the jaw, cheek pads, chin, nose and upper neck by performer before computing expressions. The lids, oral anchors, scalp fit and neck edge stay pinned. |
 | `--nasal-shape` | Fit the bridge, tip, wings and nostril openings to the performer. Check the profile under side light. |
 | `--smile-shape` | Turn each mouth corner into the cheek and raise the tissue below the eye. Combine with `--independent-cheeks` to keep the cheek lift during a lip closure. |
-| `--sockets` | Fit eye spacing, depth, width and slant per performer. The lids, mobile eye surfaces and lash roots move together. Use `--probe` to check fixation and blink closure. The [studio](cycles/) option `--lid-fit` can also shape the opening during the line. |
+| `--sockets` | Fit eye spacing, depth, width and slant per performer. The lids, mobile eye surfaces and lash roots move together. The hidden edge of each globe recedes into the socket above the outer lid so that the sclera stays behind the face in a three-quarter view. Use `--probe` to check fixation and blink closure. The [studio](cycles/) option `--lid-fit` can also shape the opening during the line. |
 | `--chin-shape` | Taper the chin into the jaw, bring the pads forward on rounded vowels and lift them as the lips close. Inspect a three-quarter view during a P, B or M. |
 | `--mandible` | Soften the lower ear contour and the transition from cheek to jaw and neck. This also selects `--proportions`. Check the profile and open mouth after a change. |
 | `--proportions` | Shape each cheek and chin, broaden the neck and raise the fitted collar. This includes `--structure`. Both choices appear in `performance.json`. |

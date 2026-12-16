@@ -206,7 +206,9 @@ def construct(
             clothes = costume(head, SOURCE["neck"], actor.skin, mulberry=True)
         kits = dict(
             face=face(head, poses, actor=actor, tissue=refine),
-            eyes=eyes(head, poses["blink"], poses[lift], actor=actor, camera=lens.eye, lift=lift),
+            eyes=eyes(
+                head, poses["blink"], poses[lift], actor=actor, camera=lens.eye, lift=lift, sockets=sockets
+            ),
             oral=oral(head, poses, incisor_contours=incisor_contours),
             hair=waves(head) if actor == INES else hair(head),
             brows=brows(head, poses["brow"], actor=actor),

@@ -27,6 +27,38 @@ def _points(shape, ids):
     return np.array([shape[i] for i in ids])
 
 
+def _posed(part, blink, cheek):
+    base = part["positions"]
+
+    def delta(key):
+        return part["poses"].get(key, base) - base
+
+    return 100 * (base + blink * delta("blink") + cheek * delta("cheek"))
+
+
+def _front(triangles, samples):
+    """Nearest skin in +Z at each globe sample, including overlapping folds."""
+    xy = samples[:, :2]
+    lo, hi = triangles[:, :, :2].min(1), triangles[:, :, :2].max(1)
+    near = (lo <= xy.max(0)).all(1) & (hi >= xy.min(0)).all(1)
+    x, y = xy.T[:, :, None]
+    left, bottom = lo[near].T
+    right, top = hi[near].T
+    i, j = np.nonzero((left <= x) & (x <= right) & (bottom <= y) & (y <= top))
+    a, b, c = triangles[near][j].transpose(1, 0, 2)
+    e, f = b - a, c - a
+    x, y = (xy[i] - a[:, :2]).T
+    det = e[:, 0] * f[:, 1] - e[:, 1] * f[:, 0]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        u = (x * f[:, 1] - y * f[:, 0]) / det
+        v = (y * e[:, 0] - x * e[:, 1]) / det
+    hit = (u >= 0) & (v >= 0) & (u + v <= 1)
+    z = a[:, 2] + u * e[:, 2] + v * f[:, 2]
+    depth = np.full(len(samples), -np.inf)
+    np.maximum.at(depth, i[hit], z[hit])
+    return depth
+
+
 def _check_winding(before, after, triangles):
     def normal(parts):
         a, b, c = parts[triangles].transpose(1, 0, 2)
@@ -87,6 +119,33 @@ class SocketsTest(unittest.TestCase):
                 self.assertGreater(lo, 0.53)
                 self.assertLess(hi, 1.42)
 
+    def check_coverage(self, head, poses, skin, parts):
+        # A pupil can pass gaze and blink checks while the hidden sclera
+        # pokes through the skin as a second sliver above the upper lid.
+        for blink, cheek in ((0, 0), (0.5, 0.65), (1, 0.2)):
+            triangles = np.concatenate(
+                [_posed(p, blink, cheek)[p["triangles"]] for p in skin]
+            )
+            for rows, tag in zip(SEAMS, ("EyeR", "EyeL")):
+                globe = _posed(next(p for p in parts if p["name"] == tag), blink, cheek)
+                x, y, z = globe.T
+                face = _front(triangles, globe)
+
+                def height(row):
+                    base = _points(head, row)
+                    p = base + blink * (_points(poses["blink"], row) - base)
+                    p += cheek * (_points(poses["cheek"], row) - base)
+                    rim = 100 * p[p[:, 0].argsort()]
+                    return np.interp(x, rim[:, 0], rim[:, 1])
+
+                # The wet rim is three-dimensional. Keep a 1 mm margin
+                # around the moving aperture until the lids fully close.
+                top, bottom = map(height, rows[:2])
+                outside = (y > top + 1) | (y < bottom - 1) | (blink == 1)
+                self.assertLess((z - face)[outside].max(), 0)
+                if blink < 1:
+                    self.assertTrue(np.any(z > face))
+
     def check_eyes(self, actor, head, poses, combined):
         # Exercise the real UV split, globes and both rows of native lashes.
         with patch("complexion.paint", return_value=(None, None, None)):
@@ -121,8 +180,15 @@ class SocketsTest(unittest.TestCase):
                 camera = handheld.lenses(movement)
             with patch.object(_Cornea, "texture", return_value=None):
                 parts = eyes(
-                    head, poses["blink"], poses["cheek"], actor=actor, camera=lens.eye, lift="cheek"
+                    head,
+                    poses["blink"],
+                    poses["cheek"],
+                    actor=actor,
+                    camera=lens.eye,
+                    lift="cheek",
+                    sockets=True,
                 )
+            self.check_coverage(head, poses, skin, parts)
             report = check_eyes(
                 head, poses, tracks, dict(face=skin, eyes=parts), camera=camera, glance=plan
             )
@@ -160,6 +226,8 @@ class SocketsTest(unittest.TestCase):
                         (outer - inner)[:, 1].mean(),
                     ]
                 )
+        if len(spans) != 2:  # Each failed subtest already reports the underlying defect.
+            return
         spacing, width, slant = spans["ines"] - spans["mira"]
         self.assertGreater(spacing, 3)
         self.assertLess(width, -1)
