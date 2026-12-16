@@ -109,6 +109,9 @@ def _basis(q, weights, seam, *, posed=None):
         "upperRoll": vector(dy=np.maximum(lip, 0) * 1.40),
         "bowWidth": vector(np.maximum(lip, 0) * (x / 5) * np.exp(0.5 - (x / 5) ** 2 / 2) * 0.70),
         "lowerRoll": vector(dy=np.minimum(lip, 0) * 1.40),
+        # Transport both contact edges, mouth lining and dental pivot as
+        # one unit. Solve from the seam and bow after fitting both rolls.
+        "mouthLift": vector(dy=lateral),
         # Shift both jaw angles together, and vary the width below the
         # cheekbones. Tie the two sides to avoid fitting each single scan.
         "jawContourShift": vector(side * np.exp(-(((y - 646) / 18) ** 2))),
@@ -349,7 +352,8 @@ def fit(head, poses, source, annotation, *, stock_lids=False, orbital_pixels=Non
     cam = _camera(broad, centre, f0)
     anchors = base + modes[:, :, :split] @ broad[7:]
     outline = names.index("jawContourShift")
-    local = modes[:, :, split:outline]
+    lift = names.index("mouthLift")
+    local = modes[:, :, split:lift]
     seam_id = list(ANCHORS).index("seam")
     lateral = use & (local[:, 0] != 0).any(1)
     upper = use & np.isin(list(ANCHORS), ["leftPeak", "rightPeak", "upperLip"])
@@ -370,12 +374,22 @@ def fit(head, poses, source, annotation, *, stock_lids=False, orbital_pixels=Non
         return np.concatenate(terms)
 
     limits = np.full(local.shape[-1], 1.65)
-    p2 = np.r_[broad, solve(np.zeros_like(limits), -limits, limits, refine), np.zeros(len(names) - outline)]
+    p2 = np.r_[broad, solve(np.zeros_like(limits), -limits, limits, refine), np.zeros(len(names) - lift)]
     if upper.any() and use[seam_id] and not lower.any():
         column = names.index("lowerRoll")
         y = q[:, 1] + B[:, 1] @ p2[7:]
         p2[7 + column] = _lower_roll(y, B[:, 1, column], index)
     p2[-len(BOW_LIMITS) :] = _bow(q + B @ p2[7:], index, cam, points, weight, use)
+
+    # Estimate the common Y residual at the central seam and exposed bow.
+    # The corners retain their own slope fit. A unit zero-offset prior
+    # damps sparse or low-confidence observations. Do not use either
+    # central lip holdout or the appearance masks to position this hinge.
+    centreline = use & np.isin(list(ANCHORS), ["seam", "rightPeak", "leftPeak"])
+    marks, depth = project(base[centreline] + modes[centreline] @ p2[7:], cam)
+    dy = (marks[:, 1] - points[centreline, 1]) * depth * 1000 / cam["f"]
+    confidence = weight[centreline]
+    p2[7 + lift] = np.clip(confidence @ dy / (1 + confidence.sum()), -0.6, 0.6)
 
     # Reuse the original alternating fit scanlines. Freeze camera,
     # landmark fit and mouth while updating the silhouette at every step.

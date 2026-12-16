@@ -64,10 +64,16 @@ class LipBasis(unittest.TestCase):
         np.testing.assert_array_equal(translation[:, 1:], 0)
         np.testing.assert_array_equal(np.ptp(translation, axis=0), 0)
 
+        lift = self.modes[:, :, self.names.index("mouthLift")]
+        shared.update(i for row in SOURCE["rings"]["mouth"] for i in row)
+        cells = [self.index[i] for i in sorted(shared)]
+        np.testing.assert_array_equal(lift[cells, 1], 1)
+        np.testing.assert_array_equal(lift[cells][:, (0, 2)], 0)
+
     def test_new_modes_preserve_speech_offsets_and_neck(self):
         columns = [
             self.names.index(name)
-            for name in ("mouthCentre", "upperRoll", "lowerRoll", "bowWidth", *BOW_LIMITS)
+            for name in ("mouthCentre", "mouthLift", "upperRoll", "lowerRoll", "bowWidth", *BOW_LIMITS)
         ]
         neutral = self.modes[:, :, columns]
         np.testing.assert_array_equal(neutral[self.seam], 0)
@@ -155,4 +161,13 @@ class LipBasis(unittest.TestCase):
                 support = tris[(influence[tris] > 0).any(axis=1)]
                 self.assertGreater(len(support), 0)
                 np.testing.assert_array_equal(self.modes[support, :, -count:], 0)
+
+                # In hinge space the whole moving patch must remain still
+                # when mouthLift translates the dental origin and the seam.
+                column = names.index("mouthLift")
+                shift = self.modes[:, :, column] * params[7 + column] / 1000
+                offset = shift[self.index[521]]
+                self.assertGreater(abs(offset[1]), 1e-6)
+                np.testing.assert_array_equal(shift[support] - offset, 0)
+                np.testing.assert_allclose(shares(after - shift, pivot - offset), influence, atol=1e-12)
                 self.assertGreater(np.max(abs(after - before)), 0.0001)
