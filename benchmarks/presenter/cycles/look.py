@@ -292,7 +292,8 @@ def shoot(cfg):
         Eyes = cornea.Eyes
     eyes = Eyes(rig, lamp, power=1.24, focus=cfg.detail)
     down = Vellus(rig, density=1.0)
-    lash = lashes.Lashes(rig, eyes)
+    brow_fit = CAST[take["performer"]] if cfg.brow_fibres else None
+    lash = lashes.Lashes(rig, eyes, brow_fit=brow_fit)
     orbital = Orbit(rig, lash, down, take["performer"]) if cfg.detail else None
     fibre = build_hair(cfg.project / "guides.npz", density=cfg.density, rig=rig) if cfg.density else None
     if fibre and cfg.detail:
@@ -410,6 +411,11 @@ if __name__ == "__main__":
         "--parting",
         action="store_true",
         help="re-comb rooted banks over the fitted scalp and gather loose lengths",
+    )
+    parser.add_argument(
+        "--brow-fibres",
+        action="store_true",
+        help="comb the existing brow hairs in small groups fitted to the moving forehead",
     )
     parser.add_argument(
         "--lid-fit",

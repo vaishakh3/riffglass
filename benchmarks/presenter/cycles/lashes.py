@@ -94,8 +94,8 @@ class _Brows:
         return center
 
 
-def _anchors(vertices, triangles, xy):
-    """Bind each follicle to the visible triangle of the outer eyelid."""
+def _anchors(vertices, triangles, xy, *, min_depth=0.119):
+    """Bind follicles to the visible skin in the supplied patch."""
     a, b, c = vertices[triangles].transpose(1, 0, 2)
     e, f = b - a, c - a
     det = e[:, 0] * f[:, 1] - e[:, 1] * f[:, 0]
@@ -109,8 +109,8 @@ def _anchors(vertices, triangles, xy):
     v = (y * e[:, 0] - x * e[:, 1]) / det
     z = np.where((u >= 0) & (v >= 0) & (u + v <= 1), a[:, 2] + u * e[:, 2] + v * f[:, 2], -np.inf)
     i, j = np.arange(len(xy)), z.argmax(axis=1)
-    if np.any(z[i, j] < 0.119):
-        raise ValueError("Expected Mira eyelid surfaces")
+    if np.any(z[i, j] < min_depth):
+        raise ValueError("Follicle missed the visible skin patch")
     s, t = u[i, j], v[i, j]
     return triangles[candidates][j], np.column_stack((1 - s - t, s, t))
 
@@ -207,7 +207,7 @@ class _Row:
 class _Groom:
     """Cache the actual display triangle map once, evaluate it after every pose."""
 
-    def __init__(self, rig, eyes, seed=630521):
+    def __init__(self, rig, eyes, seed=630521, *, brow_fit=None):
         model = rig.source.actors["face"]
         self.detail = rig.face_subdivision
         slot = next(i for i, p in enumerate(model.parts) if p.name == "Face")
@@ -220,7 +220,12 @@ class _Groom:
             for i, seam in enumerate(pair)
         ]
         self.bind = eyes.bind
-        self.brows = _Brows(rig.source.actors["brows"], np.random.default_rng(seed + 7))
+        if brow_fit is None:
+            self.brows = _Brows(rig.source.actors["brows"], np.random.default_rng(seed + 7))
+        else:
+            from brow_fibres import BrowFibres
+
+            self.brows = BrowFibres(rig.source, self.detail, brow_fit, seed=seed + 7)
 
     def positions(self, frame):
         eye = frame.poses["eyes"]
@@ -293,11 +298,11 @@ def _place(obj, xyz):
 class Lashes:
     """Place both sets in posed metres and retain their identity transforms."""
 
-    def __init__(self, rig, eyes, *, seed=630521, material=None):
+    def __init__(self, rig, eyes, *, seed=630521, material=None, brow_fit=None):
         import bpy
 
         self.rig = rig
-        self.groom = _Groom(rig, eyes, seed)
+        self.groom = _Groom(rig, eyes, seed, brow_fit=brow_fit)
         radius = np.concatenate([row.radius for row in self.groom.rows])
         pigment = np.concatenate([row.pigment for row in self.groom.rows])
         self.obj = _fibres(bpy, rig, "Mira.Lashes", radius, pigment, 0.816, material)

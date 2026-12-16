@@ -51,6 +51,7 @@ def recipe(cfg, stream, header, blender):
         "guide_detail",
         "lid_follow",
         "lid_fit",
+        "brow_fibres",
         "parting",
         "fine_locks",
         "eye_glint",
