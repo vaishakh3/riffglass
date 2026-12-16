@@ -1,0 +1,88 @@
+"""Fit a narrow upper fold on the project topology and relax it during a blink."""
+
+from pathlib import Path
+import sys
+import unittest
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent)]
+import orbit
+from test_lip_film import _fixture
+
+
+class OrbitTest(unittest.TestCase):
+    def setUp(self):
+        self.actor, self.detail = _fixture()
+        self.slot = next(i for i, part in enumerate(self.actor.parts) if part.name == "Face")
+        self.actor.shapes = ["blink"]
+        delta = np.zeros_like(self.actor.vertices)
+        for eye in ("r-eye", "l-eye"):
+            delta[self.detail.to_glb[self.detail.rings[eye][4]], 1] = -0.005
+        self.actor.deltas = [(delta, None)]
+        self.folds = dict(heightMm=[[2.0] * 3, [3.0] * 3], confidence=[0.65, 0.9])
+
+    def test_registration_and_closed_layout(self):
+        d, a = self.detail, self.actor
+        before = a.vertices.copy()
+        (mask, distance, confidence), coords = self.fields(self.folds)
+        for ids in (d.faces[d.slots != self.slot], d.cut, d.rings["l-eye"][:4], d.rings["r-eye"][:4]):
+            self.assertFalse(mask[ids].any())
+        p = d.evaluate(before) * 1000
+        height = p[:, 1] - orbit._margins(d, p)[0]
+        for side, target, strength in ((-1, 2, 0.65), (1, 3, 0.9)):
+            ids = (mask > 0.5) & (side * p[:, 0] > 0)
+            self.assertGreater(np.count_nonzero(ids), 20)
+            np.testing.assert_allclose(confidence[ids], mask[ids] * strength, atol=1e-7)
+            np.testing.assert_allclose(distance[ids], height[ids] - target, atol=1e-6)
+        closed = d.evaluate(before + a.deltas[0][0]) * 1000
+        np.testing.assert_allclose(coords[:, 1], (closed[:, 1] - 730) * 1.65, atol=2e-5)
+        np.testing.assert_array_equal(before, a.vertices)
+
+    def fields(self, folds):
+        fields, coords = orbit._plate(self.detail, self.actor, self.slot, folds)
+        return fields.T, coords
+
+    def test_abstain_and_seek(self):
+        (mask, _, strength), coords = self.fields(None)
+        self.assertFalse(strength.any())
+        measured, same = self.fields(self.folds)
+        np.testing.assert_array_equal(mask, measured[0])
+        np.testing.assert_array_equal(coords, same)
+        exposure = [orbit._closure(dict(blink=k)) for k in (0, 0.49, 1, 0.49, 0)]
+        np.testing.assert_allclose(exposure, [0, 0.5, 1, 0.5, 0])
+
+    def test_bump_preserves_input_normals(self):
+        try:
+            import bpy
+        except ImportError:
+            self.skipTest("requires Blender")
+        mesh = bpy.data.meshes.new("Lid")
+        mat = bpy.data.materials.new("Skin")
+        try:
+            mesh.vertices.add(self.detail.vertex_count)
+            mat.use_nodes = True
+            mesh.materials.append(mat)
+            tree = mat.node_tree
+            bs = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED")
+            base = tree.nodes.new("ShaderNodeRGB").outputs[0]
+            tree.links.new(base, bs.inputs["Base Color"])
+            names = ("Normal", "Coat Normal")
+            normal = [tree.nodes.new("ShaderNodeNormalMap").outputs[0] for _ in names]
+            for key, socket in zip(names, normal):
+                tree.links.new(socket, bs.inputs[key])
+            plate = orbit._plate(self.detail, self.actor, self.slot, self.folds)
+            opening = orbit._adjust(mesh, 0, np.zeros_like(plate[0]), plate, (0.2, 0.1, 0.1, 1))
+            self.assertTrue(opening.is_linked)
+            for key, socket in zip(names, normal):
+                bump = bs.inputs[key].links[0].from_node
+                self.assertEqual(bump.type, "BUMP")
+                self.assertEqual(bump.inputs["Normal"].links[0].from_socket, socket)
+        finally:
+            bpy.data.meshes.remove(mesh)
+            bpy.data.materials.remove(mat)
+
+
+if __name__ == "__main__":
+    unittest.main(argv=["test_orbit"])

@@ -81,6 +81,10 @@ def _fitted_fold(detail, p, u, keep, upper, folds):
     return delta
 
 
+def _closure(weights):
+    return _ramp((weights.get("blink", 0.0) - 0.03) / 0.92)
+
+
 class Tissue:
     def __init__(self, detail, actor, groom, down, performer, *, folds=None):
         if performer not in ("mira", "ines"):
@@ -141,7 +145,7 @@ class Tissue:
     def offsets(self, weights):
         # Unroll the upper fold across closure. A raised cheek gathers
         # the lower cushion even while the lid sweeps over the globe.
-        blink = _ramp((weights.get("blink", 0.0) - 0.03) / 0.92)
+        blink = _closure(weights)
         smile = np.clip(weights.get("cheek", weights.get("smile", 0.0)), 0, 1)
         brow = np.clip(weights.get("brow", 0.0), 0, 1)
         upper = (1 - 0.95 * blink) * (1 - 0.18 * brow)
@@ -156,7 +160,64 @@ class Tissue:
         return points
 
 
-def _adjust(mesh, slot, pigment):
+def _plate(detail, actor, slot, folds):
+    """Pin the texture transition and the measured sulcus to the welded mesh."""
+    from lid_rings import SEAMS
+
+    p = detail.evaluate(actor.vertices) * 1000.0
+    x, y, z = p.T
+    u = y - _margins(detail, p)[0]
+    mask = _ramp((z - 114) / 7.5) * _ramp(u / 0.85) * _ramp((6.7 - u) / 2.8)
+    mask[detail.faces[detail.slots != slot]] = 0
+    inside = np.zeros(detail.count, bool)
+    for eye in ("r-eye", "l-eye"):
+        inside[detail.rings[eye][:4]] = True
+    mask[detail.children.reshape(-1, 4, 4)[inside[detail.quads].all(1)]] = 0
+    distance = np.zeros_like(x)
+    cover = np.zeros_like(x)
+    for k, (side, pair) in enumerate(zip((-1, 1), SEAMS)):
+        endpoints = np.asarray(pair[0])[[0, -1]]
+        inner, outer = side * p[np.searchsorted(detail.ids, endpoints), 0]
+        t = (side * x - inner) / (outer - inner)
+        span = _ramp((t + 0.02) / 0.19) * _ramp((1.05 - t) / 0.23)
+        cover += span * mask
+        if folds:
+            ids = side * x > 0
+            height = np.interp(t[ids], [0.3, 0.5, 0.7], folds["heightMm"][k])
+            distance[ids] = u[ids] - height
+    strength = np.where(x < 0, *folds["confidence"]) if folds else 0.0
+    fields = np.column_stack((cover, np.clip(distance, -12, 12), cover * strength)).astype("f")
+    # Lay out texture with the eyelid extended. Its skin folds up as
+    # the eye opens instead of smearing the texture over a blink.
+    blink = actor.deltas[actor.shapes.index("blink")][0]
+    rest = detail.evaluate(actor.vertices + blink) * 1000.0
+    coords = (rest - [0.0, 730.0, 130.0]) * [1, 1.65, 1]
+    return fields, coords.astype("f")
+
+
+def _pigment(rig, slot, mask):
+    """Return the median of the upper skin rings in this portrait's albedo."""
+    actor = rig.source.actors["face"]
+    ref = actor.parts[slot].info["pbrMetallicRoughness"]
+    index = rig.source.gltf["textures"][ref["baseColorTexture"]["index"]]["source"]
+    image = rig.images[index, "sRGB"]
+    pixels = np.empty(len(image.pixels), dtype="f")
+    image.pixels.foreach_get(pixels)
+    w, h = image.size
+    detail = rig.face_subdivision
+    ids = np.concatenate([detail.rings[eye][4:6] for eye in ("r-eye", "l-eye")]).ravel()
+    uv = actor.uvs[detail.to_glb[ids[mask[ids] > 0.55]]]
+    if not len(uv):
+        raise ValueError("Expected visible fitted eyelid skin")
+    x, y = np.clip((uv * [w, h]).astype(int), 0, [w - 1, h - 1]).T
+    color = np.median(pixels.reshape(h, w, -1)[-y - 1, x, :3], axis=0)
+    # Blender exposes packed 8-bit PNG pixels in sRGB. Use linear RGB
+    # for the material, just like the glTF texture node.
+    linear = np.where(color <= 0.04045, color / 12.92, ((color + 0.055) / 1.055) ** 2.4)
+    return (*linear, 1.0)
+
+
+def _adjust(mesh, slot, pigment, plate=None, pigment_mean=None):
     attr = mesh.attributes.new("OrbitalTint", "FLOAT_VECTOR", "POINT")
     attr.data.foreach_set("vector", pigment.ravel())
     tree = mesh.materials[slot].node_tree
@@ -189,21 +250,85 @@ def _adjust(mesh, slot, pigment):
     link(color.links[0].from_socket, mul.inputs[1])
     mul.inputs[2].default_value = (1.93, 2.15, 1.96, 1.0)
     link(mul.outputs[0], color)
+    if plate is None:
+        return None
+
+    def attribute(name, values):
+        attr = mesh.attributes.new(name, "FLOAT_VECTOR", "POINT")
+        attr.data.foreach_set("vector", values.ravel())
+        coords = node("ShaderNodeAttribute")
+        coords.attribute_name = attr.name
+        return coords.outputs["Vector"]
+
+    coords = attribute("LidPlate", plate[0])
+    split = node("ShaderNodeSeparateXYZ")
+    link(coords, split.inputs[0])
+    mask, distance, confidence = split.outputs
+
+    # Reduce the contrast of skin texels that stretch as the lid unfurls.
+    # Keep the tint of this identity, independent of the illumination.
+    opening = node("ShaderNodeValue").outputs[0]
+    blend = node("ShaderNodeMixRGB")
+    amount = math("MULTIPLY_ADD", opening, -0.91, 0.91)
+    link(math("MULTIPLY", mask, amount), blend.inputs[0])
+    link(mul.outputs[0], blend.inputs[1])
+    blend.inputs[2].default_value = pigment_mean
+
+    # Profile evaluated after interpolation, narrower than a triangle.
+    # Fade the same submillimetre crease out of both colour and normals.
+    phase = math("MULTIPLY", distance, distance)
+    profile = math("EXPONENT", math("MULTIPLY", phase, -1.0 / 0.34**2))
+    groove = math("MULTIPLY", profile, math("MULTIPLY", confidence, opening))
+    tint = node("ShaderNodeMixRGB")
+    tint.blend_type = "MULTIPLY"
+    link(groove, tint.inputs[0])
+    link(blend.outputs[0], tint.inputs[1])
+    tint.inputs[2].default_value = (0.125, 0.069, 0.049, 1.0)
+    # A faint texture on the relaxed skin avoids a uniform patch as
+    # the original albedo opens out. Pigment and relief share a field.
+    grain = node("ShaderNodeTexNoise")
+    grain.inputs["Scale"].default_value = 0.76
+    grain.inputs["Detail"].default_value = 1.35
+    link(attribute("LidExtendedMM", plate[1]), grain.inputs["Vector"])
+    tooth = math("MULTIPLY", mask, math("SUBTRACT", grain.outputs["Fac"], 0.5))
+    texture = node("ShaderNodeVectorMath")
+    texture.operation = "SCALE"
+    link(tint.outputs[0], texture.inputs[0])
+    link(math("MULTIPLY_ADD", tooth, 0.35, 1.0), texture.inputs["Scale"])
+    link(texture.outputs["Vector"], color)
+    depth = math("MULTIPLY_ADD", tooth, 0.25, groove)
+    for name in ("Normal", "Coat Normal"):
+        normal = bs.inputs[name]
+        bump = node("ShaderNodeBump")
+        bump.invert = True
+        bump.inputs["Distance"].default_value = 0.000155
+        link(depth, bump.inputs["Height"])
+        link(normal.links[0].from_socket, bump.inputs["Normal"])
+        link(bump.outputs["Normal"], normal)
+    return opening
 
 
 class Orbit:
-    def __init__(self, rig, lash, down, performer, *, folds=None):
+    def __init__(self, rig, lash, down, performer, *, folds=None, portrait=False):
         self.mesh = rig.objects["face"].data
         self.tissue = Tissue(
             rig.face_subdivision, rig.source.actors["face"], lash.groom, down.groom, performer,
             folds=folds,
         )
-        _adjust(self.mesh, self.tissue.slot, self.tissue.pigment)
+        slot = self.tissue.slot
+        plate = mean = None
+        if portrait:
+            plate = _plate(rig.face_subdivision, rig.source.actors["face"], slot, folds)
+            mean = _pigment(rig, slot, plate[0][:, 0])
+        self._opening = _adjust(self.mesh, slot, self.tissue.pigment, plate, mean)
 
     def apply(self, snapshot):
         from bridge import BASIS, _floats
 
-        p = self.tissue.deform(snapshot.poses["face"])
+        face = snapshot.poses["face"]
+        if self._opening is not None:
+            self._opening.default_value = 1.0 - _closure(face.weights)
+        p = self.tissue.deform(face)
         n = self.tissue.detail.normals(p)
         mesh = self.mesh
         mesh.attributes["position"].data.foreach_set("vector", _floats(p @ BASIS[:3, :3].T))

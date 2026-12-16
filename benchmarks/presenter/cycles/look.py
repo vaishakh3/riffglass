@@ -351,7 +351,10 @@ def shoot(cfg):
     orbital = None
     if cfg.detail and (not cfg.source_view or cfg.source_smooth):
         creases = lid_folds(take.get("identity", {})) if cfg.lid_fit else None
-        orbital = Orbit(rig, lash, down, take["performer"], folds=creases)
+        orbital = Orbit(
+            rig, lash, down, take["performer"], folds=creases,
+            portrait=cfg.portrait_surface and cfg.lid_fit,
+        )
     fibre = build_hair(cfg.project / "guides.npz", density=cfg.density, rig=rig) if cfg.density else None
     if fibre and cfg.detail:
         from groom import refine
