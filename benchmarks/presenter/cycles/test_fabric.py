@@ -78,6 +78,34 @@ class FabricTest(unittest.TestCase):
                 actual = (offset(step) - offset(-step)) / 0.004
                 np.testing.assert_allclose(actual @ n.T, 0, atol=2e-6)
 
+    def test_rib_carries_over_shoulders_without_closing_the_neck(self):
+        # Two side sections in rest millimetres. The outer shell must still
+        # clear the rib after the shoulder and standing collar are eased.
+        stand = np.array([[-65, 589.2, 24], [64.9, 589.5, 24]])
+        band = np.array([[-53.4, 585, 24], [54.7, 585, 24]])
+        for w in (0, 1):
+            coat = stand + fabric._offset(stand, "denim", w)
+            rib = band + fabric._offset(band, "jersey", w)
+            gap = abs(coat[:, 0]) - abs(rib[:, 0])
+            self.assertTrue(np.all((gap > 0.5) & (gap < 4.0)))
+            # A little fullness under the turn, with the front opening and
+            # the buried return fixed in their original positions.
+            q = np.array([[-52, 571, 40], [52, 571, 40], [0, 571, 72], [42, 583, 31]], float)
+            move = fabric._offset(q, "jersey", w)
+            self.assertLess(move[0, 0], -2)
+            self.assertGreater(move[1, 0], 2)
+            np.testing.assert_array_equal(move[2:], 0)
+
+    def test_indigo_facing_meets_pale_weft_at_the_nape(self):
+        # Follow the material from the back of the neck to the open front.
+        vertices = np.array([[50, 590, z] for z in (-14, 20, 33, 44, 60, 74)]) * 0.001
+        part = SimpleNamespace(name="OutfitStandL", faces=np.arange(6).reshape(2, 3))
+        _, distance = fabric.fields(SimpleNamespace(vertices=vertices, parts=[part]))
+        t = fabric._ease(distance[:, 2] / 33)
+        np.testing.assert_array_equal(t[:2], 0)
+        self.assertTrue(0 < t[2] < t[3] < 1)
+        np.testing.assert_array_equal(t[-2:], 1)
+
     def test_stitch_spacing_in_both_charts(self):
         # Nonuniform triangles and shuffled indices emulate exported UV charts.
         row, col = np.mgrid[:18, :74]
@@ -173,6 +201,16 @@ class FabricTest(unittest.TestCase):
                 self.assertEqual(inputs["Base Color"].links[0].from_node.type, "MIX_RGB")
                 self.assertEqual(any(n.type == "NEW_GEOMETRY" for n in tree.nodes), i == 0)
                 self.assertFalse(any(n.type == "EMISSION" for n in tree.nodes))
+                if i == 0:
+                    dye = inputs["Base Color"].links[0].from_node
+                    weft = dye.inputs[1].links[0].from_node
+                    factor = weft.inputs[0].links[0].from_node
+                    self.assertEqual(factor.inputs[0].links[0].from_socket.name, "Backfacing")
+                    lining = factor.inputs[1].links[0].from_node
+                    ramp = lining.inputs[0].links[0].from_node
+                    self.assertEqual(ramp.interpolation_type, "SMOOTHSTEP")
+                    self.assertEqual(ramp.inputs["Value"].links[0].from_socket.name, "Z")
+                    self.assertAlmostEqual(ramp.inputs["From Max"].default_value, 33)
             with self.assertRaises(ValueError):
                 fabric.bind(rig)
         finally:

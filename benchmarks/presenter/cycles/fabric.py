@@ -48,7 +48,16 @@ def _offset(mm, layer, inhale):
         panel = front * _ease((540 - y) / 17) * _ease((y - 410) / 38)
         slack = 1.84 * _fold(y - 511 - 0.55 * x, 9.7) * _bell(x - 4, 24)
         slack += 1.67 * _fold(x + 24 + 0.25 * (y - 488), 9.4) * _bell(y - 488, 35)
-        return np.column_stack((zero, zero, panel * slack * relax))
+        # Carry the soft side roll down over the shoulder. The rib used
+        # to draw in just above the yoke and expose the underside of the
+        # jacket. Leave the lip against the throat and front grain alone.
+        rim = _ease((np.hypot(x, z - 20) - 48) / 5) * _ease((abs(x) - 15) / 20)
+        band = _ease((z + 2) / 17) * _ease((59 - z) / 14)
+        band *= _ease((y - 574) / 11) * _ease((603 - y) / 8)
+        lift = (0.78 + 1.10 * _ease((592 - y) / 8)) * band
+        lift += 3.85 * _bell(y - 571, 7.4) * _bell(z - 40, 19)
+        lift += 1.45 * _bell(y - 578.8, 5.4) * _bell(z - 56, 9.6)
+        return np.column_stack((np.sign(x) * rim * lift, zero, panel * slack * relax))
 
     # Ease the back stand down around the neck. The taper ends before the
     # front notch. Every stitched edge and its thread follow the same field.
@@ -56,6 +65,20 @@ def _offset(mm, layer, inhale):
     dx = -0.056 * x * nape
     dy = -(5.4 + 0.015 * x) * nape
     dz = -0.024 * (z - 20) * nape
+    # Ease the stand around the rolled rib. The higher left shoulder
+    # leaves a little more slack. Taper the adjustment at the front notch
+    # and spread it over both sides of the fold and the sewn shoulder.
+    across, height, depth = x + dx, y + dy, z + dz
+    side, left = abs(across), across < 0
+    wing = _ease((side - 35) / 13) * _ease((89 - side) / 25)
+    reach = _ease((depth + 10) / 24) * _ease((80 - depth) / 30)
+    front_arc = _ease((depth - 21) / 33)
+    low = _ease((594 + 2 * left - 0.19 * (depth - 20) - height) / 10)
+    take = 2.05 + 1.47 * left + 4.56 * front_arc + low * (1.79 - 0.96 * front_arc)
+    take -= (across > 0) * (0.21 + 1.11 * _bell(depth - 41, 17) * (0.7 + 0.3 * low))
+    dx -= np.sign(across) * take * wing * reach * _ease((height - 571) / 13)
+    tip = _ease((depth - 50) / 19) * _ease((94 - depth) / 24)
+    dz -= (3.2 + left) * tip * _ease((height - 553) / 22) * _ease((75 - side) / 14)
     # Break the long, stiff collar planes at different heights. Keep all
     # displacement away from the pressed studs and buttonholes.
     bend = front * _ease((y - 481) / 21) * _ease((593 - y) / 22)
@@ -136,6 +159,12 @@ def tailor(source):
         for layer, ids in groups.items():
             mm[ids], n[ids] = _fit(mm[ids], n[ids], layer, inhale)
         if jacket:
+            # Keep the original return where the rib turns against skin.
+            # Fade the extra loft in over the next three outer rows.
+            band = _panel(parts["OutfitBinding"], 20)[:8]
+            rise = _ease((np.arange(8) - 5) / 3)[:, None, None]
+            base = points[band] * 1000
+            mm[band] = base + rise * (mm[band] - base)
             _round_edge(mm, n, parts)
         # Add only the correction. Preserve every stationary region exactly,
         # down to the smallest signed deltas at the hidden collar contact.
@@ -174,6 +203,9 @@ def fields(actor):
     """Point attributes. Distances stay in the cloth's frame under every pose."""
     mm = np.asarray(actor.vertices, float) * 1000
     cut = np.full(mm.shape, 80.0)
+    # The exposed stand is faced in matching indigo. Only the hidden
+    # return behind the shoulder shows the pale weft of the reverse.
+    cut[:, 2] = np.maximum(0, mm[:, 2] - 25)
     for part in actor.parts:
         name = part.name
         if name.startswith(("OutfitPoint", "OutfitDenim")):
@@ -273,7 +305,8 @@ def _finish(tree, bs, name):
         # reflectance only. Deep folds still receive the actual room light.
         back = create("ShaderNodeNewGeometry").outputs["Backfacing"]
         weft = create("ShaderNodeMixRGB")
-        link(op("MULTIPLY", back, 0.54), weft.inputs[0])
+        lining = op("MULTIPLY", falloff(dist.outputs["Z"], 33.0), 0.54)
+        link(op("MULTIPLY", back, lining), weft.inputs[0])
         link(color, weft.inputs[1])
         weft.inputs[2].default_value = (0.49, 0.55, 0.59, 1)
         color = weft.outputs[0]

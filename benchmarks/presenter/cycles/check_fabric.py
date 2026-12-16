@@ -55,7 +55,7 @@ def _separation(old, new, parts):
         pad = margin + PAD
         pairs = near(boxes(a, WEIGHTS), boxes(b, WEIGHTS), pad)
         if retain:
-            # The rolled sweater already folds into its yoke and throat.
+            # The knitted collars already fold into their yoke or throat.
             # Permit existing contacts only when both triangles keep exactly
             # the same positions and signed motion as in the original rig.
             pairs = pairs[changed[left[pairs[:, 0]]].any(1) | changed[right[pairs[:, 1]]].any(1)]
@@ -64,6 +64,7 @@ def _separation(old, new, parts):
         print(first, "vs", second, "mm", margin, "swept candidates", len(pairs))
 
     if any(p.name == "OutfitDenimR" for p in parts):
+        check("Binding", "Neck", 0.01, retain=True)
         check(("Stand", "Point"), ("Binding", "Neck"), 0.5)
         check(("Denim", "Facing", "Hem"), ("Binding", "Jersey"), 0.01)
         check(("Point", "Stand"), "Jersey", 0.01)
@@ -95,6 +96,14 @@ def check(source):
         if part.name in ("OutfitBrass", "OutfitEyelets", "OutfitNeck"):
             v = np.unique(part.faces)
             require(np.array_equal(old[v], new[v]), "Pinned surface moved")
+        if part.name.startswith(("OutfitBinding", "OutfitStand", "OutfitPoint")):
+            # No corner normal may cross the geometric tangent plane, even
+            # through the narrowest part of the rounded turn at full inhale.
+            v = part.faces
+            normal, slope = fitted.normals[v], fitted.deltas[0][1][v]
+            ends = np.stack((normal - slope, normal + slope), axis=2)
+            cosign = np.einsum("nac,nktc->nakt", _area_controls(new, v), ends)
+            require((cosign > 0).all(), f"Reversed fabric normal in {part.name}")
         for lo in range(0, len(part.faces), 4096):
             minimum = min(minimum, _orientation(old, new, part.faces[lo : lo + 4096]))
     count = sum(len(p.faces) for p in native.parts)
