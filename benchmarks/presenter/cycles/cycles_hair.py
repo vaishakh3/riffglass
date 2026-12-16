@@ -1174,6 +1174,64 @@ def _feather(rig):
     tree.links.new(opacity.outputs["Fac"], bs.inputs["Alpha"])
 
 
+def _coiled_strands(batches, density, seed):
+    """Small coiled families with two tucked ends on brushed surfaces.
+
+    Follow smooth three-to-five-turn arcs in each panel's tangent space.
+    Keep the dark, continuous base layers beneath. The original 15–25-point
+    curves are too coarse to carry curls at this scale. All units are metres.
+    """
+    states = np.random.SeedSequence(seed, spawn_key=(781,)).spawn(len(batches))
+    t = np.linspace(0, 1, 35)[None, :]
+    envelope = np.sin(np.pi * t) ** 1.17
+    for (grid, kind, width), state in zip(batches, states):
+        if kind not in (0, 1, 3, 4):
+            continue
+        rng = np.random.default_rng(state)
+        n = max(1, round(density * width.sum() * (935 if kind in (0, 3) else 355)))
+        groups = np.repeat(np.arange(n), rng.integers(2, 6, n))
+        m = len(groups)
+
+        def family(lo, hi):
+            return rng.uniform(lo, hi, (n, 1))[groups]
+
+        def strand(lo, hi):
+            return rng.uniform(lo, hi, (m, 1))
+
+        # Sample a section of each guide by arclength. Clamp the turn
+        # pitch to the available support near the nape and ends.
+        lane = (family(0.05, 0.95) + strand(-0.012, 0.012))[:, 0] * (len(grid) - 1)
+        base = _sample_grid(grid, lane, np.broadcast_to(t, (m, t.size)) * (grid.shape[1] - 1))
+        length = np.linalg.norm(np.diff(base[:, :, :3], axis=1), axis=2)
+        arc = np.column_stack((np.zeros(m), length.cumsum(axis=1)))
+        size = np.minimum(0.55 * arc[:, -1:], family(0.024, 0.048))
+        start = family(0.09, 0.92) * (arc[:, -1:] - size)
+        desired = start + size * t
+        along = np.stack([np.interp(s, curve, t[0]) for curve, s in zip(arc, desired)])
+        guide = _sample_grid(grid, lane, along * (grid.shape[1] - 1))
+        normal = _unit(guide[:, :, 3:])
+        side = _unit(np.cross(np.gradient(guide[:, :, :3], axis=1), normal))
+        phase = family(-np.pi, np.pi) + strand(-0.33, 0.33)
+        bend = phase + t * family(2.45, 5.16) * _TAU
+        bend += 0.54 * np.sin(12 * t - phase) + 0.34 * np.sin(19 * t + phase)
+        radius = family(0.00091, 0.0029) + strand(-0.00025, 0.00025)
+        height = family(0.0014, 0.0049) + strand(-0.00029, 0.00042)
+        hand = np.where(family(0, 1) > 0.5, 1.0, -1.0)
+        side_step = envelope * (radius * np.sin(bend) * hand + family(-0.003, 0.003))
+        lift = -0.00124 + envelope * (height + radius * np.cos(bend))
+        path = guide[:, :, :3] + normal * lift[..., None] + side * side_step[..., None]
+        tangent = _unit(np.diff(path, axis=1))
+        keep = ((tangent[:, 1:] * tangent[:, :-1]).sum(-1) > 0.18).all(1)
+        if not keep.any():
+            continue
+        r = strand(27e-6, 46e-6) * (0.29 + 0.71 * _ramp(t / 0.16)) * (1 - 0.93 * _ramp((t - 0.76) / 0.24))
+        pigment = family(0.77, 0.921) + strand(-0.025, 0.025)
+        # Intermittent greys in small numbers. Keep a fraction of the
+        # melanin to avoid flat white glints in the real studio lights.
+        pigment = np.where(strand(0, 1) < 0.035, strand(0.20, 0.34), pigment)[:, 0]
+        yield path[keep].astype("f"), r[keep].astype("f"), pigment[keep]
+
+
 def strand_data(path, *, density=1.0, seed=461017, skin=None, pigment=None):
     """Flat XYZ points, radius per point and point count per spline, in metres."""
     if not np.isfinite(density) or density <= 0:
@@ -1182,7 +1240,8 @@ def strand_data(path, *, density=1.0, seed=461017, skin=None, pigment=None):
         guides = np.concatenate((data["xyz"], data["normals"]), axis=1)
         layout = data["grids"]
         fibres, counts = data["fibres"], data["counts"]
-        brushed = data.get("groom", "") == "mara"
+        style = str(data.get("groom", ""))
+        brushed = style in ("mara", "textured", "ponytail")
     batches, weights = [], np.zeros(len(_TARGET))
     start = 0
     for kind, m, k in layout:
@@ -1196,9 +1255,12 @@ def strand_data(path, *, density=1.0, seed=461017, skin=None, pigment=None):
     segments = np.random.SeedSequence(seed).spawn(len(batches) + 1)
     positions, radii, lengths = [], [], []
 
-    def pack(p, r, shade=None):
+    def pack(p, r, shade=None, *, finished=False):
         if pigment is not None:
-            pigment.append(np.full(len(p), 0.731, dtype="f") if shade is None else shade.astype("f"))
+            tones = np.full(len(p), 0.731, dtype="f") if shade is None else shade.astype("f")
+            if style in ("textured", "ponytail") and not finished:
+                tones = 0.842 + (tones - 0.704) * 0.67
+            pigment.append(tones)
         positions.append(p.reshape((-1, 3)))
         radii.append(r.ravel())
         lengths.append(np.full(len(r), r.shape[1], dtype="i"))
@@ -1244,6 +1306,9 @@ def strand_data(path, *, density=1.0, seed=461017, skin=None, pigment=None):
         rng = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=(757,)))
         for p, r, shade in _hairline_turns(batches, skin, rng, density, brushed=brushed):
             pack(p, r, shade)
+    if style == "textured":
+        for p,r,shade in _coiled_strands(batches, density, seed):
+            pack(p,r,shade,finished=True)
     return np.concatenate(positions), np.concatenate(radii), np.concatenate(lengths)
 
 

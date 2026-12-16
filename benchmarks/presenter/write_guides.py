@@ -42,9 +42,9 @@ def write_guides(path, primitives):
         face = end
     if start != len(pos) or face != len(fly["triangles"]):
         raise ValueError("Unassigned wisp vertices")
-    # Only Mara needs a different comb in Cycles. Keep both legacy files
-    # byte-identical, including their field order.
-    extra = {"groom": np.array("mara")} if body.get("groom") == "mara" else {}
+    # The two stock grooms predate explicit comb metadata.
+    groom = body.get("groom")
+    extra = {"groom": np.array(groom)} if groom in ("mara", "textured", "ponytail") else {}
     np.savez(
         path,
         grids=np.array(layout, dtype="<i4"),

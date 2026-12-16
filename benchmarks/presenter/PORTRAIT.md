@@ -134,6 +134,16 @@ control of the procedural base, use `"skin": "#af7154"` instead. Local
 pigment still transfers. Use `"sweater": "teal"` to change the default
 mulberry knit.
 
+The `groom` setting defaults to `"knot"`. The other options are `"coil"`,
+`"textured"` and `"ponytail"`. The latter two [fit the root line](portrait/groom.py)
+to the trace in the estimated camera. See [Simone](portrait/fixtures/simone/)
+and [Nari](portrait/fixtures/nari/) for complete examples. To repeat the
+paired study, use the corresponding reference directory and PNG in the bake,
+then change `Presenter.Portrait("mara")` in both scripts to the new ID.
+Keep `presenter.rg` beside the scripts. The actual curl pattern and the bun
+or tail behind the head are generated, including in regions the picture
+cannot show.
+
 The [iris sampler](portrait/iris.py) searches for the limbus in both
 annotated apertures. It excludes the pupil, lids and bright reflections,
 samples two bands of the lower iris, then adjusts exposure with a bounded

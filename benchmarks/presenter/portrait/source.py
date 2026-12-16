@@ -229,8 +229,8 @@ def validate(ann, im):
     if ann.get("sweater", "mulberry") not in ("mulberry", "teal"):
         raise ValueError("Choose a mulberry or teal sweater")
     ann.setdefault("groom", "knot")
-    if ann["groom"] not in ("knot", "coil"):
-        raise ValueError("Choose the knot or coil groom")
+    if ann["groom"] not in ("knot", "coil", "textured", "ponytail"):
+        raise ValueError("Choose a knot, coil, textured or ponytail groom")
     return ann
 
 
