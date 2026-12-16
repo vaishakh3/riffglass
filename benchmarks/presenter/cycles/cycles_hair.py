@@ -1140,6 +1140,10 @@ def _root_coverage(actor, *, closed=False):
         raise ValueError("Expected the separate Mira right leading lock")
     if np.max(x[last]) > 0.071:
         coverage[last] = 0
+    elif closed:
+        # The right lock no longer crosses the seam. Feather its sheet
+        # like the matching left lock so it cannot paint a solid wedge.
+        coverage[last] *= 0.021
     return coverage
 
 

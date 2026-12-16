@@ -1,12 +1,13 @@
 """Fitted guide checks on an artificial trace, independent of image fixtures."""
 
 from io import BytesIO
+from types import SimpleNamespace
 import unittest
 
 import numpy as np
 
 from cast import MIRA
-from cycles.cycles_hair import _in_skin, _soft_roots, _unit, strand_data
+from cycles.cycles_hair import _in_skin, _root_coverage, _soft_roots, _unit, strand_data
 from head import neutral
 from mara_hair import _Brush
 from native_hair import native_hair
@@ -126,6 +127,23 @@ class CollectedHairTests(unittest.TestCase):
             else:
                 self.assertFalse((k == 35).any())
                 self.assertFalse((k == 73).any())
+
+    def test_leading_lock_backing(self):
+        for body, _ in self.kits.values():
+            actor = SimpleNamespace(
+                vertices=0.1 * body["positions"],
+                uvs=body["uv"],
+                parts=[SimpleNamespace(name="HairSections", faces=body["triangles"])],
+            )
+            # Both raised 7 x 29 grids should let the fibres carry the light.
+            opacity = _root_coverage(actor, closed=True)
+            ids = np.unique(body["triangles"][-2 * 2 * 6 * 28 :])
+            self.assertEqual(len(ids), 2 * 7 * 29)
+            self.assertTrue((opacity[ids] <= 0.0211).all())
+            self.assertTrue((opacity[ids] >= 0).all())
+            self.assertGreater(opacity[:4200].max(), 0.99)
+            # Historical guides retain the old right bank.
+            self.assertGreater(_root_coverage(actor)[ids].max(), 0.99)
 
     def test_fine_growth(self):
         # The first few millimetres of a dark brush used to form one
