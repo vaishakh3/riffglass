@@ -243,9 +243,21 @@ class _Row:
         )
         self.pigment = (0.842 if upper else 0.736) + tuft(0.049) + rng.uniform(-0.039, 0.027, n)
 
-        self.lift = None
+        self.lift = self.exit = None
         if portrait_rng is not None:
             self._portrait(t, ids, portrait_rng)
+            if not upper:
+                # Measure the fold on the fitted head once. A face normal at
+                # the root misses the steeper triangle immediately below it.
+                root = np.einsum("ij,ijk->ik", self.weights, vertices[self.faces])
+                below, bary = _anchors(vertices, triangles, root[:, :2] - [0.0, 0.0005])
+                depth = np.einsum("ij,ij->i", bary, vertices[below, 2])
+                slope = np.rad2deg(np.arctan2(depth - root[:, 2], 0.0005))
+                fold = _ease((slope - 14.0) / 10.0)
+                # Leave steep folds closer to horizontal. Under flatter skin
+                # point the inner row away from the closing upper lid.
+                medial = (1 - self.layer) * (1 - _ease(t / 0.14))
+                self.exit = (8.4 + 3.6 * self.layer) * fold - 3.2 * medial * (1 - fold)
 
     def _portrait(self, t, ids, rng):
         """Shape the free shafts only. Orbit pins the original follicle triangles."""
@@ -295,6 +307,7 @@ class _Row:
                 pitch = np.minimum(pitch, np.deg2rad(89))
             else:
                 pitch += np.deg2rad(self.lift[:, None] * (1 - _ease((t - 0.42) / 0.44)))
+                pitch += np.deg2rad(self.exit[:, None] * (1 - _ease((t - 0.2) / 0.2)))
         fan = self.fan[:, None] * (0.88 + 0.242 * t) + self.drift[:, None] * np.sin(np.pi * t)
         fan += self.gather[:, None] * (1.46 + 1.17 * np.cos(np.pi * t) - 0.46 * t)
         v = np.stack((np.sin(fan) * np.cos(pitch), np.sin(pitch), np.cos(fan) * np.cos(pitch)), axis=-1)

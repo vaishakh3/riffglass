@@ -45,6 +45,34 @@ class LashCheck(unittest.TestCase):
         p = row.curves(v, np.eye(3), 1)[:1]
         curve = _chords(1000 * (p - p[:, :1]))
         self.assertEqual(_hits(curve, fold[tri])[0].sum(), 0)
+        # Both triangles approach closest near the second control. The
+        # shaft can graze them even when the centre line never crosses.
+        a, b, c = fold[tri].transpose(1, 0, 2)
+        norm = np.cross(b - a, c - a)
+        norm /= np.linalg.norm(norm, axis=1, keepdims=True)
+        distance = np.sum((curve[0, 2 * STEPS] - a) * norm, axis=1)
+        self.assertTrue(np.all(distance > row.radius[0, 2] * 1000))
+
+    def test_deep_fibres_clear_their_radius_on_a_steep_fold(self):
+        # The slope half a millimetre below Simone's eyelid increases
+        # between the fitted rest pose and the full blink.
+        v = np.array([[-0.06, 0.70, 0.13], [0.06, 0.70, 0.13], [0.06, 0.78, 0.13], [-0.06, 0.78, 0.13]])
+        tri = np.array([[0, 1, 2], [0, 2, 3]])
+        rest, blink = v.copy(), v.copy()
+        rest[:, 2] -= (v[:, 1] - 0.727) * np.tan(np.deg2rad(25))
+        angle = np.deg2rad(33)
+        blink[:, 2] -= (v[:, 1] - 0.727) * np.tan(angle)
+        rng, brush = [np.random.default_rng(n) for n in (630521, 630540)]
+        for side in (-1, 1):
+            seam = np.array([[side * x, 0.727, 0.13] for x in np.linspace(0.015, 0.042, 15)])
+            for upper in (True, False):
+                row = _Row(rest, tri, seam, side, upper, rng, sockets=True, lash_fan=True, portrait_rng=brush)
+            p = row.curves(blink, np.eye(3), 1)
+            medial = (np.abs(p[:, 0, 0]) < 0.031) & (row.layer == 1)
+            self.assertGreater(medial.sum(), 3)
+            normal = np.array([0.0, np.sin(angle), np.cos(angle)])
+            clearance = (p[medial, 1] - [0.0, 0.727, 0.13]) @ normal
+            self.assertTrue(np.all(clearance > row.radius[medial, 1]))
 
     def test_shutter_keys_and_display_use_one_timeline(self):
         frames = 120
