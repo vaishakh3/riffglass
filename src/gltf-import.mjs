@@ -1,3 +1,4 @@
+import { glbImageSide, maxTextureDimension } from './image-input.mjs';
 import { createGraphics } from './graphics.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { clipLimit, invert, rigJointLimit, rigProblem, skeletonProblem } from './skeleton.mjs';
@@ -160,7 +161,7 @@ export function importGlbLights(bytes, location, name = '') {
 // Reads the static triangle geometry of a binary glTF 2.0 file as mesh parts. `decodeImage` turns embedded PNG or
 // JPEG bytes into { width, height, pixels }; without it base-color textures are left out.
 // docs/formats.md lists what is read and what is dropped.
-// `decodeImage` turns an embedded image's bytes into pixels and `toTexture` turns pixels into a texture; without both, images are left out.
+// `decodeImage(bytes, maxSide)` fits the map to its requested profile. Without both callbacks, images are left out.
 // `unpack(document, binary, limit, fail)` undoes Draco compression (src/draco.mjs); without it such a file is refused.
 export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
   const fail = message => { throw new Diagnostic('RG443', message, location); };
@@ -327,12 +328,17 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
   }
   // An image of a material as a texture, decoded once per image.
   const decoded = new Map();
+  function makeTexture(width, height, pixels, side) {
+    const map = toTexture(width, height, pixels);
+    return side === maxTextureDimension ? { ...map, glbMaxSide: side } : map;
+  }
   function baseTexture(reference) {
     if (reference === undefined || !decodeImage || !toTexture) return undefined;
     if (!reference || typeof reference !== 'object') return undefined;
     const source = index(reference.index, textures, 'texture')?.source;
     if (source === undefined) return undefined;
     if (decoded.has(source)) return decoded.get(source);
+    if (decoded.size >= 32) fail('An imported mesh can use up to 32 texture images.');
     const image = index(source, images, 'image');
     let texture;
     if (image && image.bufferView !== undefined) {
@@ -340,10 +346,10 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
       const start = view?.byteOffset ?? 0;
       if (!view || view.buffer !== 0 || !Number.isInteger(start) || start < 0 || !Number.isInteger(view.byteLength) || view.byteLength < 0 ||
           start + view.byteLength > binary.length) fail('A GLB image points outside its binary data.');
-      const picture = decodeImage(binary.subarray(start, start + view.byteLength));
-      if (picture) texture = toTexture(picture.width, picture.height, picture.pixels);
+      const side = glbImageSide(image);
+      const picture = decodeImage(binary.subarray(start, start + view.byteLength), side);
+      if (picture) texture = makeTexture(picture.width, picture.height, picture.pixels, side);
     }
-    if (decoded.size >= 32) fail('An imported mesh can use up to 32 texture images.');
     decoded.set(source, texture);
     return texture;
   }
@@ -355,7 +361,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
     if (!faded.has(key)) {
       const pixels = Buffer.from(texture.rgba, 'base64');
       for (let at = 0; at < pixels.length; at += 4) pixels[at] = Math.round(255 + strength * (pixels[at] - 255));
-      faded.set(key, toTexture(texture.width, texture.height, pixels));
+      faded.set(key, makeTexture(texture.width, texture.height, pixels, texture.glbMaxSide));
     }
     return faded.get(key);
   }
@@ -374,7 +380,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         const [x, y] = [pixels[at] / 127.5 - 1, pixels[at + 1] / 127.5 - 1];
         [pixels[at], pixels[at + 1]] = [byte(cos * x + sin * y), byte(cos * y - sin * x)];
       }
-      spun.set(key, toTexture(texture.width, texture.height, pixels));
+      spun.set(key, makeTexture(texture.width, texture.height, pixels, texture.glbMaxSide));
     }
     return spun.get(key);
   }

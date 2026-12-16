@@ -1,3 +1,7 @@
+import { targetTextures } from '../src/image-input.mjs';
+import { Bytes } from './bytes.mjs';
+import { bakedImage, pictureKey } from './images.mjs';
+import { Diagnostic } from '../src/diagnostic.mjs';
 import { compile, encodeProgram, reachable } from '../src/compiler.mjs';
 import { createCore } from '../src/core.mjs';
 import { createGraphics } from '../src/graphics.mjs';
@@ -16,40 +20,6 @@ import { createStageRenderer } from '../src/stage-gl.mjs';
 import { bakeGameSounds } from '../src/game-audio.mjs';
 import { createWebPackage, webFiles } from '../src/web-package.mjs';
 
-// The engine writes files through a few of Node's Buffer functions; this is those, over a Uint8Array.
-class Bytes extends Uint8Array {
-  static alloc(size, fill = 0) { return new Bytes(size).fill(fill); }
-  static allocUnsafe(size) { return new Bytes(size); }
-  static from(value, offset, length) {
-    if (typeof value === 'string') return Bytes.from(new TextEncoder().encode(value));
-    if (value instanceof ArrayBuffer) return new Bytes(value, offset, length);
-    const copy = new Bytes(value.length);
-    copy.set(value);
-    return copy;
-  }
-  static concat(list) {
-    const joined = new Bytes(list.reduce((sum, part) => sum + part.length, 0));
-    let at = 0;
-    for (const part of list) {
-      joined.set(part, at);
-      at += part.length;
-    }
-    return joined;
-  }
-  get view() { return new DataView(this.buffer, this.byteOffset, this.byteLength); }
-  write(text, at = 0) { for (let index = 0; index < text.length; index++) this[at + index] = text.charCodeAt(index); }
-  readUInt32LE(at = 0) { return this.view.getUint32(at, true); }
-  writeUInt32BE(value, at = 0) { this.view.setUint32(at, value); }
-  writeUInt32LE(value, at = 0) { this.view.setUint32(at, value, true); }
-  writeInt16LE(value, at = 0) { this.view.setInt16(at, value, true); }
-  copy(target, targetStart = 0, start = 0, end = this.length) { target.set(this.subarray(start, end), targetStart); }
-  // Only ever asked for base64 here.
-  toString() {
-    let text = '';
-    for (let at = 0; at < this.length; at += 0x8000) text += String.fromCharCode(...this.subarray(at, at + 0x8000));
-    return btoa(text);
-  }
-}
 globalThis.Buffer ??= Bytes;
 
 // A zlib stream that stores its bytes without packing them: valid for any reader, and needs no compressor here.
@@ -102,7 +72,7 @@ function imageId(name, { width, height, pixels }) {
 }
 
 // `files` are what the visitor added beside the code: other source files as text, images as pixels.
-function evaluate(text, wanted, files = new Map()) {
+function evaluate(text, wanted, files = new Map(), textureProfile) {
   const program = compile('main.rg', (file, via) => {
     if (file === 'main.rg') return text;
     if (files.get(file)?.text === undefined) missing(file, 'the source file', via?.loc);
@@ -124,6 +94,7 @@ function evaluate(text, wanted, files = new Map()) {
   const preview = { names, name: item.name, controls: active.slice(0, 24), controlCount: active.length,
     types: names.map(name => program.exports.get(name).type) };
   const baked = new Map();
+  const { charge, remaining, textureSlots } = targetTextures(textureProfile, { browser: true });
   const models = new Map();
   const evaluator = core.createEvaluator(declarations, {
     readTake: nothing('a take'), readMedia: nothing('media'), readSubtitles: nothing('subtitles'), readFont: nothing('a font'),
@@ -148,7 +119,9 @@ function evaluate(text, wanted, files = new Map()) {
       if (!models.has(path)) {
         const bytes = Bytes.from(model.glb);
         // The page decoded the images inside the file when it was added; each is found again by where it sits in the file.
-        models.set(path, importGlb(bytes, location, image => model.pictures.get(`${image.byteOffset - bytes.byteOffset}:${image.length}`), (width, height, pixels) => {
+        const readImage = (image, side) => model.pictures.get(pictureKey(image.byteOffset - bytes.byteOffset, image.length, side));
+        models.set(path, importGlb(bytes, location, readImage, (width, height, pixels) => {
+          charge(width, height, location, true);
           const solid = Uint8Array.from(pixels);
           for (let at = 3; at < solid.length; at += 4) solid[at] = 255;
           let rgba = '';
@@ -162,19 +135,17 @@ function evaluate(text, wanted, files = new Map()) {
       const image = files.get(path);
       if (!image?.pixels) missing(path, 'the image', location);
       if (!baked.has(path)) {
+        charge(image.width, image.height, location);
         let rgba = '';
         for (let at = 0; at < image.pixels.length; at += 0x8000) rgba += String.fromCharCode(...image.pixels.subarray(at, at + 0x8000));
         baked.set(path, { id: imageId(path, image), width: image.width, height: image.height, rgba: btoa(rgba) });
       }
       return baked.get(path);
     },
-    bakeTexture(key, size, make) {
+    bakeTexture(key, size, make, location, skyHeight) {
       if (!baked.has(key)) {
-        const pixels = Uint8Array.from(make());
-        for (let at = 3; at < pixels.length; at += 4) pixels[at] = 255;
-        let rgba = '';
-        for (let at = 0; at < pixels.length; at += 0x8000) rgba += String.fromCharCode(...pixels.subarray(at, at + 0x8000));
-        baked.set(key, { id: key, width: size, height: size, rgba: btoa(rgba) });
+        charge(size, skyHeight ?? size, location);
+        baked.set(key, bakedImage(key, size, make(), skyHeight));
       }
       return baked.get(key);
     },
@@ -189,7 +160,7 @@ function evaluate(text, wanted, files = new Map()) {
     const soundRecipes = new Map();
     const page = webPackage({
       value: { ...value, id: item.id, version: 'playground' }, ...encodeProgram(declarations, evaluator),
-      sounds: authored ? bakeGameSounds(declarations, evaluator, core, soundRecipes) : undefined, soundRecipes, textures: baked, meshes: models,
+      sounds: authored ? bakeGameSounds(declarations, evaluator, core, soundRecipes) : undefined, soundRecipes, textureProfile, textures: baked, meshes: models,
     });
     return { ...preview, page };
   }
@@ -198,7 +169,7 @@ function evaluate(text, wanted, files = new Map()) {
       let rgba = '';
       for (let at = 0; at < pixels.length; at += 0x8000) rgba += String.fromCharCode(...pixels.subarray(at, at + 0x8000));
       return { id: imageId('field', { width, height, pixels }), width, height, rgba: btoa(rgba) };
-    });
+    }, { budget: remaining(), textureSlots: textureSlots() });
     const mesh = frozen.models[0].mesh;
     // Keep the main thread's inspector bounded. Only metadata crosses
     // the worker boundary, even for a model with hundreds of parts.
@@ -289,7 +260,7 @@ self.onmessage = ({ data }) => {
     }
     let result;
     if (data.text !== undefined) {
-      const { mesh, edit, ...rest } = evaluate(data.text, data.wanted, data.files);
+      const { mesh, edit, ...rest } = evaluate(data.text, data.wanted, data.files, data.textureProfile);
       if (data.draft) {
         // A drag must never replace the scene used for downloads and playback.
         const drawn = frame(data.time ?? 0, { mesh, edit }, true);

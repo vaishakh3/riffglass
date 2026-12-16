@@ -14,6 +14,9 @@
     "virtualWorkspaces": false
   },
   "contributes": {
+    "jsonValidation": [
+      { "fileMatch": "riffglass.json", "url": "./riffglass.schema.json" }
+    ],
     "languages": [
       {
         "id": "riffglass",

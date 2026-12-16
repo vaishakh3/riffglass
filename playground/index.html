@@ -68,6 +68,9 @@
     <div class="files">
       <button id="add" type="button">Add files</button>
       <button id="new" type="button">New file</button>
+      <label title="Allow up to 32 MiB of decoded texture pixels for trusted models on this page only">
+        <input id="large-maps" type="checkbox" autocomplete="off">32 MiB for GLB textures
+      </label>
       <input id="picked" type="file" multiple accept=".rg,.glb,image/png,image/jpeg,image/webp" hidden>
       <ul id="files" aria-label="Files beside the code"></ul>
       <span id="keys">Tab indents. Esc, then Tab, leaves the code.</span>

@@ -585,6 +585,10 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
           textureIds.set(id, textures.length);
           textures.push({ source: imageIds.get(map.id), sampler });
         }
+        // Preserve explicit image requests without upgrading ordinary textureFile exports.
+        if (map.glbMaxSide === 1024) {
+          images[imageIds.get(map.id)].extras = { riffglassTexture: { version: 1, maxSide: 1024 } };
+        }
         const [x, y, rotation, u, v] = placement?.shift ?? [0, 0, 0, 1, 1];
         const change = {};
         if (x || y) change.offset = [x * times, y * times];

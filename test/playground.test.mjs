@@ -18,6 +18,10 @@ test('the static playground includes every module needed to build a game, even w
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const engine = join(buildPlayground(join(root, 'site')), 'engine');
   const { webFiles } = await import(pathToFileURL(join(engine, 'web-package.mjs')));
+  const images = await import(pathToFileURL(join(engine, '..', 'images.mjs')));
+  assert.equal(typeof images.picturesIn, 'function');
+  assert.equal(images.pictureKey(48, 77, 512), '48:77');
+  assert.equal(images.pictureKey(48, 77, 1024), '48:77:1024');
   const controls = await import(pathToFileURL(join(engine, '..', 'controls.mjs')));
   assert.equal(typeof controls.literalEdits, 'function');
   const gutter = await import(pathToFileURL(join(engine, '..', 'gutter.mjs')));

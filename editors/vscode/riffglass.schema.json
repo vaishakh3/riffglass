@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "properties": {
+    "textureProfile": {
+      "type": "string",
+      "enum": ["32MiB"],
+      "description": "For trusted GLBs using embedded maps larger than 512 pixels, allow up to 32 MiB of decoded texture pixels per target. Omit for 8 MiB. Other texture inputs and takes keep their 8 MiB limits."
+    }
+  }
+}

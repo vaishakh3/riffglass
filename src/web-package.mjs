@@ -1,3 +1,4 @@
+import { targetTextures } from './image-input.mjs';
 import { methods } from './builtins.mjs';
 import { coreTools, createCore } from './core.mjs';
 import { createCollision3d } from './collision3d.mjs';
@@ -131,11 +132,16 @@ function indexCorners(rows) {
 
 // The image list is shared across procedural, imported and baked meshes.
 // The model payload keeps all attributes in the engine's numeric precision.
-export function packGameAssets(core, textures, meshes, deflate) {
+export function packGameAssets(core, textures, meshes, deflate, textureProfile) {
+  const { charge } = targetTextures(textureProfile, { browser: true });
   const images = [], ids = new Map();
-  function imageSlot(image) {
+  function imageSlot(image, embedded = false) {
     const key = image.id ?? image;
-    if (!ids.has(key)) { ids.set(key, images.length); images.push(packImage(image, deflate)); }
+    if (!ids.has(key)) {
+      charge(image.width, image.height, undefined, embedded);
+      ids.set(key, images.length);
+      images.push(packImage(image, deflate));
+    }
     return ids.get(key);
   }
   const named = [...textures].map(([key, image]) => [key, imageSlot(image)]);
@@ -146,7 +152,7 @@ export function packGameAssets(core, textures, meshes, deflate) {
       if (!slots.has(part.skin)) { slots.set(part.skin, skins.length); skins.push(part.skin); }
       packed.skin = slots.get(part.skin);
     }
-    for (const name of core.mapNames) if (part[name]) packed[name] = imageSlot(part[name]);
+    for (const name of core.mapNames) if (part[name]) packed[name] = imageSlot(part[name], true);
     for (const name of ['polygons', 'uvs', 'uvs1', 'colors', 'normals', 'tangents', 'bind']) if (part[name]) packed[name] = indexCorners(part[name]);
     return packed;
   })]);
@@ -174,7 +180,7 @@ export function packGameAssets(core, textures, meshes, deflate) {
       paint: paint && Object.fromEntries(Object.entries(paint).map(([name, value]) => [name, [...value]])),
       ranges: ranges.map(source => {
         const range = { ...source };
-        for (const name of core.mapNames) if (range[name]) range[name] = imageSlot(range[name]);
+        for (const name of core.mapNames) if (range[name]) range[name] = imageSlot(range[name], true);
         return range;
       }),
     }]);
@@ -287,7 +293,7 @@ export function createWebPackage(read, core, deflate) {
     const { language, meshes, usedNames } = plan.player ?? plan;
     const sounds = plan.sounds?.map(([id, sound]) => [id, plan.soundRecipes?.get(id) ?? sound]);
     const escape = string => string.replaceAll('<', '\\u003c');
-    const packed = packGameAssets(core, textures, meshes, deflate);
+    const packed = packGameAssets(core, textures, meshes, deflate, plan.textureProfile);
     const assets = 'textures, models';
     const open = meshes.size || packed.images.length
       ? `const assetBytes = ${assetBytes};

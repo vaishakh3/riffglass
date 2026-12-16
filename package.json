@@ -104,7 +104,7 @@
     "src/{collision3d,compiler,control-direction,control-preview,control-value,core,credits,cryptomatte,csg,curves,deform,desktop,diagnostic,doctor}.mjs",
     "src/{draco,fields,file-metadata,film-plate,film-preview,font-import,format,frame-input,framing,freeze-surface}.mjs",
     "src/{game-audio,game-controls,game-input,game-recording,game-saves,game-title,glb-parts,glb,gltf-import}.mjs",
-    "src/{graphics,ground-walk,ingest,inspect-frames,inspection,jobs,lens-depth,lettering,lint,loft,media-format}.mjs",
+    "src/{graphics,ground-walk,image-input,ingest,inspect-frames,inspection,jobs,lens-depth,lettering,lint,loft,media-format}.mjs",
     "src/{messages,migrate,mist,model-plan,morph-stream,object-grid,offline-webgl,openexr,orbit-preview,orbit-report,orbit-source,packages,panel-fit,panels}.mjs",
     "src/{parser,part-contact,part-contrast,part-fields,part-placement,part-space,part-units,path-caustics,path-filter,path-glass,path-lights,path-materials,path-panels}.mjs",
     "src/{path-sampling,path-tracer,path-workers,picking,placement-audit,placement-direction,player,png-input,project-controls,project-format,project,quick-fixes}.mjs",

@@ -162,7 +162,7 @@ const inSquare = face => face.uvs.every(pair => pair.every(x => x >= 0 && x <= 1
 // Bake only at the output boundary. A model shared by a game and an
 // export keeps its live program in the game. A frame uses the exact pose
 // and camera that produced it. The program itself never enters the GLB.
-export function freezeSurfaces(models, core, makeTexture, { time = 0, view, loc, budget = 8 * 1024 * 1024 } = {}) {
+export function freezeSurfaces(models, core, makeTexture, { time = 0, view, loc, budget = 8 * 1024 * 1024, textureSlots = 256 } = {}) {
   if (!models.some(model => model.mesh.some(part => part.fields))) return { models };
   graphics ??= createGraphics();
   const fields = core.fieldTools;
@@ -192,7 +192,7 @@ export function freezeSurfaces(models, core, makeTexture, { time = 0, view, loc,
     if (!images.has(texture.id)) {
       report.textures++;
       report.bytes += width * height * 4;
-      if (report.bytes > budget || report.textures > 256) {
+      if (report.bytes > budget || report.textures > textureSlots) {
         throw new Diagnostic('RG435', 'Baked field images exceed the texture budget. Share UV surfaces or use smaller explicit bakeSurface() textures.', loc);
       }
       images.set(texture.id, texture);

@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
+import { maxTextureDimension, textureBudget } from './image-input.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 
-export const textureBudget = 8 * 1024 * 1024;
-const maxDimension = 1024;
-const dimension = value => Number.isSafeInteger(value) && value > 0 && value <= maxDimension;
+export { textureBudget };
+const dimension = value => Number.isSafeInteger(value) && value > 0 && value <= maxTextureDimension;
 
 function textureId(width, height, pixels) {
   return createHash('sha256').update(`${width}x${height}\n`).update(pixels).digest('hex');

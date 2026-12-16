@@ -1,3 +1,5 @@
+import { largeTextureProfile } from '../src/image-input.mjs';
+import { picturesIn, pixelsOf } from './images.mjs';
 import { examples } from './examples.mjs';
 import { liveControls } from './controls.mjs';
 import { lineNumbers } from './gutter.mjs';
@@ -8,6 +10,9 @@ const [source, problem, target, example, firstCanvas, flatCanvas, play, time, cl
   ['source', 'problem', 'target', 'example', 'stage', 'flat', 'play', 'time', 'clock', 'note', 'game'].map($).concat(document.querySelector('.transport'));
 const flat = flatCanvas.getContext('2d');
 const draftCanvas = $('draft');
+const largeMaps = $('large-maps');
+largeMaps.checked = false;
+const selectedProfile = () => largeMaps.checked ? largeTextureProfile : undefined;
 
 // The compiler, evaluator and renderers run in a worker, so a heavy recipe never stops typing.
 // The worker takes one request at a time; while it works, only the newest request waits.
@@ -99,7 +104,7 @@ const run = (controlEdit = false) => {
   waiting = undefined;
   if (!latest) stale();
   const draft = controlEdit && drag?.pending ? drag.id : undefined;
-  ask({ id: latest, controlEdit, draft, text: mainSource(), wanted: target.value, files, time: Number(time.value), orbit });
+  ask({ id: latest, controlEdit, draft, text: mainSource(), wanted: target.value, files, textureProfile: selectedProfile(), time: Number(time.value), orbit });
 };
 
 function tick(now) {
@@ -298,37 +303,7 @@ function storageStatus(state) {
 }
 // Why a file was not taken; shown until the next file is added.
 let fileNote;
-const [fileLimit, sourceLimit, imageSide, modelLimit] = [16, 200_000, 512, 4_000_000];
-// An image as pixels. One larger than a texture may be is scaled down to fit; transparency is dropped, as textures are opaque.
-async function pixelsOf(blob) {
-  const image = await createImageBitmap(blob);
-  const scale = Math.min(1, imageSide / Math.max(image.width, image.height));
-  const [width, height] = [Math.max(1, Math.round(image.width * scale)), Math.max(1, Math.round(image.height * scale))];
-  const pen = new OffscreenCanvas(width, height).getContext('2d');
-  pen.fillStyle = '#000';
-  pen.fillRect(0, 0, width, height);
-  pen.drawImage(image, 0, 0, width, height);
-  return { width, height, pixels: new Uint8Array(pen.getImageData(0, 0, width, height).data.buffer) };
-}
-// The images stored inside a GLB, decoded here because the engine cannot wait for a browser decoder. Keyed by where each sits in the file.
-// A file this cannot make sense of gets no pictures; the engine then says what is wrong with it.
-async function picturesIn(glb) {
-  const pictures = new Map();
-  try {
-    const view = new DataView(glb);
-    const jsonLength = view.getUint32(12, true);
-    const document = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, jsonLength)));
-    for (const image of document.images ?? []) {
-      const at = document.bufferViews?.[image.bufferView];
-      if (!at || pictures.size === 32) continue;
-      const start = 20 + jsonLength + 8 + (at.byteOffset ?? 0);
-      try {
-        pictures.set(`${start}:${at.byteLength}`, await pixelsOf(new Blob([new Uint8Array(glb, start, at.byteLength)], { type: image.mimeType })));
-      } catch {}
-    }
-  } catch {}
-  return pictures;
-}
+const [fileLimit, sourceLimit, modelLimit] = [16, 200_000, 4_000_000];
 function listFiles() {
   const sources = [...files].some(([, file]) => file.text !== undefined);
   // A source file's name is a button that puts it in the editor; main.rg is listed once there is another to switch to.
@@ -376,8 +351,10 @@ async function addFiles(list) {
       if (file.size > modelLimit) refused.push(`${name}: a model file is up to ${modelLimit / 1_000_000} MB here.`);
       else {
         const glb = await file.arrayBuffer();
-        files.set(name, { glb, pictures: await picturesIn(glb) });
-        added.add(name);
+        try {
+          files.set(name, { glb, pictures: await picturesIn(glb, selectedProfile(), files, name) });
+          added.add(name);
+        } catch (error) { refused.push(`${name}: ${error.message}`); }
       }
     } else {
       try {
@@ -546,6 +523,7 @@ problem.addEventListener('click', () => {
   const start = lines.slice(0, line - 1).reduce((sum, text) => sum + text.length + 1, 0) + Math.max(0, Number(problem.dataset.column) - 1);
   reveal(editing, start, 0);
 });
+largeMaps.addEventListener('change', () => { stale(); run(); });
 target.addEventListener('change', () => { time.value = 0; stale(); run(); });
 play.addEventListener('click', () => setPlaying(!playing));
 time.addEventListener('input', () => { setPlaying(false); frame(); });

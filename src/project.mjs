@@ -15,7 +15,8 @@ import { glbLimit, importGlb, importGlbLights, importGlbViews } from './gltf-imp
 import { unpackDraco } from './draco.mjs';
 const skyLimit = 4 * 1024 * 1024;
 import { decodeStill } from './ingest.mjs';
-import { skyAsset, skyFromPixels, textureAsset, textureBudget, textureFromPixels, validateTextureAssets } from './texture-assets.mjs';
+import { largeTextureProfile, targetTextures } from './image-input.mjs';
+import { skyAsset, skyFromPixels, textureAsset, textureFromPixels, validateTextureAssets } from './texture-assets.mjs';
 import { lockedPackages } from './packages.mjs';
 import { createGameSaveCodec } from './game-saves.mjs';
 import { compactStageFormat, indexedStageFormat, legacyStageAssets, maximumAssetParts, maximumPoseChanges, unpackStageTake } from './stage-take.mjs';
@@ -34,7 +35,7 @@ export const core = createCore();
 const baked = new Map();
 export const maximumTake = 32 * 1024 * 1024;
 export const maxVideoFrames = 216_000;
-const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'collision3d.mjs', 'graphics.mjs', 'morph-stream.mjs', 'project.mjs', 'packages.mjs', 'texture-assets.mjs', 'ingest.mjs', 'png-input.mjs', 'gltf-import.mjs', 'lettering.mjs', 'draco.mjs', ...Object.keys(coreTools)];
+const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'collision3d.mjs', 'graphics.mjs', 'morph-stream.mjs', 'project.mjs', 'packages.mjs', 'texture-assets.mjs', 'ingest.mjs', 'image-input.mjs', 'png-input.mjs', 'gltf-import.mjs', 'lettering.mjs', 'draco.mjs', ...Object.keys(coreTools)];
 const engineFiles = {
   Game: ['game-recording.mjs', 'stage-take.mjs', 'player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'game-title.mjs', 'game-title.css', 'game-title.html', 'game-input.mjs', 'game-controls.mjs', 'game-controls.html', 'game-controls.css', 'game-saves.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'web.mjs', 'web-package.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', ...stageFiles],
   Mesh: ['artifacts.mjs', 'glb.mjs', 'glb-parts.mjs', 'freeze-surface.mjs'],
@@ -720,6 +721,10 @@ export function loadProject(directory, sources = new Map(), {
   if (manifest.language !== undefined && manifest.language !== language) {
     throw new Diagnostic('RG403', `This project uses language ${JSON.stringify(manifest.language)}. Riffglass ${version} reads language ${language}.`);
   }
+  const textureProfile = Object.hasOwn(manifest, 'textureProfile') ? manifest.textureProfile : undefined;
+  if (textureProfile !== undefined && textureProfile !== largeTextureProfile) {
+    throw new Diagnostic('RG403', 'riffglass.json textureProfile must be "32MiB" or omitted.', { file: 'riffglass.json', line: 1, column: 1, length: 1 });
+  }
   const credits = projectCredits(manifest);
   const budgets = manifest.budgets ?? {};
   const budgetNames = ['triangles', 'parts', 'textures'];
@@ -769,7 +774,8 @@ export function loadProject(directory, sources = new Map(), {
     const fonts = new Map();
     const subtitleTracks = new Map();
     let mediaBytes = 0;
-    let textureBytes = 0;
+    const embedded = new Map();
+    const { charge, remaining, textureSlots } = targetTextures(textureProfile);
     let fontBytes = 0;
     let subtitleBytes = 0;
     function readMedia(path, location) {
@@ -856,7 +862,14 @@ export function loadProject(directory, sources = new Map(), {
         if (meshes.has(path)) return meshes.get(path);
         const bytes = get(path, glbLimit, location);
         if (meshes.size === 32) throw new Diagnostic('RG443', 'A target supports up to 32 imported meshes.', location);
-        const mesh = importGlb(bytes, location, image => decodeStill(image, 512), textureFromPixels, unpackDraco);
+        const readImage = (image, side) => decodeStill(image, side, side === 512);
+        const mesh = importGlb(bytes, location, readImage, (width, height, pixels) => {
+          const map = textureFromPixels(width, height, pixels);
+          if (embedded.has(map.id)) return embedded.get(map.id);
+          embedded.set(map.id, map);
+          charge(width, height, location, true);
+          return map;
+        }, unpackDraco);
         inputs.set(path, hash(bytes));
         meshes.set(path, mesh);
         return mesh;
@@ -864,10 +877,7 @@ export function loadProject(directory, sources = new Map(), {
       readTexture(path, location) {
         if (textures.has(path)) return textures.get(path);
         const texture = textureAsset(readMedia(path, location), location);
-        textureBytes += texture.width * texture.height * 4;
-        if (textureBytes > textureBudget || textures.size === 256) {
-          throw new Diagnostic('RG435', 'A target supports up to 256 texture inputs and 8 MiB of decoded texture pixels.', location);
-        }
+        charge(texture.width, texture.height, location);
         textures.set(path, texture);
         return texture;
       },
@@ -876,10 +886,7 @@ export function loadProject(directory, sources = new Map(), {
         if (textures.has(path)) return textures.get(path);
         const bytes = get(path, skyLimit, location);
         const texture = skyAsset(bytes, location);
-        textureBytes += texture.width * texture.height * 4;
-        if (textureBytes > textureBudget || textures.size === 256) {
-          throw new Diagnostic('RG435', 'A target supports up to 256 texture inputs and 8 MiB of decoded texture pixels.', location);
-        }
+        charge(texture.width, texture.height, location);
         inputs.set(path, hash(bytes));
         textures.set(path, texture);
         return texture;
@@ -887,10 +894,7 @@ export function loadProject(directory, sources = new Map(), {
       // `skyHeight` makes it a sky of that many rows: light in a sky file's bytes, not display values.
       bakeTexture(key, size, make, location, skyHeight) {
         if (textures.has(key)) return textures.get(key);
-        textureBytes += size * (skyHeight ?? size) * 4;
-        if (textureBytes > textureBudget || textures.size === 256) {
-          throw new Diagnostic('RG435', 'A target supports up to 256 texture inputs and 8 MiB of decoded texture pixels.', location);
-        }
+        charge(size, skyHeight ?? size, location);
         // One bake serves every target of this process that asks for the same geometry.
         if (!baked.has(key)) {
           if (baked.size === 64) baked.delete(baked.keys().next().value);
@@ -909,7 +913,7 @@ export function loadProject(directory, sources = new Map(), {
     let surfaceBake;
     if (item.type === 'Mesh') {
       const frozen = freezeSurfaces([{ mesh: value }], core, textureFromPixels, {
-        loc: program.declarations.get(item.id)?.loc, budget: textureBudget - textureBytes,
+        loc: program.declarations.get(item.id)?.loc, budget: remaining(), textureSlots: textureSlots(),
       });
       value = frozen.models[0].mesh;
       surfaceBake = frozen.report;
@@ -974,7 +978,7 @@ export function loadProject(directory, sources = new Map(), {
     const used = [...inputs.keys()].filter(path => credits.files[path]).map(path => ({ path, ...credits.files[path] }));
     const legal = credits.license || credits.author || used.length
       ? { ...(credits.license && { license: credits.license }), ...(credits.author && { author: credits.author }), ...(used.length && { credits: used }) } : undefined;
-    return { item, value, ...(surfaceBake && { surfaceBake }), fps, evaluator, language, usedNames, player, sounds, soundRecipes, locales, localeDigest, textures, meshes, collisionWorlds, fingerprint, inputs: Object.fromEntries(inputs), packages: requirements, parameters, legal };
+    return { item, value, ...(surfaceBake && { surfaceBake }), fps, evaluator, language, usedNames, player, sounds, soundRecipes, locales, localeDigest, ...(textureProfile && { textureProfile }), textures, meshes, collisionWorlds, fingerprint, inputs: Object.fromEntries(inputs), packages: requirements, parameters, legal };
   }
 
   function game(name) {

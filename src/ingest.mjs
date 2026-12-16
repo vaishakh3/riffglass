@@ -3,6 +3,7 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
+import { sourceLimit, sourcePixels, stillHeader, stillPixels } from './image-input.mjs';
 import { pngPixels } from './png-input.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { audioRate, decodeMedia, maxSequenceFrames, mediaFormat, mediaLimit, mediaRate, mediaSeconds, sequencePattern, sequenceRate } from './media-format.mjs';
@@ -15,7 +16,6 @@ const formats = {
   '.jpg': { kind: 'image', demuxer: 'jpeg_pipe', codec: 'mjpeg' },
   '.jpeg': { kind: 'image', demuxer: 'jpeg_pipe', codec: 'mjpeg' },
 };
-const sourceLimit = 64 * 1024 * 1024;
 
 function publish(root, info, pixels, samples = Buffer.alloc(0)) {
   const header = Buffer.from(JSON.stringify(info) + '\n');
@@ -47,32 +47,28 @@ function ff(command, args, maxBuffer, cwd) {
   return result.stdout;
 }
 
-// Decodes PNG or JPEG bytes to RGBA, scaled down to fit `limit` pixels a side. Returns nothing for another format.
-export function decodeStill(bytes, limit) {
-  let size, isPng = false;
-  if (bytes.length >= 24 && bytes.readUInt32BE(0) === 0x89504e47 && bytes.readUInt32BE(12) === 0x49484452) {
-    isPng = true;
-    size = [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
-  } else if (bytes.length >= 4 && bytes.readUInt16BE(0) === 0xffd8) {
-    for (let at = 2; at + 9 < bytes.length && bytes[at] === 0xff;) {
-      const marker = bytes[at + 1];
-      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
-        size = [bytes.readUInt16BE(at + 7), bytes.readUInt16BE(at + 5)];
-        break;
-      }
-      at += 2 + bytes.readUInt16BE(at + 2);
-    }
+function checkImage(bytes, codec) {
+  const image = stillHeader(bytes);
+  if (!image || image.codec !== codec || image.width > 4096 || image.height > 4096 || image.width * image.height > 1920 * 1080) {
+    throw new Diagnostic('RG409', 'Could not import image. Use a PNG or JPEG with matching extension and up to 2,073,600 pixels, 4096 per side.');
   }
-  if (!size || size.some(value => value < 1 || value > 16384)) return undefined;
-  const shrink = Math.min(1, limit / Math.max(...size));
-  const [width, height] = size.map(value => Math.max(1, Math.round(value * shrink)));
-  if (isPng && shrink === 1 && width * height <= 16 * 1024 * 1024) {
+}
+
+// Decodes PNG or JPEG bytes to RGBA, scaled down to fit `limit` pixels a side. Returns nothing for another format.
+export function decodeStill(bytes, limit, legacy = false) {
+  const image = stillHeader(bytes, legacy);
+  if (!image || !Number.isSafeInteger(limit) || limit < 1) return undefined;
+  const shrink = Math.min(1, limit / Math.max(image.width, image.height));
+  const [width, height] = [image.width, image.height].map(value => Math.max(1, Math.round(value * shrink)));
+  const isPng = image.codec === 'png';
+  if (isPng && shrink === 1) {
     const pixels = pngPixels(bytes, width, height);
     if (pixels) return { width, height, pixels };
     if (pixels === null) return undefined;
   }
   const result = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin', '-xerror', '-filter_threads', '1',
-    '-threads', '1', '-noautorotate', '-i', 'pipe:0',
+    '-threads', '1', '-noautorotate', '-protocol_whitelist', 'pipe', '-max_pixels', String(sourcePixels(legacy)),
+    '-f', isPng ? 'png_pipe' : 'jpeg_pipe', '-i', 'pipe:0',
     '-frames:v', '1', '-vf', `scale=${width}:${height}:flags=area`, '-pix_fmt', 'rgba', '-threads:v', '1', '-f', 'rawvideo', 'pipe:1'],
   { input: bytes, maxBuffer: width * height * 4 + 1024, timeout: 60_000, windowsHide: true });
   if (result.error?.code === 'ENOENT') throw new Diagnostic('RG409', 'Reading the textures of a model requires ffmpeg on PATH.');
@@ -88,12 +84,14 @@ export function ingest(root, path) {
   const config = formats[suffix];
   if (!config) throw new Diagnostic('RG409', 'Import accepts H.264 MP4, PCM WAV, PNG, and JPEG.');
   const source = readProjectFile(root, path, sourceLimit);
+  if (config.kind === 'image') checkImage(source, config.codec);
   const temporary = mkdtempSync(join(tmpdir(), 'riffglass-ingest-'));
   try {
     // Probe and decode the same immutable source bytes.
     const filename = join(temporary, 'source' + suffix);
     writeFileSync(filename, source);
-    const input = ['-protocol_whitelist', 'file,pipe', '-f', config.demuxer,
+    const input = ['-protocol_whitelist', 'file,pipe',
+      ...(config.kind === 'image' ? ['-max_pixels', String(stillPixels)] : []), '-f', config.demuxer,
       ...(config.kind === 'video' ? ['-enable_drefs', '0', '-use_absolute_path', '0'] : []), '-i', filename];
     const report = JSON.parse(ff('ffprobe', [...input, '-show_streams', '-show_format', '-of', 'json'], 64_000));
     const video = report.streams?.filter(stream => stream.codec_type === 'video') ?? [];
@@ -171,12 +169,13 @@ export function ingestSequence(root, pattern, { first = 0, count, rate: rateText
       if (!source.length || source.length > remaining) {
         throw new Diagnostic('RG409', `Sequence frame ${frame} is empty or exceeds the remaining 64 MiB source budget.`);
       }
+      checkImage(source, formats[extension].codec);
       remaining -= source.length;
       digest.update(hash(source), 'hex');
       writeFileSync(join(temporary, `image-${String(index).padStart(6, '0')}${extension}`), source);
     }
     // FFmpeg only sees the staged frames. The authored pattern is never passed to the decoder.
-    const input = ['-protocol_whitelist', 'file,pipe', '-max_pixels', '16777216', '-err_detect', 'explode',
+    const input = ['-protocol_whitelist', 'file,pipe', '-max_pixels', String(stillPixels), '-err_detect', 'explode',
       '-f', 'image2', '-pattern_type', 'sequence', '-start_number', '0', '-start_number_range', '1',
       '-framerate', rate.text, '-i', 'image-%06d' + extension];
     const probe = sideData => JSON.parse(ff('ffprobe', [...input, '-select_streams', 'v:0', '-show_streams', '-show_frames',
