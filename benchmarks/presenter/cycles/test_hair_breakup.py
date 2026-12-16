@@ -90,6 +90,68 @@ class StrandTests(unittest.TestCase):
             lo, hi = np.rad2deg(limits["Offset"])
             self.assertTrue(0.5 < lo < 1.0 < 5.0 < hi < 6.0)
 
+    def test_weathering_profile(self):
+        arc = np.array([0.0, 100.0, 200.0, 225.0, 250.0, 300.0])
+        peak = np.ones_like(arc)
+        end = 0.35 + 0.25 * np.tanh(2.6)
+        full = hb._weathered(peak, arc, 300.0, 1.0)
+        np.testing.assert_allclose(full, [1, 1, 1, (1 + end) / 2, end, end])
+        np.testing.assert_array_equal(hb._weathered(peak, arc, 300.0, 0.0), peak)
+        np.testing.assert_allclose(hb._weathered(peak, arc, 300.0, 0.5), (peak + full) / 2)
+        np.testing.assert_array_equal(hb._weathered(peak, arc / 3, 100.0, 1.0), peak)
+
+        # A stronger treatment may only lower gloss. At fixed exposure the
+        # different levels remain ordered, including through the soft join.
+        g = np.linspace(-0.3, 1.0, 1301)
+        previous = g
+        for amount in np.linspace(0, 1, 9):
+            new = hb._weathered(g, 265.0, 300.0, amount)
+            self.assertTrue(np.all(new <= previous))
+            self.assertTrue(np.all(np.diff(new) > 0))
+            np.testing.assert_array_equal(new[g <= 0.35], g[g <= 0.35])
+            previous = new
+
+        # Independent rest samples still agree after shuffling and repeating.
+        order = [4, 0, 3, 1, 5, 3, 2, 0]
+        np.testing.assert_array_equal(
+            hb._weathered(peak[order], arc[order], 300.0, 1.0), full[order]
+        )
+
+    def test_weathering_scope(self):
+        chart, path, radius, counts = _fixture(37)
+        t = np.linspace(0, 1, path.shape[1])
+        # Similar lengths. Half descend below the jaw, the others stay up.
+        path[::2, :, 2] -= 0.25 * t**2
+        path[1::2, :, 0] -= 0.25 * t**2
+        xyz = path.reshape(-1, 3)
+        original = xyz.copy()
+
+        def run(bob, **options):
+            width = radius.copy()
+            g, tilt = hb.refine(xyz, width.ravel(), counts, chart, bob=bob, **options)
+            return width, g.reshape(radius.shape), tilt
+
+        for bob in (True, False):
+            base = run(bob)
+            mid = run(bob, weathering=0.5)
+            end = run(bob, weathering=1.0)
+            for a, b in zip(base, run(bob, weathering=0.0)):
+                np.testing.assert_array_equal(a, b)
+            for a, b in zip(mid, run(bob, weathering=0.5)):
+                np.testing.assert_array_equal(a, b)
+            for w, g, tilt in (mid, end):
+                np.testing.assert_array_equal(w, base[0])
+                np.testing.assert_array_equal(tilt, base[2])
+                np.testing.assert_array_equal(g[1::2], base[1][1::2])
+                np.testing.assert_array_equal(g[:, t < 0.78], base[1][:, t < 0.78])
+            self.assertTrue(np.all((end[1] <= mid[1]) & (mid[1] <= base[1])))
+            self.assertEqual(bool(np.any(end[1] < base[1])), bob)
+            np.testing.assert_allclose(mid[1], (base[1] + end[1]) / 2, atol=6e-8)
+        np.testing.assert_array_equal(xyz, original)
+        for value in (-0.01, 1.01, np.inf, np.nan):
+            with self.assertRaises(ValueError):
+                run(True, weathering=value)
+
     def test_blender_links(self):
         try:
             import bpy
@@ -105,6 +167,11 @@ class StrandTests(unittest.TestCase):
             data = bpy.data.hair_curves.new("Hairline")
             try:
                 chart, xyz, radius, counts = _fixture(m)
+                if bob:
+                    xyz[:, :, 2] -= np.linspace(0, 0.25, m)
+                expected, _ = hb.refine(
+                    xyz.reshape(-1, 3), radius.copy().ravel(), counts, chart, bob=bob, weathering=0.5
+                )
                 data.add_curves(counts.tolist())
                 width = data.attributes.get("radius") or data.attributes.new("radius", "FLOAT", "POINT")
                 width.data.foreach_set("value", radius.ravel())
@@ -119,7 +186,10 @@ class StrandTests(unittest.TestCase):
                 with patch.object(hb, "_hairline", return_value=chart), patch.object(
                     hb, "_skin_triangles", return_value=None
                 ):
-                    hb.finish(SimpleNamespace(data=data), rig, bob=bob)
+                    hb.finish(SimpleNamespace(data=data), rig, bob=bob, weathering=0.5)
+                written = np.empty_like(expected)
+                data.attributes["CuticleGloss"].data.foreach_get("value", written)
+                np.testing.assert_array_equal(written, expected)
                 self.assertEqual(hair.inputs["Melanin"].links[0].from_node, tone)
                 self.assertEqual(data.attributes["CuticleTilt"].domain, "CURVE")
                 self.assertEqual(data.attributes["CuticleGloss"].domain, "POINT")

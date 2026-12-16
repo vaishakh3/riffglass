@@ -91,6 +91,27 @@ class GlintTest(unittest.TestCase):
         np.testing.assert_allclose(turned, scale)
         np.testing.assert_array_equal(normals, before)
 
+    def test_indoor_card_screening(self):
+        from types import SimpleNamespace
+
+        def source(name, hidden=False):
+            data = SimpleNamespace(
+                type="AREA", shape="RECTANGLE", size=1.0, size_y=0.5, energy=6.0, color=[1, 1, 1]
+            )
+            return SimpleNamespace(
+                type="LIGHT", name=name, hide_render=hidden, visible_glossy=True,
+                data=data, matrix_world=np.eye(4),
+            )
+
+        objects = [source("Upper sky"), source("Bounce"), source("Bounce", True)]
+        scene = SimpleNamespace(objects=objects)
+        all_cards = film._studio(scene, 0.38)
+        room = film._studio(scene, 0.38, room_only=True)
+        self.assertEqual(len(all_cards), 2)
+        self.assertEqual(len(room), 1)
+        np.testing.assert_allclose(room[0][2], 0.38 * all_cards[0][2])
+        np.testing.assert_array_equal(room[0][2], all_cards[1][2])
+
     def test_blender_water_shader(self):
         try:
             import bpy

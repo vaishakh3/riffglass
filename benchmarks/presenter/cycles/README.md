@@ -83,8 +83,11 @@ Both checks use display luma on an 8-bit scale. The motion allowance scales with
 | `--lip-film` | Let the wet band move as the lips part. Lip creases respond to local stretch. Keep checking the lower lip for flashes in oblique views. |
 | `--soft-limbus` | Soften the dark iris border with four extra taps on each globe texture. The pupil, transparent opening and recessed pigment remain fixed. Check for a pale halo on an open eye. |
 | `--eye-glint` | Vary the reflected window with viewing angle, soften the sclera and integrate the reflected light over the wet lower lid. This affects camera rays at the rim. Check a blink and a change of gaze for flashes. |
+| `--iris-light` | Include `--detail` and estimate the refracted light on the iris from area lights, cap normals and moving lids. The correction acts on the iris pigment and fades at the pupil and rim. It cannot recover fully blocked light. |
+| `--pane-glint` | Limit the frosted reflection to the window opening and keep the indoor bounce separate from the sky. Includes `--window-light`, `--eye-glint` and `--detail`. The iris transmission estimate is a separate option. |
 | `--parting` | Comb the roots to either side of a fitted line on the scalp before the hair starts moving. Requires positive `--density`. Inspect under side light for a bright gap or a ridge at the first bend. |
 | `--hair-breakup` | Vary cuticle tilt and roughness in small groups and thin selected hairs as they emerge along the fitted hairline. Requires positive `--density`. The original anchors, pigment and lighting stay fixed. Check the hairline and grazing reflections during a turn. |
+| `--weathering` | Include `--hair-breakup` and soften positive gloss on the last third of long, loose, moving waves. The updo and the roots are unchanged. Compare flicker across several frames under the same light. |
 | `--fine-locks` | Gather small groups along the existing shafts, vary their pigment and lift short curls. Requires positive `--density`. With `--parting`, this runs after the roots have been combed. Check the bright rim, the part and the tips during a turn. |
 | `--dentine` | Vary reflectance, roughness and scattering across each crown and its cutting edge. |
 | `--atelier` | Use the afternoon apartment with side light, a chair and leaf shadows. |

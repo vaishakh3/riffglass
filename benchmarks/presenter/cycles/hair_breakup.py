@@ -9,6 +9,7 @@ import numpy as np
 from cycles_hair import _in_skin, _ramp, _skin_triangles, _unit
 from groom import _families
 from parting import _ORIGIN, _RADIUS, _radial
+from wave_motion import _weights as _flex_weights
 
 
 def _longitude(p):
@@ -75,7 +76,18 @@ def _edge(p, chart, arc, thinning, bob):
     return 1 - thinning * influence
 
 
-def _finish(p, chart, rng, bob):
+def _weathered(gloss, distance_mm, length_mm, amount):
+    """Broaden only polished cuticles on the oldest exposed lengths."""
+    # Begin two thirds along the shaft, reaching full wear at five sixths.
+    # Protect the first 100 mm of growth even on a short temple wisp.
+    age = _ramp(6 * distance_mm / np.maximum(length_mm, 150.0) - 4)
+    # Smooth saturation preserves the order of the highlights. At full
+    # exposure the gloss approaches 0.60, with unit slope at the join.
+    excess = np.maximum(gloss - 0.35, 0.0)
+    return gloss - amount * age * (excess - 0.25 * np.tanh(excess / 0.25))
+
+
+def _finish(p, chart, rng, bob, *, weathering=0.0):
     mm = 1000 * p
     tangent = _unit(np.gradient(mm, axis=1))
     group = _families(mm, tangent)
@@ -98,11 +110,17 @@ def _finish(p, chart, rng, bob):
     phase = 2 * np.pi * tuft() + arc * (0.032 + 0.049 * tuft())
     polish = polish + 0.19 * np.sin(phase + 0.19 * strand())
     gloss = _ramp((polish - 0.50) / 0.52) - 0.30 * _ramp((0.46 - polish) / 0.46)
+    if bob and weathering:
+        # Use the same free ends as WaveMotion, evaluated once at rest.
+        exposed = _flex_weights(p[:, -1]).sum(axis=1, keepdims=True)
+        gloss = _weathered(gloss, arc, arc[:, -1:], weathering * exposed)
     return scale, gloss, tilt[:, 0]
 
 
-def refine(xyz, radius, counts, chart, *, bob, seed=3142026):
+def refine(xyz, radius, counts, chart, *, bob, seed=3142026, weathering=0.0):
     """Edit radii in place and return one smoothness per point and tilt per curve."""
+    if not 0.0 <= weathering <= 1.0:
+        raise ValueError("Expected a weathering amount between 0 and 1")
     starts = np.r_[0, counts.cumsum()[:-1]]
     rng = np.random.default_rng([seed, int(bob)])
     gloss = np.empty(len(radius), dtype="f")
@@ -112,7 +130,9 @@ def refine(xyz, radius, counts, chart, *, bob, seed=3142026):
         for start in range(0, len(rows), 512):
             batch = rows[start : start + 512]
             ids = starts[batch, None] + np.arange(size)
-            scale, gloss[ids], tilt[batch] = _finish(xyz[ids].astype(float), chart, rng, bob)
+            scale, gloss[ids], tilt[batch] = _finish(
+                xyz[ids].astype(float), chart, rng, bob, weathering=weathering
+            )
             radius[ids] *= scale
     return gloss, tilt
 
@@ -148,8 +168,8 @@ def _scatter(material, bob):
         hair.inputs["Random Roughness"].default_value = 0.044
 
 
-def finish(fibre, rig, *, bob):
-    """Run after any grooming or parting and before the bob motion cache."""
+def finish(fibre, rig, *, bob, weathering=0.0):
+    """Run after grooming and before motion. Weathering (0–1) affects only the bob."""
     data = fibre.data
     offsets = np.empty(len(data.curves) + 1, dtype="i")
     data.curve_offset_data.foreach_get("value", offsets)
@@ -161,7 +181,7 @@ def finish(fibre, rig, *, bob):
     data.attributes["position"].data.foreach_get("vector", xyz.ravel())
     data.attributes["radius"].data.foreach_get("value", radius)
     chart = _hairline(rig.source.actors["hair"], _skin_triangles(rig))
-    gloss, tilt = refine(xyz, radius, counts, chart, bob=bob)
+    gloss, tilt = refine(xyz, radius, counts, chart, bob=bob, weathering=weathering)
     data.attributes["radius"].data.foreach_set("value", radius)
     for key, domain, values in (("CuticleGloss", "POINT", gloss), ("CuticleTilt", "CURVE", tilt)):
         attr = data.attributes.new(name=key, type="FLOAT", domain=domain)

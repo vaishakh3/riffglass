@@ -99,7 +99,7 @@ def _cards(eyes, rotation, shift):
         if eyes.focus:
             center = rotation @ np.mean(eyes.pivot, axis=0) + shift
             origin = center[[0, 2, 1]] * [1, -1, 1]
-            cards, spot, _ = eyes.focus.diffuser(cards, spot, origin)
+            cards, spot, _ = eyes.focus.diffuser(cards, spot, origin, opening=eyes.opening)
         cards.append(spot)
     return cards
 
@@ -132,6 +132,9 @@ class Eyes(film.Eyes):
         rotation, shift = transform[:3, :3], transform[:3, 3]
         camera = (frame.camera[:3, 3] - shift) @ rotation
         cards = _cards(self, rotation, shift)
+        room = []
+        if self.opening is not None:
+            room = film._studio(self.rig.scene, self.bounce_fraction, self.lamp, room_only=True)
         mesh = self.rig.objects["eyes"].data
         broad = mesh.color_attributes["studio_reflection"].data
         color = np.empty((len(broad), 4), dtype=np.float32)
@@ -140,9 +143,15 @@ class Eyes(film.Eyes):
             ids = grid.ravel()
             points = (eyes.vertices[ids] - shift) @ rotation
             normals = film._unit(eyes.normals[ids] @ rotation)
-            color[ids, :3] *= _skylight(points, normals, camera, rotation)[:, None]
-
             lids = (frame.poses["face"].vertices[row] - shift) @ rotation
+            sky = _skylight(points, normals, camera, rotation)[:, None]
+            color[ids, :3] *= sky
+            if room:
+                # The indoor reflector has no outside horizon. Restore only
+                # the share removed by the sky gradient on the broad cards.
+                bounce = film._reflect(points, normals, camera, lids, rotation, shift, room)
+                color[ids, :3] += (1.0 - sky) * bounce
+
             strip, _ = film._strip(lids, None, points.reshape(*grid.shape, 3))
             light = _meniscus(strip, lids, camera, rotation, shift, cards)
             rgba = np.ones((len(rim.data.vertices), 4), dtype=np.float32)

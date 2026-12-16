@@ -191,7 +191,7 @@ def _window(matrix, extent, energy, tint):
     return np.asarray(matrix, float), 0.5 * np.array(extent), radiance
 
 
-def _studio(scene, bounce_fraction, spot=None):
+def _studio(scene, bounce_fraction, spot=None, *, room_only=False):
     # The broad bounce card represents diffuse room fill. Its contribution
     # to the camera reflection can be restored with bounce_fraction=1.
     def energy(obj):
@@ -206,6 +206,7 @@ def _studio(scene, bounce_fraction, spot=None):
         and obj.data.shape == "RECTANGLE"
         and not obj.hide_render
         and obj.visible_glossy
+        and (not room_only or obj.name == "Bounce")
     ]
 
 
@@ -607,7 +608,11 @@ def _place(obj, points, rotation, shift, visible=True):
 class Eyes:
     """Install once, then update from the current Bridge snapshot after rig.apply."""
 
-    def __init__(self, rig, lamp, power=1.72, *, bounce_fraction=0.38, focus=False):
+    def __init__(
+        self, rig, lamp, power=1.72, *, bounce_fraction=0.38, focus=False, iris_light=False, opening=None
+    ):
+        self.iris_light = iris_light
+        self.opening = opening
         self.focus = None
         if focus:
             import eye_focus
@@ -669,7 +674,7 @@ class Eyes:
         if self.focus:
             midpoint = rotation @ np.mean(self.pivot, axis=0) + shift
             origin = midpoint[[0, 2, 1]] * [1.0, -1.0, 1.0]
-            windows, spot, key = self.focus.diffuser(windows, spot, origin)
+            windows, spot, key = self.focus.diffuser(windows, spot, origin, opening=self.opening)
             if key is not None:
                 center = key[0][:3, 3][[0, 2, 1]] * [1.0, 1.0, -1.0]
                 self.window = (center - shift) @ rotation
@@ -720,7 +725,13 @@ class Eyes:
             # Direct rays already see lid occlusion. Retain a weaker margin
             # falloff on the underlying pigment than on the sclera.
             pigment = self.stroma[i] * (1.046 - 0.43 * _shadow(rows, iris, chamber=True))
-            if self.window is not None:
+            if self.iris_light:
+                import iris_light
+
+                normals = _unit(eyes.normals[self.grids[i]] @ rotation)
+                lamps = iris_light.windows(self.rig.scene, grid[10, 24], rotation, shift)
+                pigment *= iris_light.gain(iris, grid, normals, self.pivot[i], rows, *lamps)
+            elif self.window is not None:
                 pigment *= self.focus.chamber(iris, grid[10, 24], self.pivot[i], self.window)
             self.iris[i].data.attributes["iris_shade"].data.foreach_set("value", pigment.astype(np.float32))
             _place(self.iris[i], iris, rotation, shift)

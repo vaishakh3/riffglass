@@ -36,6 +36,32 @@ class FocusTests(unittest.TestCase):
             for value, before in zip(fields, copied):
                 np.testing.assert_array_equal(value, before)
 
+    def test_frosted_pane_limits_the_diffuser(self):
+        import atelier
+
+        def upright(location, _, extent, power, tint):
+            m = np.eye(4)
+            m[:3, :3] = [[0, 0, -1], [-1, 0, 0], [0, 1, 0]]
+            m[:3, 3] = location
+            return m, np.array(extent) / 2, power * np.array(tint) / (np.pi * np.prod(extent))
+
+        key = upright(*atelier.WINDOW_LIGHTS[0][1:])
+        spot = upright(*atelier.CLOUD)
+        eye = np.array([0, -0.13, 0.73])
+        cards, lamp, _ = diffuser([key], spot, eye, opening=atelier.FROSTED)
+        old = diffuser([key], spot, eye)[1]
+        self.assertTrue((lamp[1] < old[1]).all() and (lamp[1] > spot[1]).all())
+        near, far, low, high = atelier.FROSTED
+        y, z = lamp[0][1:3, 3]
+        self.assertLessEqual(lamp[1][0], min(y - near, far - y))
+        self.assertLessEqual(lamp[1][1], min(z - low, high - z))
+
+        def flux(a, b):
+            return _solid_angle(a, eye) * a[2] + _solid_angle(b, eye) * b[2]
+
+        np.testing.assert_allclose(flux(key, spot), flux(cards[0], lamp), rtol=1e-12)
+        self.assertTrue(np.all(cards[0][2] <= key[2]))
+
     def test_off_switches_and_weak_donor(self):
         empty = _fixture(-0.30, 0.9, (0.118, 0.068), (0, 0, 0))
         active = _fixture(-0.30, 0.9, (0.118, 0.068), (49, 46, 42))

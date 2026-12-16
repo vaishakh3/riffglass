@@ -296,7 +296,14 @@ def shoot(cfg):
         from eye_glint import Eyes
     else:
         Eyes = cornea.Eyes
-    eyes = Eyes(rig, eye_lamp, power=1.24, focus=cfg.detail)
+    opening = None
+    if cfg.pane_glint:
+        from atelier import FROSTED
+
+        opening = FROSTED
+    eyes = Eyes(
+        rig, eye_lamp, power=1.24, focus=cfg.detail, iris_light=cfg.iris_light, opening=opening
+    )
     down = Vellus(rig, density=1.0)
     brow_fit = CAST[take["performer"]] if cfg.brow_fibres else None
     lash = lashes.Lashes(rig, eyes, brow_fit=brow_fit, sockets=take.get("sockets", False))
@@ -317,7 +324,7 @@ def shoot(cfg):
     if fibre and cfg.hair_breakup:
         from hair_breakup import finish as finish_hair
 
-        finish_hair(fibre, rig, bob=bob)
+        finish_hair(fibre, rig, bob=bob, weathering=float(cfg.weathering))
     flex = WaveMotion(rig, fibre) if fibre and bob else None
 
     adjust = None
@@ -410,9 +417,24 @@ if __name__ == "__main__":
         help="scatter the outer pigment radially across the cornea and sclera boundary",
     )
     parser.add_argument(
+        "--iris-light",
+        action="store_true",
+        help="refract rectangular studio lights through the moving cornea onto the iris",
+    )
+    parser.add_argument(
+        "--pane-glint",
+        action="store_true",
+        help="fit the eye reflection to the frosted pane and preserve indoor bounce",
+    )
+    parser.add_argument(
         "--eye-glint",
         action="store_true",
         help="vary reflected sky light and integrate reflections on the lower tear rim",
+    )
+    parser.add_argument(
+        "--weathering",
+        action="store_true",
+        help="include hair breakup and soften the gloss of weathered free tips on long waves",
     )
     parser.add_argument(
         "--hair-breakup",
@@ -490,8 +512,12 @@ if __name__ == "__main__":
         and math.isfinite(cfg.pitch)
     ):
         parser.error("Invalid exposure settings or inspection angle")
-    if cfg.skin_finish:
+    if cfg.skin_finish or cfg.iris_light or cfg.pane_glint:
         cfg.detail = True
+    if cfg.weathering:
+        cfg.hair_breakup = True
+    if cfg.pane_glint:
+        cfg.eye_glint = cfg.window_light = True
     if cfg.window_light:
         cfg.atelier = True
     if cfg.guide_detail and not cfg.filter:

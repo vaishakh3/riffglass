@@ -19,7 +19,7 @@ def _solid_angle(card, eye):
     return 4.0 * np.prod(half) * max(0.0, cosine) / max(np.dot(ray, ray), 1e-12)
 
 
-def diffuser(windows, spot, eye):
+def diffuser(windows, spot, eye, *, opening=None):
     """Resolve the eye card in the camera lobe without adding a new light.
 
     Use a larger, dimmer diffuser for the tiny isolated emitter. Transfer a
@@ -47,8 +47,15 @@ def diffuser(windows, spot, eye):
     key = windows[index]
     key_area = _solid_angle(key, eye)
     shape = np.array([1.81, 2.03])
+    if opening is not None:
+        # The apartment's frosted pane is aligned to Blender Y and Z.
+        # Restrict the diffuser symmetrically about the source centre.
+        near, far, low, high = opening
+        y, z = matrix[1:3, 3]
+        limit = np.array([min(y - near, far - y), min(z - low, high - z)])
+        shape = np.clip(limit / half, 1.0, shape)
     scale = np.prod(shape)
-    extra = radiance * area * (0.83 * scale - 1.0)
+    extra = radiance * area * max(0.0, 0.83 * scale - 1.0)
     take = np.minimum(extra, 0.16 * key[2] * key_area)
     adjusted = list(windows)
     adjusted[index] = (key[0], key[1], key[2] - take / key_area)
