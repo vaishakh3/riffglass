@@ -75,6 +75,7 @@ Both checks use display luma on an 8-bit scale. The motion allowance scales with
 | `--compare` | Also keep the guide-filtered image with suffix `.png.rg.png`. Requires a nonzero filter and the optional denoiser. |
 | `--detail` | Attach regional pore relief and oil to the moving face, shape orbital tissue, reflect the window through the cornea and add fine hair at the roots. A positive hair density enables the fibre pass. |
 | `--skin-finish` | Include `--detail` and vary the surface film and subsurface response across the cheeks, nose and outer eyelids. The film follows the face and softens with compression. Check reflections in a smile and a turn. |
+| `--skin-balance` | Add to `--skin-finish` to vary coat coverage over a smaller physical area while keeping the two reflection widths closer to the base roughness. Compare the same frame and light, especially the forehead and lower eyelids. The original finish remains available. |
 | `--brow-fibres` | Comb the existing brow hairs in small groups along the performer’s arch. Each root keeps its original motion. Check the upright hairs near the nose and the thin outer ends as the brows lift. |
 | `--lash-fan` | Spread the upper lashes to reduce the dark dots formed by tight groups on the lid. This leaves each root, length, pigment and lower lash in place. |
 | `--lid-follow` | Move the upper and lower eyelids over each eye as fixation changes. Full blinks keep their original vertices. The animated GLB is untouched. |

@@ -251,9 +251,7 @@ def shoot(cfg):
         import hero_skin as skin
         from orbit import Orbit
 
-    mat = partial(
-        material, bob=bob, density=cfg.density, finish=skin.finish, soft_limbus=cfg.soft_limbus
-    )
+    mat = partial(material, bob=bob, density=cfg.density, finish=skin.finish, soft_limbus=cfg.soft_limbus)
     if cfg.fabric:
         import fabric
 
@@ -280,7 +278,7 @@ def shoot(cfg):
     if cfg.skin_finish:
         from skin_finish import SkinFinish
 
-        finish = SkinFinish(rig, folds.relief)
+        finish = SkinFinish(rig, folds.relief, balanced=cfg.skin_balance)
     rig.camera.data.dof.use_dof = True
     rig.camera.data.dof.focus_distance = 0.678 if take["camera"] == "phone" else 1.18
     rig.camera.data.dof.aperture_fstop = cfg.fstop
@@ -301,9 +299,7 @@ def shoot(cfg):
         from atelier import FROSTED
 
         opening = FROSTED
-    eyes = Eyes(
-        rig, eye_lamp, power=1.24, focus=cfg.detail, iris_light=cfg.iris_light, opening=opening
-    )
+    eyes = Eyes(rig, eye_lamp, power=1.24, focus=cfg.detail, iris_light=cfg.iris_light, opening=opening)
     down = Vellus(rig, density=1.0)
     brow_fit = CAST[take["performer"]] if cfg.brow_fibres else None
     lash = lashes.Lashes(
@@ -359,9 +355,7 @@ def shoot(cfg):
 
     print("Scene ready", time.monotonic() - start, flush=True)
     scene.render.dither_intensity = 0
-    output = dict(
-        strength=cfg.filter, oidn=cfg.oidn, comparison=cfg.compare, guide_detail=cfg.guide_detail
-    )
+    output = dict(strength=cfg.filter, oidn=cfg.oidn, comparison=cfg.compare, guide_detail=cfg.guide_detail)
     for index in todo:
         if cfg.phone_sensor:
             from phone_sensor import capture
@@ -484,6 +478,11 @@ if __name__ == "__main__":
         help="use regional skin shading, moving orbital folds, corneal light and fine hair",
     )
     parser.add_argument(
+        "--skin-balance",
+        action="store_true",
+        help="balance the oily and dry regions of the skin (implies --skin-finish)",
+    )
+    parser.add_argument(
         "--skin-finish",
         action="store_true",
         help="include detailed skin and vary the film and tissue response on the moving face",
@@ -519,6 +518,8 @@ if __name__ == "__main__":
         and math.isfinite(cfg.pitch)
     ):
         parser.error("Invalid exposure settings or inspection angle")
+    if cfg.skin_balance:
+        cfg.skin_finish = True
     if cfg.skin_finish or cfg.iris_light or cfg.pane_glint:
         cfg.detail = True
     if cfg.weathering:

@@ -11,6 +11,7 @@ _DRY = "FinishDry"
 _FILM = "FinishFilm"
 _TISSUE = "FinishTissue"
 _SCALE = 0.181
+_BALANCED_SCALE = 0.36
 _BUMP = 0.00078
 
 
@@ -34,7 +35,7 @@ def _coverage(detail, slot):
 class Surface:
     """Dry and wet limits in rest space. Distances here are millimetres."""
 
-    def __init__(self, points, guard):
+    def __init__(self, points, guard, *, balanced=False):
         x, y, z = points.T
         a = abs(x)
 
@@ -50,8 +51,15 @@ class Surface:
         orbit = patch(30, 724, 17, 12)
         chin = patch(4, 647, 18, 12)
         oil = np.clip(
-            0.13 + 0.46 * bridge + 0.39 * tip + 0.51 * forehead
-            + 0.23 * patch(19, 704, 12, 13) + 0.27 * chin + 0.21 * orbit, 0, 1
+            0.13
+            + 0.46 * bridge
+            + 0.39 * tip
+            + 0.51 * forehead
+            + 0.23 * patch(19, 704, 12, 13)
+            + 0.27 * chin
+            + 0.21 * orbit,
+            0,
+            1,
         )
 
         def vec(*cols):
@@ -59,16 +67,32 @@ class Surface:
 
         # Add offsets to the actual roughness map and the existing two
         # lobes. A drier broad base gives the narrower film room to vary.
-        self.dry = vec(
-            0.022 + 0.050 * oil - 0.060 * orbit,
-            -0.011 - 0.064 * oil + 0.012 * orbit,
-            0.026 + 0.051 * oil,
-        )
-        self.film = vec(
-            -0.066 - 0.078 * oil,
-            0.083 + 0.235 * oil,
-            -0.081 - 0.078 * oil,
-        )
+        if balanced:
+            # Hero skin already has regional oil and a roughness texture.
+            # Leave that broad response intact. Vary coat coverage more
+            # than either lobe width so one wet patch cannot make both
+            # reflections simultaneously bright and nearly mirror sharp.
+            self.dry = vec(
+                0.020 + 0.022 * oil - 0.042 * orbit,
+                -0.011 - 0.031 * oil + 0.011 * orbit,
+                0.011 + 0.071 * oil,
+            )
+            self.film = vec(
+                -0.016 - 0.012 * oil,
+                0.034 + 0.039 * oil,
+                -0.019 - 0.014 * oil,
+            )
+        else:
+            self.dry = vec(
+                0.022 + 0.050 * oil - 0.060 * orbit,
+                -0.011 - 0.064 * oil + 0.012 * orbit,
+                0.026 + 0.051 * oil,
+            )
+            self.film = vec(
+                -0.066 - 0.078 * oil,
+                0.083 + 0.235 * oil,
+                -0.081 - 0.078 * oil,
+            )
         # Changes to base IOR level, subsurface share and scattering
         # scale in metres. Keep the cushion softer than the nasal bridge.
         self.tissue = vec(
@@ -91,7 +115,7 @@ class Surface:
         return np.ascontiguousarray(self.film * (1 - 0.28 * np.tanh(load[:, None])), dtype="f")
 
 
-def _shader(tree):
+def _shader(tree, *, balanced=False):
     node, link = tree.nodes.new, tree.links.new
     bs = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED")
 
@@ -100,11 +124,13 @@ def _shader(tree):
         n.attribute_name = name
         return n.outputs["Vector"]
 
-    # Reuse the pinned, actor-specific coordinates. One octave of finer
-    # structure breaks up the roughly 5.5 mm patches without pixel grain.
+    # Use the same pinned millimetre coordinates at both scales. The
+    # balanced film spans about 2.8 mm, above the pore layer and smaller
+    # than the existing 5.5 mm patches. The weaker film also reduces the
+    # bump strength via its vector length below.
     noise = node("ShaderNodeTexNoise")
     noise.noise_dimensions = "3D"
-    noise.inputs["Scale"].default_value = _SCALE
+    noise.inputs["Scale"].default_value = _BALANCED_SCALE if balanced else _SCALE
     noise.inputs["Detail"].default_value = 1.15
     noise.inputs["Roughness"].default_value = 0.46
     link(vector("SkinPositionMM"), noise.inputs["Vector"])
@@ -154,7 +180,7 @@ def _shader(tree):
 
 
 class SkinFinish:
-    def __init__(self, rig, relief):
+    def __init__(self, rig, relief, *, balanced=False):
         mesh = self.mesh = rig.objects["face"].data
         actor = rig.source.actors["face"]
         detail = rig.face_subdivision
@@ -163,13 +189,17 @@ class SkinFinish:
             mesh.attributes.get(k) for k in (_DRY, _FILM, _TISSUE)
         ):
             raise ValueError("Expected the freshly bound detailed skin")
-        self.surface = Surface(1000 * detail.evaluate(actor.vertices), _coverage(detail, relief.slot))
+        self.surface = Surface(
+            1000 * detail.evaluate(actor.vertices), _coverage(detail, relief.slot), balanced=balanced
+        )
         for name, values in (
-            (_DRY, self.surface.dry), (_FILM, self.surface.film), (_TISSUE, self.surface.tissue)
+            (_DRY, self.surface.dry),
+            (_FILM, self.surface.film),
+            (_TISSUE, self.surface.tissue),
         ):
             field = mesh.attributes.new(name, "FLOAT_VECTOR", "POINT")
             field.data.foreach_set("vector", values.ravel())
-        _shader(mesh.materials[relief.slot].node_tree)
+        _shader(mesh.materials[relief.slot].node_tree, balanced=balanced)
         mesh.update()
 
     def apply(self, snapshot):

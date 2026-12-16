@@ -45,6 +45,7 @@ class RestartTest(unittest.TestCase):
         for name in (
             "detail",
             "skin_finish",
+            "skin_balance",
             "dentine",
             "atelier",
             "window_light",
