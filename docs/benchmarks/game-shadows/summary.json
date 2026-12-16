@@ -1,0 +1,641 @@
+{
+  "format": "riffglass.game-shadows/1",
+  "settings": {
+    "width": 640,
+    "height": 360,
+    "args": [
+      "--use-angle=swiftshader",
+      "--enable-unsafe-swiftshader"
+    ],
+    "completion": "gl.readPixels full RGBA8"
+  },
+  "environment": {
+    "node": "v24.22.3",
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "browser": "159.0.8154.6",
+    "candidate": "fdf644e2729d608d265e3b46dc6f836bfdbde7ba8c901daf7a87ab341120c8d9",
+    "baseline": "0ad37fef71a417d9fcef6f7d658e8849a6a9b4a3c41edbe9fbc19d1a68ff6101",
+    "graphics": "0f183b9095cd45e7971933015ac906205598191df3dee74e36b72ba988fd565f",
+    "lock": "65278c08fecdeab341d855b27e863527d7947cfda1d956b444f25f3f6bc8625a",
+    "adapter": {
+      "name": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "samples": 4
+    }
+  },
+  "games": {
+    "Zephyr": {
+      "poses": "00db48d86c6fde29e1ade92a02e5372a15008738e9b98c5a81d7d8a60f2d89ba",
+      "pixels": {
+        "file": "Zephyr-pixels.json",
+        "sha256": "ebbeb5b4d469986d457c303c3c1a1413e9242029b46c3443082d15d6946d4188",
+        "start": 1,
+        "framesPerRun": 224,
+        "distinctFrames": 224,
+        "sessions": 1,
+        "runs": 2,
+        "workPerFrame": {
+          "calls": {
+            "candidate": 77.33928571428571,
+            "baseline": 81.43303571428571,
+            "ratio": 0.949728633298613
+          },
+          "triangles": {
+            "candidate": 19678.366071428572,
+            "baseline": 19678.366071428572,
+            "ratio": 1
+          },
+          "shadowCalls": {
+            "candidate": 13.90625,
+            "baseline": 18,
+            "ratio": 0.7725694444444444
+          },
+          "shadowTriangles": {
+            "candidate": 21432.1875,
+            "baseline": 29000,
+            "ratio": 0.7390409482758621
+          },
+          "shadowMaps": {
+            "candidate": 1,
+            "baseline": 1,
+            "ratio": 1
+          },
+          "reusedShadowMaps": {
+            "candidate": 0,
+            "baseline": 0,
+            "ratio": null
+          },
+          "uploads": {
+            "candidate": 4.254464285714286,
+            "baseline": 5.147321428571429,
+            "ratio": 0.826539462272333
+          },
+          "uploadedBytes": {
+            "candidate": 180.82142857142858,
+            "baseline": 212.96428571428572,
+            "ratio": 0.8490692604393761
+          },
+          "geometryBytes": {
+            "candidate": 0,
+            "baseline": 0,
+            "ratio": null
+          }
+        }
+      },
+      "motion": {
+        "file": "Zephyr-motion.json",
+        "sha256": "04fdaedfe07fbec499da8422f98f49881adcdee78933a936fd97cb4e398b9512",
+        "start": 50,
+        "framesPerRun": 32,
+        "distinctFrames": 32,
+        "sessions": 5,
+        "runs": 20,
+        "submitMsP50": {
+          "candidate": 2.792422148667854,
+          "baseline": 0.9820423121239766,
+          "ratio": 2.8434845568195115,
+          "ratios": [
+            4.704607698866048,
+            6.633249591942973,
+            2.0597146150657903,
+            2.397915742236942,
+            1.2060453711633081
+          ],
+          "interval": [
+            1.7140956883230527,
+            4.901194037455232
+          ]
+        },
+        "submitMsP95": {
+          "candidate": 15.660157389412918,
+          "baseline": 6.8975002239051335,
+          "ratio": 2.2704105663003027,
+          "ratios": [
+            3.7697668186007007,
+            6.689394588273374,
+            2.472205745993975,
+            3.383595422361178,
+            0.2859944822296568
+          ],
+          "interval": [
+            0.7851509776339782,
+            4.8877829093248435
+          ]
+        },
+        "completeMsP50": {
+          "candidate": 1490.7318757679625,
+          "baseline": 1310.8619429065438,
+          "ratio": 1.1372150086702482,
+          "ratios": [
+            1.1184017838192595,
+            1.3785133839770207,
+            1.2521028285219098,
+            1.0273114012883287,
+            0.959095759999885
+          ],
+          "interval": [
+            1.0165885218669448,
+            1.2750141751997908
+          ]
+        },
+        "completeMsP95": {
+          "candidate": 2542.8085774056276,
+          "baseline": 2429.035964636805,
+          "ratio": 1.0468385871700496,
+          "ratios": [
+            1.2991396091134804,
+            1.3383926004279723,
+            1.2575815975796218,
+            1.4770755554384425,
+            0.3892426115744743
+          ],
+          "interval": [
+            0.6341326241052768,
+            1.4023795389124292
+          ]
+        },
+        "workPerFrame": {
+          "calls": {
+            "candidate": 82.96875,
+            "baseline": 89.28125,
+            "ratio": 0.9292964648232411
+          },
+          "triangles": {
+            "candidate": 23450.8125,
+            "baseline": 23450.8125,
+            "ratio": 1
+          },
+          "shadowCalls": {
+            "candidate": 11.6875,
+            "baseline": 18,
+            "ratio": 0.6493055555555556
+          },
+          "shadowTriangles": {
+            "candidate": 17410.75,
+            "baseline": 29000,
+            "ratio": 0.6003706896551724
+          },
+          "shadowMaps": {
+            "candidate": 1,
+            "baseline": 1,
+            "ratio": 1
+          },
+          "reusedShadowMaps": {
+            "candidate": 0,
+            "baseline": 0,
+            "ratio": null
+          },
+          "uploads": {
+            "candidate": 2.40625,
+            "baseline": 4.40625,
+            "ratio": 0.5460992907801419
+          },
+          "uploadedBytes": {
+            "candidate": 109.25,
+            "baseline": 181.25,
+            "ratio": 0.6027586206896551
+          },
+          "geometryBytes": {
+            "candidate": 0,
+            "baseline": 0,
+            "ratio": null
+          }
+        },
+        "zeroSubmissions": {
+          "candidate": 0,
+          "baseline": 0
+        }
+      },
+      "still": {
+        "file": "Zephyr-still.json",
+        "sha256": "4c650bd673541414bd578b289e833057df1f492d40d0a2870d0219decc62c08b",
+        "start": 50,
+        "framesPerRun": 32,
+        "distinctFrames": 1,
+        "sessions": 5,
+        "runs": 20,
+        "submitMsP50": {
+          "candidate": 0.8551032423882334,
+          "baseline": 0.8743988002317766,
+          "ratio": 0.9779327718217036,
+          "ratios": [
+            1.0540925498989702,
+            0.9486833100272561,
+            1.1338934250620847,
+            0.7302967397127984,
+            1.0801234573989738
+          ],
+          "interval": [
+            0.8403076485232337,
+            1.0959582311030762
+          ]
+        },
+        "submitMsP95": {
+          "candidate": 4.957558410501446,
+          "baseline": 5.563280221460806,
+          "ratio": 0.8911214630852607,
+          "ratios": [
+            0.3563780964007248,
+            1.0158263570738462,
+            1.4721049321621777,
+            0.9685502674160851,
+            1.0886621052750165
+          ],
+          "interval": [
+            0.5441888717083784,
+            1.257047211941703
+          ]
+        },
+        "completeMsP50": {
+          "candidate": 1401.0345308161006,
+          "baseline": 1398.4315864766008,
+          "ratio": 1.001861331197514,
+          "ratios": [
+            0.9694220605706021,
+            0.9094064855279784,
+            1.0240204322360569,
+            1.0370408409622374,
+            1.078108932766015
+          ],
+          "interval": [
+            0.9456198496964892,
+            1.0506186993597375
+          ]
+        },
+        "completeMsP95": {
+          "candidate": 1971.1631582501063,
+          "baseline": 2175.708356063496,
+          "ratio": 0.9059868491825478,
+          "ratios": [
+            0.6578093441876999,
+            1.1300282641484467,
+            0.7906484194834965,
+            0.8907154252370217,
+            1.1659978340299952
+          ],
+          "interval": [
+            0.7522828702050699,
+            1.0910951231256534
+          ]
+        },
+        "workPerFrame": {
+          "calls": {
+            "candidate": 68,
+            "baseline": 68,
+            "ratio": 1
+          },
+          "triangles": {
+            "candidate": 22908,
+            "baseline": 22908,
+            "ratio": 1
+          },
+          "shadowCalls": {
+            "candidate": 0,
+            "baseline": 0,
+            "ratio": null
+          },
+          "shadowTriangles": {
+            "candidate": 0,
+            "baseline": 0,
+            "ratio": null
+          },
+          "shadowMaps": {
+            "candidate": 0,
+            "baseline": 0,
+            "ratio": null
+          },
+          "reusedShadowMaps": {
+            "candidate": 1,
+            "baseline": 1,
+            "ratio": 1
+          },
+          "uploads": {
+            "candidate": 0,
+            "baseline": 0,
+            "ratio": null
+          },
+          "uploadedBytes": {
+            "candidate": 0,
+            "baseline": 0,
+            "ratio": null
+          },
+          "geometryBytes": {
+            "candidate": 0,
+            "baseline": 0,
+            "ratio": null
+          }
+        },
+        "zeroSubmissions": {
+          "candidate": 0,
+          "baseline": 0
+        }
+      }
+    },
+    "Aphelion": {
+      "poses": "b87f2ae3a38d026b4367b7444394d6404b602c7ba40985a1d84aa98425a8b31c",
+      "pixels": {
+        "file": "Aphelion-pixels.json",
+        "sha256": "1e139d12546dc598c87eda57dc1286dc8c9f8c6b3aecb3428fc4a87e17611086",
+        "start": 1,
+        "framesPerRun": 252,
+        "distinctFrames": 158,
+        "sessions": 1,
+        "runs": 2,
+        "workPerFrame": {
+          "calls": {
+            "candidate": 47.20634920634921,
+            "baseline": 48.11507936507937,
+            "ratio": 0.9811134020618557
+          },
+          "triangles": {
+            "candidate": 39356,
+            "baseline": 39356,
+            "ratio": 1
+          },
+          "shadowCalls": {
+            "candidate": 2.2063492063492065,
+            "baseline": 3.115079365079365,
+            "ratio": 0.7082802547770701
+          },
+          "shadowTriangles": {
+            "candidate": 19851.666666666668,
+            "baseline": 21718.333333333332,
+            "ratio": 0.9140511088941755
+          },
+          "shadowMaps": {
+            "candidate": 0.623015873015873,
+            "baseline": 0.623015873015873,
+            "ratio": 1
+          },
+          "reusedShadowMaps": {
+            "candidate": 0.376984126984127,
+            "baseline": 0.376984126984127,
+            "ratio": 1
+          },
+          "uploads": {
+            "candidate": 0.9285714285714286,
+            "baseline": 0.9285714285714286,
+            "ratio": 1
+          },
+          "uploadedBytes": {
+            "candidate": 37.142857142857146,
+            "baseline": 37.142857142857146,
+            "ratio": 1
+          },
+          "geometryBytes": {
+            "candidate": 0,
+            "baseline": 0,
+            "ratio": null
+          }
+        }
+      },
+      "motion": {
+        "file": "Aphelion-motion.json",
+        "sha256": "6271d2cb96da1020338300d2c3f145bb9280f2c9c867ecc44849144e36faca05",
+        "start": 36,
+        "framesPerRun": 32,
+        "distinctFrames": 28,
+        "sessions": 5,
+        "runs": 20,
+        "submitMsP50": {
+          "candidate": 2.1500818317434143,
+          "baseline": 1.0199277447621533,
+          "ratio": 2.1080726970956287,
+          "ratios": [
+            2.0493901561562593,
+            2.088931873236983,
+            1.5427784390089956,
+            2.593698665832976,
+            2.4302777774711184
+          ],
+          "interval": [
+            1.7882912384704337,
+            2.442349567099823
+          ]
+        },
+        "submitMsP95": {
+          "candidate": 18.382688307175087,
+          "baseline": 7.762463115694648,
+          "ratio": 2.3681514531138683,
+          "ratios": [
+            1.515768565634046,
+            3.0840332818912244,
+            2.675026532492077,
+            4.605266359668813,
+            1.2933395812875113
+          ],
+          "interval": [
+            1.5884660305187133,
+            3.518966584467613
+          ]
+        },
+        "completeMsP50": {
+          "candidate": 7134.116953641242,
+          "baseline": 7419.964922559726,
+          "ratio": 0.9614758328507218,
+          "ratios": [
+            0.8136756445881194,
+            0.9881160080384503,
+            1.0002261869143603,
+            1.065282327069974,
+            0.9591127580210217
+          ],
+          "interval": [
+            0.8794151924296734,
+            1.03008345346143
+          ]
+        },
+        "completeMsP95": {
+          "candidate": 11655.486756049067,
+          "baseline": 10683.355296281577,
+          "ratio": 1.09099495737129,
+          "ratios": [
+            1.0927436440532683,
+            1.0886252554236844,
+            1.0777354697673207,
+            1.30794612103147,
+            0.9217539157396636
+          ],
+          "interval": [
+            0.9859351126225583,
+            1.2138359774847158
+          ]
+        },
+        "workPerFrame": {
+          "calls": {
+            "candidate": 48.4375,
+            "baseline": 49.375,
+            "ratio": 0.9810126582278481
+          },
+          "triangles": {
+            "candidate": 39356,
+            "baseline": 39356,
+            "ratio": 1
+          },
+          "shadowCalls": {
+            "candidate": 3.4375,
+            "baseline": 4.375,
+            "ratio": 0.7857142857142857
+          },
+          "shadowTriangles": {
+            "candidate": 29326.5,
+            "baseline": 30502.5,
+            "ratio": 0.9614457831325302
+          },
+          "shadowMaps": {
+            "candidate": 0.875,
+            "baseline": 0.875,
+            "ratio": 1
+          },
+          "reusedShadowMaps": {
+            "candidate": 0.125,
+            "baseline": 0.125,
+            "ratio": 1
+          },
+          "uploads": {
+            "candidate": 1.625,
+            "baseline": 1.625,
+            "ratio": 1
+          },
+          "uploadedBytes": {
+            "candidate": 65,
+            "baseline": 65,
+            "ratio": 1
+          },
+          "geometryBytes": {
+            "candidate": 0,
+            "baseline": 0,
+            "ratio": null
+          }
+        },
+        "zeroSubmissions": {
+          "candidate": 0,
+          "baseline": 0
+        }
+      },
+      "still": {
+        "file": "Aphelion-still.json",
+        "sha256": "ebee7f1026318a2810d69c8b7eb09fe7f6204657daf9d4ab5d3b0002432f51af",
+        "start": 36,
+        "framesPerRun": 32,
+        "distinctFrames": 1,
+        "sessions": 5,
+        "runs": 20,
+        "submitMsP50": {
+          "candidate": 1.118540448455638,
+          "baseline": 1.2098289820415857,
+          "ratio": 0.9245442662219097,
+          "ratios": [
+            0.48507124874396657,
+            1.7320507968148908,
+            0.8944271884083596,
+            0.8164965809277261,
+            1.1009637674877781
+          ],
+          "interval": [
+            0.6342037413067502,
+            1.3297021522179917
+          ]
+        },
+        "submitMsP95": {
+          "candidate": 8.923232367776999,
+          "baseline": 9.599113753723284,
+          "ratio": 0.9295891888265074,
+          "ratios": [
+            0.9871490644190752,
+            1.8666712912732255,
+            1.0855624315821804,
+            0.5635531137685811,
+            0.6157651072936076
+          ],
+          "interval": [
+            0.6531553964796524,
+            1.3416977303421413
+          ]
+        },
+        "completeMsP50": {
+          "candidate": 5081.578330900522,
+          "baseline": 5299.9327548351475,
+          "ratio": 0.9588005293585254,
+          "ratios": [
+            0.9655017280600389,
+            1.369983312943226,
+            1.0802383004977432,
+            0.7423646153992902,
+            0.7638993815562981
+          ],
+          "interval": [
+            0.791429036146516,
+            1.1623590794305274
+          ]
+        },
+        "completeMsP95": {
+          "candidate": 6514.014740598475,
+          "baseline": 7555.665219100843,
+          "ratio": 0.8621364964835838,
+          "ratios": [
+            0.993644863638925,
+            1.1407116688803882,
+            1.016089108728189,
+            0.6879611552717404,
+            0.6011424015810037
+          ],
+          "interval": [
+            0.6859391009527295,
+            1.0594715779845019
+          ]
+        },
+        "workPerFrame": {
+          "calls": {
+            "candidate": 45,
+            "baseline": 45,
+            "ratio": 1
+          },
+          "triangles": {
+            "candidate": 39356,
+            "baseline": 39356,
+            "ratio": 1
+          },
+          "shadowCalls": {
+            "candidate": 0,
+            "baseline": 0,
+            "ratio": null
+          },
+          "shadowTriangles": {
+            "candidate": 0,
+            "baseline": 0,
+            "ratio": null
+          },
+          "shadowMaps": {
+            "candidate": 0,
+            "baseline": 0,
+            "ratio": null
+          },
+          "reusedShadowMaps": {
+            "candidate": 1,
+            "baseline": 1,
+            "ratio": 1
+          },
+          "uploads": {
+            "candidate": 0,
+            "baseline": 0,
+            "ratio": null
+          },
+          "uploadedBytes": {
+            "candidate": 0,
+            "baseline": 0,
+            "ratio": null
+          },
+          "geometryBytes": {
+            "candidate": 0,
+            "baseline": 0,
+            "ratio": null
+          }
+        },
+        "zeroSubmissions": {
+          "candidate": 0,
+          "baseline": 0
+        }
+      }
+    }
+  }
+}

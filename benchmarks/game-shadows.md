@@ -1,5 +1,7 @@
 # Updating the sun map during play
 
+[Recorded results and verification](../docs/benchmarks/game-shadows/README.md) · The smaller update matched the pixels but missed the speed target.
+
 Use the real sequence of poses from the Zephyr flight and Aphelion route. Capture them once per run and feed the same geometry, transforms, lighting and graphics helpers to two versions of the WebGL2 renderer. Store each mesh once to preserve object identity. Skinning, game logic, audio and HUD cadence are outside this comparison.
 
 Run in a locked checkout with Node 24, Playwright and `RIFFGLASS_CHROME` set to one Chromium executable. Point `OLD` at the **trusted** baseline containing `src/stage-gl.mjs`. The fixture imports and runs that code. It serves the generated poses on an ephemeral loopback port and cleans up after the browser exits.
