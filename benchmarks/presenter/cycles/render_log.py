@@ -52,6 +52,7 @@ def recipe(cfg, stream, header, blender):
         "fine_locks",
         "eye_glint",
         "lip_film",
+        "perfusion",
         "fabric",
     ):
         if getattr(cfg, option, False):

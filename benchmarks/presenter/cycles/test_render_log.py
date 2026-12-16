@@ -52,6 +52,7 @@ class RestartTest(unittest.TestCase):
             "fine_locks",
             "eye_glint",
             "lip_film",
+            "perfusion",
             "fabric",
         ):
             with self.subTest(option=name):

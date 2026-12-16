@@ -260,6 +260,11 @@ def shoot(cfg):
     jawline.apply(rig)
     enamel.bind(rig, dentine=cfg.dentine)
     folds = Folds(rig)
+    tissue = None
+    if cfg.perfusion:
+        from perfusion import Perfusion
+
+        tissue = Perfusion(rig, seed=CAST[take["performer"]].seed)
     lips = None
     if cfg.lip_film:
         from lip_film import LipFilm
@@ -309,6 +314,8 @@ def shoot(cfg):
         if orbital:
             orbital.apply(snapshot)
         folds.apply(snapshot)
+        if tissue:
+            tissue.apply(snapshot)
         if lips:
             lips.apply(snapshot)
         if cfg.yaw or cfg.pitch:
@@ -359,6 +366,11 @@ if __name__ == "__main__":
         "--fabric",
         action="store_true",
         help="refit each garment and carry the folds along with the breath",
+    )
+    parser.add_argument(
+        "--perfusion",
+        action="store_true",
+        help="vary superficial skin attenuation with local compression",
     )
     parser.add_argument(
         "--lip-film",
