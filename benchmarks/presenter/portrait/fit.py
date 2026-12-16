@@ -276,7 +276,7 @@ def _bow(mesh, index, cam, points, weight, use):
     return np.clip(trust * np.array([tilt, dip, taper]), -limits, limits)
 
 
-def fit(head, poses, source, annotation, *, stock_lids=False):
+def fit(head, poses, source, annotation, *, stock_lids=False, orbital_pixels=None):
     im = annotation["image"]
     centre = (np.array([im["width"], im["height"]]) - 1) / 2
     features = annotation["points"]
@@ -399,6 +399,11 @@ def fit(head, poses, source, annotation, *, stock_lids=False):
         from .eyelid import refine_lids
 
         refine_lids(meshes, index, annotation, cam)
+
+    if orbital_pixels is not None:
+        from .upper_plate import refine as shape_brow, support
+
+        shape_brow(meshes, index, support(orbital_pixels, annotation, cam))
 
     neutral, *targets = [dict(zip(keys, xyz / 100)) for xyz in meshes]
     return (

@@ -88,7 +88,7 @@ def geometry_views(folder, template, head, face, camera):
 
 def bake(
     photo, landmarks, destination, *, size=1024, review=False, stock_pivots=False, stock_folds=False,
-    stock_pigment=False, stock_lids=False,
+    stock_pigment=False, stock_lids=False, orbital_support=False,
 ):
     start = time.monotonic()
     if size not in (512, 1024):
@@ -121,7 +121,8 @@ def bake(
     options["nativeShade"] = dict(mouth=True, eyes=True)
     mark("template")
     head, poses, cam, names, p1, p2, initial, final = fit(
-        template, basis, SOURCE, ann, stock_lids=stock_lids
+        template, basis, SOURCE, ann, stock_lids=stock_lids,
+        orbital_pixels=pixels if orbital_support else None,
     )
     # Bind one calibration before constructing either lens-specific globe.
     calibration = {} if stock_pivots else {"eyePivotLiftMm": fit_eye_lifts(head)}
@@ -133,6 +134,10 @@ def bake(
         if folds is not None:
             calibration["upperLidFold"] = folds
     report = measure(ann, SOURCE, template, cam, names, p1, p2, initial, final)
+    if orbital_support:
+        from portrait.upper_plate import support
+
+        report["orbitalSupportMm"] = support(pixels, ann, cam)
     report["geometry"] = {"neutral": geometry((template, head), SOURCE)}
     for k in poses:
         report["geometry"][k] = geometry((basis[k], poses[k]), SOURCE)
@@ -252,6 +257,11 @@ def main():
         "--stock-lids",
         action="store_true",
         help="skip local eyelid contour fitting for a controlled comparison",
+    )
+    parser.add_argument(
+        "--orbital-support",
+        action="store_true",
+        help="experimentally relax the brow ridge for bright upper lids in diffuse front light",
     )
     parser.add_argument(
         "--stock-folds",

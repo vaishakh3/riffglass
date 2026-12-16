@@ -105,6 +105,72 @@ class NativeLids(unittest.TestCase):
                 np.testing.assert_allclose(expected, data[-1][-2], atol=1e-9, rtol=0)
                 self.check_motion(head, poses)
 
+    def test_shallower_brow_keeps_the_rig_clear(self):
+        from portrait.fit import ANCHORS
+        from portrait.upper_plate import refine, support
+        from portrait_brows import brows
+
+        root = Path(__file__).resolve().parent / "portrait" / "fixtures"
+        for name in ("mara", "simone", "nari"):
+            rgb, _, ann = load(root / name / (name + ".png"), root / name / "landmarks.json")
+            old, previous, cam, *_ = fit(self.head, self.poses, SOURCE, ann)
+            amount = support(rgb, ann, cam)
+            self.assertEqual(amount, 0 if name == "mara" else 2.4)
+            if not amount:
+                continue
+            head, poses, *result = fit(self.head, self.poses, SOURCE, ann, orbital_pixels=rgb)
+            projected = project(np.array(list(head.values())) * 100, cam)[0]
+            np.testing.assert_allclose(projected, result[-1][-2], atol=1e-9, rtol=0)
+            keys = list(head)
+            index = {i: n for n, i in enumerate(keys)}
+            pins = {v for row in ANCHORS.values() for v in row}
+            pins.update(v for rows in SEAMS for row in rows for v in row)
+            for tag in ("r-eye", "l-eye"):
+                pins.update(i for row in SOURCE["rings"][tag][:5] for i in row)
+
+            def stack(shape, targets):
+                return np.array([[p[i] for i in keys] for p in (shape, *targets.values())]) * 100
+
+            stock, new = stack(old, previous), stack(head, poses)
+            locked = [index[i] for i in pins]
+            np.testing.assert_array_equal(stock[:, locked], new[:, locked])
+            np.testing.assert_array_equal(stock[..., :2], new[..., :2])
+            np.testing.assert_allclose(new - new[:1], stock - stock[:1], atol=1e-10, rtol=0)
+            self.assertGreater(np.max(stock - new), 2.0)
+            self.assertLessEqual(np.max(abs(stock - new)), 2.400001)
+            self.check_winding(stock, new, index)
+            self.check_motion(head, poses)
+            (part,) = brows(head, poses["brow"], cam, ann, rgb)
+            self.assertTrue(np.isfinite(part["poses"]["brow"]).all())
+            for bad in (-1.0, 2.41, float("nan")):
+                with self.assertRaises(ValueError):
+                    refine(stock, index, bad)
+
+    def test_upper_support_requires_paired_evidence(self):
+        from portrait.upper_plate import support
+
+        root = Path(__file__).resolve().parent / "portrait" / "fixtures" / "nari"
+        rgb, _, ann = load(root / "nari.png", root / "landmarks.json")
+        cam = dict(t=[0, 0, -800], f=800 * 4.67)
+        del ann["contours"]["iris"]
+        for point in ann["points"].values():
+            if point["set"] == "hold":
+                del point["xy"]
+        expected = support(rgb, ann, cam)
+        self.assertGreater(expected, 1)
+        for eye in ann["contours"]["eyes"]:
+            eye.reverse()
+        self.assertEqual(support(rgb, ann, cam), expected)
+        for change in (dict(visible=False), dict(set="hold"), dict(confidence=0.1)):
+            changed = deepcopy(ann)
+            changed["points"]["rightLidBase"].update(change)
+            self.assertEqual(support(rgb, changed, cam), 0.0)
+        self.assertEqual(support(rgb, ann, dict(cam, f=1600)), 0.0)
+        self.assertEqual(support(np.zeros_like(rgb), ann, cam), 0.0)
+        self.assertEqual(support(rgb[:650], ann, cam), 0.0)
+        ann["contours"]["eyes"].reverse()
+        self.assertEqual(support(rgb, ann, cam), 0.0)
+
     def check_motion(self, head, poses):
         import handheld
         from complexion import face

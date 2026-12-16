@@ -400,6 +400,22 @@ low-confidence fits keep the original profile. To compare against that
 profile on the same portrait, pass `--stock-folds` to `reconstruct.py`,
 then rebuild the take and SDK capture in fresh folders.
 
+### Experimental brow projection
+
+For a near-frontal portrait under soft front light, add `--orbital-support`
+to `reconstruct.py` and compare with an ordinary bake. The
+[estimator](portrait/upper_plate.py) compares linear luminance 5.5–8 mm
+above each upper margin with the cheek 12–17 mm below the lower margin.
+If both sides are reliably bright it tapers the donor brow ridge back by
+up to 2.4 mm before attaching the brow hairs. All absolute poses share
+the depth offset. The free edges, socket lining and eye pivots stay fixed.
+
+`fit.json` records the requested peak displacement as `orbitalSupportMm`.
+Zero leaves the original shape intact. The setting is an appearance prior.
+A single image cannot distinguish a shallow ridge from makeup, reflectance
+or a different light direction. Check both profile and relighting before
+adopting a changed identity. No runtime or render option is needed.
+
 ## What the paired audit covers
 
 The paired audit requires all six GLBs, hair guides and neutral head to match, while speech,
