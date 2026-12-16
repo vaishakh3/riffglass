@@ -162,13 +162,18 @@ The hair, iris pattern, cloth, oral anatomy and unobserved skin come from
 procedural priors.
 
 The [regional pass](portrait/surface.py) measures broad swatches on each
-lip and below each lid. It binds pigment to the moving rings, leaves the
+lip, beside each mouth corner and above and below each eye. It binds pigment to the moving rings, leaves the
 closed seam out of the samples and protects a margin around each eye.
-`regional-film/v2` estimates separate diffuse targets for the upper and
+`regional-film/v3` estimates separate diffuse targets for the upper and
 lower rolls under the studio softbox. It measures the already projected UV
 colour before applying the correction in linear light. A manual skin swatch
 disables the automatic dye. Inspect the two lip medians, dry base, targets
-and gains under `tissue.patches`.
+and gains under `tissue.patches`. Each `arch` measurement adjusts only the
+skin beneath its brow. The `corner` measurements can darken the outer
+commissures while leaving the inner lip rings untouched. The `lid` entries
+record a second bounded correction where the blended lower lid has
+enough samples away from the wet margin. Missing measurements fall
+back to the base pigment.
 Only directly observed areas contribute to the estimated fine normal
 detail. The inferred relief is limited to ±20 micrometres. Coverage
 tracks visibility separately from the material estimate. Inspect
