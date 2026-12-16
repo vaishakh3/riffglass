@@ -817,6 +817,20 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
           if (delta.some(x => !Number.isFinite(Math.fround(x)))) fail('A GLB morph direction exceeds the float32 range.');
           return delta;
         };
+        // Deltas use only the vertex and node transform, unlike base
+        // normals which can fall back to a particular face. Share each
+        // immutable vector within this primitive, preserving corner order
+        // and never touching directions on unused or degenerate rows.
+        function byVertex(convert) {
+          if (primitive.indices === undefined) return convert;
+          const cache = [];
+          return item => cache[item] ??= convert(item);
+        }
+        for (const target of targets) {
+          target.moveAt = byVertex(item => target.moves ? vector(target.moves, item, 3, linear) : [0, 0, 0]);
+          if (target.normals) target.normalAt = byVertex(item => direction(target.normals, stored, item, turnRows, 3));
+          if (target.tangents) target.tangentAt = byVertex(item => direction(target.tangents, vectors, item, linear, 4));
+        }
         let curved = Boolean(stored && (rig || targets.length));
         const polygons = [];
         for (let at = 0; at < indices.length; at += 3) {
@@ -875,9 +889,9 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
             }
             bind?.push(picked.map(item => influence[item]));
             for (const target of targets) {
-              target.faces.push(picked.map(item => target.moves ? vector(target.moves, item, 3, linear) : [0, 0, 0]));
-              target.normalDeltas?.push(picked.map(item => direction(target.normals, stored, item, turnRows, 3)));
-              target.tangentDeltas?.push(picked.map(item => direction(target.tangents, vectors, item, linear, 4)));
+              target.faces.push(picked.map(target.moveAt));
+              target.normalDeltas?.push(picked.map(target.normalAt));
+              target.tangentDeltas?.push(picked.map(target.tangentAt));
             }
           }
         }
