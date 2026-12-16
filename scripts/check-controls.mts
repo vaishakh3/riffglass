@@ -2,6 +2,13 @@
 import { composeModel, draftLayout, layoutModel, openProject } from 'riffglass';
 import type { ControlPreview, ControlProposal, Project, ProjectControl } from 'riffglass';
 
+export function preserveMotion(project: Project) {
+  const film = project.film('Mira');
+  // @ts-expect-error Motion key preservation takes a boolean.
+  film.animationGlb({ motionKeys: 'on' });
+  return film.animationGlb({ motionKeys: true, subdivisions: 2, range: [0, 96] });
+}
+
 export function inspectDetail(project: Project) {
   const sheetRevision = project.controlSheet('Film').sheetRevision;
   const request = { sheetRevision, shot: 'detail', control: 'main.rg#start_detail', part: 'port', size: '240x192', limit: 120 };

@@ -175,12 +175,13 @@ export function openProject(directory) {
           return stageForGlb(scene, width, height).encode(copyrightLine(plan.legal));
         },
         animationGlb(first = 0, last = frames, width = 640, height = 360) {
-          let subdivisions = 1, loop = false;
+          let subdivisions = 1, loop = false, motionKeys = false;
           if (first !== null && typeof first === 'object') {
             if (arguments.length !== 1 || ![Object.prototype, null].includes(Object.getPrototypeOf(first))) {
               throw new Diagnostic('RG405', 'Pass one GLB options object or positional arguments.');
             }
-            const { range = [0, frames], width: w = 640, height: h = 360, subdivisions: steps = 1, loop: repeat = false, ...extra } = first;
+            const { range = [0, frames], width: w = 640, height: h = 360, subdivisions: steps = 1,
+              loop: repeat = false, motionKeys: keys = false, ...extra } = first;
             const unknown = Reflect.ownKeys(extra)[0];
             if (unknown !== undefined) throw new Diagnostic('RG405', `Unsupported animated GLB option ${String(unknown).slice(0, 80)}.`);
             if (!Array.isArray(range) || range.length !== 2) throw new Diagnostic('RG405', 'Choose a half-open GLB frame range [first, last].');
@@ -189,8 +190,9 @@ export function openProject(directory) {
             height = h;
             subdivisions = steps;
             loop = repeat;
+            motionKeys = keys;
           }
-          return motionForGlb(timeline, plan.fps, first, last, width, height, name, subdivisions, loop).encode(copyrightLine(plan.legal));
+          return motionForGlb(timeline, plan.fps, first, last, width, height, name, subdivisions, loop, motionKeys).encode(copyrightLine(plan.legal));
         },
         frameExr(index, width, height, { spatial, temporal, shutter, passes = false } = {}) {
           checkFrame(index, width, height);

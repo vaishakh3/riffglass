@@ -320,8 +320,9 @@ export interface Film {
   /** Split each interval between displayed poses into 1–8 equal steps (default 1).
    * Over [first, last), hold the last pose by default. For a repeating
    * shot, loop samples the last interval and closes on the first pose.
+   * motionKeys adds authored pose, joint and linear morph key times.
    * Width and height set camera aspect only. */
-  animationGlb(options: { range?: readonly [number, number]; width?: number; height?: number; subdivisions?: number; loop?: boolean }): Uint8Array;
+  animationGlb(options: { range?: readonly [number, number]; width?: number; height?: number; subdivisions?: number; loop?: boolean; motionKeys?: boolean }): Uint8Array;
   /** Animate a single 3D clip over the half-open frame range [first, last). */
   animationGlb(first?: number, last?: number, width?: number, height?: number): Uint8Array;
   /** Lossless scene-linear OpenEXR, associated alpha. Traced 3D shots without layers only. */

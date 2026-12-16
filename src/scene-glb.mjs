@@ -214,16 +214,71 @@ export function glbSamples(count, subdivisions = 1, loop = false) {
   return loop ? count * subdivisions : (count - 1) * subdivisions + 1;
 }
 
-export function motionForGlb(timeline, fps, first, last, width, height, name, subdivisions = 1, loop = false) {
+// Turn authored source keys into offsets from the selected first frame.
+// Keep only the extra offsets. A long ordinary grid stays implicit.
+function motionOffsets(segment, start, finish, rate, budget) {
+  const { clip } = segment;
+  if (clip?.kind !== 'scene3d') throw new Diagnostic('RG405', 'Motion keys need an authored 3D shot.');
+  const origin = core.add(clip.start, core.mul(core.sub(start, segment.start), clip.speed));
+  const span = core.sub(finish, start);
+  const extra = new Map();
+  let visited = 0;
+  function add(keys, from = core.zero) {
+    if ((visited += keys.length) > 65_536) throw new Diagnostic('RG405', 'Motion keys can inspect up to 65,536 authored keys.');
+    for (const { time } of keys) {
+      const numeric = typeof time === 'number';
+      if (numeric && !Number.isFinite(time)) throw new Diagnostic('RG405', 'Motion keys need finite times.');
+      const local = core.add(from, numeric ? core.decimal(time) : time);
+      const offset = core.div(core.sub(local, origin), clip.speed);
+      if (offset.n <= 0n || core.compare(offset, span) >= 0) continue;
+      const step = core.mul(offset, rate);
+      if (step.d === 1n) continue;
+      // Shape and joint keys store binary64 seconds. A rational frame
+      // such as 1/24 can represent precisely the same source key.
+      if (numeric) {
+        const nearest = core.frameTime((step.n + step.d / 2n) / step.d, rate);
+        const stamp = core.add(origin, core.mul(nearest, clip.speed));
+        if (core.asNumber(core.sub(stamp, from)) === time) continue;
+      }
+      // Pose keys retain fractions. Prefer one over the same joint or
+      // morph time in binary64, even when it falls between frames.
+      const seconds = core.asNumber(offset);
+      if (!numeric || !extra.has(seconds)) extra.set(seconds, { offset, before: Number(core.ceil(step)) });
+      if (extra.size > budget) throw new Diagnostic('RG405', 'Motion keys allow up to 4,096 extra samples within the eight-subdivision budget.');
+    }
+  }
+  function shapes(tracks, from) {
+    for (const track of tracks ?? []) {
+      if (track.easing !== 'linear') throw new Diagnostic('RG405', 'Motion keys need linear shape tracks.');
+      add(track.keys, from);
+    }
+  }
+  for (const node of clip.scene.nodes) {
+    if (node.keys) add(node.keys);
+    if (node.shapePeriod) throw new Diagnostic('RG405', 'Motion keys need non-looping shape clips.');
+    shapes(node.shaping, node.shapingFrom);
+    if (!node.play) continue;
+    const { from, clip: name, blend } = node.play;
+    const { skin, shapeClips } = node.mesh[0];
+    const action = skin.clips.find(entry => entry.name === name);
+    if (!action.keys || action.loop || blend) throw new Diagnostic('RG405', 'Motion keys need unblended, non-looping authored joint clips.');
+    add(action.keys, from);
+    shapes(shapeClips?.find(entry => entry.name === name)?.tracks, from);
+  }
+  return [...extra.values()].sort((a, b) => core.compare(a.offset, b.offset));
+}
+
+export function motionForGlb(timeline, fps, first, last, width, height, name, subdivisions = 1, loop = false, motionKeys = false) {
   const total = Number(core.ceil(core.mul(timeline.duration, fps)));
   if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last) || first < 0 || first >= last || last > total) {
     throw new Diagnostic('RG405', `Choose a non-empty GLB animation range within 0:${total}.`);
   }
   const count = last - first;
-  const samples = glbSamples(count, subdivisions, loop);
+  const regular = glbSamples(count, subdivisions, loop);
+  if (typeof motionKeys !== 'boolean') throw new Diagnostic('RG405', 'Choose true or false for GLB motionKeys.');
   const limit = 16_777_216; // 64 MiB in Float32 elements
   const tooLarge = () => new Diagnostic('RG405', 'The animated GLB channel grid exceeds 64 MiB. Choose a shorter range or fewer subdivisions.');
-  if (samples + 1 > limit) throw tooLarge();
+  if (regular + 1 > limit) throw tooLarge();
   // A join must never become a pan to the next camera or a jump between
   // unrelated sets that happen to share object names.
   const start = core.frameTime(first, fps);
@@ -232,7 +287,8 @@ export function motionForGlb(timeline, fps, first, last, width, height, name, su
     const end = core.compare(segment.end, finish);
     return core.compare(segment.start, start) <= 0 && (loop ? end >= 0 : end > 0);
   };
-  if (!timeline.segments.some(contains)) {
+  const segment = timeline.segments.find(contains);
+  if (!segment) {
     if (loop) throw new Diagnostic('RG405', 'A GLB loop needs complete frames within a single shot. End the range before a cut or partial final frame.');
     throw new Diagnostic('RG405', 'Animated GLB needs a single shot. Select a --shot, a --range within one clip or a single --frame.');
   }
@@ -241,6 +297,11 @@ export function motionForGlb(timeline, fps, first, last, width, height, name, su
     throw new Diagnostic('RG405', 'A GLB loop needs one 3D shot without picture layers across the entire range.');
   }
   const at = time => graphForGlb(timeline.sample(time, { animated: true }), width, height, true);
+  const rate = core.mul(fps, core.fraction(BigInt(subdivisions)));
+  const extra = motionKeys
+    ? motionOffsets(segment, start, finish, rate, Math.min(4096, glbSamples(count, 8, loop) - regular)) : [];
+  const samples = regular + extra.length;
+  if (samples + 1 > limit) throw tooLarge();
   const graph = at(start);
   const possible = channels(graph);
   for (const track of possible) record(track, track.read(graph), 0, samples);
@@ -250,18 +311,18 @@ export function motionForGlb(timeline, fps, first, last, width, height, name, su
   const stride = possible.reduce((sum, track) => sum + track.first.length, 0);
   if ((samples + 1) * stride > limit) throw tooLarge();
   const times = new Float32Array(samples + 1);
-  const rate = core.mul(fps, core.fraction(BigInt(subdivisions)));
   const duration = core.frameTime(count, fps);
   const omitted = new Set(graph.description.omitted);
-  for (let i = 1; i <= samples; i++) {
-    const offset = i === samples ? duration : core.frameTime(i, rate);
+  for (let i = 1, j = 0; i <= samples; i++) {
+    const step = i - j;
+    const offset = i === samples ? duration : extra[j]?.before === step ? extra[j++].offset : core.frameTime(step, rate);
     times[i] = core.asNumber(offset);
     if (!Number.isFinite(times[i]) || times[i] <= times[i - 1]) {
       throw new Diagnostic('RG405', 'Animation times must increase in GLB precision. Choose a shorter range or fewer subdivisions.');
     }
     if (i === samples) break;
     const frame = at(core.add(start, offset));
-    sameCast(graph, frame, first + i / subdivisions);
+    sameCast(graph, frame, first + (motionKeys ? core.asNumber(core.mul(offset, fps)) : i / subdivisions));
     for (const track of possible) record(track, track.read(frame), i, samples);
     for (const entry of frame.description.omitted) omitted.add(entry);
   }
@@ -280,6 +341,7 @@ export function motionForGlb(timeline, fps, first, last, width, height, name, su
   const pointers = tracks.filter(track => track.pointer).map(track => track.pointer);
   const summary = { name, range: [first, last], fps: core.show(fps), seconds: core.asNumber(duration),
     ...(subdivisions > 1 && { subdivisions }), ...(loop && { loop }),
+    ...(motionKeys && { motionKeys, addedKeys: extra.length }),
     channels: tracks.length, skeletons: graph.rigs.size, ...(pointers.length && { pointers }) };
   return delivery(graph, { summary, times, tracks });
 }
