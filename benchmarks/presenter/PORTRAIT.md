@@ -112,7 +112,11 @@ the eight face channels retain the existing shape budget.
 
 A final, local solve holds the camera and broad fit fixed. It aligns the mouth
 horizontally and adjusts Cupid’s bow width and the exposed lip heights.
-All four shape changes use the same offsets in every pose.
+Each pose uses the same four offsets. When both bow peaks are visible
+fit points, three more controls tilt, indent and taper the dry upper roll.
+The peak-to-centre height ratio of 1.29 is a weak prior from a
+[selected cohort](https://doi.org/10.1007/s00266-024-04299-1). A fitted
+`upperLip` point disables the central dip prior.
 The inner three contact rings move together with the lining. Bake a new
 identity to use these adjustments. Existing caches retain their geometry.
 
@@ -129,7 +133,7 @@ with the projected neutral skin where the authored lip pigment weight
 crosses 0.5. That contour approximates the material region before painting
 or lighting. The fit never reads this trace. The texture stage uses it as
 a mask. The `broad` and `fitted` entries compare the same camera with the
-four local controls off and on. Each entry includes mean and 95th percentile
+local lip controls off and on. Each entry includes mean and 95th percentile
 symmetric nearest distances in source pixels using 2,048 equal arc-length
 samples per closed curve, and raster intersection over union (`iou`) on a
 shared grid. See `atLimit` for saturated controls and `lowerSource` for
@@ -146,6 +150,15 @@ one photo. A source-specific brow fit generates individual moving fibres.
 The hair, iris pattern, cloth, oral anatomy and unobserved skin come from
 procedural priors.
 
+The [regional pass](portrait/surface.py) measures broad swatches on each
+lip and below each lid. It binds pigment to the moving rings, leaves the
+closed seam out of the samples and protects a margin around each eye.
+Only directly observed areas contribute to the estimated fine normal
+detail. The inferred relief is limited to ±20 micrometres. Coverage
+tracks visibility separately from the material estimate. Inspect
+`transfer.json` under `tissue` and `periphery` before approving a bake.
+Use `--stock-pigment` on `reconstruct.py` for a control.
+
 ### Calibrate materials
 
 Under even, neutral frontal light, [eight skin patches](portrait/swatches.py)
@@ -160,14 +173,15 @@ To adjust the result add `"skinExposureEV": -0.25` to the top level of the
 annotation before baking. A one-stop increase doubles the estimated linear
 skin reflectance, up to the display gamut. Range is −2 to +2. For direct
 control of the procedural base, use `"skin": "#af7154"` instead. Local
-pigment still transfers. Use `"sweater": "teal"` or `"sweater": "forest"` to change the default
-mulberry knit. Omitting `crew` keeps the original high roll neck.
+pigment still transfers. Choose `"teal"`, `"forest"` or `"slate"` for `sweater`
+to change the default mulberry knit. Omitting `crew` keeps the original high roll neck.
 Set `"crew": {}` for a ribbed crew neck, or `"crew": {"rise": 1, "band": 0.5}`
 to raise the shoulders and tighten the centre band. Each control accepts 0 to 1.
 These are manual garment choices. The neck and outfit are baked together.
 
-The `groom` setting defaults to `"knot"`. The other options are `"coil"`,
-`"textured"` and `"ponytail"`. The latter two [fit the root line](portrait/groom.py)
+The `groom` setting defaults to `"knot"`. Alongside `"coil"`, three styles
+are available for a measured hairline. `"loose-knot"`, `"textured"` and
+`"ponytail"` [fit the root line](portrait/groom.py)
 to the trace in the estimated camera. See [Simone](portrait/fixtures/simone/)
 and [Nari](portrait/fixtures/nari/) for complete examples. To repeat the
 paired study, use the corresponding reference directory and PNG in the bake,
@@ -177,17 +191,18 @@ or tail behind the head are generated, including in regions the picture
 cannot show.
 
 Run `python3 -B "$p/check_portrait_groom.py" "$ref/simone.png" "$ref/landmarks.json" --density 0.68`
-with `ref=$p/portrait/fixtures/simone` or substitute Nari's directory and filename.
+with `ref=$p/portrait/fixtures/simone` or substitute Mara's or Nari's directory and filename.
 The diagnostic measures the nearest visible hair edge at the traced hairline
 on the neutral fit. Mean distances in original pixels at half-resolution rasterization
-on the two examples follow. The reference knot and each new groom use the same head.
+on the three examples follow (`ca96b57` with `"loose-knot"` for Mara). The reference knot and each new groom use the same head.
 
 | Subject | Dense panels, knot → fitted | With fine wisps, knot → fitted | Native triangles, fitted |
 | --- | ---: | ---: | ---: |
-| Simone | 7.18 → 8.74 | 6.29 → 3.17 | 38,182 |
-| Nari | 24.31 → 5.00 | 24.60 → 2.86 | 37,776 |
+| Mara | 2.34 → 1.89 | 2.68 → 1.95 | 41,686 |
+| Simone | 7.18 → 2.23 | 6.29 → 2.19 | 38,326 |
+| Nari | 24.31 → 2.59 | 24.60 → 2.64 | 41,382 |
 
-These are in-sample fitting checks. The dense cover alone got worse on Simone.
+These are in-sample fitting checks.
 A small distance to a single strand does not establish convincing curl density,
 shape or shading in a rendered movie.
 
@@ -233,6 +248,14 @@ Existing caches retain the calibration with which they were built.
   captions, camera and generated `main.rg`. A new line needs a new performance.
   The cached identity has no speech data. The eye meshes are the only model
   change when switching between the two supported lenses.
+
+## Keep a short vowel visible between lip closures
+
+Compare the same reading with and without `--short-vowels` on `read.py`.
+This optional articulation pass redistributes opening around a short vowel
+between two bilabials. It does not change the recording or the fitted
+identity. Check both the tooth exposure and the duration of the neighbouring
+contacts. See the [24-take study](LIP-MATRIX.md) for the observed tradeoff.
 
 ## Bring the lower lip toward the incisors on F and V
 
@@ -324,6 +347,11 @@ iris use the new emitter positions. The three frontal variants keep incident
 luminance fixed as the RGB balance changes. These colours are approximations.
 The room, pane and studio rotation options conflict with this test.
 The option also works with the moving film camera apart from `--source-view`.
+
+For fitted heads try `--portrait-surface` on `look.py`. This enables detail,
+lip film and eye glints with portrait-specific settings. Compare the same
+capture with `--detail --lip-film --eye-glint` to isolate changes to the
+material response. The optional finish does not modify the cached meshes.
 
 On fitted identities `--lid-fit` uses a smaller correction to the fitted
 aperture. Stock Mira and Inés keep their own corrections. Use
