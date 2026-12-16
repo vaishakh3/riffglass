@@ -27,7 +27,7 @@ python3 benchmarks/presenter/build.py ../another-mira --speech ../another-read -
 node --expose-gc --max-old-space-size=1768 benchmarks/presenter/check.mjs ../another-mira --preview
 ```
 
-Keep each `speech.wav` with its own `speech.json`. The [voice guide](VOICE.md) explains the supported English text and duration. The [performance guide](CUES.md) explains how phonemes become facial poses. A different read generates a new media object and new animation keys. The six GLBs can stay identical.
+You can also [use your own aligned WAV](NARRATION.md). Keep each `speech.wav` with its own `speech.json`. The [voice guide](VOICE.md) explains the supported English text and duration. The [performance guide](CUES.md) explains how phonemes become facial poses. A different read generates a new media object and new animation keys. The six GLBs can stay identical.
 
 ## Baseline and experiment
 

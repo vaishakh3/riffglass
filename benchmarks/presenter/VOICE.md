@@ -9,6 +9,8 @@ python3 benchmarks/presenter/speech.py ../mira-speech
 sha256sum ../mira-speech/speech.wav ../mira-speech/speech.json
 ```
 
+For recorded speech see [bringing your own take](NARRATION.md). It accepts WAV audio and a human word and phone alignment.
+
 ## Change the line
 
 Pass one short English sentence or phrase. The same command accepts repeated words and straight or curly internal apostrophes. Flite can split a contraction into multiple sounds. The aligner assigns each sound to the original written token, including adjacent identical tokens.
