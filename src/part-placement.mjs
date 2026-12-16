@@ -191,34 +191,57 @@ function fitToken(call, starts) {
 // Uniform positive scale commutes with a centered, zero-gap placement.
 // Project the whole moving branch on the fitted axis in saved metres.
 // A relation-only draft could exceed the scale limits before correction.
-function adjustFit(root, physical, source, starts, proposal, getSavedMesh) {
+function adjustFit(root, physical, source, starts, proposal, getSavedPlan) {
   const token = fitToken(root.value, starts);
   if (!token || root.loc.file !== proposal.path) {
     return { reason: 'Use a literal fitSize in metres and a literal or default axis in the same module as the child.' };
   }
   const { axis, offset, before } = token;
   if (source.slice(offset, offset + before.length) !== before) stale();
-  const mesh = typeof getSavedMesh === 'function' && getSavedMesh();
+  const plan = typeof getSavedPlan === 'function' && getSavedPlan();
+  const mesh = plan?.value;
   const mismatch = { reason: 'Use the current fitted mesh and its complete set of named parts.' };
   if (!Array.isArray(mesh) || mesh.length !== physical.size ||
-      mesh.some(p => !physical.has(p?.key)) || core.triangleCount(mesh) > 65_536) return mismatch;
-  const index = axes.indexOf(axis), face = faces.indexOf(proposal.side);
+      mesh.some(p => !physical.has(p?.key)) || new Set(mesh.map(p => p.key)).size !== mesh.length ||
+      core.triangleCount(mesh) > 65_536) return mismatch;
+  const index = axes.indexOf(axis);
+  const { ends, original } = projected(mesh, index, proposal);
+  const eps = Math.max(1e-14, 64 * Number.EPSILON * Math.max(...original.map(Math.abs), ...ends.map(Math.abs)));
+  const size = Number(before.slice(0, -1)), extent = span(ends);
+  if (!Number.isFinite(extent) || Math.abs(span(original) - size) > eps) return mismatch;
+  if (Math.abs(extent - size) <= eps) return {};
+
+  // At an inclusive scale limit, rounding the edited dimension to a short
+  // decimal can push the compiled quotient just outside the legal range.
+  // Inspect the saved evaluator's cached, unscaled parts and choose an
+  // interior representable size only when the short literal would fail.
+  const members = argument(root.value.target, 0).items;
+  const raw = members.flatMap(ref => plan.evaluator.evaluate(ref.binding));
+  const length = span(projected(raw, index, proposal).ends);
+  let after = Number(extent.toPrecision(15));
+  if (!validSize(after)) return { reason: 'Keeping part sizes would put the fitted size outside 0.001m to 1000m.' };
+  if (!validSize(after / length)) {
+    const inward = after / length < 0.001 ? 1 : -1;
+    const adjusted = extent * (1 + inward * 2 * Number.EPSILON);
+    if (!validSize(adjusted) || !validSize(adjusted / length)) {
+      return { reason: 'No fitted size preserves the current pieces within the scale limits.' };
+    }
+    after = adjusted;
+  }
+  return { fit: { axis, before: size, after, declaration: root.name }, edit: { offset, before, after: after + 'm' } };
+}
+
+const span = values => Math.max(...values) - Math.min(...values);
+
+function projected(mesh, index, proposal) {
+  const face = faces.indexOf(proposal.side);
   const bounds = new Map(mesh.map(p => [p.key, graphics.bounds([p])[index]]));
-  if (bounds.size !== physical.size) return mismatch;
   const [a, b] = bounds.get(proposal.child), [c, d] = bounds.get(proposal.support);
   const shift = index !== (face >> 1) ? ((c - a) + (d - b)) / 2 : face % 2 ? d - a : c - b;
   const moving = new Set([proposal.child, ...proposal.followers]);
   const ends = [...bounds].flatMap(([key, pair]) => moving.has(key) ? pair.map(v => v + shift) : pair);
   const original = [...bounds.values()].flat();
-  const span = values => Math.max(...values) - Math.min(...values);
-  const eps = Math.max(1e-14, 64 * Number.EPSILON * Math.max(...original.map(Math.abs), ...ends.map(Math.abs)));
-  const size = Number(before.slice(0, -1)), extent = span(ends);
-  if (!Number.isFinite(extent) || Math.abs(span(original) - size) > eps) return mismatch;
-  if (Math.abs(extent - size) <= eps) return {};
-  // Suppress last-digit noise. The host still checks the compiled draft at full precision.
-  const after = Number(extent.toPrecision(15));
-  if (!validSize(after)) return { reason: 'Keeping part sizes would put the fitted size outside 0.001m to 1000m.' };
-  return { fit: { axis, before: size, after, declaration: root.name }, edit: { offset, before, after: after + 'm' } };
+  return { ends, original };
 }
 
 // For use with a freshly resolved proposal. The save path must regenerate
@@ -255,7 +278,7 @@ export function applyPlacementPatch(source, { target, path, declaration, expecte
   return text + source.slice(cursor);
 }
 
-export function proposePlacement(project, sources, target, request, getSavedMesh) {
+export function proposePlacement(project, sources, target, request, getSavedPlan) {
   const preserve = validateRequest(request);
   const { child, support, side, sheetRevision } = request;
   if (sheetHash(project, sources, target) !== sheetRevision) stale();
@@ -305,7 +328,7 @@ export function proposePlacement(project, sources, target, request, getSavedMesh
   if (Object.hasOwn(request, 'keepPartSizes')) {
     proposal.keepPartSizes = true;
     if (root.value.kind === 'method') {
-      const { fit, edit, reason } = adjustFit(root, physical, source, starts, proposal, getSavedMesh);
+      const { fit, edit, reason } = adjustFit(root, physical, source, starts, proposal, getSavedPlan);
       if (reason) return decline(reason);
       if (fit) {
         proposal.fit = fit;

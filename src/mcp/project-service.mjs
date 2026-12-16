@@ -610,7 +610,7 @@ export function projectService(directory) {
     const { request } = choice;
     let base;
     const proposal = proposePlacement(project, sources, target, request,
-      () => (base ??= findTarget(target, fingerprint, project)).plan.value);
+      () => (base ??= findTarget(target, fingerprint, project)).plan);
     if (proposal.status === 'declined') return decline(proposal);
     const { path, declaration, expectedSha256, revision } = proposal;
     if (apply && (input.revision !== revision || input.expectedSha256 !== expectedSha256)) stale();

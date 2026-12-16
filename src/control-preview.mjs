@@ -113,7 +113,7 @@ export function openForPreview(directory, sources) {
     const { withinBudget, savedPlan, draftFor, verify } = reviewInputs(project, sources, initial, name);
     let baseline;
     const proposal = placement
-      ? proposePlacement(project, sources, name, request, () => (baseline ??= savedPlan()).plan.value)
+      ? proposePlacement(project, sources, name, request, () => (baseline ??= savedPlan()).plan)
       : proposeControl(project, sources, name, request);
     if (proposal.status === 'declined') return proposal;
 

@@ -256,3 +256,27 @@ test('keepPartSizes pins the original scale and rechecks unchanged and adjusted 
   save(train.replace('.fitSize(0.8m)', '.fitSize(0.7m)'));
   assert.throws(() => sdk.previewPlacement(target, fixed), { code: 'RG411' });
 });
+
+test('the nearest short decimal must not move a refitted model outside its legal scale', t => {
+  for (const [size, height, fit, limit] of [[2, 0.008, 0.002, 0.001], [0.4, 0.173, 400, 1000]]) {
+    const source = [
+      `const A = box(${size}m, ${size}m, ${size}m).namedPart("base")`,
+      `const B = box(${size / 2}m, ${height}m, ${size / 2}m).place(A, "right").namedPart("cap")`,
+      `const Model = merge([A, B]).fitSize(${fit}m)`,
+      'export Model to "model.glb"',
+    ].join('\n');
+    const { sdk, root, request: { sheetRevision }, read } = setup(t, source);
+    const request = { sheetRevision, child: 'cap', support: 'base', side: 'above', keepPartSizes: true };
+    const preview = sdk.previewPlacement(target, request, options);
+    assert.equal(preview.status, 'proposed');
+    const expected = limit * (size + height);
+    assert.ok(Math.abs(preview.fit.after / expected - 1) < 1e-14);
+    assert.deepEqual(preview.audit.changed, []);
+    const service = projectService(root);
+    const { details } = service.editPlacement({ target, request });
+    assert.deepEqual(details.edits, preview.edits);
+    assert.ok(service.editPlacement(details.apply, true).details.applied);
+    assert.ok(read().includes('.fitSize(' + preview.fit.after + 'm)'));
+    assert.deepEqual(openProject(root).inspect(target, { ...options, part: 'cap' }), preview.inspection);
+  }
+});

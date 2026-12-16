@@ -21,10 +21,11 @@ function load(text, modules = {}) {
   const sources = new Map();
   const overlay = new Map([['main.rg', text], ...Object.entries(modules)]);
   const project = loadProject(templateDirectory('asset'), sources, { overlay });
-  const mesh = () => project.plan(project.target('Model')).value;
+  const saved = () => project.plan(project.target('Model'));
+  const mesh = () => saved().value;
   const { sheetRevision } = placementSheet(project, sources, 'Model');
   const request = { sheetRevision, child: 'lamp', support: 'base', side: 'below' };
-  const propose = (change, get = mesh) => proposePlacement(project, sources, 'Model', { ...request, ...change }, get);
+  const propose = (change, get = saved) => proposePlacement(project, sources, 'Model', { ...request, ...change }, get);
   const preview = change => {
     const proposal = propose({ ...option, ...change });
     assert.equal(proposal.status, 'proposed', proposal.reason);
@@ -32,7 +33,7 @@ function load(text, modules = {}) {
     const audit = auditPlacement(mesh(), load(next).mesh(), proposal);
     return { proposal, next, audit };
   };
-  return { project, sources, mesh, request, propose, preview };
+  return { project, sources, mesh, saved, request, propose, preview };
 }
 
 test('change the face, support and fitted size at original offsets, including a model declared first', () => {
@@ -101,17 +102,17 @@ test('evaluate only a validated, local literal fit after resolving the requested
   const plain = load(entry.replace(fit, '')).propose(option, skip);
   assert.equal(plain.status, 'proposed');
   assert.ok(plain.keepPartSizes && !('fit' in plain));
-  const { request, propose, mesh } = load(entry);
+  const { request, propose, mesh, saved } = load(entry);
   assert.equal(propose({}, skip).status, 'proposed');
   for (const change of [{ child: 'none' }, { support: 'lamp' }, { preserveTargets: ['Film'] }]) {
     assert.equal(propose({ ...option, ...change }, skip).status, 'declined');
   }
   assert.throws(() => propose({ ...option, sheetRevision: '0'.repeat(64) }, skip), { code: 'RG411' });
   let calls = 0;
-  assert.equal(propose(option, () => { calls++; return mesh(); }).status, 'proposed');
+  assert.equal(propose(option, () => { calls++; return saved(); }).status, 'proposed');
   assert.equal(calls, 1);
   for (const bad of [undefined, [], mesh().slice(1), mesh().map(p => ({ ...p, key: 'arm' }))]) {
-    assert.equal(propose(option, () => bad).status, 'declined');
+    assert.equal(propose(option, () => ({ value: bad })).status, 'declined');
   }
   for (const text of [
     entry.replace(fit, '.fitSize(h)') + 'const h: Length = control(2m, min = 1m, max = 3m, step = 1m)',
