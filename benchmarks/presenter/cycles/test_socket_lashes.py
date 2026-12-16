@@ -1,6 +1,7 @@
 """Check eyelash contact and coverage when the two canthi change position."""
 
 from pathlib import Path
+from types import SimpleNamespace
 import sys
 import unittest
 
@@ -8,6 +9,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from check_lash_radius import _spans
 from lashes import _Row
 
 
@@ -87,6 +89,36 @@ class LashRowTest(unittest.TestCase):
                     self.assertTrue(np.all(signed[:, 0] < 0))
                     self.assertTrue(np.all(signed[:, 1] > 0))
         self.assertEqual(stock.random(), groom.random())
+
+    def test_lower_fan_fades_toward_the_duct_without_widening_between_controls(self):
+        v = np.array([[-0.06, 0.70, 0.13], [0.06, 0.70, 0.13], [0.06, 0.78, 0.13], [-0.06, 0.78, 0.13]])
+        tri = np.array([[0, 1, 2], [0, 2, 3]])
+        for side in (-1, 1):
+            seam = np.array([[side * x, 0.727, 0.13] for x in np.linspace(0.016, 0.043, 15)])
+
+            def lower(brush):
+                return _Row(
+                    v, tri, seam, side, False, np.random.default_rng(630521), sockets=True, portrait_rng=brush
+                )
+
+            stock = lower(None)
+            # Force the two limiting tuft stiffnesses. The old full-width
+            # portrait profile then has a known radius at every control.
+            for stiff in (0.0, 1.0):
+                row = lower(SimpleNamespace(random=lambda n: np.full(n, stiff)))
+                points = row.curves(v, np.eye(3), 0)
+                x = (side * points[:, 0, 0] - 0.016) / 0.027
+                u = np.linspace(0, 1, row.radius.shape[1])
+                before = 1.29 * stock.radius[:, :1] * (1 - 0.975 * u ** (1.88 + 1.36 * stiff))
+                scale = row.radius[:, 0] / before[:, 0]
+                self.assertLess(scale[x < 0.47].max(), 0.5)
+                self.assertGreater(np.count_nonzero((scale > 0.5) & (scale < 0.95)), 2)
+                np.testing.assert_array_equal(row.radius[x >= 0.68], before[x >= 0.68])
+                np.testing.assert_allclose(row.radius, before * scale[:, None], rtol=1e-14)
+                # Bézier handles bound the continuous radius, including
+                # float rounding when the keys are sent to Blender.
+                old, new = [_spans(points, r.astype("f").astype(float))[..., 3] for r in (before, row.radius)]
+                self.assertTrue(np.all((new > 0) & (new <= old)))
 
     def test_inner_fan_clears_brow_overhang(self):
         # Approximate the slope of the fold above Simone's inner lash tufts

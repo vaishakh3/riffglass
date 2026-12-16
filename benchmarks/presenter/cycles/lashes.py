@@ -291,6 +291,12 @@ class _Row:
         u = np.linspace(0, 1, _STEPS + 1)
         root = np.minimum(self.radius[:, :1] * (1.36 if self.upper else 1.29), 85e-6)
         self.radius = root * (1.0 - 0.975 * u ** (1.88 + 1.36 * stiff[:, None]))
+        if not self.upper:
+            # The first lower follicles are inset from the tear duct. Fine
+            # new growth softens the edge of the row. Scale each whole shaft
+            # so the interpolated radius stays inside the original envelope.
+            growth = _ease((t + 0.04 * stiff) / (0.46 + 0.04 * self.layer))
+            self.radius *= (0.22 + 0.78 * growth)[:, None]
         self.pigment = np.minimum(self.pigment + 0.075, 1.0) - 0.06 * (1.0 - stiff)
 
     def curves(self, vertices, rotation, blink):
