@@ -76,6 +76,7 @@ Both checks use display luma on an 8-bit scale. The motion allowance scales with
 | `--detail` | Attach regional pore relief and oil to the moving face, shape orbital tissue, reflect the window through the cornea and add fine hair at the roots. A positive hair density enables the fibre pass. |
 | `--skin-finish` | Include `--detail` and vary the surface film and subsurface response across the cheeks, nose and outer eyelids. The film follows the face and softens with compression. Check reflections in a smile and a turn. |
 | `--brow-fibres` | Comb the existing brow hairs in small groups along the performer’s arch. Each root keeps its original motion. Check the upright hairs near the nose and the thin outer ends as the brows lift. |
+| `--lash-fan` | Spread the upper lashes to reduce the dark dots formed by tight groups on the lid. This leaves each root, length, pigment and lower lash in place. |
 | `--lid-follow` | Move the upper and lower eyelids over each eye as fixation changes. Full blinks keep their original vertices. The animated GLB is untouched. |
 | `--lid-fit` | Include `--lid-follow` and shape each arch for the performer. A lateral glance carries the arch partway across. A smile draws the outer rims together. |
 | `--fabric` | Ease the neckline and shoulder folds with each breath. Use a paler reverse weave on the denim collar. This changes the display geometry, leaving the captured rig and its timing intact. |

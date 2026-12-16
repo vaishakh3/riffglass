@@ -54,6 +54,7 @@ def recipe(cfg, stream, header, blender):
         "lid_follow",
         "lid_fit",
         "brow_fibres",
+        "lash_fan",
         "parting",
         "fine_locks",
         "hair_breakup",

@@ -306,7 +306,9 @@ def shoot(cfg):
     )
     down = Vellus(rig, density=1.0)
     brow_fit = CAST[take["performer"]] if cfg.brow_fibres else None
-    lash = lashes.Lashes(rig, eyes, brow_fit=brow_fit, sockets=take.get("sockets", False))
+    lash = lashes.Lashes(
+        rig, eyes, brow_fit=brow_fit, sockets=take.get("sockets", False), lash_fan=cfg.lash_fan
+    )
     orbital = Orbit(rig, lash, down, take["performer"]) if cfg.detail else None
     fibre = build_hair(cfg.project / "guides.npz", density=cfg.density, rig=rig) if cfg.density else None
     if fibre and cfg.detail:
@@ -450,6 +452,11 @@ if __name__ == "__main__":
         "--parting",
         action="store_true",
         help="re-comb rooted banks over the fitted scalp and gather loose lengths",
+    )
+    parser.add_argument(
+        "--lash-fan",
+        action="store_true",
+        help="spread converging upper lashes while keeping the lengths and eyelid anchors",
     )
     parser.add_argument(
         "--brow-fibres",

@@ -121,7 +121,7 @@ _STEPS = 10
 class _Row:
     """Staggered follicles in two or three layers along the living lid margin."""
 
-    def __init__(self, vertices, triangles, seam, side, upper, rng, *, sockets=False):
+    def __init__(self, vertices, triangles, seam, side, upper, rng, *, sockets=False, lash_fan=False):
         self.side, self.upper = side, upper
         groups = 31 if upper else 19
         sizes = rng.integers(3, 7, groups) if upper else rng.integers(1, 4, groups)
@@ -192,6 +192,20 @@ class _Row:
         # Bunch the shafts at the centre of each family but let their tips
         # split again. New short growth fills the interstices nearer the lid.
         self.gather = side * np.arctan2(aim, self.length)
+        if lash_fan and upper:
+            # Keep the broad sweep from duct to temple. Adjacent groups of
+            # three to six shafts can otherwise converge into one dark tuft.
+            # Blend their directions once in follicle order, retaining fine
+            # variation within each layer and every root's individual curl.
+            kernel = np.array([1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1]) / 36.0
+
+            def spread(angle, retain):
+                local = np.convolve(np.pad(angle, 5, mode="edge"), kernel, mode="valid")
+                return local + retain * (angle - local)
+
+            self.fan = spread(self.fan, 0.35)
+            self.drift = spread(self.drift, 0.45)
+            self.gather *= 0.25
         self.radius = (
             radius[:, None] * factor[:, None] ** 0.32 * (1 - 0.966 * np.linspace(0, 1, _STEPS + 1) ** 1.91)
         )
@@ -214,7 +228,7 @@ class _Row:
 class _Groom:
     """Cache the actual display triangle map once, evaluate it after every pose."""
 
-    def __init__(self, rig, eyes, seed=630521, *, brow_fit=None, sockets=False):
+    def __init__(self, rig, eyes, seed=630521, *, brow_fit=None, sockets=False, lash_fan=False):
         model = rig.source.actors["face"]
         self.detail = rig.face_subdivision
         slot = next(i for i, p in enumerate(model.parts) if p.name == "Face")
@@ -222,7 +236,16 @@ class _Groom:
         display = self.detail.evaluate(model.vertices)
         rng = np.random.default_rng(seed)
         self.rows = [
-            _Row(display, triangles, model.vertices[seam], side, i == 0, rng, sockets=sockets)
+            _Row(
+                display,
+                triangles,
+                model.vertices[seam],
+                side,
+                i == 0,
+                rng,
+                sockets=sockets,
+                lash_fan=lash_fan,
+            )
             for side, pair in zip((-1, 1), eyes.seams)
             for i, seam in enumerate(pair)
         ]
@@ -305,11 +328,13 @@ def _place(obj, xyz):
 class Lashes:
     """Place both sets in posed metres and retain their identity transforms."""
 
-    def __init__(self, rig, eyes, *, seed=630521, material=None, brow_fit=None, sockets=False):
+    def __init__(
+        self, rig, eyes, *, seed=630521, material=None, brow_fit=None, sockets=False, lash_fan=False
+    ):
         import bpy
 
         self.rig = rig
-        self.groom = _Groom(rig, eyes, seed, brow_fit=brow_fit, sockets=sockets)
+        self.groom = _Groom(rig, eyes, seed, brow_fit=brow_fit, sockets=sockets, lash_fan=lash_fan)
         radius = np.concatenate([row.radius for row in self.groom.rows])
         pigment = np.concatenate([row.pigment for row in self.groom.rows])
         self.obj = _fibres(bpy, rig, "Mira.Lashes", radius, pigment, 0.816, material)
