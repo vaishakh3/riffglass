@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-__SCRIPT_HASH__'; style-src 'unsafe-inline'; img-src data:; media-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Presenter comparison</title>
+<style>
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+:root { font: 17px/1.5 system-ui, sans-serif; background: #f6f6f5; color: #222629; }
+body { margin: 0; }
+main { max-width: 1120px; margin: auto; padding: 20px clamp(14px, 3vw, 36px); }
+header, .row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+header { padding-bottom: 14px; border-bottom: 1px solid #b9bcbe; justify-content: space-between; }
+article { margin: 8vh auto 0; max-width: 620px; }
+h1 { font-size: clamp(1.7rem, 4vw, 2.5rem); letter-spacing: -.035em; line-height: 1.13; }
+h2 { font-size: 1.3rem; margin: .5rem 0; }
+button, select, input { font: inherit; accent-color: #225661; }
+button, select { min-height: 44px; border: 1px solid #9da4a8; background: white; color: inherit;
+  border-radius: 6px; padding: 7px 13px; }
+button { cursor: pointer; }
+button:hover:enabled { box-shadow: inset 0 0 0 1px #294c53; }
+button:disabled { opacity: .55; cursor: default; }
+.primary, button[aria-pressed=true] { background: #1b4650; color: white; border-color: #1b4650; }
+:focus-visible { outline: 3px solid #9a4811; outline-offset: 3px; }
+h1:focus, h2:focus { outline: 0; }
+small, .note { font-size: .86rem; color: #495257; }
+#work { margin-top: 20px; display: grid; grid-template-columns: minmax(260px, 43%) minmax(0, 1fr);
+  grid-template-rows: min-content 1fr; column-gap: clamp(24px, 4vw, 56px); align-items: start; }
+#stage { grid-column: 2; grid-row: 1; }
+.player { grid-column: 1; grid-row: 1 / span 2; position: sticky; top: 12px; }
+#picture { margin: 0 auto; aspect-ratio: 9 / 16; width: min(100%, 40vh, 432px); background: #757575; }
+video, img { width: 100%; height: 100%; display: block; object-fit: contain; }
+#sides { margin: 10px 0; justify-content: center; }
+#sides button { min-width: 88px; }
+#motion .row { justify-content: center; }
+#seek { display: block; width: 100%; min-height: 28px; margin: 8px 0 0; }
+#clock { text-align: center; font-size: .84rem; font-variant-numeric: tabular-nums; }
+#progress { font-variant-numeric: tabular-nums; font-weight: 650; }
+#notice { min-height: 1.5em; font-weight: 550; }
+fieldset { margin: 10px 0; padding: 0; border: 0; }
+legend { font-size: 1.12rem; font-weight: 650; margin-bottom: 8px; }
+label.option { display: flex; gap: 12px; align-items: center; padding: 8px 0; min-height: 44px; }
+input[type=radio] { width: 20px; height: 20px; }
+.rating { display: grid; align-items: center; grid-template-columns: 1fr auto; gap: 6px 12px;
+  padding: 7px 0; border-bottom: 1px solid #d5d8da; }
+.rating button { grid-column: 1 / -1; text-align: left; font-size: .9rem; color: #743900; }
+.actions { margin: 17px 0; }
+#failure { color: #8b321b; font-weight: 600; }
+@media (max-width: 730px) {
+  #work { display: block; }
+  .player { position: static; }
+  #picture { width: min(78vw, 29vh, 320px); }
+  .rating { grid-template-columns: minmax(0, 1fr); }
+  #sides button { flex: 1; }
+  #motion button { font-size: .9rem; padding: 6px 9px; }
+}
+</style>
+</head>
+<body>
+<main>
+<header><strong>Presenter comparison</strong><span id="progress"></span><button id="stop" hidden>Leave study</button></header>
+<article id="welcome">
+  <h1>Compare two presenters</h1>
+  <p>Each pair contains one camera recording and one computer rendering. Watch both, then choose which you think was rendered. You can say they look indistinguishable or skip a pair.</p>
+  <p>You may see still pictures, silent movement or speech. Use headphones at a comfortable volume. Nothing plays automatically.</p>
+  <p>Taking part is voluntary. You can leave before handing in your answers. This page sends nothing over the network. It saves a response file only if you choose to download one at the end.</p>
+  <p class="note">Do not name anyone, record the screen or share this file. If you recognize a presenter or have seen this material before, stop and tell the facilitator privately.</p>
+  <button class="primary" id="start">Start comparison</button>
+</article>
+<section id="work" hidden>
+  <h2 id="stage" tabindex="-1"></h2>
+  <div class="player">
+    <div id="picture"></div>
+    <div id="sides" class="row" role="group" aria-label="Displayed member">
+      <button id="A" aria-pressed="false">A</button>
+      <button id="B" aria-pressed="false">B</button>
+    </div>
+    <div id="motion">
+      <div class="row"><button id="play" class="primary">Play</button>
+        <button id="back" aria-label="Previous frame">−1 frame</button><button id="next" aria-label="Next frame">+1 frame</button>
+      </div>
+      <input id="seek" type="range" min="0" step="1" aria-label="Review frame">
+      <div id="clock"></div>
+    </div>
+    <p id="failure" role="alert"></p>
+  </div>
+  <div>
+    <p id="notice" role="status"></p>
+    <section id="judge">
+      <fieldset id="choice" disabled>
+        <legend>Which member was rendered?</legend>
+        <label class="option"><input type="radio" name="answer" value="A"> A</label>
+        <label class="option"><input type="radio" name="answer" value="B"> B</label>
+        <label class="option"><input type="radio" name="answer" value="same"> Indistinguishable to me</label>
+      </fieldset>
+      <fieldset id="guess" hidden>
+        <legend>Would you like to guess?</legend>
+        <label class="option"><input type="radio" name="guess" value="" checked> No guess</label>
+        <label class="option"><input type="radio" name="guess" value="A"> A</label>
+        <label class="option"><input type="radio" name="guess" value="B"> B</label>
+      </fieldset>
+      <p class="note">Once you confirm, this answer is final. You can then replay both members to rate their details.</p>
+      <div class="actions row"><button id="lock" class="primary" disabled>Confirm answer</button>
+        <button id="skip">Skip pair</button></div>
+    </section>
+    <section id="review" hidden>
+      <h2 id="which" tabindex="-1"></h2>
+      <p class="note">A serious problem breaks the illusion or prevents a fair comparison. For each serious problem, mark its clearest moment. Leave any item unrated if unsure.</p>
+      <div id="fields"></div>
+      <div class="actions row"><button id="advance" class="primary">Continue</button>
+        <button id="omit">Omit all ratings for this pair</button></div>
+    </section>
+  </div>
+</section>
+<article id="finish" hidden>
+  <h1 id="thanks" tabindex="-1">Thank you</h1>
+  <p id="message">Your file contains your judgments and a random session code. It contains no pictures, sound, name, device information or timestamps from your visit. Save it once and give it to the facilitator.</p>
+  <button id="save" class="primary">Save response file</button>
+</article>
+</main>
+<script type="application/json" id="packet">__PACKET__</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const packet = JSON.parse($('packet').textContent);
+$('packet').textContent = '';
+const results = [], sides = ['A', 'B'];
+const titles = { still: 'Still pictures', silent: 'Silent movement', speech: 'Speech and movement' };
+const labels = { eyes: 'Eyes, gaze and eyelids', skin: 'Skin and facial texture', mouth: 'Lips, teeth and jaw',
+  hair: 'Hair and brows', body: 'Head, neck and shoulders', light: 'Lighting, focus and edges',
+  movement: 'Expression and motion', flicker: 'Flicker or shifting detail', voice: 'Voice quality',
+  sync: 'Timing of lips and speech', belief: 'Overall believability' };
+let trial, current, player, reviewed, seen, active, views, locked, visibleKeys;
+const other = () => current === 'A' ? 'B' : 'A';
+const ready = () => seen.size === 2;
+const frame = () => trial.round === 'still' ? 0 :
+  Math.min(packet.frames - 1, Math.max(0, Math.floor(player.currentTime * 24 + 1e-6)));
+const time = f => 'Frame ' + f + ' · ' + (f / 24).toFixed(3) + ' s';
+const radio = name => document.querySelector('input[name="' + name + '"]:checked')?.value;
+function pause() {
+  if (player?.pause) player.pause();
+}
+function clock() {
+  if (!player || trial.round === 'still') return;
+  const i = frame();
+  $('play').textContent = player.paused ? player.ended ? 'Replay' : 'Play' : 'Pause';
+  $('clock').textContent = time(i);
+  $('seek').value = i;
+  $('seek').setAttribute('aria-valuetext', time(i));
+}
+function controls() {
+  for (const side of sides) {
+    $(side).disabled = side !== current && !seen.has(current);
+    $(side).setAttribute('aria-pressed', String(side === current));
+  }
+  for (const id of ['seek','back','next']) $(id).disabled = !ready();
+  $('choice').disabled = !ready();
+  $('lock').disabled = !ready() || !radio('answer');
+  $('guess').hidden = radio('answer') !== 'same';
+  $('notice').textContent = locked ? 'Answer recorded. Review A and B separately.' :
+    ready() ? 'You can replay either member before confirming.' :
+    seen.has(current) ? 'Select ' + other() + ' next.' : 'First watch ' + current + ' through to the end.';
+  clock();
+}
+function display(side) {
+  pause();
+  current = side;
+  player = views[side];
+  for (const key of sides) views[key].hidden = key !== side;
+  if (locked) {
+    reviewed.add(side);
+    showRatings();
+  }
+  controls();
+}
+function blank() {
+  active.ratings = {};
+  active.marks = { A: {}, B: {} };
+  for (const side of sides) active.ratings[side] = Object.fromEntries(visibleKeys.map(k => [k, 0]));
+}
+function begin() {
+  if (results.length === packet.trials.length) return finish(false);
+  trial = packet.trials[results.length];
+  locked = false;
+  active = { trial: trial.trial, answer: null, guess: null, ratings: {}, marks: {} };
+  visibleKeys = Object.keys(labels).filter(k =>
+    (!['movement','flicker'].includes(k) || trial.round !== 'still') &&
+    (!['voice','sync'].includes(k) || trial.round === 'speech'));
+  seen = new Set();
+  reviewed = new Set();
+  views = {};
+  $('progress').textContent = 'Pair ' + (results.length + 1) + ' of ' + packet.trials.length;
+  $('stage').textContent = titles[trial.round];
+  const still = trial.round === 'still';
+  $('motion').hidden = still;
+  $('judge').hidden = false;
+  $('review').hidden = true;
+  $('failure').textContent = '';
+  $('seek').max = packet.frames - 1;
+  for (const input of document.querySelectorAll('input[type=radio]')) input.checked = input.value === '';
+  for (const side of sides) {
+    const el = views[side] = document.createElement(still ? 'img' : 'video');
+    el.hidden = true;
+    el.setAttribute('aria-label', 'Presenter ' + side);
+    if (still) el.alt = 'Presenter ' + side;
+    else {
+      el.playsInline = true;
+      el.preload = 'auto';
+      el.disablePictureInPicture = true;
+      for (const event of ['play','pause','timeupdate','seeked']) el.addEventListener(event, () => {
+        if (player === el) clock();
+      });
+      el.onended = () => {
+        if (player !== el) return;
+        seen.add(side);
+        controls();
+        // The other member has just become available earlier in the tab order.
+        if (!ready() && document.activeElement === $('play')) $(other()).focus();
+      };
+    }
+    el.onerror = () => {
+      if (views?.[side] === el) $('failure').textContent = 'Media could not be read. Skip this pair and tell the facilitator.';
+    };
+    $('picture').append(el);
+    el.src = 'data:' + (still ? 'image/png' : 'video/mp4') + ';base64,' + trial[side];
+  }
+  display(trial.first);
+  $('stage').focus();
+}
+function showRatings() {
+  $('which').textContent = 'Rate member ' + current;
+  $('fields').replaceChildren();
+  $('advance').textContent = reviewed.size === 2 ? 'Finish pair' : 'Rate ' + other();
+  for (const key of visibleKeys) {
+    const row = document.createElement('div');
+    row.className = 'rating';
+    const label = document.createElement('label'), pick = document.createElement('select');
+    label.htmlFor = pick.id = 'area-' + key;
+    label.textContent = labels[key];
+    const names = key === 'belief' ? ['Unrated', '1 · Very low', '2 · Low', '3 · Mixed', '4 · High', '5 · Very high'] :
+      ['Unrated', 'No issue', 'Minor issue', 'Serious issue'];
+    names.forEach((name, value) => pick.add(new Option(name, value)));
+    pick.value = active.ratings[current][key];
+    const mark = document.createElement('button');
+    function refresh() {
+      const serious = key !== 'belief' && pick.value === '3';
+      mark.hidden = !serious || trial.round === 'still';
+      const saved = active.marks[current][key];
+      mark.textContent = saved === undefined ? 'Mark current frame' : time(saved) + ' · Replace mark';
+      mark.setAttribute('aria-label', labels[key] + ' · ' + mark.textContent);
+    }
+    pick.onchange = () => {
+      active.ratings[current][key] = Number(pick.value);
+      if (key !== 'belief' && pick.value === '3' && trial.round === 'still') active.marks[current][key] = 0;
+      else delete active.marks[current][key];
+      refresh();
+    };
+    mark.onclick = () => { pause(); active.marks[current][key] = frame(); refresh(); };
+    refresh();
+    row.append(label, pick, mark);
+    $('fields').append(row);
+  }
+}
+function complete() {
+  pause();
+  results.push(active);
+  $('picture').replaceChildren();
+  views = player = null;
+  begin();
+}
+function finish(withdrawn) {
+  pause();
+  $('picture').replaceChildren();
+  $('work').hidden = $('stop').hidden = true;
+  $('finish').hidden = false;
+  packet.trials.length = 0;
+  $('progress').textContent = '';
+  if (withdrawn) {
+    results.length = 0;
+    active = trial = views = player = null;
+    $('thanks').textContent = 'Session closed';
+    $('message').textContent = 'No answer file was saved. Close this tab.';
+    $('save').hidden = true;
+  }
+  $('thanks').focus();
+}
+$('stop').onclick = () => { if (confirm('Leave without saving any answers?')) finish(true); };
+$('start').onclick = () => { $('welcome').hidden = true; $('stop').hidden = $('work').hidden = false; begin(); };
+for (const side of sides) $(side).onclick = () => {
+  if (trial.round === 'still' && views[side].naturalWidth) seen.add(side);
+  display(side);
+};
+$('picture').addEventListener('load', event => {
+  if (event.target === player && trial.round === 'still') { seen.add(current); controls(); }
+}, true);
+$('play').onclick = async () => {
+  if (!player.paused) return pause();
+  try { await player.play(); }
+  catch { $('failure').textContent = 'Playback unavailable. Tell the facilitator.'; }
+};
+function seek(index) {
+  pause();
+  player.currentTime = (Math.max(0, Math.min(packet.frames - 1, index)) + .001) / 24;
+  clock();
+}
+$('seek').oninput = () => seek($('seek').valueAsNumber);
+$('back').onclick = () => seek(frame() - 1);
+$('next').onclick = () => seek(frame() + 1);
+$('choice').onchange = controls;
+$('skip').onclick = () => { active.answer = 'skip'; complete(); };
+$('lock').onclick = () => {
+  if (!ready() || !radio('answer')) return;
+  pause();
+  active.answer = radio('answer');
+  if (active.answer === 'same') active.guess = radio('guess') || null;
+  locked = true;
+  blank();
+  $('judge').hidden = true;
+  $('review').hidden = false;
+  display(current);
+  $('which').focus();
+};
+$('advance').onclick = () => {
+  for (const side of sides) for (const key of visibleKeys) {
+    if (key !== 'belief' && active.ratings[side][key] === 3 && active.marks[side][key] === undefined) {
+      display(side);
+      $('notice').textContent = 'Mark the most important frame for ' + labels[key] + ' on ' + side + '.';
+      $('area-' + key).focus();
+      return;
+    }
+  }
+  if (reviewed.size < 2) { display(other()); $('which').focus(); }
+  else complete();
+};
+$('omit').onclick = () => { blank(); complete(); };
+$('save').onclick = () => {
+  const out = { format: packet.format, token: packet.token, registration: packet.registration, rows: results };
+  const file = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = file;
+  a.download = 'review-' + packet.token + '.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(file), 30000);
+};
+</script>
+</body>
+</html>

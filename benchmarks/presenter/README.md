@@ -2,7 +2,7 @@
 
 Can one small program direct a speaking human in a portrait video, change a performance and render it again without generating new pictures? Start with a single fully clothed fictional adult, one sentence and a locked camera. The first delivery is a research example. No likeness, face photograph, cloned voice, training service or video generation model is needed.
 
-[How we will judge realism](REALISM.md) covers close-ups, motion and a blinded comparison against filmed controls. No human-equivalence result is available.
+[How we will judge realism](REALISM.md) covers close-ups, motion and a blinded comparison against filmed controls. The [local comparison kit](panel/) can rehearse this protocol without a camera or a network connection. No human-equivalence result is available.
 
 ## Rebuild a take
 
