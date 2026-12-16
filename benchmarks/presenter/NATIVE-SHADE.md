@@ -44,3 +44,5 @@ no extra tooth exposure. Lighting alone cannot fix an incorrect lip pose.
 ## Hair in the player
 
 `--native-hair` follows the long-wave guides with tapered, pigmented ribbons. It also roots short hairs at the hairline of both performers. Two-sided shading on the loose bob closes the gap where the lifted curl exposes its inner surface. It can increase the amount of visible surface to shade. Check it at an oblique angle as well as from the front. The browser reads `hair.glb` and the path tracer grows its strands from the original `guides.npz`.
+
+For Inés, each of 50 outer locks narrows to a tip and splits into three finer ribbons. Shorter hairs bridge the left temple. These details add 2,568 vertices and 2,204 triangles to the native bob, bringing the hair to 30,663 vertices and 37,044 triangles in two meshes. The texture maps and material slots stay the same. The exported cap and the triangles supporting the offline groom keep their original positions, normals and tangent frames.

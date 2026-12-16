@@ -99,7 +99,7 @@ Both projects use the same recording and the same models. Inspect the middle of 
 | `--refine` | Shape the nasal tip and wings and vary the colour and roughness of the lips from the inner lining outwards. The control leaves the eyelid anchors and mouth perimeter in place. |
 | `--incisor-contours` | Round the inner shoulders of the four upper front teeth where the crowns meet. The movement is less than half a millimetre on the two fitted heads. Inspect an open smile from both sides. |
 | `--native-mouth` and `--native-eyes` | Add [resting shadows](NATIVE-SHADE.md) independently. Inspect closed lips and side glances after moving the camera or changing the light. |
-| `--native-hair` | Reuse the hair triangle budget for tapered locks and rooted hairs. Both sides of the loose bob are visible. The offline groom still reads the original guides. |
+| `--native-hair` | Add [tapered locks and rooted hairs](NATIVE-SHADE.md#hair-in-the-player). The loose bob has two visible sides and finer ends. The offline groom still reads the original guides. |
 | `--native-window` | Approximate daylight from the left with [three native lights](NATIVE-SHADE.md#window-light). Works with both camera positions. |
 | `--probe` | Measure the actual eyelids, pupils and visible opening between the lips against the planned direction and speech at every displayed frame. |
 
