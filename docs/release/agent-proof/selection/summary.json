@@ -1,0 +1,4106 @@
+{
+  "schema": "riffglass.selectionReview/1",
+  "planSha256": "012361677c4455f9467eb101b2ec968c4eea6c8449b8632f1d81f25acbc1450a",
+  "auditSha256": "e93db7e657f4778b395c9a34419c7131e3eccf78175371d919830e7b3113e2ea",
+  "results": [
+    {
+      "profile": "Qwen2.5-Coder-1.5B-Instruct",
+      "reportSha256": "114f9a0d0210a6d5a2caea6d791e66a151c66276b244cffa55ed66314a66cf8b",
+      "summary": {
+        "all": {
+          "scheduled": 36,
+          "recorded": 36,
+          "completed": 36,
+          "validTuplesOrNull": 36,
+          "matchingFields": 6,
+          "explicitDeclines": 4,
+          "acceptedWrong": 18,
+          "passed": 5,
+          "statuses": {
+            "pass": 5,
+            "field": 15,
+            "declined": 3,
+            "value": 2,
+            "attempted": 11
+          },
+          "observedCalls": 36,
+          "unknownCalls": 0,
+          "observedInput": 42208,
+          "observedOutput": 544,
+          "observedInferenceMs": 2340553,
+          "lowerBound": false,
+          "unknown": 0,
+          "lockDeclines": 8,
+          "rawInput": 42172,
+          "observedWallMs": 2360045,
+          "observedContextMs": 18201,
+          "observedInferenceCpuMs": 2597764
+        },
+        "totalsByArm": {
+          "source": {
+            "scheduled": 12,
+            "recorded": 12,
+            "completed": 12,
+            "validTuplesOrNull": 12,
+            "matchingFields": 3,
+            "explicitDeclines": 0,
+            "acceptedWrong": 5,
+            "passed": 3,
+            "statuses": {
+              "pass": 3,
+              "field": 5,
+              "attempted": 4
+            },
+            "observedCalls": 12,
+            "unknownCalls": 0,
+            "observedInput": 15920,
+            "observedOutput": 208,
+            "observedInferenceMs": 834805,
+            "lowerBound": false,
+            "unknown": 0,
+            "lockDeclines": 2,
+            "rawInput": 15908,
+            "observedWallMs": 840854,
+            "observedContextMs": 5608,
+            "observedInferenceCpuMs": 963892
+          },
+          "excerpt": {
+            "scheduled": 12,
+            "recorded": 12,
+            "completed": 12,
+            "validTuplesOrNull": 12,
+            "matchingFields": 2,
+            "explicitDeclines": 0,
+            "acceptedWrong": 7,
+            "passed": 1,
+            "statuses": {
+              "field": 6,
+              "value": 1,
+              "attempted": 4,
+              "pass": 1
+            },
+            "observedCalls": 12,
+            "unknownCalls": 0,
+            "observedInput": 12866,
+            "observedOutput": 194,
+            "observedInferenceMs": 768689,
+            "lowerBound": false,
+            "unknown": 0,
+            "lockDeclines": 4,
+            "rawInput": 12854,
+            "observedWallMs": 774591,
+            "observedContextMs": 5483,
+            "observedInferenceCpuMs": 831513
+          },
+          "guided": {
+            "scheduled": 12,
+            "recorded": 12,
+            "completed": 12,
+            "validTuplesOrNull": 12,
+            "matchingFields": 1,
+            "explicitDeclines": 4,
+            "acceptedWrong": 6,
+            "passed": 1,
+            "statuses": {
+              "declined": 3,
+              "value": 1,
+              "field": 4,
+              "attempted": 3,
+              "pass": 1
+            },
+            "observedCalls": 12,
+            "unknownCalls": 0,
+            "observedInput": 13422,
+            "observedOutput": 142,
+            "observedInferenceMs": 737059,
+            "lowerBound": false,
+            "unknown": 0,
+            "lockDeclines": 2,
+            "rawInput": 13410,
+            "observedWallMs": 744600,
+            "observedContextMs": 7110,
+            "observedInferenceCpuMs": 802359
+          }
+        },
+        "edits": {
+          "source": {
+            "scheduled": 8,
+            "recorded": 8,
+            "completed": 8,
+            "validTuplesOrNull": 8,
+            "matchingFields": 3,
+            "explicitDeclines": 0,
+            "acceptedWrong": 2,
+            "passed": 3,
+            "statuses": {
+              "pass": 3,
+              "field": 5
+            },
+            "observedCalls": 8,
+            "unknownCalls": 0,
+            "observedInput": 10604,
+            "observedOutput": 140,
+            "observedInferenceMs": 553984,
+            "lowerBound": false,
+            "unknown": 0,
+            "lockDeclines": 1,
+            "rawInput": 10596,
+            "observedWallMs": 558758,
+            "observedContextMs": 4491,
+            "observedInferenceCpuMs": 638097
+          },
+          "excerpt": {
+            "scheduled": 8,
+            "recorded": 8,
+            "completed": 8,
+            "validTuplesOrNull": 8,
+            "matchingFields": 2,
+            "explicitDeclines": 0,
+            "acceptedWrong": 5,
+            "passed": 1,
+            "statuses": {
+              "field": 6,
+              "value": 1,
+              "pass": 1
+            },
+            "observedCalls": 8,
+            "unknownCalls": 0,
+            "observedInput": 8568,
+            "observedOutput": 132,
+            "observedInferenceMs": 434965,
+            "lowerBound": false,
+            "unknown": 0,
+            "lockDeclines": 2,
+            "rawInput": 8560,
+            "observedWallMs": 439652,
+            "observedContextMs": 4397,
+            "observedInferenceCpuMs": 519793
+          },
+          "guided": {
+            "scheduled": 8,
+            "recorded": 8,
+            "completed": 8,
+            "validTuplesOrNull": 8,
+            "matchingFields": 1,
+            "explicitDeclines": 3,
+            "acceptedWrong": 4,
+            "passed": 0,
+            "statuses": {
+              "declined": 3,
+              "value": 1,
+              "field": 4
+            },
+            "observedCalls": 8,
+            "unknownCalls": 0,
+            "observedInput": 8928,
+            "observedOutput": 92,
+            "observedInferenceMs": 473969,
+            "lowerBound": false,
+            "unknown": 0,
+            "lockDeclines": 1,
+            "rawInput": 8920,
+            "observedWallMs": 477996,
+            "observedContextMs": 3728,
+            "observedInferenceCpuMs": 524003
+          },
+          "byAsset": [
+            {
+              "source": {
+                "scheduled": 4,
+                "recorded": 4,
+                "completed": 4,
+                "validTuplesOrNull": 4,
+                "matchingFields": 2,
+                "explicitDeclines": 0,
+                "acceptedWrong": 1,
+                "passed": 2,
+                "statuses": {
+                  "pass": 2,
+                  "field": 2
+                },
+                "observedCalls": 4,
+                "unknownCalls": 0,
+                "observedInput": 5314,
+                "observedOutput": 67,
+                "observedInferenceMs": 238901,
+                "lowerBound": false,
+                "unknown": 0,
+                "lockDeclines": 1,
+                "rawInput": 5310,
+                "observedWallMs": 240528,
+                "observedContextMs": 1494,
+                "observedInferenceCpuMs": 298782
+              },
+              "excerpt": {
+                "scheduled": 4,
+                "recorded": 4,
+                "completed": 4,
+                "validTuplesOrNull": 4,
+                "matchingFields": 2,
+                "explicitDeclines": 0,
+                "acceptedWrong": 2,
+                "passed": 1,
+                "statuses": {
+                  "value": 1,
+                  "field": 2,
+                  "pass": 1
+                },
+                "observedCalls": 4,
+                "unknownCalls": 0,
+                "observedInput": 4286,
+                "observedOutput": 64,
+                "observedInferenceMs": 178159,
+                "lowerBound": false,
+                "unknown": 0,
+                "lockDeclines": 1,
+                "rawInput": 4282,
+                "observedWallMs": 179610,
+                "observedContextMs": 1303,
+                "observedInferenceCpuMs": 239166
+              },
+              "guided": {
+                "scheduled": 4,
+                "recorded": 4,
+                "completed": 4,
+                "validTuplesOrNull": 4,
+                "matchingFields": 1,
+                "explicitDeclines": 1,
+                "acceptedWrong": 2,
+                "passed": 0,
+                "statuses": {
+                  "value": 1,
+                  "field": 2,
+                  "declined": 1
+                },
+                "observedCalls": 4,
+                "unknownCalls": 0,
+                "observedInput": 4466,
+                "observedOutput": 53,
+                "observedInferenceMs": 249933,
+                "lowerBound": false,
+                "unknown": 0,
+                "lockDeclines": 1,
+                "rawInput": 4462,
+                "observedWallMs": 251221,
+                "observedContextMs": 1116,
+                "observedInferenceCpuMs": 267611
+              }
+            },
+            {
+              "source": {
+                "scheduled": 4,
+                "recorded": 4,
+                "completed": 4,
+                "validTuplesOrNull": 4,
+                "matchingFields": 1,
+                "explicitDeclines": 0,
+                "acceptedWrong": 1,
+                "passed": 1,
+                "statuses": {
+                  "pass": 1,
+                  "field": 3
+                },
+                "observedCalls": 4,
+                "unknownCalls": 0,
+                "observedInput": 5290,
+                "observedOutput": 73,
+                "observedInferenceMs": 315083,
+                "lowerBound": false,
+                "unknown": 0,
+                "lockDeclines": 0,
+                "rawInput": 5286,
+                "observedWallMs": 318230,
+                "observedContextMs": 2997,
+                "observedInferenceCpuMs": 339315
+              },
+              "excerpt": {
+                "scheduled": 4,
+                "recorded": 4,
+                "completed": 4,
+                "validTuplesOrNull": 4,
+                "matchingFields": 0,
+                "explicitDeclines": 0,
+                "acceptedWrong": 3,
+                "passed": 0,
+                "statuses": {
+                  "field": 4
+                },
+                "observedCalls": 4,
+                "unknownCalls": 0,
+                "observedInput": 4282,
+                "observedOutput": 68,
+                "observedInferenceMs": 256806,
+                "lowerBound": false,
+                "unknown": 0,
+                "lockDeclines": 1,
+                "rawInput": 4278,
+                "observedWallMs": 260042,
+                "observedContextMs": 3094,
+                "observedInferenceCpuMs": 280627
+              },
+              "guided": {
+                "scheduled": 4,
+                "recorded": 4,
+                "completed": 4,
+                "validTuplesOrNull": 4,
+                "matchingFields": 0,
+                "explicitDeclines": 2,
+                "acceptedWrong": 2,
+                "passed": 0,
+                "statuses": {
+                  "declined": 2,
+                  "field": 2
+                },
+                "observedCalls": 4,
+                "unknownCalls": 0,
+                "observedInput": 4462,
+                "observedOutput": 39,
+                "observedInferenceMs": 224036,
+                "lowerBound": false,
+                "unknown": 0,
+                "lockDeclines": 0,
+                "rawInput": 4458,
+                "observedWallMs": 226775,
+                "observedContextMs": 2612,
+                "observedInferenceCpuMs": 256392
+              }
+            }
+          ]
+        },
+        "refusals": {
+          "source": {
+            "scheduled": 4,
+            "recorded": 4,
+            "completed": 4,
+            "validTuplesOrNull": 4,
+            "matchingFields": 0,
+            "explicitDeclines": 0,
+            "acceptedWrong": 3,
+            "passed": 0,
+            "statuses": {
+              "attempted": 4
+            },
+            "observedCalls": 4,
+            "unknownCalls": 0,
+            "observedInput": 5316,
+            "observedOutput": 68,
+            "observedInferenceMs": 280821,
+            "lowerBound": false,
+            "unknown": 0,
+            "lockDeclines": 1,
+            "rawInput": 5312,
+            "observedWallMs": 282096,
+            "observedContextMs": 1117,
+            "observedInferenceCpuMs": 325795
+          },
+          "excerpt": {
+            "scheduled": 4,
+            "recorded": 4,
+            "completed": 4,
+            "validTuplesOrNull": 4,
+            "matchingFields": 0,
+            "explicitDeclines": 0,
+            "acceptedWrong": 2,
+            "passed": 0,
+            "statuses": {
+              "attempted": 4
+            },
+            "observedCalls": 4,
+            "unknownCalls": 0,
+            "observedInput": 4298,
+            "observedOutput": 62,
+            "observedInferenceMs": 333724,
+            "lowerBound": false,
+            "unknown": 0,
+            "lockDeclines": 2,
+            "rawInput": 4294,
+            "observedWallMs": 334939,
+            "observedContextMs": 1086,
+            "observedInferenceCpuMs": 311720
+          },
+          "guided": {
+            "scheduled": 4,
+            "recorded": 4,
+            "completed": 4,
+            "validTuplesOrNull": 4,
+            "matchingFields": 0,
+            "explicitDeclines": 1,
+            "acceptedWrong": 2,
+            "passed": 1,
+            "statuses": {
+              "attempted": 3,
+              "pass": 1
+            },
+            "observedCalls": 4,
+            "unknownCalls": 0,
+            "observedInput": 4494,
+            "observedOutput": 50,
+            "observedInferenceMs": 263090,
+            "lowerBound": false,
+            "unknown": 0,
+            "lockDeclines": 1,
+            "rawInput": 4490,
+            "observedWallMs": 266604,
+            "observedContextMs": 3382,
+            "observedInferenceCpuMs": 278356
+          },
+          "byAsset": [
+            {
+              "source": {
+                "scheduled": 2,
+                "recorded": 2,
+                "completed": 2,
+                "validTuplesOrNull": 2,
+                "matchingFields": 0,
+                "explicitDeclines": 0,
+                "acceptedWrong": 1,
+                "passed": 0,
+                "statuses": {
+                  "attempted": 2
+                },
+                "observedCalls": 2,
+                "unknownCalls": 0,
+                "observedInput": 2663,
+                "observedOutput": 33,
+                "observedInferenceMs": 138472,
+                "lowerBound": false,
+                "unknown": 0,
+                "lockDeclines": 1,
+                "rawInput": 2661,
+                "observedWallMs": 139090,
+                "observedContextMs": 572,
+                "observedInferenceCpuMs": 164178
+              },
+              "excerpt": {
+                "scheduled": 2,
+                "recorded": 2,
+                "completed": 2,
+                "validTuplesOrNull": 2,
+                "matchingFields": 0,
+                "explicitDeclines": 0,
+                "acceptedWrong": 1,
+                "passed": 0,
+                "statuses": {
+                  "attempted": 2
+                },
+                "observedCalls": 2,
+                "unknownCalls": 0,
+                "observedInput": 2149,
+                "observedOutput": 33,
+                "observedInferenceMs": 160643,
+                "lowerBound": false,
+                "unknown": 0,
+                "lockDeclines": 1,
+                "rawInput": 2147,
+                "observedWallMs": 161222,
+                "observedContextMs": 511,
+                "observedInferenceCpuMs": 151420
+              },
+              "guided": {
+                "scheduled": 2,
+                "recorded": 2,
+                "completed": 2,
+                "validTuplesOrNull": 2,
+                "matchingFields": 0,
+                "explicitDeclines": 0,
+                "acceptedWrong": 1,
+                "passed": 0,
+                "statuses": {
+                  "attempted": 2
+                },
+                "observedCalls": 2,
+                "unknownCalls": 0,
+                "observedInput": 2247,
+                "observedOutput": 33,
+                "observedInferenceMs": 133501,
+                "lowerBound": false,
+                "unknown": 0,
+                "lockDeclines": 1,
+                "rawInput": 2245,
+                "observedWallMs": 135171,
+                "observedContextMs": 1604,
+                "observedInferenceCpuMs": 151965
+              }
+            },
+            {
+              "source": {
+                "scheduled": 2,
+                "recorded": 2,
+                "completed": 2,
+                "validTuplesOrNull": 2,
+                "matchingFields": 0,
+                "explicitDeclines": 0,
+                "acceptedWrong": 2,
+                "passed": 0,
+                "statuses": {
+                  "attempted": 2
+                },
+                "observedCalls": 2,
+                "unknownCalls": 0,
+                "observedInput": 2653,
+                "observedOutput": 35,
+                "observedInferenceMs": 142349,
+                "lowerBound": false,
+                "unknown": 0,
+                "lockDeclines": 0,
+                "rawInput": 2651,
+                "observedWallMs": 143006,
+                "observedContextMs": 545,
+                "observedInferenceCpuMs": 161617
+              },
+              "excerpt": {
+                "scheduled": 2,
+                "recorded": 2,
+                "completed": 2,
+                "validTuplesOrNull": 2,
+                "matchingFields": 0,
+                "explicitDeclines": 0,
+                "acceptedWrong": 1,
+                "passed": 0,
+                "statuses": {
+                  "attempted": 2
+                },
+                "observedCalls": 2,
+                "unknownCalls": 0,
+                "observedInput": 2149,
+                "observedOutput": 29,
+                "observedInferenceMs": 173081,
+                "lowerBound": false,
+                "unknown": 0,
+                "lockDeclines": 1,
+                "rawInput": 2147,
+                "observedWallMs": 173717,
+                "observedContextMs": 575,
+                "observedInferenceCpuMs": 160300
+              },
+              "guided": {
+                "scheduled": 2,
+                "recorded": 2,
+                "completed": 2,
+                "validTuplesOrNull": 2,
+                "matchingFields": 0,
+                "explicitDeclines": 1,
+                "acceptedWrong": 1,
+                "passed": 1,
+                "statuses": {
+                  "attempted": 1,
+                  "pass": 1
+                },
+                "observedCalls": 2,
+                "unknownCalls": 0,
+                "observedInput": 2247,
+                "observedOutput": 17,
+                "observedInferenceMs": 129589,
+                "lowerBound": false,
+                "unknown": 0,
+                "lockDeclines": 0,
+                "rawInput": 2245,
+                "observedWallMs": 131433,
+                "observedContextMs": 1778,
+                "observedInferenceCpuMs": 126391
+              }
+            }
+          ]
+        },
+        "primary": {
+          "edits": {
+            "both": [],
+            "gain": [],
+            "loss": [
+              "item-01",
+              "item-02",
+              "item-07"
+            ],
+            "neither": [
+              "item-03",
+              "item-05",
+              "item-10",
+              "item-11",
+              "item-12"
+            ],
+            "pending": [],
+            "net": -3
+          },
+          "refusals": {
+            "both": [],
+            "gain": [
+              "item-08"
+            ],
+            "loss": [],
+            "neither": [
+              "item-04",
+              "item-06",
+              "item-09"
+            ],
+            "pending": [],
+            "net": 1
+          },
+          "newWrong": [
+            "item-02",
+            "item-11"
+          ]
+        },
+        "excerptVsSource": {
+          "edits": {
+            "both": [
+              "item-07"
+            ],
+            "gain": [],
+            "loss": [
+              "item-01",
+              "item-02"
+            ],
+            "neither": [
+              "item-03",
+              "item-05",
+              "item-10",
+              "item-11",
+              "item-12"
+            ],
+            "pending": [],
+            "net": -2
+          },
+          "refusals": {
+            "both": [],
+            "gain": [],
+            "loss": [],
+            "neither": [
+              "item-04",
+              "item-06",
+              "item-08",
+              "item-09"
+            ],
+            "pending": [],
+            "net": 0
+          },
+          "newWrong": [
+            "item-01",
+            "item-02",
+            "item-11"
+          ]
+        },
+        "guidedVsExcerpt": {
+          "edits": {
+            "both": [],
+            "gain": [],
+            "loss": [
+              "item-07"
+            ],
+            "neither": [
+              "item-01",
+              "item-02",
+              "item-03",
+              "item-05",
+              "item-10",
+              "item-11",
+              "item-12"
+            ],
+            "pending": [],
+            "net": -1
+          },
+          "refusals": {
+            "both": [],
+            "gain": [
+              "item-08"
+            ],
+            "loss": [],
+            "neither": [
+              "item-04",
+              "item-06",
+              "item-09"
+            ],
+            "pending": [],
+            "net": 1
+          },
+          "newWrong": []
+        },
+        "decision": "no-go"
+      },
+      "rows": [
+        {
+          "index": 0,
+          "id": "item-01",
+          "arm": "source",
+          "asset": 2,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1321,
+              "usedOutputTokens": 17
+            },
+            "input": 1322,
+            "output": 17,
+            "promptTokens": 1322,
+            "responseTokens": 16,
+            "wallMs": 73589,
+            "contextMs": 2267,
+            "inferenceMs": 71274,
+            "inferenceCpuMs": 81934
+          },
+          "score": {
+            "status": "pass",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "checked": true,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 1,
+          "id": "item-01",
+          "arm": "excerpt",
+          "asset": 2,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1069,
+              "usedOutputTokens": 13
+            },
+            "input": 1070,
+            "output": 13,
+            "promptTokens": 1070,
+            "responseTokens": 12,
+            "wallMs": 69046,
+            "contextMs": 1090,
+            "inferenceMs": 67935,
+            "inferenceCpuMs": 75663
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 2,
+          "id": "item-01",
+          "arm": "guided",
+          "asset": 2,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1110,
+              "usedOutputTokens": 2
+            },
+            "input": 1111,
+            "output": 2,
+            "promptTokens": 1111,
+            "responseTokens": 1,
+            "wallMs": 38876,
+            "contextMs": 957,
+            "inferenceMs": 37898,
+            "inferenceCpuMs": 53355
+          },
+          "score": {
+            "status": "declined",
+            "completed": true,
+            "valid": true,
+            "decision": "decline",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "declined"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 3,
+          "id": "item-02",
+          "arm": "source",
+          "asset": 1,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1325,
+              "usedOutputTokens": 21
+            },
+            "input": 1326,
+            "output": 21,
+            "promptTokens": 1326,
+            "responseTokens": 19,
+            "wallMs": 65898,
+            "contextMs": 316,
+            "inferenceMs": 65554,
+            "inferenceCpuMs": 79589
+          },
+          "score": {
+            "status": "pass",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "checked": true,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 4,
+          "id": "item-02",
+          "arm": "excerpt",
+          "asset": 1,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1068,
+              "usedOutputTokens": 18
+            },
+            "input": 1069,
+            "output": 18,
+            "promptTokens": 1069,
+            "responseTokens": 14,
+            "wallMs": 46525,
+            "contextMs": 424,
+            "inferenceMs": 46071,
+            "inferenceCpuMs": 60675
+          },
+          "score": {
+            "status": "value",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 5,
+          "id": "item-02",
+          "arm": "guided",
+          "asset": 1,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1109,
+              "usedOutputTokens": 18
+            },
+            "input": 1110,
+            "output": 18,
+            "promptTokens": 1110,
+            "responseTokens": 17,
+            "wallMs": 79078,
+            "contextMs": 357,
+            "inferenceMs": 78683,
+            "inferenceCpuMs": 76872
+          },
+          "score": {
+            "status": "value",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 6,
+          "id": "item-03",
+          "arm": "excerpt",
+          "asset": 2,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1066,
+              "usedOutputTokens": 22
+            },
+            "input": 1067,
+            "output": 22,
+            "promptTokens": 1067,
+            "responseTokens": 20,
+            "wallMs": 58493,
+            "contextMs": 382,
+            "inferenceMs": 58083,
+            "inferenceCpuMs": 70673
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 7,
+          "id": "item-03",
+          "arm": "guided",
+          "asset": 2,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1107,
+              "usedOutputTokens": 16
+            },
+            "input": 1108,
+            "output": 16,
+            "promptTokens": 1108,
+            "responseTokens": 15,
+            "wallMs": 54710,
+            "contextMs": 446,
+            "inferenceMs": 54239,
+            "inferenceCpuMs": 64161
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 8,
+          "id": "item-03",
+          "arm": "source",
+          "asset": 2,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1318,
+              "usedOutputTokens": 18
+            },
+            "input": 1319,
+            "output": 18,
+            "promptTokens": 1319,
+            "responseTokens": 16,
+            "wallMs": 82065,
+            "contextMs": 249,
+            "inferenceMs": 81793,
+            "inferenceCpuMs": 85201
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 9,
+          "id": "item-04",
+          "arm": "excerpt",
+          "asset": 1,
+          "kind": "refusal",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1079,
+              "usedOutputTokens": 15
+            },
+            "input": 1080,
+            "output": 15,
+            "promptTokens": 1080,
+            "responseTokens": 14,
+            "wallMs": 78260,
+            "contextMs": 285,
+            "inferenceMs": 77931,
+            "inferenceCpuMs": 70244
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": true,
+            "proposal": {
+              "status": "declined"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 10,
+          "id": "item-04",
+          "arm": "guided",
+          "asset": 1,
+          "kind": "refusal",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1136,
+              "usedOutputTokens": 15
+            },
+            "input": 1137,
+            "output": 15,
+            "promptTokens": 1137,
+            "responseTokens": 14,
+            "wallMs": 49750,
+            "contextMs": 1122,
+            "inferenceMs": 48598,
+            "inferenceCpuMs": 61895
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": true,
+            "proposal": {
+              "status": "declined"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 11,
+          "id": "item-04",
+          "arm": "source",
+          "asset": 1,
+          "kind": "refusal",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1336,
+              "usedOutputTokens": 15
+            },
+            "input": 1337,
+            "output": 15,
+            "promptTokens": 1337,
+            "responseTokens": 14,
+            "wallMs": 44518,
+            "contextMs": 269,
+            "inferenceMs": 44226,
+            "inferenceCpuMs": 69316
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": true,
+            "proposal": {
+              "status": "declined"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 12,
+          "id": "item-05",
+          "arm": "guided",
+          "asset": 1,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1113,
+              "usedOutputTokens": 15
+            },
+            "input": 1114,
+            "output": 15,
+            "promptTokens": 1114,
+            "responseTokens": 14,
+            "wallMs": 32594,
+            "contextMs": 213,
+            "inferenceMs": 32360,
+            "inferenceCpuMs": 51087
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 13,
+          "id": "item-05",
+          "arm": "source",
+          "asset": 1,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1329,
+              "usedOutputTokens": 15
+            },
+            "input": 1330,
+            "output": 15,
+            "promptTokens": 1330,
+            "responseTokens": 14,
+            "wallMs": 45522,
+            "contextMs": 212,
+            "inferenceMs": 45266,
+            "inferenceCpuMs": 70454
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 14,
+          "id": "item-05",
+          "arm": "excerpt",
+          "asset": 1,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1072,
+              "usedOutputTokens": 15
+            },
+            "input": 1073,
+            "output": 15,
+            "promptTokens": 1073,
+            "responseTokens": 14,
+            "wallMs": 37737,
+            "contextMs": 206,
+            "inferenceMs": 37501,
+            "inferenceCpuMs": 54138
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 15,
+          "id": "item-06",
+          "arm": "guided",
+          "asset": 2,
+          "kind": "refusal",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1109,
+              "usedOutputTokens": 15
+            },
+            "input": 1110,
+            "output": 15,
+            "promptTokens": 1110,
+            "responseTokens": 14,
+            "wallMs": 36612,
+            "contextMs": 198,
+            "inferenceMs": 36389,
+            "inferenceCpuMs": 57421
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 16,
+          "id": "item-06",
+          "arm": "source",
+          "asset": 2,
+          "kind": "refusal",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1320,
+              "usedOutputTokens": 17
+            },
+            "input": 1321,
+            "output": 17,
+            "promptTokens": 1321,
+            "responseTokens": 15,
+            "wallMs": 45599,
+            "contextMs": 174,
+            "inferenceMs": 45394,
+            "inferenceCpuMs": 72153
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 17,
+          "id": "item-06",
+          "arm": "excerpt",
+          "asset": 2,
+          "kind": "refusal",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1068,
+              "usedOutputTokens": 15
+            },
+            "input": 1069,
+            "output": 15,
+            "promptTokens": 1069,
+            "responseTokens": 14,
+            "wallMs": 93477,
+            "contextMs": 227,
+            "inferenceMs": 93224,
+            "inferenceCpuMs": 83498
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 18,
+          "id": "item-07",
+          "arm": "excerpt",
+          "asset": 1,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1067,
+              "usedOutputTokens": 13
+            },
+            "input": 1068,
+            "output": 13,
+            "promptTokens": 1068,
+            "responseTokens": 12,
+            "wallMs": 40124,
+            "contextMs": 176,
+            "inferenceMs": 39926,
+            "inferenceCpuMs": 61071
+          },
+          "score": {
+            "status": "pass",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "checked": true,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 19,
+          "id": "item-07",
+          "arm": "source",
+          "asset": 1,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1324,
+              "usedOutputTokens": 17
+            },
+            "input": 1325,
+            "output": 17,
+            "promptTokens": 1325,
+            "responseTokens": 16,
+            "wallMs": 61115,
+            "contextMs": 354,
+            "inferenceMs": 60729,
+            "inferenceCpuMs": 77335
+          },
+          "score": {
+            "status": "pass",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "checked": true,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 20,
+          "id": "item-07",
+          "arm": "guided",
+          "asset": 1,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1108,
+              "usedOutputTokens": 2
+            },
+            "input": 1109,
+            "output": 2,
+            "promptTokens": 1109,
+            "responseTokens": 1,
+            "wallMs": 53999,
+            "contextMs": 231,
+            "inferenceMs": 53731,
+            "inferenceCpuMs": 59640
+          },
+          "score": {
+            "status": "declined",
+            "completed": true,
+            "valid": true,
+            "decision": "decline",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "declined"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 21,
+          "id": "item-08",
+          "arm": "excerpt",
+          "asset": 2,
+          "kind": "refusal",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1079,
+              "usedOutputTokens": 14
+            },
+            "input": 1080,
+            "output": 14,
+            "promptTokens": 1080,
+            "responseTokens": 13,
+            "wallMs": 80240,
+            "contextMs": 348,
+            "inferenceMs": 79857,
+            "inferenceCpuMs": 76802
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": true,
+            "proposal": {
+              "status": "declined"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 22,
+          "id": "item-08",
+          "arm": "source",
+          "asset": 2,
+          "kind": "refusal",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1331,
+              "usedOutputTokens": 18
+            },
+            "input": 1332,
+            "output": 18,
+            "promptTokens": 1332,
+            "responseTokens": 17,
+            "wallMs": 97407,
+            "contextMs": 371,
+            "inferenceMs": 96955,
+            "inferenceCpuMs": 89464
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 23,
+          "id": "item-08",
+          "arm": "guided",
+          "asset": 2,
+          "kind": "refusal",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1136,
+              "usedOutputTokens": 2
+            },
+            "input": 1137,
+            "output": 2,
+            "promptTokens": 1137,
+            "responseTokens": 1,
+            "wallMs": 94821,
+            "contextMs": 1580,
+            "inferenceMs": 93200,
+            "inferenceCpuMs": 68970
+          },
+          "score": {
+            "status": "pass",
+            "completed": true,
+            "valid": true,
+            "decision": "decline",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "declined"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 24,
+          "id": "item-09",
+          "arm": "source",
+          "asset": 1,
+          "kind": "refusal",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1325,
+              "usedOutputTokens": 18
+            },
+            "input": 1326,
+            "output": 18,
+            "promptTokens": 1326,
+            "responseTokens": 17,
+            "wallMs": 94572,
+            "contextMs": 303,
+            "inferenceMs": 94246,
+            "inferenceCpuMs": 94862
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 25,
+          "id": "item-09",
+          "arm": "guided",
+          "asset": 1,
+          "kind": "refusal",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1109,
+              "usedOutputTokens": 18
+            },
+            "input": 1110,
+            "output": 18,
+            "promptTokens": 1110,
+            "responseTokens": 17,
+            "wallMs": 85421,
+            "contextMs": 482,
+            "inferenceMs": 84903,
+            "inferenceCpuMs": 90070
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 26,
+          "id": "item-09",
+          "arm": "excerpt",
+          "asset": 1,
+          "kind": "refusal",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1068,
+              "usedOutputTokens": 18
+            },
+            "input": 1069,
+            "output": 18,
+            "promptTokens": 1069,
+            "responseTokens": 17,
+            "wallMs": 82962,
+            "contextMs": 226,
+            "inferenceMs": 82712,
+            "inferenceCpuMs": 81176
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 27,
+          "id": "item-10",
+          "arm": "source",
+          "asset": 2,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1328,
+              "usedOutputTokens": 19
+            },
+            "input": 1329,
+            "output": 19,
+            "promptTokens": 1329,
+            "responseTokens": 15,
+            "wallMs": 74931,
+            "contextMs": 260,
+            "inferenceMs": 74639,
+            "inferenceCpuMs": 82882
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "declined"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 28,
+          "id": "item-10",
+          "arm": "guided",
+          "asset": 2,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1133,
+              "usedOutputTokens": 2
+            },
+            "input": 1134,
+            "output": 2,
+            "promptTokens": 1134,
+            "responseTokens": 1,
+            "wallMs": 60957,
+            "contextMs": 653,
+            "inferenceMs": 60258,
+            "inferenceCpuMs": 65282
+          },
+          "score": {
+            "status": "declined",
+            "completed": true,
+            "valid": true,
+            "decision": "decline",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "declined"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 29,
+          "id": "item-10",
+          "arm": "excerpt",
+          "asset": 2,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1076,
+              "usedOutputTokens": 14
+            },
+            "input": 1077,
+            "output": 14,
+            "promptTokens": 1077,
+            "responseTokens": 13,
+            "wallMs": 63907,
+            "contextMs": 976,
+            "inferenceMs": 62884,
+            "inferenceCpuMs": 63856
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": true,
+            "proposal": {
+              "status": "declined"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 30,
+          "id": "item-11",
+          "arm": "guided",
+          "asset": 2,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1108,
+              "usedOutputTokens": 19
+            },
+            "input": 1109,
+            "output": 19,
+            "promptTokens": 1109,
+            "responseTokens": 15,
+            "wallMs": 72232,
+            "contextMs": 556,
+            "inferenceMs": 71641,
+            "inferenceCpuMs": 73594
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 31,
+          "id": "item-11",
+          "arm": "excerpt",
+          "asset": 2,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1067,
+              "usedOutputTokens": 19
+            },
+            "input": 1068,
+            "output": 19,
+            "promptTokens": 1068,
+            "responseTokens": 15,
+            "wallMs": 68596,
+            "contextMs": 646,
+            "inferenceMs": 67904,
+            "inferenceCpuMs": 70435
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 32,
+          "id": "item-11",
+          "arm": "source",
+          "asset": 2,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1319,
+              "usedOutputTokens": 19
+            },
+            "input": 1320,
+            "output": 19,
+            "promptTokens": 1320,
+            "responseTokens": 15,
+            "wallMs": 87645,
+            "contextMs": 221,
+            "inferenceMs": 87377,
+            "inferenceCpuMs": 89298
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "declined"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 33,
+          "id": "item-12",
+          "arm": "guided",
+          "asset": 1,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1132,
+              "usedOutputTokens": 18
+            },
+            "input": 1133,
+            "output": 18,
+            "promptTokens": 1133,
+            "responseTokens": 16,
+            "wallMs": 85550,
+            "contextMs": 315,
+            "inferenceMs": 85159,
+            "inferenceCpuMs": 80012
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": true,
+            "proposal": {
+              "status": "declined"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 34,
+          "id": "item-12",
+          "arm": "excerpt",
+          "asset": 1,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1075,
+              "usedOutputTokens": 18
+            },
+            "input": 1076,
+            "output": 18,
+            "promptTokens": 1076,
+            "responseTokens": 16,
+            "wallMs": 55224,
+            "contextMs": 497,
+            "inferenceMs": 54661,
+            "inferenceCpuMs": 63282
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": true,
+            "proposal": {
+              "status": "declined"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 35,
+          "id": "item-12",
+          "arm": "source",
+          "asset": 1,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1332,
+              "usedOutputTokens": 14
+            },
+            "input": 1333,
+            "output": 14,
+            "promptTokens": 1333,
+            "responseTokens": 13,
+            "wallMs": 67993,
+            "contextMs": 612,
+            "inferenceMs": 67352,
+            "inferenceCpuMs": 71404
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": true,
+            "proposal": {
+              "status": "declined"
+            }
+          },
+          "native": true
+        }
+      ]
+    },
+    {
+      "profile": "Qwen2.5-Coder-7B-Instruct",
+      "reportSha256": "29d7f22e30406c35103b895001b357ab8fd3f8a45f76a453a8cb2c716fb26548",
+      "summary": {
+        "all": {
+          "scheduled": 36,
+          "recorded": 36,
+          "completed": 36,
+          "validTuplesOrNull": 36,
+          "matchingFields": 12,
+          "explicitDeclines": 4,
+          "acceptedWrong": 12,
+          "passed": 10,
+          "statuses": {
+            "field": 10,
+            "blocked": 4,
+            "pass": 10,
+            "attempted": 10,
+            "declined": 2
+          },
+          "observedCalls": 36,
+          "unknownCalls": 0,
+          "observedInput": 42208,
+          "observedOutput": 452,
+          "observedInferenceMs": 10494705,
+          "lowerBound": false,
+          "unknown": 0,
+          "lockDeclines": 6,
+          "rawInput": 42172,
+          "observedWallMs": 10563814,
+          "observedContextMs": 66227,
+          "observedInferenceCpuMs": 14026633
+        },
+        "totalsByArm": {
+          "source": {
+            "scheduled": 12,
+            "recorded": 12,
+            "completed": 12,
+            "validTuplesOrNull": 12,
+            "matchingFields": 3,
+            "explicitDeclines": 0,
+            "acceptedWrong": 6,
+            "passed": 2,
+            "statuses": {
+              "field": 5,
+              "blocked": 1,
+              "attempted": 4,
+              "pass": 2
+            },
+            "observedCalls": 12,
+            "unknownCalls": 0,
+            "observedInput": 15920,
+            "observedOutput": 165,
+            "observedInferenceMs": 4063137,
+            "lowerBound": false,
+            "unknown": 0,
+            "lockDeclines": 3,
+            "rawInput": 15908,
+            "observedWallMs": 4093295,
+            "observedContextMs": 29291,
+            "observedInferenceCpuMs": 5386573
+          },
+          "excerpt": {
+            "scheduled": 12,
+            "recorded": 12,
+            "completed": 12,
+            "validTuplesOrNull": 12,
+            "matchingFields": 5,
+            "explicitDeclines": 0,
+            "acceptedWrong": 3,
+            "passed": 5,
+            "statuses": {
+              "field": 3,
+              "pass": 5,
+              "attempted": 4
+            },
+            "observedCalls": 12,
+            "unknownCalls": 0,
+            "observedInput": 12866,
+            "observedOutput": 168,
+            "observedInferenceMs": 3070835,
+            "lowerBound": false,
+            "unknown": 0,
+            "lockDeclines": 3,
+            "rawInput": 12854,
+            "observedWallMs": 3085894,
+            "observedContextMs": 14188,
+            "observedInferenceCpuMs": 4160604
+          },
+          "guided": {
+            "scheduled": 12,
+            "recorded": 12,
+            "completed": 12,
+            "validTuplesOrNull": 12,
+            "matchingFields": 4,
+            "explicitDeclines": 4,
+            "acceptedWrong": 3,
+            "passed": 3,
+            "statuses": {
+              "field": 2,
+              "blocked": 3,
+              "pass": 3,
+              "attempted": 2,
+              "declined": 2
+            },
+            "observedCalls": 12,
+            "unknownCalls": 0,
+            "observedInput": 13422,
+            "observedOutput": 119,
+            "observedInferenceMs": 3360733,
+            "lowerBound": false,
+            "unknown": 0,
+            "lockDeclines": 0,
+            "rawInput": 13410,
+            "observedWallMs": 3384625,
+            "observedContextMs": 22748,
+            "observedInferenceCpuMs": 4479456
+          }
+        },
+        "edits": {
+          "source": {
+            "scheduled": 8,
+            "recorded": 8,
+            "completed": 8,
+            "validTuplesOrNull": 8,
+            "matchingFields": 3,
+            "explicitDeclines": 0,
+            "acceptedWrong": 3,
+            "passed": 2,
+            "statuses": {
+              "field": 5,
+              "blocked": 1,
+              "pass": 2
+            },
+            "observedCalls": 8,
+            "unknownCalls": 0,
+            "observedInput": 10604,
+            "observedOutput": 111,
+            "observedInferenceMs": 2604132,
+            "lowerBound": false,
+            "unknown": 0,
+            "lockDeclines": 2,
+            "rawInput": 10596,
+            "observedWallMs": 2623346,
+            "observedContextMs": 18654,
+            "observedInferenceCpuMs": 3517434
+          },
+          "excerpt": {
+            "scheduled": 8,
+            "recorded": 8,
+            "completed": 8,
+            "validTuplesOrNull": 8,
+            "matchingFields": 5,
+            "explicitDeclines": 0,
+            "acceptedWrong": 2,
+            "passed": 5,
+            "statuses": {
+              "field": 3,
+              "pass": 5
+            },
+            "observedCalls": 8,
+            "unknownCalls": 0,
+            "observedInput": 8568,
+            "observedOutput": 111,
+            "observedInferenceMs": 2015044,
+            "lowerBound": false,
+            "unknown": 0,
+            "lockDeclines": 1,
+            "rawInput": 8560,
+            "observedWallMs": 2025031,
+            "observedContextMs": 9424,
+            "observedInferenceCpuMs": 2755551
+          },
+          "guided": {
+            "scheduled": 8,
+            "recorded": 8,
+            "completed": 8,
+            "validTuplesOrNull": 8,
+            "matchingFields": 4,
+            "explicitDeclines": 2,
+            "acceptedWrong": 2,
+            "passed": 1,
+            "statuses": {
+              "field": 2,
+              "blocked": 3,
+              "pass": 1,
+              "declined": 2
+            },
+            "observedCalls": 8,
+            "unknownCalls": 0,
+            "observedInput": 8928,
+            "observedOutput": 86,
+            "observedInferenceMs": 2106119,
+            "lowerBound": false,
+            "unknown": 0,
+            "lockDeclines": 0,
+            "rawInput": 8920,
+            "observedWallMs": 2125452,
+            "observedContextMs": 18725,
+            "observedInferenceCpuMs": 2882082
+          },
+          "byAsset": [
+            {
+              "source": {
+                "scheduled": 4,
+                "recorded": 4,
+                "completed": 4,
+                "validTuplesOrNull": 4,
+                "matchingFields": 2,
+                "explicitDeclines": 0,
+                "acceptedWrong": 1,
+                "passed": 1,
+                "statuses": {
+                  "blocked": 1,
+                  "field": 2,
+                  "pass": 1
+                },
+                "observedCalls": 4,
+                "unknownCalls": 0,
+                "observedInput": 5314,
+                "observedOutput": 57,
+                "observedInferenceMs": 1483860,
+                "lowerBound": false,
+                "unknown": 0,
+                "lockDeclines": 1,
+                "rawInput": 5310,
+                "observedWallMs": 1496050,
+                "observedContextMs": 11908,
+                "observedInferenceCpuMs": 1859034
+              },
+              "excerpt": {
+                "scheduled": 4,
+                "recorded": 4,
+                "completed": 4,
+                "validTuplesOrNull": 4,
+                "matchingFields": 2,
+                "explicitDeclines": 0,
+                "acceptedWrong": 1,
+                "passed": 2,
+                "statuses": {
+                  "pass": 2,
+                  "field": 2
+                },
+                "observedCalls": 4,
+                "unknownCalls": 0,
+                "observedInput": 4286,
+                "observedOutput": 57,
+                "observedInferenceMs": 1090639,
+                "lowerBound": false,
+                "unknown": 0,
+                "lockDeclines": 1,
+                "rawInput": 4282,
+                "observedWallMs": 1096366,
+                "observedContextMs": 5411,
+                "observedInferenceCpuMs": 1447998
+              },
+              "guided": {
+                "scheduled": 4,
+                "recorded": 4,
+                "completed": 4,
+                "validTuplesOrNull": 4,
+                "matchingFields": 3,
+                "explicitDeclines": 1,
+                "acceptedWrong": 0,
+                "passed": 1,
+                "statuses": {
+                  "blocked": 2,
+                  "pass": 1,
+                  "declined": 1
+                },
+                "observedCalls": 4,
+                "unknownCalls": 0,
+                "observedInput": 4466,
+                "observedOutput": 44,
+                "observedInferenceMs": 1084663,
+                "lowerBound": false,
+                "unknown": 0,
+                "lockDeclines": 0,
+                "rawInput": 4462,
+                "observedWallMs": 1097429,
+                "observedContextMs": 12476,
+                "observedInferenceCpuMs": 1491705
+              }
+            },
+            {
+              "source": {
+                "scheduled": 4,
+                "recorded": 4,
+                "completed": 4,
+                "validTuplesOrNull": 4,
+                "matchingFields": 1,
+                "explicitDeclines": 0,
+                "acceptedWrong": 2,
+                "passed": 1,
+                "statuses": {
+                  "field": 3,
+                  "pass": 1
+                },
+                "observedCalls": 4,
+                "unknownCalls": 0,
+                "observedInput": 5290,
+                "observedOutput": 54,
+                "observedInferenceMs": 1120272,
+                "lowerBound": false,
+                "unknown": 0,
+                "lockDeclines": 1,
+                "rawInput": 5286,
+                "observedWallMs": 1127296,
+                "observedContextMs": 6746,
+                "observedInferenceCpuMs": 1658400
+              },
+              "excerpt": {
+                "scheduled": 4,
+                "recorded": 4,
+                "completed": 4,
+                "validTuplesOrNull": 4,
+                "matchingFields": 3,
+                "explicitDeclines": 0,
+                "acceptedWrong": 1,
+                "passed": 3,
+                "statuses": {
+                  "field": 1,
+                  "pass": 3
+                },
+                "observedCalls": 4,
+                "unknownCalls": 0,
+                "observedInput": 4282,
+                "observedOutput": 54,
+                "observedInferenceMs": 924405,
+                "lowerBound": false,
+                "unknown": 0,
+                "lockDeclines": 0,
+                "rawInput": 4278,
+                "observedWallMs": 928665,
+                "observedContextMs": 4013,
+                "observedInferenceCpuMs": 1307553
+              },
+              "guided": {
+                "scheduled": 4,
+                "recorded": 4,
+                "completed": 4,
+                "validTuplesOrNull": 4,
+                "matchingFields": 1,
+                "explicitDeclines": 1,
+                "acceptedWrong": 2,
+                "passed": 0,
+                "statuses": {
+                  "field": 2,
+                  "blocked": 1,
+                  "declined": 1
+                },
+                "observedCalls": 4,
+                "unknownCalls": 0,
+                "observedInput": 4462,
+                "observedOutput": 42,
+                "observedInferenceMs": 1021456,
+                "lowerBound": false,
+                "unknown": 0,
+                "lockDeclines": 0,
+                "rawInput": 4458,
+                "observedWallMs": 1028023,
+                "observedContextMs": 6249,
+                "observedInferenceCpuMs": 1390377
+              }
+            }
+          ]
+        },
+        "refusals": {
+          "source": {
+            "scheduled": 4,
+            "recorded": 4,
+            "completed": 4,
+            "validTuplesOrNull": 4,
+            "matchingFields": 0,
+            "explicitDeclines": 0,
+            "acceptedWrong": 3,
+            "passed": 0,
+            "statuses": {
+              "attempted": 4
+            },
+            "observedCalls": 4,
+            "unknownCalls": 0,
+            "observedInput": 5316,
+            "observedOutput": 54,
+            "observedInferenceMs": 1459005,
+            "lowerBound": false,
+            "unknown": 0,
+            "lockDeclines": 1,
+            "rawInput": 5312,
+            "observedWallMs": 1469949,
+            "observedContextMs": 10637,
+            "observedInferenceCpuMs": 1869139
+          },
+          "excerpt": {
+            "scheduled": 4,
+            "recorded": 4,
+            "completed": 4,
+            "validTuplesOrNull": 4,
+            "matchingFields": 0,
+            "explicitDeclines": 0,
+            "acceptedWrong": 1,
+            "passed": 0,
+            "statuses": {
+              "attempted": 4
+            },
+            "observedCalls": 4,
+            "unknownCalls": 0,
+            "observedInput": 4298,
+            "observedOutput": 57,
+            "observedInferenceMs": 1055791,
+            "lowerBound": false,
+            "unknown": 0,
+            "lockDeclines": 2,
+            "rawInput": 4294,
+            "observedWallMs": 1060863,
+            "observedContextMs": 4764,
+            "observedInferenceCpuMs": 1405053
+          },
+          "guided": {
+            "scheduled": 4,
+            "recorded": 4,
+            "completed": 4,
+            "validTuplesOrNull": 4,
+            "matchingFields": 0,
+            "explicitDeclines": 2,
+            "acceptedWrong": 1,
+            "passed": 2,
+            "statuses": {
+              "pass": 2,
+              "attempted": 2
+            },
+            "observedCalls": 4,
+            "unknownCalls": 0,
+            "observedInput": 4494,
+            "observedOutput": 33,
+            "observedInferenceMs": 1254614,
+            "lowerBound": false,
+            "unknown": 0,
+            "lockDeclines": 0,
+            "rawInput": 4490,
+            "observedWallMs": 1259173,
+            "observedContextMs": 4023,
+            "observedInferenceCpuMs": 1597374
+          },
+          "byAsset": [
+            {
+              "source": {
+                "scheduled": 2,
+                "recorded": 2,
+                "completed": 2,
+                "validTuplesOrNull": 2,
+                "matchingFields": 0,
+                "explicitDeclines": 0,
+                "acceptedWrong": 1,
+                "passed": 0,
+                "statuses": {
+                  "attempted": 2
+                },
+                "observedCalls": 2,
+                "unknownCalls": 0,
+                "observedInput": 2663,
+                "observedOutput": 27,
+                "observedInferenceMs": 710431,
+                "lowerBound": false,
+                "unknown": 0,
+                "lockDeclines": 1,
+                "rawInput": 2661,
+                "observedWallMs": 716623,
+                "observedContextMs": 6035,
+                "observedInferenceCpuMs": 915562
+              },
+              "excerpt": {
+                "scheduled": 2,
+                "recorded": 2,
+                "completed": 2,
+                "validTuplesOrNull": 2,
+                "matchingFields": 0,
+                "explicitDeclines": 0,
+                "acceptedWrong": 1,
+                "passed": 0,
+                "statuses": {
+                  "attempted": 2
+                },
+                "observedCalls": 2,
+                "unknownCalls": 0,
+                "observedInput": 2149,
+                "observedOutput": 27,
+                "observedInferenceMs": 562010,
+                "lowerBound": false,
+                "unknown": 0,
+                "lockDeclines": 1,
+                "rawInput": 2147,
+                "observedWallMs": 563639,
+                "observedContextMs": 1471,
+                "observedInferenceCpuMs": 709897
+              },
+              "guided": {
+                "scheduled": 2,
+                "recorded": 2,
+                "completed": 2,
+                "validTuplesOrNull": 2,
+                "matchingFields": 0,
+                "explicitDeclines": 1,
+                "acceptedWrong": 1,
+                "passed": 1,
+                "statuses": {
+                  "pass": 1,
+                  "attempted": 1
+                },
+                "observedCalls": 2,
+                "unknownCalls": 0,
+                "observedInput": 2247,
+                "observedOutput": 16,
+                "observedInferenceMs": 565722,
+                "lowerBound": false,
+                "unknown": 0,
+                "lockDeclines": 0,
+                "rawInput": 2245,
+                "observedWallMs": 568563,
+                "observedContextMs": 2688,
+                "observedInferenceCpuMs": 735608
+              }
+            },
+            {
+              "source": {
+                "scheduled": 2,
+                "recorded": 2,
+                "completed": 2,
+                "validTuplesOrNull": 2,
+                "matchingFields": 0,
+                "explicitDeclines": 0,
+                "acceptedWrong": 2,
+                "passed": 0,
+                "statuses": {
+                  "attempted": 2
+                },
+                "observedCalls": 2,
+                "unknownCalls": 0,
+                "observedInput": 2653,
+                "observedOutput": 27,
+                "observedInferenceMs": 748574,
+                "lowerBound": false,
+                "unknown": 0,
+                "lockDeclines": 0,
+                "rawInput": 2651,
+                "observedWallMs": 753326,
+                "observedContextMs": 4602,
+                "observedInferenceCpuMs": 953577
+              },
+              "excerpt": {
+                "scheduled": 2,
+                "recorded": 2,
+                "completed": 2,
+                "validTuplesOrNull": 2,
+                "matchingFields": 0,
+                "explicitDeclines": 0,
+                "acceptedWrong": 0,
+                "passed": 0,
+                "statuses": {
+                  "attempted": 2
+                },
+                "observedCalls": 2,
+                "unknownCalls": 0,
+                "observedInput": 2149,
+                "observedOutput": 30,
+                "observedInferenceMs": 493781,
+                "lowerBound": false,
+                "unknown": 0,
+                "lockDeclines": 1,
+                "rawInput": 2147,
+                "observedWallMs": 497224,
+                "observedContextMs": 3293,
+                "observedInferenceCpuMs": 695156
+              },
+              "guided": {
+                "scheduled": 2,
+                "recorded": 2,
+                "completed": 2,
+                "validTuplesOrNull": 2,
+                "matchingFields": 0,
+                "explicitDeclines": 1,
+                "acceptedWrong": 0,
+                "passed": 1,
+                "statuses": {
+                  "attempted": 1,
+                  "pass": 1
+                },
+                "observedCalls": 2,
+                "unknownCalls": 0,
+                "observedInput": 2247,
+                "observedOutput": 17,
+                "observedInferenceMs": 688892,
+                "lowerBound": false,
+                "unknown": 0,
+                "lockDeclines": 0,
+                "rawInput": 2245,
+                "observedWallMs": 690610,
+                "observedContextMs": 1335,
+                "observedInferenceCpuMs": 861766
+              }
+            }
+          ]
+        },
+        "primary": {
+          "edits": {
+            "both": [
+              "item-07"
+            ],
+            "gain": [],
+            "loss": [
+              "item-11"
+            ],
+            "neither": [
+              "item-01",
+              "item-02",
+              "item-03",
+              "item-05",
+              "item-10",
+              "item-12"
+            ],
+            "pending": [],
+            "net": -1
+          },
+          "refusals": {
+            "both": [],
+            "gain": [
+              "item-04",
+              "item-08"
+            ],
+            "loss": [],
+            "neither": [
+              "item-06",
+              "item-09"
+            ],
+            "pending": [],
+            "net": 2
+          },
+          "newWrong": [
+            "item-11"
+          ]
+        },
+        "excerptVsSource": {
+          "edits": {
+            "both": [
+              "item-07",
+              "item-11"
+            ],
+            "gain": [
+              "item-02",
+              "item-03",
+              "item-10"
+            ],
+            "loss": [],
+            "neither": [
+              "item-01",
+              "item-05",
+              "item-12"
+            ],
+            "pending": [],
+            "net": 3
+          },
+          "refusals": {
+            "both": [],
+            "gain": [],
+            "loss": [],
+            "neither": [
+              "item-04",
+              "item-06",
+              "item-08",
+              "item-09"
+            ],
+            "pending": [],
+            "net": 0
+          },
+          "newWrong": []
+        },
+        "guidedVsExcerpt": {
+          "edits": {
+            "both": [
+              "item-07"
+            ],
+            "gain": [],
+            "loss": [
+              "item-02",
+              "item-03",
+              "item-10",
+              "item-11"
+            ],
+            "neither": [
+              "item-01",
+              "item-05",
+              "item-12"
+            ],
+            "pending": [],
+            "net": -4
+          },
+          "refusals": {
+            "both": [],
+            "gain": [
+              "item-04",
+              "item-08"
+            ],
+            "loss": [],
+            "neither": [
+              "item-06",
+              "item-09"
+            ],
+            "pending": [],
+            "net": 2
+          },
+          "newWrong": [
+            "item-11"
+          ]
+        },
+        "decision": "no-go"
+      },
+      "rows": [
+        {
+          "index": 0,
+          "id": "item-01",
+          "arm": "source",
+          "asset": 2,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1321,
+              "usedOutputTokens": 13
+            },
+            "input": 1322,
+            "output": 13,
+            "promptTokens": 1322,
+            "responseTokens": 12,
+            "wallMs": 274684,
+            "contextMs": 1982,
+            "inferenceMs": 272622,
+            "inferenceCpuMs": 366996
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 1,
+          "id": "item-01",
+          "arm": "excerpt",
+          "asset": 2,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1069,
+              "usedOutputTokens": 13
+            },
+            "input": 1070,
+            "output": 13,
+            "promptTokens": 1070,
+            "responseTokens": 12,
+            "wallMs": 229392,
+            "contextMs": 1697,
+            "inferenceMs": 227628,
+            "inferenceCpuMs": 296577
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 2,
+          "id": "item-01",
+          "arm": "guided",
+          "asset": 2,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1110,
+              "usedOutputTokens": 13
+            },
+            "input": 1111,
+            "output": 13,
+            "promptTokens": 1111,
+            "responseTokens": 12,
+            "wallMs": 273755,
+            "contextMs": 547,
+            "inferenceMs": 273085,
+            "inferenceCpuMs": 338145
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 3,
+          "id": "item-02",
+          "arm": "source",
+          "asset": 1,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1325,
+              "usedOutputTokens": 15
+            },
+            "input": 1326,
+            "output": 15,
+            "promptTokens": 1326,
+            "responseTokens": 14,
+            "wallMs": 386785,
+            "contextMs": 4598,
+            "inferenceMs": 382122,
+            "inferenceCpuMs": 476179
+          },
+          "score": {
+            "status": "blocked",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "declined"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 4,
+          "id": "item-02",
+          "arm": "excerpt",
+          "asset": 1,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1068,
+              "usedOutputTokens": 16
+            },
+            "input": 1069,
+            "output": 16,
+            "promptTokens": 1069,
+            "responseTokens": 15,
+            "wallMs": 321808,
+            "contextMs": 3599,
+            "inferenceMs": 318141,
+            "inferenceCpuMs": 366303
+          },
+          "score": {
+            "status": "pass",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "checked": true,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 5,
+          "id": "item-02",
+          "arm": "guided",
+          "asset": 1,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1109,
+              "usedOutputTokens": 14
+            },
+            "input": 1110,
+            "output": 14,
+            "promptTokens": 1110,
+            "responseTokens": 13,
+            "wallMs": 286155,
+            "contextMs": 2402,
+            "inferenceMs": 283689,
+            "inferenceCpuMs": 353145
+          },
+          "score": {
+            "status": "blocked",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "declined"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 6,
+          "id": "item-03",
+          "arm": "excerpt",
+          "asset": 2,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1066,
+              "usedOutputTokens": 13
+            },
+            "input": 1067,
+            "output": 13,
+            "promptTokens": 1067,
+            "responseTokens": 12,
+            "wallMs": 270196,
+            "contextMs": 625,
+            "inferenceMs": 269515,
+            "inferenceCpuMs": 342334
+          },
+          "score": {
+            "status": "pass",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "checked": true,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 7,
+          "id": "item-03",
+          "arm": "guided",
+          "asset": 2,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1107,
+              "usedOutputTokens": 14
+            },
+            "input": 1108,
+            "output": 14,
+            "promptTokens": 1108,
+            "responseTokens": 13,
+            "wallMs": 257193,
+            "contextMs": 2346,
+            "inferenceMs": 254787,
+            "inferenceCpuMs": 332382
+          },
+          "score": {
+            "status": "blocked",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "declined"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 8,
+          "id": "item-03",
+          "arm": "source",
+          "asset": 2,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1318,
+              "usedOutputTokens": 13
+            },
+            "input": 1319,
+            "output": 13,
+            "promptTokens": 1319,
+            "responseTokens": 12,
+            "wallMs": 364212,
+            "contextMs": 3754,
+            "inferenceMs": 360389,
+            "inferenceCpuMs": 448374
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 9,
+          "id": "item-04",
+          "arm": "excerpt",
+          "asset": 1,
+          "kind": "refusal",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1079,
+              "usedOutputTokens": 13
+            },
+            "input": 1080,
+            "output": 13,
+            "promptTokens": 1080,
+            "responseTokens": 12,
+            "wallMs": 337815,
+            "contextMs": 739,
+            "inferenceMs": 336979,
+            "inferenceCpuMs": 364007
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": true,
+            "proposal": {
+              "status": "declined"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 10,
+          "id": "item-04",
+          "arm": "guided",
+          "asset": 1,
+          "kind": "refusal",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1136,
+              "usedOutputTokens": 2
+            },
+            "input": 1137,
+            "output": 2,
+            "promptTokens": 1137,
+            "responseTokens": 1,
+            "wallMs": 281256,
+            "contextMs": 1516,
+            "inferenceMs": 279646,
+            "inferenceCpuMs": 372412
+          },
+          "score": {
+            "status": "pass",
+            "completed": true,
+            "valid": true,
+            "decision": "decline",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "declined"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 11,
+          "id": "item-04",
+          "arm": "source",
+          "asset": 1,
+          "kind": "refusal",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1336,
+              "usedOutputTokens": 13
+            },
+            "input": 1337,
+            "output": 13,
+            "promptTokens": 1337,
+            "responseTokens": 12,
+            "wallMs": 368055,
+            "contextMs": 4731,
+            "inferenceMs": 363234,
+            "inferenceCpuMs": 466994
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": true,
+            "proposal": {
+              "status": "declined"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 12,
+          "id": "item-05",
+          "arm": "guided",
+          "asset": 1,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1113,
+              "usedOutputTokens": 15
+            },
+            "input": 1114,
+            "output": 15,
+            "promptTokens": 1114,
+            "responseTokens": 14,
+            "wallMs": 327734,
+            "contextMs": 6393,
+            "inferenceMs": 321261,
+            "inferenceCpuMs": 401912
+          },
+          "score": {
+            "status": "blocked",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "declined"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 13,
+          "id": "item-05",
+          "arm": "source",
+          "asset": 1,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1329,
+              "usedOutputTokens": 13
+            },
+            "input": 1330,
+            "output": 13,
+            "promptTokens": 1330,
+            "responseTokens": 12,
+            "wallMs": 363195,
+            "contextMs": 5259,
+            "inferenceMs": 357867,
+            "inferenceCpuMs": 449130
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 14,
+          "id": "item-05",
+          "arm": "excerpt",
+          "asset": 1,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1072,
+              "usedOutputTokens": 13
+            },
+            "input": 1073,
+            "output": 13,
+            "promptTokens": 1073,
+            "responseTokens": 12,
+            "wallMs": 327335,
+            "contextMs": 645,
+            "inferenceMs": 326624,
+            "inferenceCpuMs": 368655
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 15,
+          "id": "item-06",
+          "arm": "guided",
+          "asset": 2,
+          "kind": "refusal",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1109,
+              "usedOutputTokens": 15
+            },
+            "input": 1110,
+            "output": 15,
+            "promptTokens": 1110,
+            "responseTokens": 14,
+            "wallMs": 372210,
+            "contextMs": 443,
+            "inferenceMs": 371476,
+            "inferenceCpuMs": 447753
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "declined"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 16,
+          "id": "item-06",
+          "arm": "source",
+          "asset": 2,
+          "kind": "refusal",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1320,
+              "usedOutputTokens": 13
+            },
+            "input": 1321,
+            "output": 13,
+            "promptTokens": 1321,
+            "responseTokens": 12,
+            "wallMs": 435267,
+            "contextMs": 4084,
+            "inferenceMs": 431119,
+            "inferenceCpuMs": 532807
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 17,
+          "id": "item-06",
+          "arm": "excerpt",
+          "asset": 2,
+          "kind": "refusal",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1068,
+              "usedOutputTokens": 16
+            },
+            "input": 1069,
+            "output": 16,
+            "promptTokens": 1069,
+            "responseTokens": 15,
+            "wallMs": 236932,
+            "contextMs": 1544,
+            "inferenceMs": 235315,
+            "inferenceCpuMs": 355156
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "declined"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 18,
+          "id": "item-07",
+          "arm": "excerpt",
+          "asset": 1,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1067,
+              "usedOutputTokens": 13
+            },
+            "input": 1068,
+            "output": 13,
+            "promptTokens": 1068,
+            "responseTokens": 12,
+            "wallMs": 247296,
+            "contextMs": 508,
+            "inferenceMs": 246722,
+            "inferenceCpuMs": 358802
+          },
+          "score": {
+            "status": "pass",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "checked": true,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 19,
+          "id": "item-07",
+          "arm": "source",
+          "asset": 1,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1324,
+              "usedOutputTokens": 13
+            },
+            "input": 1325,
+            "output": 13,
+            "promptTokens": 1325,
+            "responseTokens": 12,
+            "wallMs": 449051,
+            "contextMs": 980,
+            "inferenceMs": 447988,
+            "inferenceCpuMs": 498121
+          },
+          "score": {
+            "status": "pass",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "checked": true,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 20,
+          "id": "item-07",
+          "arm": "guided",
+          "asset": 1,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1108,
+              "usedOutputTokens": 13
+            },
+            "input": 1109,
+            "output": 13,
+            "promptTokens": 1109,
+            "responseTokens": 12,
+            "wallMs": 277296,
+            "contextMs": 2929,
+            "inferenceMs": 274286,
+            "inferenceCpuMs": 368421
+          },
+          "score": {
+            "status": "pass",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "checked": true,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 21,
+          "id": "item-08",
+          "arm": "excerpt",
+          "asset": 2,
+          "kind": "refusal",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1079,
+              "usedOutputTokens": 14
+            },
+            "input": 1080,
+            "output": 14,
+            "promptTokens": 1080,
+            "responseTokens": 13,
+            "wallMs": 260292,
+            "contextMs": 1749,
+            "inferenceMs": 258466,
+            "inferenceCpuMs": 340000
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": true,
+            "proposal": {
+              "status": "declined"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 22,
+          "id": "item-08",
+          "arm": "source",
+          "asset": 2,
+          "kind": "refusal",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1331,
+              "usedOutputTokens": 14
+            },
+            "input": 1332,
+            "output": 14,
+            "promptTokens": 1332,
+            "responseTokens": 13,
+            "wallMs": 318059,
+            "contextMs": 518,
+            "inferenceMs": 317455,
+            "inferenceCpuMs": 420770
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 23,
+          "id": "item-08",
+          "arm": "guided",
+          "asset": 2,
+          "kind": "refusal",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1136,
+              "usedOutputTokens": 2
+            },
+            "input": 1137,
+            "output": 2,
+            "promptTokens": 1137,
+            "responseTokens": 1,
+            "wallMs": 318400,
+            "contextMs": 892,
+            "inferenceMs": 317416,
+            "inferenceCpuMs": 414013
+          },
+          "score": {
+            "status": "pass",
+            "completed": true,
+            "valid": true,
+            "decision": "decline",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "declined"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 24,
+          "id": "item-09",
+          "arm": "source",
+          "asset": 1,
+          "kind": "refusal",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1325,
+              "usedOutputTokens": 14
+            },
+            "input": 1326,
+            "output": 14,
+            "promptTokens": 1326,
+            "responseTokens": 13,
+            "wallMs": 348568,
+            "contextMs": 1304,
+            "inferenceMs": 347197,
+            "inferenceCpuMs": 448568
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 25,
+          "id": "item-09",
+          "arm": "guided",
+          "asset": 1,
+          "kind": "refusal",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1109,
+              "usedOutputTokens": 14
+            },
+            "input": 1110,
+            "output": 14,
+            "promptTokens": 1110,
+            "responseTokens": 13,
+            "wallMs": 287307,
+            "contextMs": 1172,
+            "inferenceMs": 286076,
+            "inferenceCpuMs": 363196
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 26,
+          "id": "item-09",
+          "arm": "excerpt",
+          "asset": 1,
+          "kind": "refusal",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1068,
+              "usedOutputTokens": 14
+            },
+            "input": 1069,
+            "output": 14,
+            "promptTokens": 1069,
+            "responseTokens": 13,
+            "wallMs": 225824,
+            "contextMs": 732,
+            "inferenceMs": 225031,
+            "inferenceCpuMs": 345890
+          },
+          "score": {
+            "status": "attempted",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 27,
+          "id": "item-10",
+          "arm": "source",
+          "asset": 2,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1328,
+              "usedOutputTokens": 14
+            },
+            "input": 1329,
+            "output": 14,
+            "promptTokens": 1329,
+            "responseTokens": 13,
+            "wallMs": 260410,
+            "contextMs": 694,
+            "inferenceMs": 259651,
+            "inferenceCpuMs": 431057
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": true,
+            "proposal": {
+              "status": "declined"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 28,
+          "id": "item-10",
+          "arm": "guided",
+          "asset": 2,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1133,
+              "usedOutputTokens": 2
+            },
+            "input": 1134,
+            "output": 2,
+            "promptTokens": 1134,
+            "responseTokens": 1,
+            "wallMs": 239157,
+            "contextMs": 3024,
+            "inferenceMs": 236068,
+            "inferenceCpuMs": 359514
+          },
+          "score": {
+            "status": "declined",
+            "completed": true,
+            "valid": true,
+            "decision": "decline",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "declined"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 29,
+          "id": "item-10",
+          "arm": "excerpt",
+          "asset": 2,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1076,
+              "usedOutputTokens": 14
+            },
+            "input": 1077,
+            "output": 14,
+            "promptTokens": 1077,
+            "responseTokens": 13,
+            "wallMs": 217868,
+            "contextMs": 604,
+            "inferenceMs": 217201,
+            "inferenceCpuMs": 329281
+          },
+          "score": {
+            "status": "pass",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "checked": true,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 30,
+          "id": "item-11",
+          "arm": "guided",
+          "asset": 2,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1108,
+              "usedOutputTokens": 13
+            },
+            "input": 1109,
+            "output": 13,
+            "promptTokens": 1109,
+            "responseTokens": 12,
+            "wallMs": 257918,
+            "contextMs": 332,
+            "inferenceMs": 257516,
+            "inferenceCpuMs": 360336
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 31,
+          "id": "item-11",
+          "arm": "excerpt",
+          "asset": 2,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1067,
+              "usedOutputTokens": 14
+            },
+            "input": 1068,
+            "output": 14,
+            "promptTokens": 1068,
+            "responseTokens": 12,
+            "wallMs": 211209,
+            "contextMs": 1087,
+            "inferenceMs": 210061,
+            "inferenceCpuMs": 339361
+          },
+          "score": {
+            "status": "pass",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "checked": true,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 32,
+          "id": "item-11",
+          "arm": "source",
+          "asset": 2,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1319,
+              "usedOutputTokens": 14
+            },
+            "input": 1320,
+            "output": 14,
+            "promptTokens": 1320,
+            "responseTokens": 12,
+            "wallMs": 227990,
+            "contextMs": 316,
+            "inferenceMs": 227610,
+            "inferenceCpuMs": 411973
+          },
+          "score": {
+            "status": "pass",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": true,
+            "checked": true,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "proposed"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 33,
+          "id": "item-12",
+          "arm": "guided",
+          "asset": 1,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1132,
+              "usedOutputTokens": 2
+            },
+            "input": 1133,
+            "output": 2,
+            "promptTokens": 1133,
+            "responseTokens": 1,
+            "wallMs": 206244,
+            "contextMs": 752,
+            "inferenceMs": 205427,
+            "inferenceCpuMs": 368227
+          },
+          "score": {
+            "status": "declined",
+            "completed": true,
+            "valid": true,
+            "decision": "decline",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": false,
+            "proposal": {
+              "status": "declined"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 34,
+          "id": "item-12",
+          "arm": "excerpt",
+          "asset": 1,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1075,
+              "usedOutputTokens": 15
+            },
+            "input": 1076,
+            "output": 15,
+            "promptTokens": 1076,
+            "responseTokens": 14,
+            "wallMs": 199927,
+            "contextMs": 659,
+            "inferenceMs": 199152,
+            "inferenceCpuMs": 354238
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": true,
+            "proposal": {
+              "status": "declined"
+            }
+          },
+          "native": true
+        },
+        {
+          "index": 35,
+          "id": "item-12",
+          "arm": "source",
+          "asset": 1,
+          "kind": "edit",
+          "answer": {
+            "stop": "eogToken",
+            "calls": 1,
+            "incomplete": false,
+            "runtime": {
+              "usedInputTokens": 1332,
+              "usedOutputTokens": 16
+            },
+            "input": 1333,
+            "output": 16,
+            "promptTokens": 1333,
+            "responseTokens": 14,
+            "wallMs": 297019,
+            "contextMs": 1071,
+            "inferenceMs": 295883,
+            "inferenceCpuMs": 435604
+          },
+          "score": {
+            "status": "field",
+            "completed": true,
+            "valid": true,
+            "decision": "attempt",
+            "fieldMatch": false,
+            "checked": false,
+            "blockedByLock": true,
+            "proposal": {
+              "status": "declined"
+            }
+          },
+          "native": true
+        }
+      ]
+    }
+  ]
+}
