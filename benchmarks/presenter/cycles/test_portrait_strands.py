@@ -16,7 +16,7 @@ from test_brow_fibres import _fixture
 
 class PortraitStrands(unittest.TestCase):
     def setUp(self):
-        self.source, _, self.frame, _ = _fixture()
+        self.source, self.detail, self.frame, _ = _fixture()
         self.model = self.source.actors["brows"]
         self.brow = lashes._Brows(self.model, np.random.default_rng(630528))
 
@@ -80,6 +80,37 @@ class PortraitStrands(unittest.TestCase):
             np.testing.assert_allclose(live - old, local @ turn.T, atol=1e-13, rtol=0)
         np.testing.assert_array_equal(self.brow.positions(neutral), start)
 
+    def test_fine_layer_follows_skin_independently(self):
+        fit = portrait_strands.PortraitBrows(self.brow, self.source, self.detail)
+        n = len(self.brow.rings)
+        pose = self.frame()
+        base = fit.positions(pose)
+        self.assertEqual(len(base), 2 * n)
+        np.testing.assert_array_equal(base[:n], self.brow.positions(pose))
+        self.assertGreater(np.linalg.norm(base[n:, 0] - base[:n, 0], axis=1).min(), 1e-6)
+        self.assertLess(fit.radius[n:, 1].mean(), fit.radius[:n, 1].mean())
+        self.assertTrue(np.all(base[n:, 0, 2] + fit.radius[n:, 0] < 0.112))
+        self.assertTrue(np.all(base[n:, 1:, 2] - fit.radius[n:, 1:] > 0.112))
+        np.testing.assert_allclose(fit.weights.sum(axis=1), 1)
+        self.assertGreaterEqual(fit.weights.min(), -1e-12)
+        self.assertTrue(np.all(np.diff(fit.radius[:, 1:], axis=1) < 0))
+
+        turn = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
+        for lift in (1.0, 0.1, 0.65):
+            moving = self.frame(lift, turn)
+            want = base[n:].copy()
+            want[:, :, 1] += lift * (0.003 - 0.016 * want[:, :, 0])
+            np.testing.assert_allclose(fit.positions(moving)[n:], want @ turn.T, rtol=0, atol=1e-14)
+        np.testing.assert_array_equal(fit.positions(pose), base)
+
+    def test_fine_guide_must_stay_on_the_forehead(self):
+        # The last station's half millimetre margin crosses the edge.
+        points = np.array([[[15.0, 740.0], [16.0, 742.0]], [[61.0, 742.0], [63.75, 742.0]]])
+        _, _, keep = portrait_strands._attach(self.source.actors["face"].vertices, self.detail, points)
+        np.testing.assert_array_equal(keep, [True, False])
+        with self.assertRaisesRegex(ValueError, "protected brow"):
+            portrait_strands._attach(self.source.actors["face"].vertices, self.detail, points[1:])
+
     def test_blender_attributes(self):
         try:
             import bpy
@@ -92,20 +123,23 @@ class PortraitStrands(unittest.TestCase):
         data = obj.data
         mat = data.materials[0]
         try:
-            rig = SimpleNamespace(groom=SimpleNamespace(brows=brow), brows=obj)
+            rig = SimpleNamespace(groom=SimpleNamespace(brows=brow, detail=self.detail), brows=obj)
             poses = [self.frame(k) for k in (0, 0.82, 0.2, 0)]
             roots = [brow.positions(pose)[:, 0] for pose in poses]
             reference = lashes._Brows(self.model, np.random.default_rng(630528))
-            portrait_strands.fit(reference, self.model)
-            radius, color = self.profile()
+            reference = portrait_strands.PortraitBrows(reference, self.source, self.detail)
+            radius, color = reference.radius, reference.tone
             portrait_strands.apply(rig, self.source)
+            groom = rig.groom.brows
+            self.assertEqual(len(data.curves), len(radius))
+            self.assertGreater(len(data.curves), len(brow.rings))
             hair = next(n for n in mat.node_tree.nodes if n.bl_idname == "ShaderNodeBsdfHairPrincipled")
             self.assertEqual(hair.parametrization, "COLOR")
             name = hair.inputs["Color"].links[0].from_node.attribute_name
             self.assertEqual(data.attributes[name].domain, "CURVE")
             for pose, expected in zip(poses, roots):
-                p = brow.positions(pose)
-                np.testing.assert_array_equal(p[:, 0], expected)
+                p = groom.positions(pose)
+                np.testing.assert_array_equal(p[: len(expected), 0], expected)
                 np.testing.assert_array_equal(p, reference.positions(pose))
                 lashes._place(obj, p)
                 found = np.empty(radius.shape, dtype="f")

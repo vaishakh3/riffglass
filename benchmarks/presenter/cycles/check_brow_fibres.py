@@ -84,14 +84,16 @@ def check(capture, project, *, portrait_surface=False):
     bind = SimpleNamespace(poses=src.actors)
     old, before = _profile(original, bind)
     if portrait_surface:
-        from portrait_strands import fit
+        from portrait_strands import PortraitBrows
 
         if "identity" not in take:
             raise ValueError("--portrait-surface needs a baked portrait identity")
-        groom = _Brows(brows, np.random.default_rng(630528))
-        color = fit(groom, brows)
+        groom = PortraitBrows(_Brows(brows, np.random.default_rng(630528)), src, detail)
+        color = groom.tone
         new, _ = _profile(groom, bind)
-        if not np.all((0 < color) & (color < 1)) or not np.all((0 < groom.radius) & (groom.radius < 71e-6)):
+        if not np.all((0 < color) & (color < 1)) or not np.all(
+            (0 < groom.radius) & (groom.radius < 71e-6)
+        ):
             raise ValueError("Invalid portrait brow radius or colour")
     else:
         groom = BrowFibres(src, detail, CAST[take["performer"]])
@@ -106,8 +108,19 @@ def check(capture, project, *, portrait_surface=False):
     for index in range(src.frames):
         frame = src.at(index)
         curves = groom.positions(frame)
-        np.testing.assert_array_equal(curves[:, 0], original.positions(frame)[:, 0])
+        roots = original.positions(frame)[:, 0]
         actor = frame.poses["face"]
+        if portrait_surface:
+            np.testing.assert_array_equal(curves[: len(roots), 0], roots)
+            # Check new roots separately against their moving triangles.
+            tri = groom.faces[::6]
+            w = groom.weights[::6, :, None]
+            surface = (actor.vertices[tri] * w).sum(axis=1)
+            normal = _unit((actor.normals[tri] * w).sum(axis=1))
+            expected = surface - 0.00011 * normal
+            np.testing.assert_allclose(curves[len(roots) :, 0], expected, rtol=0, atol=1e-12)
+        else:
+            np.testing.assert_array_equal(curves[:, 0], roots)
         head = actor.joints["head"] @ inverse
 
         def local(p):
@@ -123,7 +136,9 @@ def check(capture, project, *, portrait_surface=False):
     np.testing.assert_array_equal(first, groom.positions(src.at(0)))
     print("Checked poses and anchored curves", src.frames, len(first))
     if portrait_surface:
-        print("Summed frontal area ratio and median linear hair RGB", new / old, np.median(color, axis=0))
+        print(
+            "Summed frontal area ratio and median linear hair RGB", new / old, np.median(color, axis=0)
+        )
     else:
         print("Summed frontal area ratio and change in weighted melanin", new / old, after - before)
     print("Minimum root cover and free shaft gap in mm", clearance * 1000)

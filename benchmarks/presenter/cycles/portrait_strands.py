@@ -1,8 +1,12 @@
 """Calibrate the Cycles brow fibres from fitted portrait cross sections."""
 
+from types import SimpleNamespace
+
 import numpy as np
 
-from lashes import _center, _ease, _unit
+from lashes import _anchors, _center, _ease, _unit
+
+_STATIONS = np.array([0.0, 0.12, 0.34, 0.61, 0.84, 1.0])
 
 
 def _crowding(path, width, across):
@@ -87,7 +91,7 @@ def _calibrate(model, rings, tip):
     shift = sign * (head * 0.93 + tail * 0.2) + offset * 0.95
     shift += twist * (0.39 + 0.42 * crowd)
     flex = np.clip(rng.standard_normal(n), -1.7, 1.7) * 0.41
-    u = np.array([0.0, 0.12, 0.34, 0.61, 0.84, 1])
+    u = _STATIONS
     sweep = np.clip(shift[:, None] + flex[:, None] * (1 - u), -1.55, 1.55)
     side = 0.001 * (sweep / (u[None, :] + 0.13) ** 0.93)[..., None]
     return radius, tone, side
@@ -106,11 +110,147 @@ def fit(brow, model):
     return tone
 
 
+def _fan(path, cool):
+    """Estimate the local growth direction from guides in rest-space mm."""
+    # Blend the photographed spacing with a uniform rank per side. The
+    # sparse head and tip need extra coverage between the main clumps.
+    rng = np.random.default_rng(58395)
+    centers = path[:, 2] * 0.60 + path[:, 3] * 0.40
+    x, y, _ = centers.T
+    sign = np.sign(x)
+    start = x.copy()
+    n = len(path)
+    for side in (-1, 1):
+        ids = np.flatnonzero(sign == side)
+        if not len(ids):
+            continue
+        ids = ids[np.argsort(x[ids] * side)]
+        span = np.linspace(x[ids[0]], x[ids[-1]], len(ids))
+        blend = 0.22 + 0.19 * cool
+        start[ids] = (1 - blend) * x[ids] + blend * span
+
+    # Local linear regression separates arch slope from vertical spread.
+    delta = start[:, None] - x
+    weight = np.exp(-0.5 * (delta / 2.1) ** 2) * (sign[:, None] == sign)
+    weight /= weight.sum(axis=1, keepdims=True)
+    mx, my = weight @ x, weight @ y
+    slope = (weight @ (x * y) - mx * my) / np.maximum(weight @ (x * x) - mx**2, 0.4)
+    center = my + slope * (start - mx)
+    residual = (y - center[:, None]) + np.clip(slope, -0.9, 0.9)[:, None] * delta
+    spread = np.sqrt((weight * residual**2).sum(axis=1))
+    spread = np.maximum(0.48, spread) * 1.08
+
+    # Alternate the two edges without repeating a regular pattern. Sample
+    # nearby directions on this side of the arch to retain an upright fan.
+    phase = (np.arange(n) * 0.61803398875 + rng.uniform(0, 0.05, n)) % 1
+    edge = np.where(phase < 0.59, -1, 1)
+    offset = spread * edge * rng.uniform(0.42, 1.97, n)
+    weight *= np.exp(-0.5 * ((residual - offset[:, None]) / 1.05) ** 2)
+    weight /= np.maximum(weight.sum(axis=1, keepdims=True), 1e-10)
+    axis = weight @ (path[:, -1, :2] - path[:, 0, :2])
+    t = (abs(start) - abs(start).min()) / max(np.ptp(abs(start)), 1e-6)
+    lead = 1 - _ease(t / 0.35)
+    theta = np.arctan2(axis[:, 1], sign * axis[:, 0])
+    theta += rng.normal(0, 0.079, n) + 0.185 * lead - 0.025 * edge
+    length = np.linalg.norm(axis, axis=1)
+    length *= rng.uniform(0.74, 1.07, n) * (1 - 0.18 * _ease((t - 0.6) / 0.4))
+    u = _STATIONS - 0.455
+    angle = theta[:, None] + u * (0.145 * edge[:, None])
+    xy = np.column_stack(
+        (
+            start - lead * (0.73 + 1.05 * cool) * sign + rng.uniform(-0.44, 0.44, n),
+            center + offset - 0.095 * spread,
+        )
+    )
+    tangent = np.stack((np.cos(angle) * sign[:, None], np.sin(angle)), axis=2)
+    return xy[:, None] + length[:, None, None] * u[None, :, None] * tangent, lead, t
+
+
+def _attach(skin, detail, points):
+    """Clip unsupported strays, then pin each remaining station to moving skin."""
+    q = detail.to_glb[detail.quads[detail.brow_quads]]
+    triangles = q[:, [0, 1, 2, 0, 2, 3]].reshape(-1, 3)
+    # Bound peak memory when testing the clearance margin around each point.
+    a, b, c = skin[triangles].transpose(1, 0, 2)
+    e, f = b - a, c - a
+    det = e[:, 0] * f[:, 1] - e[:, 1] * f[:, 0]
+    pad = np.array([[0, 0], [0, 0.50], [0, -0.50], [0.50, 0], [-0.50, 0]])
+    keep = np.empty(len(points), bool)
+    for start in range(0, len(points), 32):
+        section = slice(start, start + 32)
+        near = points[section, :, None, :] + pad
+        x, y = (0.001 * near.reshape(-1, 2)[:, None] - a[:, :2]).transpose(2, 0, 1)
+        u = x * f[:, 1] - y * f[:, 0]
+        v = y * e[:, 0] - x * e[:, 1]
+        hit = (det > 1e-13) & (u >= 0) & (v >= 0) & (u + v <= det)
+        keep[section] = hit.any(axis=1).reshape(len(near), -1).all(axis=1)
+    if not keep.any():
+        raise ValueError("No fine hair fits on the protected brow surface")
+    ids, weights = _anchors(skin, triangles, 0.001 * points[keep].reshape(-1, 2), min_depth=0.095)
+    return ids, weights, keep
+
+
+class PortraitBrows:
+    """Share fibre area with a finer set of independent follicles on the arch."""
+
+    def __init__(self, brow, source, detail):
+        self.main = brow
+        model = source.actors["brows"]
+        tone = fit(brow, model)
+        path = 1000 * brow.positions(SimpleNamespace(poses=source.actors))
+        rgb = model.colors[brow.rings[:, 3, 0], :3]
+        cool = _ease((np.median(rgb[:, 2] / np.maximum(1e-6, rgb[:, 0])) - 0.25) / 0.28)
+        xy, lead, extent = _fan(path, cool)
+        self.faces, self.weights, keep = _attach(
+            source.actors["face"].vertices.astype(float), detail, xy
+        )
+        n = len(path)
+        rng = np.random.default_rng(4384)
+        height = rng.uniform(0.13, 0.26, (n, 1))
+        tip = rng.uniform(0.18, 0.35, (n, 1))
+        lift = 0.13 + height * np.sin(np.pi * _STATIONS) + (tip - 0.13) * _STATIONS
+        lift[:, 0] = -0.11
+        self.lift = 0.001 * lift[keep, :, None]
+        # Split projected area between the source guide and a thinner hair.
+        # Denser, cooler portrait guides need more coverage at the bridge.
+        a, c = brow.rings[:, 2, 0], brow.rings[:, 2, 2]
+        width = np.linalg.norm(model.vertices[a] - model.vertices[c], axis=1)
+        demand = _ease((np.median(width) * 1e6 - 100) / 31)
+        scale = 1 + 0.23 * demand * _ease((extent - 0.16) / 0.29) + 0.41 * lead * cool
+        main = brow.radius * 0.66 * (1 - 0.15 * lead * (1 - cool))[:, None]
+        fine = brow.radius * 0.41 * scale[:, None]
+        self.radius = np.concatenate((main, fine[keep]))
+        self.pigment = np.concatenate((brow.pigment, brow.pigment[keep]))
+        # Add a minority of lighter brown fibres. Keep the dark base and
+        # vary the fine layer with the measured hue and guide width.
+        z = rng.normal(size=2 * n)
+        level = np.where(z < 0.65, 0.72, np.where(z < 1.26, 1.41, 4.0))
+        color = np.concatenate((tone * [0.86, 0.96, 1.04], tone * [1.23, 1.13, 1.04]))
+        color *= level[:, None]
+        color *= 1 + cool * np.array([-0.15, 0.16, 0.32])
+        color *= 1 + demand * np.array([-0.31, 0.15, 0.35])
+        self.tone = np.clip(np.concatenate((color[:n], color[n:][keep])), 0.00073, 0.39)
+
+    def positions(self, frame):
+        face = frame.poses["face"]
+
+        def sample(values):
+            return np.einsum("ij,ijk->ik", self.weights, values[self.faces]).reshape(-1, 6, 3)
+
+        fine = sample(face.vertices) + self.lift * _unit(sample(face.normals))
+        return np.concatenate((self.main.positions(frame), fine))
+
+
 def apply(lash, source):
     """Set up the portrait material and groom in the same bind pose."""
-    brow = lash.groom.brows
-    tone = fit(brow, source.actors["brows"])
+    brow = PortraitBrows(lash.groom.brows, source, lash.groom.detail)
+    lash.groom.brows = brow
+    tone = brow.tone
     data = lash.brows.data
+    data.add_curves([6] * (len(tone) - len(data.curves)))
+    if hasattr(data, "set_types"):
+        data.set_types(type="CATMULL_ROM")
+    data.attributes["resolution"].data.foreach_set("value", np.full(len(tone), 3, dtype="i"))
     data.attributes["radius"].data.foreach_set("value", np.ascontiguousarray(brow.radius, "f").ravel())
     color = data.attributes.new(name="PortraitBrow", type="FLOAT_COLOR", domain="CURVE")
     rgba = np.column_stack((tone, np.ones(len(tone))))
@@ -118,6 +258,9 @@ def apply(lash, source):
     tree = data.materials[0].node_tree
     hair = next(n for n in tree.nodes if n.bl_idname == "ShaderNodeBsdfHairPrincipled")
     hair.parametrization = "COLOR"
+    hair.inputs["Roughness"].default_value = 0.477
+    hair.inputs["Radial Roughness"].default_value = 0.48
+    hair.inputs["IOR"].default_value = 1.495
     value = tree.nodes.new("ShaderNodeAttribute")
     value.attribute_name = color.name
     tree.links.new(value.outputs["Color"], hair.inputs["Color"])

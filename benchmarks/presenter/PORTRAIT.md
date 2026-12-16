@@ -418,7 +418,12 @@ from the widths and lengths of nearby shafts in the fitted rest pose. The
 groom tapers crowded groups near the bridge and spreads hairs along their
 moving cross sections. Original roots stay anchored. Tips shift sideways by
 at most 1.4 mm. A small additional lift keeps shafts clear of the forehead.
-Hair colour is an estimate for dark brows under the studio light.
+The Cycles groom shares each guide's width with a second layer of fine
+hairs. A local linear fit estimates the arch height, spread and growth
+direction. Each new root and all five free controls follow the original
+forehead triangles using fixed barycentric weights and animated normals.
+We discard guides whose controls lack a 0.5 mm margin in the protected
+skin patch. Hair colour is an estimate for dark brows under the studio light.
 Explicit `--brow-fibres` selects the stock comb instead. To sample the fitted
 roots and free shafts against the animated forehead, run
 `python3 -B "$c/check_brow_fibres.py" "$m/a540.bin" "$m/a/project" --portrait-surface`.
