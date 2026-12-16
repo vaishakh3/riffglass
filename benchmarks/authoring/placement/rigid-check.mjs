@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { graphics } from '../../../src/artifacts.mjs';
 import { parse } from '../../../src/parser.mjs';
+import { measurePartContacts, partContacts } from '../../../src/part-contact.mjs';
 import { pngPixels } from '../../../src/png-input.mjs';
 import { hash, loadProject } from '../../../src/project.mjs';
 
@@ -91,17 +92,37 @@ function plan(source, request, boxes) {
   return { moved: [...moving], deltaM, axis, next, ...tokens };
 }
 
-function touches(report) {
-  const { total, checked, separatedByBounds, unchecked, shown, counts } = report.contacts;
-  assert.equal(unchecked, 0);
-  assert.equal(checked + separatedByBounds, total);
-  const hits = shown.filter(row => row.kind === 'touch');
-  assert.equal(hits.length, counts.touch ?? 0, 'all touches shown');
+// The public report shows at most twelve rows. Gaps sort before touches.
+export function touches(root, text, report) {
+  const overlay = new Map([['main.rg', text]]);
+  const project = loadProject(root, new Map(), { overlay });
+  const mesh = project.plan(project.target('Model')).value;
+  const { report: summary, rows } = measurePartContacts(mesh, true);
+  assert.deepEqual(summary, report.contacts, 'complete measurement reproduces the inspection summary');
+  assert.equal(summary.unchecked, 0);
+  assert.equal(rows.length + summary.separatedByBounds, summary.total);
+  assert.equal(summary.total, mesh.length * (mesh.length - 1) / 2);
+  const hits = rows.filter(row => row.kind === 'touch');
+  assert.equal(hits.length, summary.counts.touch ?? 0);
   assert.ok(hits.every(row => row.touchAxes?.length));
-  return hits.map(row => row.parts.toSorted().join(' ')).sort();
+  const pair = parts => parts.toSorted().join(' ');
+  const pairs = hits.map(row => pair(row.parts)).sort();
+
+  // Check every pair independently with its own budget, even when the
+  // summary classified it as separated by its bounding boxes.
+  const focused = [];
+  for (let i = 0; i < mesh.length; i++) for (let j = 0; j < i; j++) {
+    const parts = [mesh[j].key, mesh[i].key];
+    const { unchecked, shown } = partContacts(mesh, parts);
+    assert.equal(unchecked, 0);
+    assert.ok(shown.length === 1 && ['gap', 'touch'].includes(shown[0].kind), pair(parts));
+    if (shown[0].kind === 'touch') focused.push(pair(parts));
+  }
+  assert.deepEqual(pairs, focused.sort(), 'every touch confirmed by a focused measurement');
+  return pairs;
 }
 
-export function verifyDraft(source, request, boxes, preview) {
+export function verifyDraft(root, source, request, boxes, preview) {
   const { child, support } = request;
   const { audit, inspection, comparison } = preview;
   const { moved, deltaM, axis, next, edits, previous, declaration, size, dimension } = plan(source, request, boxes);
@@ -135,8 +156,6 @@ export function verifyDraft(source, request, boxes, preview) {
     assert.deepEqual(contacts[key], draft.contacts[key]);
   }
   assert.ok(Object.keys(contacts.counts).every(k => k === 'touch' || k === 'gap'), 'unsafe contact');
-  const old = touches(saved), current = touches(draft), required = [child, support].sort().join(' ');
-  assert.ok(current.includes(required) && current.every(pair => pair === required || old.includes(pair)), 'new touch');
   const index = ['width', 'height', 'depth'].indexOf(dimension);
   function extent(map) {
     const ends = [...map.values()].flatMap(box => box[index]);
@@ -159,6 +178,9 @@ export function verifyDraft(source, request, boxes, preview) {
     assert.equal(text.slice(offset, offset + before.length), before);
     text = text.slice(0, offset) + after + text.slice(offset + before.length);
   }
+  const old = touches(root, source, saved), current = touches(root, text, draft);
+  const required = [child, support].sort().join(' ');
+  assert.ok(current.includes(required) && current.every(pair => pair === required || old.includes(pair)), 'new touch');
   return { text, next, moved, deltaM, touches: current };
 }
 

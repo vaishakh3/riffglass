@@ -143,7 +143,7 @@ async function measure(folder, task, source, row) {
   assert.equal(rigid.keepPartSizes, true);
   const { child, support, side } = rigid;
   assert.deepEqual({ child, support, side }, expect, 'wrong typed relation');
-  const expected = verifyDraft(source, request, bounds(root), rigid);
+  const expected = verifyDraft(root, source, request, bounds(root), rigid);
   const { moved, deltaM, touches } = expected;
   Object.assign(row, { moved, deltaM, touches, fit: rigid.fit, edits: rigid.edits });
   const collect = (label, sheet) => capture(openProject(root), child, sheet, (name, bytes) => {
