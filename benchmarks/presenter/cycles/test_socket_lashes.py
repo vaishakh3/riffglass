@@ -88,6 +88,31 @@ class LashRowTest(unittest.TestCase):
                     self.assertTrue(np.all(signed[:, 1] > 0))
         self.assertEqual(stock.random(), groom.random())
 
+    def test_inner_fan_clears_brow_overhang(self):
+        # Approximate the slope of the fold above Simone's inner lash tufts
+        # in the second reading. A steeply lifted tip can re-enter the skin.
+        v = np.array([[-0.06, 0.70, 0.13], [0.06, 0.70, 0.13], [0.06, 0.78, 0.13], [-0.06, 0.78, 0.13]])
+        tri = np.array([[0, 1, 2], [0, 2, 3]])
+        seam = np.array([[-x, 0.727, 0.13] for x in np.linspace(0.016, 0.043, 15)])
+        row = _Row(
+            v,
+            tri,
+            seam,
+            -1,
+            True,
+            np.random.default_rng(630521),
+            sockets=True,
+            lash_fan=True,
+            portrait_rng=np.random.default_rng(630540),
+        )
+        p = row.curves(v, np.eye(3), 0)
+        inner = p[np.abs(p[:, 0, 0]) < 0.0268]
+        self.assertGreater(len(inner), 30)
+        # The tangent plane passes 2 mm behind each root in this stress case.
+        normal = np.array([0.0, -0.88, 0.40])
+        clearance = 0.002 + (inner - inner[:, :1]) @ (normal / np.linalg.norm(normal))
+        self.assertGreater(clearance.min(), 0.00008)
+
     def test_shift_and_stretch(self):
         v = np.array([[-0.06, 0.70, 0.13], [0.06, 0.70, 0.13], [0.06, 0.78, 0.13], [-0.06, 0.78, 0.13]])
         tri = np.array([[0, 1, 2], [0, 2, 3]])
