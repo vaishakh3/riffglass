@@ -97,6 +97,8 @@ then fits perspective scale, translation, Euler rotation and a regularized
 focal length. A robust second solve adds bounded regional changes and a
 scanline contour objective. Confidence scales landmark residuals. Alternating
 horizontal probes and reserved landmarks stay outside that objective.
+A late silhouette pass fits `jawContourShift` and `cheekContourWidth` to
+the original training scanlines, keeping the camera and mouth fixed.
 The depth prior comes from the existing hand-shaped adult template. No
 recognition model or external face-model weights are loaded.
 
@@ -112,7 +114,9 @@ the eight face channels retain the existing shape budget.
 
 A final, local solve holds the camera and broad fit fixed. It aligns the mouth
 horizontally and adjusts Cupid’s bow width and the exposed lip heights.
-Each pose uses the same four offsets. When both bow peaks are visible
+A separate `mouthLift` refinement aligns the seam and both bow peaks with a
+confidence-weighted common shift of at most 0.6 mm. All poses share these
+five offsets. When both bow peaks are visible
 fit points, three more controls tilt, indent and taper the dry upper roll.
 The peak-to-centre height ratio of 1.29 is a weak prior from a
 [selected cohort](https://doi.org/10.1007/s00266-024-04299-1). A fitted
@@ -139,6 +143,13 @@ samples per closed curve, and raster intersection over union (`iou`) on a
 shared grid. See `atLimit` for saturated controls and `lowerSource` for
 the lower lip measurement or fallback.
 
+The separate `lipSeam` check records the mean and 95th percentile vertical
+error along 256 columns of the closed seam. A positive `biasDownPx` means
+the projection lies lower in the photo. `centredMeanAbsPx` removes that
+common vertical bias to distinguish a misplaced mouth from an error in its
+shape. The traced seam stays out of the solve. Its central landmark is
+part of the fit.
+
 ### Transfer appearance
 
 The [paint step](portrait/texture.py) rasterizes the fitted skin both in the
@@ -153,6 +164,11 @@ procedural priors.
 The [regional pass](portrait/surface.py) measures broad swatches on each
 lip and below each lid. It binds pigment to the moving rings, leaves the
 closed seam out of the samples and protects a margin around each eye.
+`regional-film/v2` estimates separate diffuse targets for the upper and
+lower rolls under the studio softbox. It measures the already projected UV
+colour before applying the correction in linear light. A manual skin swatch
+disables the automatic dye. Inspect the two lip medians, dry base, targets
+and gains under `tissue.patches`.
 Only directly observed areas contribute to the estimated fine normal
 detail. The inferred relief is limited to ±20 micrometres. Coverage
 tracks visibility separately from the material estimate. Inspect
@@ -455,6 +471,10 @@ Zero leaves the original shape intact. The setting is an appearance prior.
 A single image cannot distinguish a shallow ridge from makeup, reflectance
 or a different light direction. Check both profile and relighting before
 adopting a changed identity. No runtime or render option is needed.
+
+[Review likeness, expression and timing locally](panel/LIKENESS.md) to inspect
+matched source views alongside independently rated clips. The packet has
+no real-person controls. It cannot establish perceptual equivalence.
 
 ## What the paired audit covers
 
