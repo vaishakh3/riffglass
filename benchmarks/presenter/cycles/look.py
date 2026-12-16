@@ -273,6 +273,10 @@ def shoot(cfg):
         from groom import refine
 
         refine(fibre, rig, cfg.project / "guides.npz", bob=bob, density=cfg.density)
+    if fibre and cfg.parting:
+        from parting import comb
+
+        comb(fibre, rig, cfg.project / "guides.npz", bob=bob)
     flex = WaveMotion(rig, fibre) if fibre and bob else None
 
     adjust = None
@@ -331,6 +335,11 @@ if __name__ == "__main__":
     parser.add_argument("--fstop", type=float, default=7.1)
     parser.add_argument("--filter", type=float, default=0.79)
     parser.add_argument(
+        "--parting",
+        action="store_true",
+        help="re-comb rooted banks over the fitted scalp and gather loose lengths",
+    )
+    parser.add_argument(
         "--lid-follow",
         action="store_true",
         help="relax the lid aperture and follow vertical fixation across the fitted cornea",
@@ -373,4 +382,6 @@ if __name__ == "__main__":
         parser.error("Invalid exposure settings or inspection angle")
     if cfg.compare and (not cfg.filter or not cfg.oidn):
         parser.error("--compare requires --oidn and nonzero --filter")
+    if cfg.parting and not cfg.density:
+        parser.error("--parting requires positive hair density")
     shoot(cfg)

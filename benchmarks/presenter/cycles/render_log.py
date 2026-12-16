@@ -42,7 +42,7 @@ def recipe(cfg, stream, header, blender):
     )
     fields = ("samples", "taps", "density", "filter", "fstop", "yaw", "pitch", "compare")
     settings = {k: getattr(cfg, k) for k in fields}
-    for option in ("detail", "dentine", "atelier", "phone_sensor", "lid_follow"):
+    for option in ("detail", "dentine", "atelier", "phone_sensor", "lid_follow", "parting"):
         if getattr(cfg, option, False):
             settings[option] = True
     return {
