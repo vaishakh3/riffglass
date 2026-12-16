@@ -219,6 +219,10 @@ def construct(
         performance["audio"] = timing["sha256"]
         wav.unlink()
         record("speech.json", timing)
+        # Bind the word alignment and ingested PCM object to the rig
+        # that was animated from them, even for a take without word-edit metadata.
+        performance["alignmentSha256"] = sha256((out / "speech.json").read_bytes()).hexdigest()
+        performance["mediaSha256"] = re.search(r"[0-9a-f]{64}", declaration)[0]
         record("performance.json", dict(models=files, **performance))
         studio = (HERE / "studio.rg").read_text(encoding="utf-8")
         if native_window:

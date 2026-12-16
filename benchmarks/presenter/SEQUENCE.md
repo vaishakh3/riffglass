@@ -1,0 +1,94 @@
+# Cut from a talking presenter to a product
+
+The benchmark makes a 15-second vertical film from two five-second presenter projects and numbered product pictures. It uses 24 fps, 48 kHz stereo and hard cuts. The sequence is a local JSON plan consumed by the Python assembler and the browser module. No change to Riffglass syntax is required.
+
+| Displayed frames | Default picture | Narration samples per channel |
+| --- | --- | --- |
+| 0–119 | Hook | Hook audio, 0–239999 |
+| 120–239 | Product | Silence, 240000–479999 |
+| 240–359 | Close | Closing audio, 480000–719999 |
+
+The endpoint at 15 seconds is exclusive. A picture cut may move while the audio and captions keep their original sample positions. Product audio is never mixed. The benchmark does not synthesize a score, ambience or effects.
+
+## Prepare the edit
+
+Run from the repository root. Use new output paths. These lines fit the five-second stock voice slots. Supplied voices need their own five-second alignments.
+
+```sh
+p=benchmarks/presenter
+python3 -B "$p/speech.py" hook-speech --line 'Watch the light move across the glass.'
+python3 -B "$p/speech.py" close-speech --line 'That little detail makes all the difference.'
+python3 -B "$p/build.py" hook --performer ines --camera phone --handheld --refocus \
+  --delivery casual --attitude curious --speech hook-speech
+python3 -B "$p/build.py" close --performer ines --camera phone --handheld --refocus \
+  --delivery casual --attitude warm --speech close-speech
+python3 -B "$p/sequence.py" hook close fixed.json
+```
+
+Use the same presenter and wardrobe in both projects. The resolver compares the performer, portrait metadata and six meshes. Eye calibration can differ between phone and studio. It expects the single narrated shot emitted by the presenter tools, with the optional phone path and subtitle cues. It verifies the generated project's timeline, aligned transcript, media object and GLB hashes. Projects with a Cycles guide archive retain the same take seal as `cycles/take.mjs`. Paths are supplied on the command line, never loaded from the receipt.
+
+To cut early, pass `--glass` or save the following as `cut.json` and pass `--edit cut.json` instead.
+
+```json
+{
+  "id": "show-glass",
+  "kind": "visualCut",
+  "from": "hook",
+  "to": "detail",
+  "anchor": { "word": "glass", "occurrence": 1, "edge": "start" },
+  "offsetSamples": -3840
+}
+```
+
+Occurrences are one-based, matched case-insensitively. Choose `start` or `end`. Each output frame spans exactly 2,000 samples. The resolver rounds the requested cut to the nearest frame, with half-frame ties going to the later frame. Signed error equals actual minus requested, in samples.
+
+For example, a word starting at sample 144000 gives a request at 140160, displayed at frame 70 or sample 140000. The error is −160 samples. This example requires 170 product frames. The stock voice may put the word much earlier. Read the actual receipt or the shortage error before generating footage.
+
+```sh
+python3 -B "$p/sequence.py" hook close lead.json --glass --detail-frames 199
+```
+
+The number above is an example supply, not a playback rate. A cut at frame 41 needs 199 product pictures. If only 120 are available the resolver reports a 79-frame shortage. The [Solstice campaign](../../docs/solstice-campaign.md) has a 7.5-second maximum in its standard brief. A longer insert needs a longer authored shot or an additional view. There is no silent freeze, loop or time stretch.
+
+## Preview by frame and sample
+
+Serve the JSON and module under the same origin as the preview. The module does no file or network access. Give it the parsed receipt and use the same shot IDs and zero-based local frames as the final encoder.
+
+```js
+import { sequence } from './web/sequence.mjs';
+
+const edit = sequence(await (await fetch('./lead.json')).json());
+const state = edit.frameAt(73);
+const { shot, localFrame, cameraCue, gestureCue, target, speaker } = state;
+const caption = edit.captionAt(146135)?.text ?? '';
+```
+
+`frameAt` returns the caption at that frame's starting sample. `captionAt` handles arbitrary audio samples in half-open intervals. Set DOM caption text with `textContent`. The speaker field identifies the active narration lane even during pauses. The camera and gesture IDs identify existing shot tracks. The target denotes the intended lens, display or glanced-at point. Product frames carry no gesture or eye target.
+
+Captions are grouped from aligned words. Reword them without shifting timing by saving a cue-ID map, for example `{"hook.caption.1":"Watch the light"}`, and passing `--captions words.json`. The JSON preserves exact sample intervals. WebVTT uses the nearest millisecond that preserves which 24 fps frame starts lie within each caption. A caption must reach at least one frame start. Optional burned text starts on the first displayed frame in the sample interval.
+
+## Assemble and verify
+
+Supply separate directories of zero-based consecutive numeric PNG files, such as `0000.png`. Use exactly 120 pictures per presenter and enough product pictures for the resolved edit. All images must share one size. Supply 8-bit RGB or opaque RGBA. Pillow checks selected pictures for transparency and repeated RGB pixels before encoding. Delivery requires 1080×1920. Use `--review` for smaller even 9:16 sizes such as 162×288, 216×384 or 540×960.
+
+```sh
+python3 -B "$p/assemble.py" hook close png/hook png/detail png/close film \
+  --renderer 'cycles-4.3.2' --burn
+python3 -B "$p/sequence_check.py" film hook close
+```
+
+Pass the same edit options to the assembler that you used for planning. It resolves again from actual media coverage, binds the insert hash and publishes a new directory only after its checks pass. If a presenter directory contains Cycles receipts, the take, recipe and every PNG must agree. A plain PNG directory has no independent binding to a presenter. Confirm its origin before assembly.
+
+The output includes `sequence.mp4`, `narration.wav`, `captions.vtt`, `sequence.json`, `delivery.json`, `input.sha256` and `check.json`. With `--burn`, it also includes `captions.ass` and requires FFmpeg with libass and DejaVu Sans. The movie uses H.264 BT.709 and AAC-LC stereo. The verifier checks every video timestamp, frame count, selected input hashes, duplicate decoded pictures, sustained freezes, the exact PCM master, AAC priming, decoded padding, both waveform offsets and the silent interval. These checks do not grade performance, product legibility or lighting.
+
+The plan records source, geometry, performance and alignment hashes. Separate keys cover source layers, planned picture order, narration and captions. For a particular encode, also compare the actual selected PNG hashes, dimensions, burn setting, encoder settings, and if burned the caption hash. Integrators can reuse unaffected renders. A timing-only plan without `--detail-sha256` has no final picture cache key. The simple assembler always encodes a new delivery.
+
+## Tests
+
+```sh
+(cd benchmarks/presenter && python3 -B -m unittest test_sequence test_assemble)
+node --test benchmarks/presenter/web/sequence.test.mjs
+(cd benchmarks/presenter && RIFFGLASS_MEDIA_TEST=1 python3 -B -m unittest test_assemble)
+```
+
+The media test encodes a synthetic 162×288 sequence. The parity test compares all 360 frame records in shuffled order across Python and JavaScript. Both are independent of Blender and browser rendering.

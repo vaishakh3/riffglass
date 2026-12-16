@@ -1,0 +1,216 @@
+"""Assemble a resolved 15 second presenter edit from numbered RGB sequences."""
+
+import argparse
+import json
+from pathlib import Path
+import re
+import struct
+import subprocess
+import tempfile
+import wave
+
+import sequence as seq
+
+
+def _write(path, obj):
+    path.write_text(json.dumps(obj, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
+
+
+def pictures(folder):
+    """No sorting by spelling or implicit hold when a numbered file is absent."""
+    files = {}
+    for path in Path(folder).iterdir():
+        match = re.fullmatch(r"([0-9]{1,8})\.png", path.name, re.I)
+        if match:
+            i = int(match[1])
+            if i in files or path.is_symlink() or not path.is_file():
+                raise ValueError(f"Duplicate or invalid PNG {path}")
+            files[i] = path
+    if not files or sorted(files) != list(range(len(files))):
+        raise ValueError(f"Expected consecutive zero-based PNGs in {folder}")
+    return [files[i] for i in range(len(files))]
+
+
+def _inspect(files, dimensions):
+    checksums = []
+    for path in files:
+        if not 57 <= path.stat().st_size <= 64 << 20:
+            raise ValueError(f"Unexpected PNG length at {path}")
+        with path.open("rb") as f:
+            header = f.read(26)
+        if header[:16] != b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR":
+            raise ValueError(f"Expected PNG at {path}")
+        size = struct.unpack_from(">II", header, 16)
+        if dimensions is None:
+            dimensions = size
+        if size != dimensions or header[24] != 8 or header[25] not in (2, 6):
+            raise ValueError(f"Expected uniform 8-bit RGB or RGBA pictures at {path}")
+        checksums.append(seq._file(path))
+    return dimensions, checksums
+
+
+def _distinct_frames(files, rows, dims):
+    """Check the selected RGB pictures, independent of compression or metadata."""
+    from PIL import Image
+
+    seen = set()
+    for row in rows:
+        path = files[row["shot"]][row["localFrame"]]
+        with Image.open(path, formats=["PNG"]) as image:
+            if (image.size != dims or image.mode not in ("RGB", "RGBA")
+                    or "transparency" in image.info or getattr(image, "n_frames", 1) != 1):
+                raise ValueError(f"Expected one opaque PNG at {path}")
+            if image.mode == "RGBA" and image.getchannel("A").getextrema() != (255, 255):
+                raise ValueError(f"Transparent picture at {path}")
+            pixels = seq._digest(image.convert("RGB").tobytes())
+        if pixels in seen:
+            raise ValueError(f"Repeated source pixels at {path}")
+        seen.add(pixels)
+
+
+def _cycles(files, hashes, take, dims):
+    """If a Cycles recipe is present, bind every frame to its source project."""
+    root = files[0].parent
+    if not (root / "render.json").exists() and not (root / ".frames").exists():
+        return None
+    recipe, digest = seq._json(root / "render.json")
+    shot = recipe.get("shot", {})
+    if not (
+        take is not None and recipe.get("version") == 1 and seq._sha(recipe.get("capture"))
+        and shot.get("name") == "Mira" and shot.get("take") == take
+        and shot.get("frames") == seq.TAKE and shot.get("fps") == seq.FPS
+        and shot.get("seconds") == 5 and (shot.get("width"), shot.get("height")) == dims
+    ):
+        raise ValueError("Stale Cycles project or render recipe")
+    for i, (file, frame) in enumerate(zip(files, hashes)):
+        if file.name != f"{i:04}.png":
+            raise ValueError(f"Unexpected Cycles frame name: {file.name}")
+        stamp = seq._json(root / ".frames" / (file.stem + ".json"))[0]
+        if stamp.get("render") != digest or stamp.get("files", {}).get(file.name) != frame:
+            raise ValueError(f"Stale Cycles picture: {file.name}")
+    return digest
+
+
+def _encode(folder, files, plan, burn):
+    # Match the presenter sRGB to limited-range BT.709 conversion. No
+    # frame-rate resampling and no soundtrack from the product footage.
+    vf = (
+        "scale=out_color_matrix=bt709:out_range=tv,format=yuv444p10le,"
+        "colorspace=iall=bt709:itrc=iec61966-2-1:irange=tv:all=bt709:range=tv:format=yuv420p"
+    )
+    if burn:
+        vf += ",ass=captions.ass"
+    cmd = [
+        "ffmpeg", "-v", "error", "-nostdin", "-xerror", "-n", "-filter_threads", "1",
+        "-threads", "1", "-noautorotate", "-framerate", str(seq.FPS),
+        "-c:v", "png", "-f", "image2pipe", "-i", "pipe:0",
+        "-threads", "1", "-f", "wav", "-i", "narration.wav",
+        "-map", "0:v:0", "-map", "1:a:0", "-vf", vf, "-fps_mode", "passthrough",
+        "-c:v", "libx264", "-threads:v", "1", "-preset", "fast", "-crf", "16", "-pix_fmt", "yuv420p",
+        "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-color_range", "tv",
+        "-c:a", "aac", "-threads:a", "1", "-profile:a", "aac_low", "-b:a", "192k",
+        "-movflags", "+faststart", "sequence.mp4",
+        "-map", "0:v:0", "-c:v", "copy", "-f", "framehash", "-hash", "sha256", "input.sha256",
+    ]
+    with subprocess.Popen(cmd, cwd=folder, stdin=subprocess.PIPE) as process:
+        with process.stdin as sink:
+            for row in plan["frames"]:
+                path = files[row["shot"]][row["localFrame"]]
+                with path.open("rb") as src:
+                    while data := src.read(1 << 18):
+                        sink.write(data)
+        if process.wait():
+            raise ValueError("FFmpeg could not encode the sequence")
+
+
+def _stage(folder, plan, files, hashes, dims, hook, close, review, burn):
+    from sequence_check import check, sidecar, subtitles
+
+    recipes = {
+        name: _cycles(files[name], hashes[name], plan["sources"][name]["take"], dims)
+        for name in ("hook", "close")
+    }
+    pcm = seq.soundtrack(hook, close)
+    with wave.open(str(folder / "narration.wav"), "wb") as audio:
+        audio.setparams((2, 2, seq.RATE, seq.SAMPLES, "NONE", "not compressed"))
+        audio.writeframes(pcm)
+    _write(folder / "sequence.json", plan)
+    (folder / "captions.vtt").write_text(sidecar(plan), encoding="utf-8")
+    if burn:
+        (folder / "captions.ass").write_text(subtitles(plan), encoding="utf-8")
+    _encode(folder, files, plan, burn)
+    names = ["sequence.json", "sequence.mp4", "narration.wav", "captions.vtt", "input.sha256"]
+    if burn:
+        names.append("captions.ass")
+    ffmpeg = subprocess.check_output(["ffmpeg", "-version"], text=True).splitlines()[0]
+    delivery = dict(
+        schema="presenter.delivery/1", review=review, width=dims[0], height=dims[1], burn=burn,
+        encoder=ffmpeg, renderer=plan["renderer"], png=hashes, cycles=recipes, pcmSha256=seq._digest(pcm),
+        files={name: seq._file(folder / name) for name in names},
+    )
+    _write(folder / "delivery.json", delivery)
+    report = check(folder, hook, close)
+    _write(folder / "check.json", report)
+    return report
+
+
+def assemble(
+    hook, close, hook_png, detail_png, close_png, destination, *,
+    review=False, edit=None, captions=None, burn=False, renderer="unbound",
+):
+    from sequence_check import dimensions
+
+    dest = Path(destination).absolute()
+    if dest.exists() or dest.is_symlink():
+        raise FileExistsError(f"Use a new directory: {dest}")
+    files = {"hook": pictures(hook_png), "detail": pictures(detail_png), "close": pictures(close_png)}
+    if len(files["hook"]) != seq.TAKE or len(files["close"]) != seq.TAKE:
+        raise ValueError("Expected exactly 120 frames in each presenter take")
+    dims, hashes = None, {}
+    for name, paths in files.items():
+        dims, hashes[name] = _inspect(paths, dims)
+        dimensions(*dims, review)
+    plan = seq.resolve(
+        hook, close, detail_frames=len(files["detail"]), edit=edit, captions=captions,
+        renderer=renderer, detail_hash=seq._hash(hashes["detail"]),
+    )
+    selected = [hashes[r["shot"]][r["localFrame"]] for r in plan["frames"]]
+    if len(set(selected)) != seq.FRAMES:
+        raise ValueError("Repeated source PNG in the selected edit")
+    _distinct_frames(files, plan["frames"], dims)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".sequence-", dir=dest.parent) as tmp:
+        stage = Path(tmp) / "export"
+        stage.mkdir()
+        report = _stage(stage, plan, files, hashes, dims, hook, close, review, burn)
+        if dest.exists() or dest.is_symlink():
+            raise FileExistsError(f"Output appeared during encoding: {dest}")
+        stage.rename(dest)
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("hook", "close", "hook_png", "detail_png", "close_png", "output"):
+        parser.add_argument(name, type=Path)
+    parser.add_argument("--review", action="store_true", help="allow smaller exact 9:16 frames")
+    parser.add_argument("--burn", action="store_true", help="also burn captions at displayed frame starts")
+    parser.add_argument("--renderer", default="unbound", help="renderer version and settings label")
+    parser.add_argument("--captions", type=Path, help="caption edits as a JSON object keyed by cue ID")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--glass", action="store_true", help="cut 3840 samples before the first glass")
+    group.add_argument("--edit", type=Path, help="one visualCut JSON object")
+    args = parser.parse_args()
+    edit = seq._json(args.edit)[0] if args.edit else None
+    if args.glass:
+        edit = seq.visual_cut("glass", occurrence=1, edge="start", offset_samples=-3840)
+    report = assemble(
+        args.hook, args.close, args.hook_png, args.detail_png, args.close_png, args.output,
+        review=args.review, burn=args.burn, renderer=args.renderer, edit=edit,
+        captions=seq._json(args.captions)[0] if args.captions else None,
+    )
+    print(json.dumps(report, indent=2))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,249 @@
+"""Independently check the assembled 360-frame film, including the decoded media."""
+
+import argparse
+from fractions import Fraction
+import json
+from pathlib import Path
+import re
+import wave
+
+import sequence as seq
+from filmcheck import _pipe, audio_lag, require
+
+
+def dimensions(width, height, review):
+    require(
+        type(review) is bool and type(width) is int and type(height) is int and 72 <= width <= 1080
+        and width % 2 == 0 and width * 16 == height * 9,
+        "Use even 9:16 dimensions from 72x128 through 1080x1920",
+    )
+    require(review or width == 1080, "Delivery requires 1080x1920. Use --review for smaller pictures.")
+
+
+def sidecar(plan):
+    def time(sample):
+        # Clamp nearest-ms rounding to the same half-open set of frame
+        # starts. 2000 samples -> 41 ms, but 2001 samples -> 42 ms.
+        frame = (sample + seq.STEP - 1) // seq.STEP
+        lower = (frame - 1) * 1000 // seq.FPS + 1
+        upper = frame * 1000 // seq.FPS
+        ms = min(upper, max(lower, (sample + 24) // 48))
+        return f"00:00:{ms // 1000:02}.{ms % 1000:03}"
+
+    from html import escape
+
+    lines = ["WEBVTT", ""]
+    for cue in plan["captions"]:
+        a, b = time(cue["startSample"]), time(cue["endSample"])
+        require(a != b, "Caption too short for WebVTT")
+        lines.extend([cue["id"], f"{a} --> {b}", escape(cue["text"], quote=False), ""])
+    return "\n".join(lines) + "\n"
+
+
+def subtitles(plan):
+    """ASS cues at displayed frame starts. Derive them from resolved captions."""
+    header = """[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Voice,DejaVu Sans,65,&H00FFFFFF,&H00FFFFFF,&H70000000,&H99000000,-1,0,0,0,100,100,0,0,1,3,2,2,95,95,298,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+
+    def time(n):
+        # Centiseconds rounded DOWN after selecting the first displayed
+        # frame. Earlier rounding can move a caption by a full frame.
+        frame = (n + seq.STEP - 1) // seq.STEP
+        cs = frame * 100 // seq.FPS
+        return f"0:00:{cs // 100:02}.{cs % 100:02}"
+
+    lines = [header]
+    for cue in plan["captions"]:
+        text = cue["text"]
+        require(not re.search(r"[\\{}]", text), "Burned captions require plain text without ASS controls")
+        a, b = time(cue["startSample"]), time(cue["endSample"])
+        if a != b:
+            lines.append(f"Dialogue: 0,{a},{b},Voice,,0,0,0,,{text}\n")
+    return "".join(lines)
+
+
+def _streams(source, width, height):
+    fields = (
+        "stream=index,codec_type,codec_name,profile,width,height,pix_fmt,color_range,color_space,"
+        "color_primaries,color_transfer,channels,sample_rate,time_base,start_pts,duration_ts:"
+        "packet=stream_index,pts,duration:packet_side_data=side_data_type,skip_samples,discard_padding"
+    )
+    data = _pipe(["ffprobe", "-v", "error", *source, "-show_entries", fields, "-of", "json"], 600000)
+    probe = json.loads(data)
+    require(len(probe["streams"]) == 2, "Expected one picture and one audio stream")
+    video, audio = probe["streams"]
+    require(
+        video["codec_name"] == "h264" and video["pix_fmt"] == "yuv420p"
+        and video.get("color_range") == "tv" and video.get("color_space") == "bt709"
+        and video.get("color_primaries") == video.get("color_transfer") == "bt709"
+        and (video["width"], video["height"]) == (width, height),
+        "Expected the declared H.264 9:16 BT.709 picture",
+    )
+    require(
+        audio["codec_name"] == "aac" and audio.get("profile") == "LC" and audio["channels"] == 2
+        and int(audio["sample_rate"]) == seq.RATE,
+        "Expected 48 kHz stereo AAC-LC",
+    )
+    for stream in (video, audio):
+        duration = stream["duration_ts"] * Fraction(stream["time_base"])
+        require(stream["start_pts"] == 0 and duration == 15, "Unexpected stream timing")
+    packets = probe["packets"]
+    tick = Fraction(video["time_base"]) * seq.FPS
+    frames = sorted(p["pts"] * tick for p in packets if p["stream_index"] == video["index"])
+    require(frames == list(range(seq.FRAMES)), "Non-contiguous video presentation timestamps")
+    require(
+        all(p["duration"] * tick == 1 for p in packets if p["stream_index"] == video["index"]),
+        "Unexpected video packet duration",
+    )
+    snd = [p for p in packets if p["stream_index"] == audio["index"]]
+    require(snd and Fraction(audio["time_base"]) == Fraction(1, seq.RATE), "Unexpected audio time base")
+    skip = sum(item.get("skip_samples", 0) for item in snd[0].get("side_data_list", []))
+    require(snd[0]["pts"] == -skip and 0 <= skip <= 1024, "Incorrect AAC priming")
+    t = -skip
+    for p in snd:
+        require(p["pts"] == t and 0 < p["duration"] <= 1024, "Audio gap or overlap")
+        t += p["duration"]
+    require(t == seq.SAMPLES, "Wrong AAC presentation length")
+    return dict(packets=len(snd), skipSamples=skip, presentedSamples=t)
+
+
+def _decoded(args):
+    # Frame hashes stream the full-resolution *decoded* pictures without
+    # retaining a frame stack. Also flag low-motion runs longer than 250 ms.
+    vf = "freezedetect=n=0.0001:d=0.25,metadata=mode=print:key=lavfi.freezedetect.freeze_start:file=-"
+    raw = _pipe([
+        *args, "-map", "0:v:0", "-vf", vf, "-fps_mode", "passthrough", "-threads", "1",
+        "-f", "framehash", "-hash", "sha256", "pipe:1",
+    ], 131072).decode()
+    require("freeze_start" not in raw, "Decoded picture freeze for at least 250 ms")
+    hashes = re.findall(r",\s*([0-9a-f]{64})$", raw, re.M)
+    require(len(hashes) == seq.FRAMES, "Missing decoded pictures")
+    require(len(set(hashes)) == seq.FRAMES, "Duplicate decoded picture")
+    return seq._hash(hashes)
+
+
+def _audio(master, decoded):
+    import numpy as np
+
+    samples, odd = divmod(len(decoded), 4)
+    padding = samples - seq.SAMPLES
+    require(not odd and 0 <= padding < 1024, "Missing audio samples or excessive end padding")
+    decoded = decoded[: 4 * seq.SAMPLES]
+    # AAC may bleed across a hard cut with active narration. The stock
+    # takes have silent tails and heads, so verify the entire product gap.
+    first, last = 4 * seq.BLOCK, 8 * seq.BLOCK
+    a = first + (4096 if any(master[first - 8192 : first]) else 0)
+    b = last - (4096 if any(master[last : last + 8192]) else 0)
+    mid = decoded[a:b]
+    peak = int(np.abs(np.frombuffer(mid, "<i2").astype(np.int32)).max())
+    require(peak <= 8, "Unexpected audio in the silent product interval")
+    clips = {}
+    for name, start in (("hook", 0), ("close", 2 * seq.BLOCK)):
+        span = slice(4 * start, 4 * (start + seq.BLOCK))
+        lag = audio_lag(master[span], decoded[span], 0)
+        require(
+            lag["lagSamples"] is not None and abs(lag["lagSamples"]) <= 1,
+            f"{name} AAC waveform differs from source or is late",
+        )
+        # The delay probe uses the stronger channel. Compare the waveform
+        # on both channels to detect missing or replaced stereo content.
+        a = np.frombuffer(master[span], "<i2").reshape(-1, 2).astype(float)
+        b = np.frombuffer(decoded[span], "<i2").reshape(-1, 2).astype(float)
+        error = np.sum((a - b) ** 2, axis=0) / np.maximum(1, np.sum(a * a, axis=0))
+        require(np.all(error < 0.08), f"{name} decoded channel mismatch")
+        clips[name] = dict(lag=lag, relativeError=error.tolist())
+    return dict(decodedSamples=samples, endPadding=padding, quietPeak=peak, clips=clips)
+
+
+def _picture_inputs(info, selected):
+    """Selected RGB bytes and compositing inputs, distinct from the edit plan."""
+    return seq._hash([
+        "presenter.picture-inputs/1", info["renderer"], info["encoder"],
+        info["width"], info["height"], seq.FPS, selected,
+        info["burn"], info["files"]["captions.ass"] if info["burn"] else None,
+    ])
+
+
+def check(directory, hook, close):
+    root = Path(directory).resolve()
+    info = seq._json(root / "delivery.json")[0]
+    require(info.get("schema") == "presenter.delivery/1", "Unexpected delivery schema")
+    w, h = info["width"], info["height"]
+    dimensions(w, h, info["review"])
+    names = {"sequence.mp4", "sequence.json", "narration.wav", "captions.vtt", "input.sha256"}
+    if info["burn"]:
+        names.add("captions.ass")
+    require(set(info["files"]) == names, "Unexpected set of delivery files")
+    for name in names:
+        require(seq._file(root / name) == info["files"][name], f"Changed {name}")
+    plan = seq._json(root / "sequence.json")[0]
+    hashes = info["png"]
+    require(set(hashes) == {"hook", "detail", "close"}, "Unexpected RGB sources")
+    for name, frames in hashes.items():
+        require(
+            isinstance(frames, list) and (name == "detail" or len(frames) == seq.TAKE)
+            and all(seq._sha(digest) for digest in frames),
+            "Invalid RGB source hashes",
+        )
+    seq.verify(
+        plan, hook, close, renderer=info["renderer"],
+        detail_hash=seq._hash(hashes["detail"]), detail_frames=len(hashes["detail"]),
+    )
+    for name in ("hook", "close"):
+        recipe = info["cycles"][name]
+        if recipe is not None:
+            require(seq._sha(recipe) and plan["sources"][name]["take"] is not None, "Missing Cycles source")
+    inputs = (root / "input.sha256").read_text("ascii")
+    fed = re.findall(r",\s*([0-9a-f]{64})$", inputs, re.M)
+    expected = [hashes[r["shot"]][r["localFrame"]] for r in plan["frames"]]
+    require(fed == expected, "Encoder input differs from the sequence")
+    require(len(set(expected)) == seq.FRAMES, "Duplicate source picture")
+    require((root / "captions.vtt").read_text("utf-8") == sidecar(plan), "Stale captions")
+    if info["burn"]:
+        require((root / "captions.ass").read_text("utf-8") == subtitles(plan), "Stale burned captions")
+    with wave.open(str(root / "narration.wav"), "rb") as f:
+        require(
+            (f.getnchannels(), f.getsampwidth(), f.getframerate(), f.getnframes())
+            == (2, 2, seq.RATE, seq.SAMPLES), "Unexpected WAV format or length",
+        )
+        master = f.readframes(seq.SAMPLES)
+    require(
+        seq._digest(master) == info["pcmSha256"] and master == seq.soundtrack(hook, close),
+        "Narration must equal the original hook, silence and close sample for sample",
+    )
+    source = ["-threads", "1", "-protocol_whitelist", "file", "-f", "mov", "-i", str(root / "sequence.mp4")]
+    clock = _streams(source, w, h)
+    args = ["ffmpeg", "-v", "error", "-nostdin", "-xerror", "-filter_threads", "1", *source]
+    decoded = _pipe(
+        [*args, "-map", "0:a:0", "-threads", "1", "-f", "s16le", "pipe:1"],
+        4 * (seq.SAMPLES + 1024),
+    )
+    audio = _audio(master, decoded)
+    video = _decoded(args)
+    return dict(
+        schema="presenter.sequence-check/1", review=info["review"], width=w, height=h, fps=seq.FPS,
+        frames=seq.FRAMES, seconds=15, sampleRate=seq.RATE, stereoPcm16=seq._digest(master),
+        aac={**clock, **audio}, decodedPicturesSha256=video, captions=len(plan["captions"]),
+        burn=info["burn"], cuts=plan["cuts"], picture=plan["picture"],
+        pictureInputsSha256=_picture_inputs(info, expected),
+        movieSha256=info["files"]["sequence.mp4"],
+    )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    for arg in ("directory", "hook", "close"):
+        parser.add_argument(arg, type=Path)
+    args = parser.parse_args()
+    print(json.dumps(check(args.directory, args.hook, args.close), indent=2))
