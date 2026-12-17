@@ -14,7 +14,7 @@ import { fileMetadata } from './file-metadata.mjs';
 import { webPackage } from './web.mjs';
 import { copyrightLine } from './credits.mjs';
 import { offlineDriver, openOfflineBrowser } from './offline-webgl.mjs';
-import { compactStageFormat, legacyStageAssets, maximumPoseChanges, packStageTake } from './stage-take.mjs';
+import { compactStageFormat, maximumPoseChanges, needsIndexedStage, packStageTake } from './stage-take.mjs';
 import { maxGameScriptBytes } from './game-input.mjs';
 import { commandInput, recordAuthoredGame, validateCommands, verifyAuthoredReplay } from './game-recording.mjs';
 import { encodeSubtitleSidecars } from './subtitles.mjs';
@@ -110,7 +110,7 @@ function persistRecording(project, name, path, take, replay, compact = false) {
   let bytes;
   if (take.format === 'riffglass.stage-take/1') {
     const poses = take.samples.reduce((sum, frame) => sum + frame[2].length, 0);
-    if (!compact && take.scene.assets.length <= legacyStageAssets && poses <= maximumPoseChanges) bytes = JSON.stringify(take) + '\n';
+    if (!compact && poses <= maximumPoseChanges && !needsIndexedStage(take)) bytes = JSON.stringify(take) + '\n';
     if (!bytes || Buffer.byteLength(bytes) > maximumTake) {
       const original = take;
       take = packStageTake(original, { indexed: compact });

@@ -534,6 +534,7 @@ export const methods = {
     movedTo: { params: [parameter('at', 'Point3')], result: 'Body' },
   },
   Scene3D: {
+    withInstances: { params: [parameter('nodes', 'List<Node3D>')], result: 'Scene3D' },
     pick: { params: [
       parameter('x', 'Float'), parameter('y', 'Float'), parameter('time', 'Time', 0), parameter('aspect', 'Float', 16 / 9),
     ], result: 'Option<SurfaceHit>' },

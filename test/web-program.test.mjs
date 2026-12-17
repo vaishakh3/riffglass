@@ -68,3 +68,39 @@ test('a dormant branch keeps lambda arguments, defaults and literal script text'
   const hud = evaluator.layout(game.hud, { ...game.initial, done: true });
   assert.equal(hud.at(-1).text, message);
 });
+
+test('a large constant grove fits the first draw in both the program and its standalone HTML', async () => {
+  const root = fileURLToPath(new URL('../templates/stage/', import.meta.url));
+  const source = `
+const pine = box(0.3m, 0.5m, 0.1m)
+const trees = range(4095).map(i =>
+    object3d("tree" + text(i), pine, point3((i % 64) * 0.5m, 0m, (i / 64) * 0.5m),
+        yaw = seeded(5, i) * 360deg).withDetail(25m, pine))
+const cam = perspective(point3(3m, 1m, 2m), point3(0m, 0m, 0m))
+record Flight(n: Int)
+system fly(s: Flight, input: WorldInput) -> Flight { return Flight(s.n + 1) }
+fn draw(s: Flight) -> Scene3D {
+    let ship = object3d("ship", pine, point3(1m, 1m, s.n * 0.1m))
+    return scene3d([ship], cam).withInstances(trees)
+}
+game Grove { initial = Flight(0) step = fly draw = draw tickRate = 30 }
+export Grove to "trees.html"`;
+  const game = text => loadProject(root, new Map(), { overlay: new Map([['main.rg', text]]) }).game('Grove');
+  const plan = game(source);
+  const [id, , program, , runtime] = await packaged(plan, startAuthoredPlayer);
+  const evaluator = runtime.createEvaluator(program);
+  const actual = runtime.makeAuthoredGame(evaluator.evaluate(id), evaluator);
+  const expected = core.makeAuthoredGame(plan.value, plan.evaluator);
+  for (let tick = 0; tick < 3; tick++) {
+    const a = actual.snapshot().scene, b = expected.snapshot().scene;
+    assert.equal(a.objects.length, 4096);
+    assert.equal(a.objects[0].position[2], tick * 0.1);
+    assert.equal(JSON.stringify(a), JSON.stringify(b));
+    actual.step({});
+    expected.step({});
+  }
+  // An equivalent placement list built every tick still spends the draw budget.
+  const dynamic = source.replace('const trees = ', 'fn make() -> List<Node3D> { return ')
+    .replace('const cam', '}\nconst cam').replace('withInstances(trees)', 'withInstances(make())');
+  assert.throws(() => game(dynamic), { code: 'RG303' });
+});

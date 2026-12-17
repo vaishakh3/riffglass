@@ -7,6 +7,10 @@ export const maximumPoseChanges = 85_000;
 export const compactStageFormat = 'riffglass.stage-take/2';
 export const indexedStageFormat = 'riffglass.stage-take/3';
 export const legacyStageAssets = 256;
+export const legacyStageObjects = 256;
+export const maximumStageObjects = 4096;
+// A wide frame spends the same total slot budget as several legacy ticks.
+export const maximumStageRows = (maxAuthoredRecordingTicks + 1) * legacyStageObjects;
 export const maximumAssetParts = 8192;
 export const maximumAssetBytes = 96 * 1024 * 1024;
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -25,8 +29,9 @@ export function samePose(previous, pose) {
 // level advances, a stationary object may change draw slots without changing
 // any part of its pose. A slot number copies the row, never an asset.
 function packFrames(frames, indexed) {
-  let changes = 0;
+  let changes = 0, slotsUsed = 0;
   const samples = frames.map(([view, background, objects, ...light], tick) => {
+    slotsUsed = countStageRows(slotsUsed, objects.length);
     const previous = frames[tick - 1]?.[2] ?? [];
     let slots;
     const rows = objects.map((pose, slot) => {
@@ -44,8 +49,24 @@ function packFrames(frames, indexed) {
   return { changes, samples };
 }
 
+export function needsIndexedStage(take) {
+  return take.scene.assets.length > legacyStageAssets || take.samples.some(frame => frame[2].length > legacyStageObjects);
+}
+
+// A fixed pitch or roll is stored as a single local quaternion.
+export function rigidStagePose(row) {
+  return row.length === 7 || row.length === 9 && row[7] === null && Array.isArray(row[8]?.tilt) && Object.keys(row[8]).length === 1;
+}
+
+export function countStageRows(total, slots) {
+  if (slots > maximumStageObjects || total + slots > maximumStageRows) {
+    throw new Diagnostic('RG405', 'A stage take allows 4,096 objects per frame and 524,544 rows in total.');
+  }
+  return total + slots;
+}
+
 export function packStageTake(take, { indexed = false } = {}) {
-  indexed ||= take.scene.assets.length > legacyStageAssets;
+  indexed ||= needsIndexedStage(take);
   let packed = packFrames(take.samples, indexed);
   if (!indexed && packed.changes > maximumPoseChanges) {
     indexed = true;
@@ -89,10 +110,12 @@ export function unpackStageTake(take, invalid) {
   if (!Array.isArray(take.samples) || take.samples.length !== take.endTick + 1 ||
       take.samples.length > maxAuthoredRecordingTicks + 1) invalid('invalid compact stage track length.');
   const indexed = take.format === indexedStageFormat;
-  let previous = [], count = 0;
+  const limit = indexed ? maximumStageObjects : legacyStageObjects;
+  let previous = [], count = 0, rows = 0;
   const samples = take.samples.map(frame => {
     if (!Array.isArray(frame) || frame.length < 3 || frame.length > 4 ||
-        !Array.isArray(frame[2]) || frame[2].length > 256) invalid('invalid compact stage frame.');
+        !Array.isArray(frame[2]) || frame[2].length > limit) invalid('invalid compact stage frame.');
+    if ((rows += frame[2].length) > maximumStageRows) invalid('too many expanded stage rows.');
     const objects = frame[2].map((pose, slot) => {
       if (pose === null || indexed && typeof pose === 'number') {
         const from = pose ?? slot;

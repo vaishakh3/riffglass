@@ -30,8 +30,8 @@ export function matteID(name) {
 
 export function objectMattes(names, size, samples) {
   const unique = [...new Set(names)].sort();
-  // Keep one uint32 per ranked slot. At most 256 objects × 32 poses
-  // can contribute to a shot. Dense shutters can need 18 bits for
+  // Keep one uint32 per ranked slot. Check the union of visible IDs
+  // across the shutter. Dense shutters can need 18 bits for
   // 1024 paths × 32 poses × four spatial samples per output pixel.
   const bits = samples > 65535 ? 14 : 16;
   const increment = 1 << bits;

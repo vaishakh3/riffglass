@@ -2,7 +2,9 @@ import { createHash } from 'node:crypto';
 import { Diagnostic } from './diagnostic.mjs';
 import { core, hash } from './project.mjs';
 import { capturedGameAudio, maxRecordedCues } from './game-audio.mjs';
-import { maximumAssetBytes, maximumAssetParts, maximumPoseChanges, samePose } from './stage-take.mjs';
+import {
+  countStageRows, legacyStageObjects, maximumAssetBytes, maximumAssetParts, maximumPoseChanges, rigidStagePose, samePose,
+} from './stage-take.mjs';
 import { maxAuthoredRecordingTicks as maximumTicks } from './game-input.mjs';
 
 const controls = ['up', 'down', 'left', 'right', 'action'];
@@ -90,7 +92,7 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = [], legac
   const objectRigs = new Map();
   const rigs = [];
   let assetParts = 0, assetBytes = 2, hasActors = false;
-  let eventBytes = 0, spans = 0;
+  let eventBytes = 0, spans = 0, rows = 0;
   let count = 0;
 
   function meshIndex(mesh, actor) {
@@ -133,6 +135,9 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = [], legac
   function record(snapshot) {
     if (stage) {
       const { view, background, objects } = snapshot.scene;
+      rows = countStageRows(rows, objects.length);
+      const wide = objects.length > legacyStageObjects;
+      let complex = 0;
       const light = packedLight(snapshot.scene.light);
       const previous = samples.at(-1)?.[2];
       let previousByName;
@@ -180,6 +185,9 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = [], legac
             throw new Diagnostic('RG405', 'The take exceeds 85,000 captured sphere motion segments.');
           }
           pose[8] = { ...turns, sweep: sweep.segments };
+        }
+        if (wide && (rig || !rigidStagePose(pose) || !core.rigidInstanceMesh(mesh)) && ++complex > legacyStageObjects) {
+          throw new Diagnostic('RG405', 'A wide stage frame supports at most 256 complex objects.');
         }
         if (samePose(prior, pose)) return prior;
         if (++count > maximumPoseChanges) throw new Diagnostic('RG405', 'The take exceeds 85,000 changed object poses.');

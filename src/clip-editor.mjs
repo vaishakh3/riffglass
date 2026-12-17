@@ -68,7 +68,7 @@ export function createClipEditor({
         });
         const mirrorError = reflectionProblem(meshes);
         if (mirrorError) fault('RG305', mirrorError, loc);
-        if (!validSceneMeshes(meshes)) fault('RG305', 'The replacement appearance exceeds the mesh budget in a recorded frame.', loc);
+        if (!validSceneMeshes(meshes, objects.length > 256)) fault('RG305', 'The replacement appearance exceeds the mesh budget in a recorded frame.', loc);
       }
     }
     const edit = { ...take };

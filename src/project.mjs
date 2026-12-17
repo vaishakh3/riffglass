@@ -19,7 +19,10 @@ import { largeTextureProfile, targetTextures } from './image-input.mjs';
 import { skyAsset, skyFromPixels, textureAsset, textureFromPixels, validateTextureAssets } from './texture-assets.mjs';
 import { lockedPackages } from './packages.mjs';
 import { createGameSaveCodec } from './game-saves.mjs';
-import { compactStageFormat, indexedStageFormat, legacyStageAssets, maximumAssetParts, maximumPoseChanges, unpackStageTake } from './stage-take.mjs';
+import {
+  compactStageFormat, indexedStageFormat, legacyStageAssets, legacyStageObjects, maximumAssetParts,
+  maximumPoseChanges, maximumStageObjects, rigidStagePose, unpackStageTake,
+} from './stage-take.mjs';
 import { bakeGameSounds, decodeGameAudio } from './game-audio.mjs';
 import { lettering } from './lettering.mjs';
 import { fontLimit, fontPath, typographyFiles, validateTypeface } from './typography.mjs';
@@ -459,6 +462,8 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
     scene = { ...scene, assets };
     const color = value => typeof value === 'string' && /^#[a-f0-9]{6}$/i.test(value);
     const actors = new Map(), expressions = new Map();
+    const rigged = new Set(unseenRigs);
+    const limit = indexed ? maximumStageObjects : legacyStageObjects;
     let previousObjects, spans = 0;
     // A sweep ends at this tick. Its starting center and orientation
     // come from the previous frame, never from the file a second time.
@@ -556,19 +561,24 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
           !['perspective', 'orthographic'].includes(view.mode) || !point(view.eye) || !point(view.target) ||
           Math.hypot(...view.eye.map((axis, i) => axis - view.target[i])) < 0.001 || !Number.isFinite(view.size) ||
           (view.mode === 'perspective' ? view.size < 10 || view.size > 140 : view.size < 0.01 || view.size > 20_000) ||
-          !color(background) || !Array.isArray(objects) || objects.length > 256 || (!packed && (count += objects.length) > maximumPoseChanges)) {
+          !color(background) || !Array.isArray(objects) || objects.length > limit || (!packed && (count += objects.length) > maximumPoseChanges)) {
         invalid('invalid stage camera or frame.');
       }
       const ids = new Set();
       const meshes = [];
-      let previousById;
+      const wide = objects.length > legacyStageObjects;
+      let complex = 0, previousById;
       for (const row of objects) {
         if (!Array.isArray(row) || row.length < 7 || row.length > 9 || typeof row[0] !== 'string' ||
             !/^[A-Za-z_][\w-]{0,63}$/.test(row[0]) || ids.has(row[0]) ||
             !integer(row[1], 0, scene.assets.length - 1) || !row.slice(2, 5).every(axis => coordinate(axis, 1e7)) ||
             !Number.isFinite(row[5]) || row[5] < 0 || row[5] >= 360 ||
             !Number.isFinite(row[6]) || row[6] < 1e-9 || row[6] > 1e6) invalid('invalid captured object transform.');
-        meshes.push(scene.assets[row[1]]);
+        const mesh = scene.assets[row[1]];
+        if (wide && (rigged.has(row[0]) || !rigidStagePose(row) || !core.rigidInstanceMesh(mesh)) && ++complex > legacyStageObjects) {
+          invalid('a wide stage frame supports at most 256 complex objects.');
+        }
+        meshes.push(mesh);
         if (row.length === 9) {
           const turns = row[8];
           if (!turns || typeof turns !== 'object' || Array.isArray(turns) || !Object.keys(turns).length ||
@@ -587,7 +597,6 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
         }
         const motion = row[7];
         if (motion && !Array.isArray(motion) && typeof motion === 'object') {
-          const mesh = scene.assets[row[1]];
           if (!actors.has(mesh)) {
             const skin = mesh[0]?.skin;
             const key = JSON.stringify(skin);
@@ -610,7 +619,7 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
             if (!action(blend) || !(weight || fade)) invalid('invalid captured skeletal blend.');
           }
         } else if (row.length === 8 || row.length === 9 && row[7] !== null) {
-          checkShapes(scene.assets[row[1]], row[7]);
+          checkShapes(mesh, row[7]);
         }
         ids.add(row[0]);
         unseenRigs.delete(row[0]);
@@ -619,7 +628,7 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
       previousObjects = objects;
       const mirrorError = core.reflectionProblem(meshes);
       if (mirrorError) invalid(mirrorError);
-      if (!core.validSceneMeshes(meshes)) invalid('the captured frame exceeds the mesh budget.');
+      if (!core.validSceneMeshes(meshes, wide)) invalid('the captured frame exceeds the mesh budget.');
     }
     if (unseenRigs.size) invalid('a rig binding has no recorded object poses.');
   } else {

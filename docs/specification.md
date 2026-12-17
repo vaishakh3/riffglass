@@ -112,7 +112,9 @@ Every evaluation ends. A `fn` or an `asset` may call itself, directly or through
 | One game tick, timeline rule, or save migration | 20,000 |
 | One game draw call | 120,000 |
 
-The budget counts work, not time, so the same program exhausts it at the same point on every host.
+A draw can first encounter a constant `List<Node3D>` when a player enters a new area. Such constants share one additional 500,000-unit construction budget per draw, including their nested dependencies. The evaluator remembers completed constants. A list computed directly in the draw still spends the 120,000-unit budget. Each nonempty `.withInstances()` spends one unit per node in the result even when the list is cached.
+
+The budget measures work so the same program exhausts it at the same point on every host.
 
 ### Effects
 

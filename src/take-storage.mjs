@@ -6,7 +6,8 @@ import { maxAuthoredRecordingTicks } from './game-input.mjs';
 import { audioRate } from './media-format.mjs';
 import { atomic, fileInside, hash, maximumTake, readProjectFile, relativePath, validateTake } from './project.mjs';
 import {
-  compactStageFormat, indexedStageFormat, legacyStageAssets, maximumAssetBytes, maximumAssetParts, maximumPoseChanges,
+  compactStageFormat, indexedStageFormat, legacyStageAssets, legacyStageObjects,
+  maximumAssetBytes, maximumAssetParts, maximumPoseChanges, maximumStageObjects, maximumStageRows,
 } from './stage-take.mjs';
 import { textureBudget } from './texture-assets.mjs';
 
@@ -183,10 +184,12 @@ function readBlock(bytes, offset, block) {
 function checkModel(take, format) {
   if (take?.format !== format || !within(take.endTick, maxAuthoredRecordingTicks) ||
       !Array.isArray(take.samples) || take.samples.length !== take.endTick + 1) fail('Invalid archived stage track.');
-  let changes = 0;
+  const limit = format === indexedStageFormat ? maximumStageObjects : legacyStageObjects;
+  let changes = 0, rows = 0;
   for (const frame of take.samples) {
     if (!Array.isArray(frame) || frame.length < 3 || frame.length > 4 ||
-        !Array.isArray(frame[2]) || frame[2].length > 256) fail('Invalid archived stage frame.');
+        !Array.isArray(frame[2]) || frame[2].length > limit) fail('Invalid archived stage frame.');
+    if ((rows += frame[2].length) > maximumStageRows) fail('Too many expanded stage rows in archive.');
     for (const pose of frame[2]) {
       if (format !== fullStageFormat && (pose === null || typeof pose === 'number')) continue;
       if (++changes > maximumPoseChanges) fail('Too many archived stage poses.');

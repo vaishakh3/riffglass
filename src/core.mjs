@@ -304,14 +304,27 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     }
     return meshTriangles.get(mesh);
   }
-  function validSceneMeshes(meshes) {
-    let expanded = 0;
+  // Meshes are immutable. The recorder and the loader use the same test
+  // as the authoring path for placements beyond the moving-node budget.
+  const rigidInstances = new WeakMap();
+  function rigidInstanceMesh(mesh) {
+    if (!rigidInstances.has(mesh)) {
+      rigidInstances.set(mesh, mesh.every(part => !part.skin && !part.shapes && !part.waves && !part.mirror));
+    }
+    return rigidInstances.get(mesh);
+  }
+  function validSceneMeshes(meshes, dense = false, layer) {
+    let expanded = layer?.expanded ?? 0;
     for (const mesh of meshes) expanded += mesh.length;
-    if (expanded <= 1024) return true;
+    if (!dense && expanded <= 1024) return true;
     if (expanded > 16_384) return false;
-    let distinct = 0;
-    for (const mesh of new Set(meshes)) if ((distinct += mesh.length) > 1024) return false;
-    let triangles = 0;
+    let distinct = layer?.parts ?? 0;
+    if (distinct > 1024) return false;
+    for (const mesh of new Set(meshes)) {
+      if (!layer?.meshes.has(mesh) && (distinct += mesh.length) > 1024) return false;
+    }
+    let triangles = layer?.triangles ?? 0;
+    if (triangles > 4_194_304) return false;
     for (const mesh of meshes) {
       if ((triangles += triangleCount(mesh)) > 4_194_304) return false;
     }
@@ -361,16 +374,72 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     if (usage === 2) return { fieldTime: time };
   }
 
-  function sceneGraph(nodes, view, background, loc) {
-    if (!nodes.length || nodes.length > 256) fault('RG308', 'A scene needs 1–256 nodes.', loc);
+  function sceneMeshes(nodes) {
     const meshes = [];
     for (const node of nodes) {
       if (node.mesh) meshes.push(node.mesh);
       if (node.detail) for (const level of node.detail) meshes.push(level.mesh);
     }
-    if (!validSceneMeshes(meshes)) {
-      fault('RG308', 'A scene supports 1024 distinct mesh parts. Reuse a shared mesh for up to 16,384 placed parts and 4,194,304 triangles.', loc);
+    return meshes;
+  }
+  function sceneLimit(loc) {
+    fault('RG308', 'A scene supports 1024 distinct mesh parts. Reuse a shared mesh for up to 16,384 placed parts and 4,194,304 triangles.', loc);
+  }
+
+  // The source list is immutable. A game can move the camera or replace
+  // its actors every tick without rechecking every tree in the district.
+  // Always recheck the combined budget and ID clashes with the new actors.
+  const instanceLayers = new WeakMap(), fixedTails = new WeakMap();
+  function withInstances(base, nodes, loc) {
+    const count = base.nodes.length + nodes.length;
+    if (count > 4096) fault('RG308', 'A scene with instances supports up to 4,096 nodes including the original scene.', loc);
+    let layer = instanceLayers.get(nodes);
+    if (!layer) {
+      const ids = new Set();
+      let fixed = true;
+      for (const node of nodes) {
+        if (!node.mesh || node.parent || node.keys || node.play || node.float || node.rig || node.tumble ||
+            node.shaping || node.pose.sweep || !rigidInstanceMesh(node.mesh) ||
+            node.detail?.some(level => !rigidInstanceMesh(level.mesh))) {
+          fault('RG308', 'withInstances() needs independent rigid objects. Put "' + node.id + '" in scene3d() instead.', loc);
+        }
+        if (ids.has(node.id)) fault('RG308', 'Duplicate object ID ' + node.id + '.', loc);
+        ids.add(node.id);
+        if (node.detail || node.pose.tilt || !validWorldPose(node.pose)) fixed = false;
+      }
+      const meshes = new Set();
+      let parts = 0, expanded = 0, triangles = 0, fields = 0;
+      for (const mesh of sceneMeshes(nodes)) {
+        expanded += mesh.length;
+        triangles += triangleCount(mesh);
+        if (meshes.has(mesh)) continue;
+        parts += mesh.length;
+        meshes.add(mesh);
+        if (fieldTools) fields = Math.max(fields, meshFields(mesh));
+      }
+      // Defer camera-dependent LOD, invalid transforms and rotated meshes
+      // to the usual sampler. Never pin a baked copy of a tilted prop here.
+      const objects = fixed && nodes.map(({ id, mesh, pose: { position, yaw, scale } }) =>
+        Object.freeze({ id, mesh, position, yaw, scale }));
+      layer = { ids, meshes, parts, expanded, triangles, fields, objects };
+      instanceLayers.set(nodes, layer);
     }
+    for (const node of base.nodes) {
+      if (layer.ids.has(node.id)) fault('RG308', 'Duplicate object ID ' + node.id + '.', loc);
+    }
+    if (!validSceneMeshes(sceneMeshes(base.nodes), count > 256, layer)) sceneLimit(loc);
+    const all = base.nodes.concat(nodes);
+    if (layer.objects) fixedTails.set(all, { active: base.nodes, objects: layer.objects });
+    const fields = Math.max(base.fields ?? 0, layer.fields);
+    return { ...base, nodes: all, ...(fields && { fields }) };
+  }
+
+  function sceneGraph(nodes, view, background, loc) {
+    if (!nodes.length || nodes.length > 256) {
+      fault('RG308', 'A scene needs 1–256 nodes. Add independent rigid objects with .withInstances().', loc);
+    }
+    const meshes = sceneMeshes(nodes);
+    if (!validSceneMeshes(meshes)) sceneLimit(loc);
     const mirrorError = reflectionProblem(nodes);
     if (mirrorError) fault('RG308', mirrorError, loc);
     if (!colorPattern.test(background)) fault('RG308', 'A scene background needs a six-digit hex color.', loc);
@@ -897,14 +966,20 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     if (shaped) Object.defineProperty(object, 'morph', { value: shaped });
     return object;
   }
+  function validWorldPose(pose) {
+    return Number.isFinite(pose.scale) && pose.scale <= 1e6 && pose.scale >= 1e-9 &&
+      !pose.position.some(value => Math.abs(value) > 1e7);
+  }
   // `world` receives every node's world pose, including groups. Choose levels of detail against `view`.
   function sampleScene(scene, time, world, view = scene.view, posesOnly = false, animated = false, legacy = false, selection, mount) {
     const objects = [];
     // A flat display list does not need an id map. Tracking and inspection
     // pass their own map and still receive every pose, including groups.
-    if (!world && scene.nodes.some(node => node.parent !== undefined)) world = new Map();
+    const fixed = !world && !posesOnly && !selection && !mount && fixedTails.get(scene.nodes);
+    const nodes = fixed ? fixed.active : scene.nodes;
+    if (!world && nodes.some(node => node.parent)) world = new Map();
     let previousMesh, drift, waves;
-    for (const node of scene.nodes) {
+    for (const node of nodes) {
       const local = samplePose(node, time);
       const parent = world?.get(node.parent);
       let pose = local;
@@ -922,7 +997,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         if (parent.tilt) pose.tilt = product(heading(-local.yaw), product(parent.tilt, rotation(local.yaw, local.tilt)));
         else if (local.tilt) pose.tilt = local.tilt;
       }
-      if (!Number.isFinite(pose.scale) || pose.scale > 1e6 || pose.scale < 1e-9 || pose.position.some(value => Math.abs(value) > 1e7)) {
+      if (!validWorldPose(pose)) {
         fault('RG308', `World transform for ${node.id} exceeds the scene coordinate limits.`);
       }
       world?.set(node.id, pose);
@@ -1004,7 +1079,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         ...(node.rig && { rig: node.rig }) }, turns, asNumber(time), actor));
     }
     return { kind: 'scene3d', view: scene.view, background: scene.background, ...(scene.light && { light: scene.light }),
-      ...((scene.fields || scene.light?.water) && fieldClock(scene.fields, asNumber(time), scene.light)), objects };
+      ...((scene.fields || scene.light?.water) && fieldClock(scene.fields, asNumber(time), scene.light)),
+      objects: fixed ? objects.concat(fixed.objects) : objects };
   }
   function part(kind, size, sides) {
     if (size.some(value => !Number.isFinite(value) || value < 0.001 || value > 1000)) {
@@ -1264,12 +1340,13 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     }
     const plans = new Map(declarations);
     const cache = new Map();
-    let budget = 0, meshUnits = 0;
+    let budget = 0, meshUnits = 0, sceneryBudget;
     let screenTools, editClip, spherePaths;
     function begin(limit) {
       screenTools?.begin();
       budget = limit;
       meshUnits = 0;
+      sceneryBudget = undefined;
     }
     // How many function calls are running inside one another.
     let depth = 0;
@@ -1335,7 +1412,20 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           ...(typeof guide !== 'string' && { instructionsMessage: guide }),
         };
       }
-      else result = expr(decl.value, empty());
+      else if (sceneryBudget !== undefined && decl.kind === 'const' && decl.type === 'List<Node3D>') {
+        // A draw may first enter a new district after many ticks. Build
+        // constant placements once, using one shared allowance for all
+        // lists first reached here, including any nested dependencies.
+        const drawBudget = budget;
+        budget = sceneryBudget;
+        sceneryBudget = undefined;
+        try {
+          result = expr(decl.value, empty());
+        } finally {
+          sceneryBudget = budget;
+          budget = drawBudget;
+        }
+      } else result = expr(decl.value, empty());
       // A sound carries its declaration so a music layer can name it in a take.
       if (decl.kind === 'sound') result = { ...result, id };
       cache.set(id, result);
@@ -3413,6 +3503,10 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
             fault('RG308', 'Motion rotation must be "shortest" or "unwrapped".', node.loc);
           }
           return { ...target, keys: a, easing: b, rotation: c };
+        case 'withInstances':
+          if (!a.length) return target;
+          charge(target.nodes.length + a.length, node.loc);
+          return withInstances(target, a, node.loc);
         case 'lit':
         case 'withLights':
         case 'withShadowMaps':
@@ -3588,7 +3682,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         return invoke(id, [state, input], emit);
       },
       migrateState(id, state) { begin(20_000); return invoke(id, [state]); },
-      layout(id, state) { begin(120_000); return invoke(id, [state]); },
+      layout(id, state) { begin(120_000); sceneryBudget = 500_000; return invoke(id, [state]); },
       wording,
       schemas: [...plans]
         .filter(([, decl]) => decl.kind === 'event')
@@ -3866,7 +3960,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     curveTools, easings, soundAt, synthesizeSound: tools.synthesizeSound, sampleSphere: spheres?.sample,
   });
   return { createEvaluator, soundRecipe, fieldTools, sampleSphere: spheres?.sample, rotation, rotated, basisTurn, makeRace, makeAuthoredGame, gameControls, timeline, sampleScene, samplePose, validRigidRig, sameRigidRig, rigChannels, validPartKey,
-    packTextureMeshes, hydrateTextureMeshes, validSceneMeshes, reflectionProblem, triangleCount, prepareSkin: actorAt?.prepare, mapNames, shapeAmount, shapeSlope, maxSubtitleCues, subtitleCue, subtitleTrack,
+    packTextureMeshes, hydrateTextureMeshes, rigidInstanceMesh, validSceneMeshes, reflectionProblem, triangleCount, prepareSkin: actorAt?.prepare, mapNames, shapeAmount, shapeSlope, maxSubtitleCues, subtitleCue, subtitleTrack,
     fraction, decimal, zero, one, add, sub, mul, div, asNumber, show, compare, ceil, frameTime, tickTime, timeAt, random };
 }
 

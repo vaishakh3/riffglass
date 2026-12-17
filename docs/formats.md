@@ -221,7 +221,9 @@ By default the recorder chooses the first format that fits. Add `--compact` to `
 
 For example, two objects trade places between frames. After `[a, b]`, version 3 can store `[1, 0]` to draw `[b, a]`. Both poses still advance on their own animation clocks. Only the preceding frame is addressable. A new object, a changed mesh or a return after a gap requires a full row. The first frame has no references. This lets a camera move through a large level without charging a pose every time scenery shifts by one slot.
 
-Every version allows 256 visible objects per frame, 2,048 input ticks plus the initial frame, 85,000 explicit poses, 8,192 mesh parts across the take and a 32 MiB file. A changing strip of ski tracks can contribute one new mesh per tick. The per-frame drawing limits still apply.
+Versions 1 and 2 allow 256 visible objects per frame. A frame with 257–4,096 objects selects version 3 automatically, even on a short capture. At most 256 of those objects can have shape weights, skeletal animation, rig bindings, waves, mirrors or extra motion channels. The others use rigid placements with optional fixed tilt.
+
+Every version allows 2,048 input ticks plus the initial frame, 85,000 explicit poses, 8,192 mesh parts across the take and a 32 MiB file. The full track can hold 524,544 object rows, including held and reordered slots. At a constant 4,096 visible objects that fits 128 frames including tick zero. A changing strip of ski tracks can contribute one new mesh per tick. The per-frame drawing limits still apply.
 
 The compressed `scene` has four fields. The `codec` identifies zlib in version 2 or Brotli in version 3. `bytes` is the uncompressed UTF-8 length of the JSON assets array, `digest` is the lowercase SHA-256 of those bytes and `data` is the padded base64 stream. The reader limits expansion to the declared size, up to 96 MiB, rejects trailing data and checks the digest. Textures, sound, events and cameras remain separate. The immutable take name hashes the exact file bytes, including compression. Replays hash the logical draw inputs before storage. [Round-trip and damage tests](../test/stage-take.test.mjs)
 

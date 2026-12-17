@@ -66,14 +66,15 @@ function takeTrack({ clip, start }, id, from, to, fps, projectFrame, budget) {
   // Include the bounding ticks for interpolation at fractional frame times.
   const first = at(from), final = at(to - 1);
   const begin = Number(first.n / first.d), last = Number(ceil(final));
-  // Charge the whole window before reading a row. The stage validator
-  // bounds every tick to 256 slots, even if the subject never appears.
+  // Charge one unit per tick and another for every additional block
+  // of up to 256 slots, even if the subject never appears.
   budget.left -= last - begin + 1;
   if (budget.left < 0) return;
   const gaps = [], samples = [];
   let prior, slot = 0;
   for (let tick = begin; tick <= last; tick++) {
     const rows = take.samples[tick - take.startTick][2];
+    if (rows.length > 256 && (budget.left -= Math.ceil(rows.length / 256) - 1) < 0) return;
     // Compact recordings often reuse the same pose in the same slot.
     // A change of draw order must still follow the requested ID.
     if (rows[slot]?.[0] !== id) {

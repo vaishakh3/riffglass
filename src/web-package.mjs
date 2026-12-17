@@ -340,7 +340,7 @@ const operations = {
   'ray-index.mjs': pickingOps,
   'picking.mjs': screenOps,
   'turntable.mjs': ['turntable', 'orbit'],
-  'scene-lighting.mjs': ['turntable', 'orbit', ...Object.keys(methods.Scene3D).filter(key => key !== 'pick' && key !== 'raycast'), 'withPanelTrack'],
+  'scene-lighting.mjs': ['turntable', 'orbit', ...Object.keys(methods.Scene3D).filter(key => key !== 'pick' && key !== 'raycast' && key !== 'withInstances'), 'withPanelTrack'],
   'fields.mjs': ['fieldValue', 'fieldInput', 'colorField', 'rgbField', 'noiseField', 'surface', 'bakeSurface', 'withSurface', 'vertexColors', 'displaced', 'warped'],
   'csg.mjs': ['union', 'subtract', 'intersect'],
   'unwrap.mjs': ['unwrap', 'unwrapShade'],

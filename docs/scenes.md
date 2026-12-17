@@ -93,6 +93,24 @@ const dome = Skyline()
 
 Both renderers reject objects wholly outside the view. A reflected view runs its own test. An invisible object can still cast a shadow. WebGL retains unchanged instance buffers and shadow maps. A batch of rigid meshes sends 24 bytes per placement for translation, yaw and scale. When a placement tips, the batch grows to 40 bytes per placement for a quaternion. Instances can share the same vertex buffers as they rotate, including in films. Morphs, skinning, waves and rotated mirror surfaces still change the vertices. `stats()` on the internal stage renderer reports `instances`, `visibleInstances`, `culled`, color `triangles`, `shadowTriangles`, `shadowCalls`, updated `shadowMaps`, `reusedShadowMaps`, transform `uploads` and `uploadedBytes` for the main pass. These counters exclude preceding mirror and underwater passes.
 
+Use `.withInstances(nodes)` for a stand of trees, a street or a field of obstacles. Keep the actors in `scene3d`. Each prop still has an ID, so you can pick a single tree, track it or hide it in the film.
+
+```riffglass
+const post = box(0.28m, 2m, 0.28m).paint("#248072")
+const field = range(1024).map(i => object3d("post-" + text(i), post,
+    point3((i % 32) * 2m, 1m, ((i - i % 32) / 32) * 2m)))
+const gate = object3d("gate", box(2m, 3m, 0.4m).paint("#e57336"), point3(31m, 1.5m, 31m))
+const eye = perspective(point3(34m, 9m, 45m), point3(31m, 0m, 31m))
+const district = scene3d([gate], eye).withInstances(field).lit(point3(2m, 4m, 1m))
+video District { sequence [sceneShot(district, 1s)] }
+export District to "district.mp4" at 24fps
+```
+
+- A scene starts with 1–256 nodes. Append independent rigid objects in source order up to **4,096 total nodes**, including groups. IDs must be unique across the whole scene. An empty list leaves it unchanged. Build each repeated mesh once and reuse it.
+- Each placement can set position, yaw, pitch, roll, uniform scale and distance-based detail. Choose a new list each game tick to add or remove scenery. Put parented objects, groups, keyed motion, turns over time, floating objects, animated meshes, rig bindings, waves and mirrors in the initial scene.
+- Reuse a constant list across draws to avoid repeated construction and validation. The renderer groups compatible meshes. Different materials, clipping and shadow passes can require additional draw calls.
+- The [take format](formats.md) records up to 524,544 object rows, including held placements and the initial picture. At 4,096 objects per picture, 128 pictures fit. For longer runs choose a [nearby subset](#selecting-nearby-scenery) before recording.
+
 ## Scene and camera contract
 
 ```riffglass
@@ -201,7 +219,7 @@ export Portrait to "portrait.mp4" at 24fps
 - Lit frames are compared in CI with Three.js renders of the same triangles, sun, sky and materials (`MeshLambertMaterial` for paint, `MeshStandardMaterial` for `material()` parts, PCF shadows). Matte, tone-mapped, emissive, lamp, spot and spot-shadow cases agree within 2 code values on at least 99.5% of pixels; a metal highlight differs by more than that on about 1.1% of pixels. CI makes the Three.js picture on a software GPU; a run by hand with Three.js drawing on an NVIDIA T4 gave the same figures, so the metal difference is in the shading, not the rasterizer.
 - `.graded(exposure = 1, tone = "aces")` scales light and applies a tone curve: `"aces"` (the Hill fit that Three.js uses), `"neutral"` (Khronos PBR Neutral) or `"none"`. Without `graded()` light above full brightness clips.
 - Software, WebGL2 and WebGPU share lighting equations. Rasterizer coverage and antialiasing can differ at silhouettes. A game take records the light at each tick. See the [lit example](examples/lit-yard.rg) and [browser profiles](webgpu.md).
-- The scene profile allows up to 256 nodes and 1,024 parts across distinct meshes, including detail levels. To repeat a complex prop, build it once in a `const` and pass that value to each `object3d`. Above 1,024 placed parts, a scene can use up to 16,384 placed parts and 4,194,304 triangles in total before culling. Takes and appearance replacements use the same limits. For PNG and film delivery, select the software renderer, `--renderer webgl` or `--renderer webgpu`.
+- A scene supports 1,024 parts across distinct meshes, including detail levels. The [repeated scenery](#repeated-scenery) limits are 16,384 placed parts and 4,194,304 triangles before culling. The triangle limit applies above 256 nodes or 1,024 placed parts. Takes and appearance replacements follow the same work limits. For PNG and film delivery, select the software renderer, `--renderer webgl` or `--renderer webgpu`.
 
 The Kinetic Signal source shows reusable procedural assets, a parented rotor track, and two camera projections. The Docking Bay source shows repeatable game state, an authored collision rule, capture and reframing. The baked stage format stores unique meshes with per-tick object poses, view, and events. It allows spawning, removal or repaints by recording the visible objects at each tick.
 
@@ -379,4 +397,4 @@ let close = markers.along(eye, ahead, 3m)
 - Keep an `ObjectGrid` in a constant. The `count` field gives its object count and `cellSize` its cell size (1–1,000 m). A cell close to a typical query radius is a useful starting point.
 - `grid.near(at, radius)` returns a `List<Node3D>` inside a horizontal disc. `grid.along(from, to, radius)` uses the distance to a finite segment with round ends. Both include boundary points, ignore height and preserve source order. Keep pivot and query X and Z within ±10,000 m. Radius runs from 0 to 10,000 m.
 - Allow space for large objects, their shadows and off-axis camera angles. Haze can hide distant transitions. These queries use pivots, so even part of a visible mesh can disappear if you choose a short range.
-- The grid stays in memory. Each drawn scene still admits 256 nodes. A game take records only the objects selected for each tick. For a wider film camera, include extra scenery when recording.
+- The grid stays in memory. Pass up to 256 nodes to `scene3d`, or pass independent rigid results to `.withInstances()` within the [scene limits](#repeated-scenery). A game take records only the objects selected for each tick. For a wider film camera, include extra scenery when recording.
