@@ -152,7 +152,7 @@ def _pair(weights, face, oral):
     return keys, skin * 1000, ferr * 1000, teeth * 1000, oerr * 1000
 
 
-def _pose_bases(source):
+def _pose_bases(source, section=None):
     face, oral = source.actors["face"], source.actors["oral"]
     pivot, motion = _motion(source, face)
     origin, dental = _motion(source, oral)
@@ -165,6 +165,9 @@ def _pose_bases(source):
         set(oral.shapes) == {"open", "smile", "wide", "round", "seal"}
         and set(oral.shapes).issubset(face.shapes), "Missing oral shapes",
     )
+    if section is not None:
+        motion = {k: v[section] for k, v in motion.items()}
+        dental = {k: v[section] for k, v in dental.items()}
     tracks = motion["weights"]
     columns = [face.shapes.index(key) for key in oral.shapes]
     require(np.array_equal(tracks[:, columns], dental["weights"]), "Mismatched face and jaw tracks")
@@ -310,6 +313,36 @@ def _contact(source):
     return rows
 
 
+def _recheck_pairs(count, pairs, section, *, width=64):
+    """Retest the original conservative candidate set on overlapping key windows."""
+    require(count >= 2 and width >= 1, "Invalid clearance window")
+    for start in range(0, count - 1, width):
+        # Adjacent sections share their endpoint. An excursion across a window
+        # boundary must not disappear from the sweep.
+        end = min(start + width, count - 1)
+        first, second, keys = section(slice(start, end + 1))
+        require(len(keys) == end + 1 - start, "Incomplete clearance window")
+        hit = check_pair(first, second, pairs, keys)
+        if hit:
+            return hit._replace(key=hit.key + start)
+    return None
+
+
+def _recheck_skin(source, name, target, detail, pairs):
+    # Deep points of the mouth lining are partly bound to the torso. A cap
+    # over the entire head turn can enclose more of the tongue than the actual
+    # surface. Bound those same pairs over shorter arcs with identical padding.
+    face = source.actors["face"]
+    (part,) = [p for p in source.actors["oral"].parts if p.name == target]
+
+    def section(indices):
+        keys, positions, radii, teeth, error = _pose_bases(source, indices)
+        skin = _surfaces(face, positions, radii, detail)[name]
+        return skin, mesh(teeth, part.faces, error + PAD), keys
+
+    return _recheck_pairs(len(source.grid), pairs, section)
+
+
 def verify(source):
     face, oral = source.actors["face"], source.actors["oral"]
     weights, coeff, uncertainty, teeth, oral_error = _pose_bases(source)
@@ -319,10 +352,13 @@ def verify(source):
     arches = {part.name: mesh(teeth, part.faces, oral_error + PAD) for part in oral.parts}
     oral_bounds = {k: boxes(m, weights) for k, m in arches.items()}
 
-    def inspect(stage, name, model, bound, targets):
+    def inspect(stage, name, model, bound, targets, subdivision=None):
         for target in targets:
             pairs = near(bound, oral_bounds[target], MARGIN)
             witness = check_pair(model, arches[target], pairs, weights)
+            if witness and name in SURFACES:
+                print(stage, name, target, "checking shorter head rotation arcs", flush=True)
+                witness = _recheck_skin(source, name, target, subdivision, pairs)
             if witness:
                 key, first, second = witness
                 times = source.grid[key : key + 2]
@@ -340,7 +376,7 @@ def verify(source):
     for label, surface in (("native", None), ("subdivided", detail)):
         models = _surfaces(face, coeff, uncertainty, surface)
         for name, model in models.items():
-            inspect(label, name, model, boxes(model, weights), ARCHES)
+            inspect(label, name, model, boxes(model, weights), ARCHES, surface)
     if "lip" in face.joints:
         print("Native lower lip to upper arch at frame starts (mm)", _contact(source), flush=True)
 
