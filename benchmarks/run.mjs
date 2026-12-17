@@ -9,19 +9,22 @@ import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 import { core, json, loadProject } from '../src/project.mjs';
 import { initializeProject } from '../src/templates.mjs';
+import { groveFixture, groveOutcomes } from './grove.mjs';
 import { filmFixture, workflowEvidence } from './workflow.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const { values } = parseArgs({ options: {
   chrome: { type: 'string' }, output: { type: 'string' }, image: { type: 'string' },
   view: { type: 'string' }, size: { type: 'string' }, headed: { type: 'boolean' }, smoke: { type: 'boolean' },
-  instances: { type: 'string' }, dense: { type: 'boolean' }, detail: { type: 'boolean' }, difference: { type: 'boolean' },
+  instances: { type: 'string' }, three: { type: 'string' }, dense: { type: 'boolean' }, detail: { type: 'boolean' }, difference: { type: 'boolean' },
   swiftshader: { type: 'boolean' }, gpu: { type: 'boolean' }, film: { type: 'boolean' }, 'dual-context': { type: 'boolean' },
 } });
 const view = values.view ?? 'chase';
-assert.ok(['chase', 'top', 'stage', 'lit'].includes(view), 'Choose --view chase, top, stage or lit.');
+assert.ok(['chase', 'top', 'stage', 'lit', 'grove'].includes(view), 'Choose --view chase, top, stage, lit or grove.');
+assert.ok(view === 'grove' || values.three === undefined, 'Use --three with --view grove.');
+assert.ok(view !== 'grove' || !(values.dense || values.detail || values.difference), 'The grove uses a fixed mesh.');
 const instances = values.instances === undefined ? undefined : Number(values.instances);
-assert.ok(instances === undefined || (['stage', 'lit'].includes(view) && Number.isSafeInteger(instances) && instances >= 2 && instances <= (view === 'lit' ? 4096 : 256)),
+assert.ok(view === 'grove' || instances === undefined || (['stage', 'lit'].includes(view) && Number.isSafeInteger(instances) && instances >= 2 && instances <= (view === 'lit' ? 4096 : 256)),
   'Choose --instances 2 through 256 with --view stage, or 2 through 4096 with --view lit.');
 const dimensions = /^(\d+)x(\d+)$/.exec(values.size ?? '640x360');
 assert.ok(dimensions, 'Set --size in WIDTHxHEIGHT format.');
@@ -190,9 +193,10 @@ if (values.difference) {
   process.exit(0);
 }
 
-const input = values.film ? await filmFixture() : view === 'lit' ? litGameFixture() : view === 'stage' ? stageGameFixture() : gameplayFixture();
-const { samples, fps, eventFrame } = input;
-const fixture = json(input.meshes ? { meshes: input.meshes, width, height, samples, ...(input.light ? { light: input.light } : {}) } : { game: input.game, width, height, samples });
+const input = view === 'grove' ? groveFixture(instances, values.three) :
+  values.film ? await filmFixture() : view === 'lit' ? litGameFixture() : view === 'stage' ? stageGameFixture() : gameplayFixture();
+const { samples, fps, eventFrame, grove } = input;
+const fixture = json(input.meshes ? { meshes: input.meshes, width, height, samples, ...(grove && { grove }), ...(input.light ? { light: input.light } : {}) } : { game: input.game, width, height, samples });
 const html = `<!doctype html><meta charset="utf-8">
 <style>
 html{color-scheme:dark;background:#14101d}body{margin:0}main{margin:0}
@@ -205,7 +209,7 @@ img,canvas{display:block;width:100%;height:auto}canvas{width:${width}px;height:$
 const routes = new Map([
   ['/', { body: html, type: 'text/html' }],
   ['/fixture.json', { body: fixture, type: 'application/json' }],
-  ...['benchmarks/webgl-page.mjs', 'benchmarks/stage-page.mjs', 'benchmarks/lit-page.mjs', 'src/chase.mjs', 'src/top.mjs', 'src/webgl-batch.mjs', 'src/graphics.mjs', 'src/morph-stream.mjs', 'src/stage-gl.mjs']
+  ...['benchmarks/webgl-page.mjs', 'benchmarks/stage-page.mjs', 'benchmarks/grove-page.mjs', 'benchmarks/lit-page.mjs', 'src/chase.mjs', 'src/top.mjs', 'src/webgl-batch.mjs', 'src/graphics.mjs', 'src/morph-stream.mjs', 'src/stage-gl.mjs']
     .map(file => ['/' + file, { path: resolve(root, file), type: 'text/javascript' }]),
   ...['three.module.js', 'three.core.js']
     .map(file => ['/three/' + file, { path: resolve(root, 'node_modules/three/build', file), type: 'text/javascript' }]),
@@ -269,8 +273,8 @@ async function measureGame(page) {
   const throughput = [];
   // Whichever engine went first after the timed-query runs was slow for its first few batches, so one unrecorded
   // pass of each comes first.
-  if (view === 'lit') for (const name of new Set(order)) await page.evaluate(args => window.measureThroughput(...args), [name, 4, batchFrames]);
-  if (view === 'lit') for (const name of order) {
+  if (grove || view === 'lit') for (const name of new Set(order)) await page.evaluate(args => window.measureThroughput(...args), [name, 4, batchFrames]);
+  if (grove || view === 'lit') for (const name of order) {
     throughput.push(await page.evaluate(args => window.measureThroughput(...args), [name, values.smoke ? 2 : 12, batchFrames]));
   }
   const comparison = await page.evaluate(() => window.compareFrames());
@@ -292,8 +296,9 @@ async function measureGame(page) {
   }));
   if (view === 'stage') {
     for (const key of ['calls', 'triangles', 'instances']) assert.equal(results.riffglass.geometry[key], results.three.geometry[key], key);
-  } else if (view !== 'lit') assert.deepEqual(results.riffglass.geometry, results.three.geometry);
+  } else if (!grove && view !== 'lit') assert.deepEqual(results.riffglass.geometry, results.three.geometry);
   assert.deepEqual(results.riffglass.profile, results.three.profile);
+  if (grove) return { results, comparison, runs, throughput, grove: groveOutcomes(input, comparison, runs, warmup, summarize) };
   if (view === 'lit') return { results, comparison, runs, throughput };
   if (view === 'stage') return { results, comparison, runs };
   const workflow = await workflowEvidence();
@@ -343,6 +348,7 @@ try {
     engine: { three: `r${three}`, chrome: browser.version(), node: process.versions.node, headless: !values.headed },
     host: { platform: platform(), arch: arch(), release: release(), cpu: cpus()[0]?.model, memoryBytes: totalmem() },
     profile: { view, width, height, ...(instances === undefined ? {} : { instances }),
+      ...(grove && { three: grove.three, layoutHash: createHash('sha256').update(json([input.meshes, grove.props, samples])).digest('hex') }),
       ...(input.propTriangles ? { props: values.detail ? 'dense, levels of detail' : 'dense', propTriangles: input.propTriangles } : {}),
       ...(values.film ? { batch: 8, contexts: pages.length } : { warmup, frames }), order,
       fixture: createHash('sha256').update(fixture).digest('hex') },

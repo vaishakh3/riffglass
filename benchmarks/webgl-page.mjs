@@ -6,9 +6,9 @@ import { createWebGLBatch } from '/src/webgl-batch.mjs';
 import { stageFixture } from '/benchmarks/stage-page.mjs';
 import { litFixture } from '/benchmarks/lit-page.mjs';
 
-const { game, meshes, samples, width, height, light } = await fetch('/fixture.json').then(response => response.json());
+const { game, meshes, samples, width, height, light, grove } = await fetch('/fixture.json').then(response => response.json());
 const graphics = createGraphics();
-const stage = meshes && (light ? litFixture : stageFixture)(graphics, canvas, meshes, samples, light);
+const stage = meshes && (light ? litFixture : stageFixture)(graphics, canvas, meshes, samples, light ?? grove);
 const engine = game && (game.view === 'top' ? createTopEngine(graphics, game) : createChaseEngine(graphics));
 const vertices = engine?.geometry(game);
 const viewport = document.querySelector('main');
@@ -229,11 +229,13 @@ function capture(renderer, index) {
 window.compareFrames = async () => {
   const native = createRenderer('riffglass', { preserveDrawingBuffer: true });
   const baseline = createRenderer('three', { preserveDrawingBuffer: true });
-  const indexes = stage ? [0, 18, 60, 90, 132] : [60, 120, 180, 300, 420];
+  const checks = [];
+  const indexes = grove ? [0, 14, 24, 28, 29, 51, 92, 119] : stage ? [0, 18, 60, 90, 132] : [60, 120, 180, 300, 420];
   let channelError = 0;
   let differentPixels = 0;
   let maximumChannelError = 0;
   for (const index of indexes) {
+    const previousError = channelError;
     const a = capture(native, index);
     const b = capture(baseline, index);
     for (let i = 0; i < a.length; i += 4) {
@@ -246,9 +248,29 @@ window.compareFrames = async () => {
       }
       if (pixelError) differentPixels++;
     }
+    if (grove) {
+      const submissions = renderer => {
+        const { gl } = renderer;
+        if (gl.getError() !== gl.NO_ERROR || gl.isContextLost()) throw new Error('Grove WebGL failure.');
+        const { calls, triangles, instances, visibleInstances } = renderer.stats();
+        const submitted = triangles / grove.triangles;
+        if (renderer === native && visibleInstances !== submitted) throw new Error('Unexpected Grove submission count.');
+        return { calls, triangles, instances, submitted };
+      };
+      const clear = [1, 3, 5].map(i => Number.parseInt(samples[index].background.slice(i, i + 2), 16));
+      const painted = pixels => {
+        let count = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+          if (Math.abs(pixels[i] - clear[0]) > 1 || Math.abs(pixels[i + 1] - clear[1]) > 1 || Math.abs(pixels[i + 2] - clear[2]) > 1) count++;
+        }
+        return count;
+      };
+      checks.push({ index, phase: samples[index].phase, meanAbsoluteChannelError: (channelError - previousError) / (width * height * 3),
+        painted: [painted(a), painted(b)], riffglass: submissions(native), three: submissions(baseline) });
+    }
   }
   const pixels = indexes.length * width * height;
-  const previewIndex = stage ? 36 : 162;
+  const previewIndex = grove ? 14 : stage ? 36 : 162;
   const images = [native, baseline].map(renderer => {
     renderSample(renderer, previewIndex);
     const image = document.createElement('img');
@@ -268,7 +290,7 @@ window.compareFrames = async () => {
   }));
   await Promise.all(images.map(image => image.decode()));
   return {
-    indexes, previewIndex, pixels, differentPixels, maximumChannelError,
+    indexes, previewIndex, pixels, differentPixels, maximumChannelError, ...(grove && { checks }),
     meanAbsoluteChannelError: channelError / (pixels * 3),
   };
 };

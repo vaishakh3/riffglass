@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { staticGrove } from './grove-page.mjs';
 import { createStageRenderer } from '/src/stage-gl.mjs';
 
-export function stageFixture(graphics, canvas, meshes, samples) {
+export function stageFixture(graphics, canvas, meshes, samples, grove) {
+  const props = grove?.props.map(object => ({ ...object, mesh: meshes[object.mesh] }));
   const layouts = samples.map(({ view, background, objects }) => ({
-    view, background, objects: objects.map(object => ({ ...object, mesh: meshes[object.mesh] })),
+    view, background, objects: props ?? objects.map(object => ({ ...object, mesh: meshes[object.mesh] })),
   }));
   const surface = canvas();
   const reference = createStageRenderer(surface, graphics);
@@ -26,7 +28,7 @@ export function stageFixture(graphics, canvas, meshes, samples) {
   actual.getExtension('WEBGL_lose_context')?.loseContext();
 
   const capacities = new Map();
-  for (const { objects } of layouts) {
+  for (const { objects } of props ? [layouts[0]] : layouts) {
     for (const [mesh, poses] of Map.groupBy(objects, object => object.mesh)) {
       capacities.set(mesh, Math.max(capacities.get(mesh) ?? 0, poses.length));
     }
@@ -43,6 +45,21 @@ export function stageFixture(graphics, canvas, meshes, samples) {
     const camera = new THREE.Camera();
     const scene = new THREE.Scene();
     const uniforms = Object.fromEntries(['eye', 'forward', 'right', 'up', 'projection', 'perspective'].map(name => [name, { value: null }]));
+    function setView(view, background) {
+      const basis = graphics.cameraBasis(view);
+      uniforms.eye.value = view.eye;
+      uniforms.forward.value = basis.forward;
+      uniforms.right.value = basis.right;
+      uniforms.up.value = basis.up;
+      uniforms.perspective.value = view.mode === 'perspective';
+      const focal = uniforms.perspective.value ? 1 / Math.tan(view.size * Math.PI / 360) : 2 / view.size;
+      uniforms.projection.value = [focal * surface.height / surface.width, focal];
+      renderer.setClearColor(background);
+      return basis;
+    }
+    if (grove && grove.three !== 'stream') {
+      return staticGrove(renderer, gl, graphics, meshes[0], grove, layouts[0], shaders.get('perspective'), uniforms, setView);
+    }
     const materials = new Map([...shaders].map(([mode, shaderTypes]) => [mode, new THREE.RawShaderMaterial({
       vertexShader: shaderTypes.get(actual.VERTEX_SHADER),
       fragmentShader: shaderTypes.get(actual.FRAGMENT_SHADER),
@@ -51,7 +68,7 @@ export function stageFixture(graphics, canvas, meshes, samples) {
     const models = new Map();
     for (const [mesh, capacity] of capacities) {
       const geometry = new THREE.InstancedBufferGeometry();
-      const { vertices, indices, stride } = graphics.stageGeometry(mesh);
+      const { vertices, indices, stride } = grove ? graphics.drawBuffers(graphics.unlitMesh(mesh), false) : graphics.stageGeometry(mesh);
       const packed = new THREE.InterleavedBuffer(vertices, stride);
       for (const [index, name] of ['position', 'normal', 'tint'].entries()) geometry
         .setAttribute(name, new THREE.InterleavedBufferAttribute(packed, 3, index * 3));
@@ -71,17 +88,12 @@ export function stageFixture(graphics, canvas, meshes, samples) {
     return {
       canvas: surface, gl,
       render({ view, background, objects }) {
-        const basis = graphics.cameraBasis(view);
-        uniforms.eye.value = view.eye;
-        uniforms.forward.value = basis.forward;
-        uniforms.right.value = basis.right;
-        uniforms.up.value = basis.up;
-        uniforms.perspective.value = view.mode === 'perspective';
-        const focal = uniforms.perspective.value ? 1 / Math.tan(view.size * Math.PI / 360) : 2 / view.size;
-        uniforms.projection.value = [focal * surface.height / surface.width, focal];
-        renderer.setClearColor(background);
-        const visible = objects.filter(graphics.frustum(view, surface.width / surface.height, basis));
-        const groups = Map.groupBy(visible, object => object.mesh);
+        const basis = setView(view, background);
+        const inView = graphics.frustum(view, surface.width / surface.height, basis);
+        const blocks = grove && inView.blocks?.(objects);
+        const visible = blocks?.kept ?? objects.filter(inView);
+        const groups = blocks?.single && visible.length ? new Map([[visible[0].mesh, visible]])
+          : Map.groupBy(visible, object => object.mesh);
         for (const [mesh, entry] of models) {
           const poses = groups.get(mesh);
           entry.model.visible = Boolean(poses);
