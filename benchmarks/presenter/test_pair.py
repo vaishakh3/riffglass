@@ -233,3 +233,111 @@ class PairTests(unittest.TestCase):
                         pair.options([str(self.root), "--render", mode])
                 pair.options([str(self.root), "--render", "cycles", "--frames", "21"])
                 pair.options([str(self.root)])
+
+    def two_takes(self, movie=None):
+        from web import screening
+
+        cache = self.root / "cache"
+        rows = []
+        for letter, line in zip("ab", ('Look "here" & <there>.', "The second one.")):
+            site = cache / letter
+            (site / "runtime").mkdir(parents=True)
+            for filename in screening.PLAYER:
+                (site / filename).write_bytes(letter.encode())
+            (site / "index.html").write_bytes((pair.WEB / "index.html").read_bytes())
+            (site / "unused.wav").write_bytes(b"private voice take")
+            cfg = dict(
+                line=line, portraitId="mara", count=120, fps=24, takeSha256=pair.digest(site / "take.bin")
+            )
+            performance = dict(
+                seals=[10, 18] if letter == "a" else [],
+                blinks=[5, 66],
+                vowelFrame=21,
+                labiodentalFrames=[26, 27, 28] if letter == "a" else [],
+            )
+            row = dict(line=line, player=letter, performance=performance)
+            if movie:
+                name = movie + ".mp4"
+                (site / name).write_bytes(letter.encode())
+                sha = pair.digest(site / name)
+                row.update(movie="build/" + name, movieSha256=sha)
+                if movie == "native":
+                    cfg.update(proxy=name, proxySha256=sha)
+                else:
+                    cfg.update(studio=dict(src=name, sha256=sha))
+            pair.asset.record(site / "config.json", cfg)
+            rows.append(row)
+        return cache, self.root / "site", rows
+
+    def test_two_take_export_contains_only_player_files(self):
+        from web import screening
+
+        cache, out, rows = self.two_takes()
+        screening.export(cache, out, rows)
+        for i, page in enumerate((out, out / "b")):
+            inventory = {p for p in pair.inventory(page) if not p.startswith("b/")}
+            self.assertEqual(inventory, {*screening.PLAYER, "index.html", "takes.css"})
+            self.assertEqual((page / "take.bin").read_text(), "ab"[i])
+            html = (page / "index.html").read_text()
+            self.assertEqual(html.count('aria-current="page"'), 1)
+            self.assertIn("../index.html" if i else "./b/index.html", html)
+            self.assertIn("Look &quot;here&quot; &amp; &lt;there&gt;.", html)
+            self.assertIn('data-cue="21"', html)
+            self.assertEqual("Lip seal" in html, i == 0)
+            self.assertEqual('data-cue="27"' in html, i == 0)
+            self.assertNotIn("Tongue", html)
+        with self.assertRaisesRegex(ValueError, "new player directory"):
+            screening.export(cache, out, rows)
+
+    def test_review_site_rejects_private_destinations_before_build(self):
+        cache = self.root / "private"
+        cache.mkdir()
+        link = self.root / "alias"
+        link.symlink_to(cache)
+        for destination in (cache, cache / "public", link / "session", self.root):
+            with self.assertRaisesRegex(ValueError, "outside"):
+                pair.pair(pair.options([str(cache), "--site", str(destination)]))
+        self.assertFalse(list(cache.iterdir()))
+
+    def test_no_partial_site_on_failed_second_take(self):
+        from web import screening
+
+        cache, out, rows = self.two_takes("native")
+        for frame in (True, -1, 120, 1.0, "21"):
+            rows[1]["performance"]["vowelFrame"] = frame
+            with self.assertRaisesRegex(ValueError, "inspection frame"):
+                screening.export(cache, out, rows)
+        rows[1]["performance"]["vowelFrame"] = 24
+        (cache / "b/native.mp4").write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "movie differs"):
+            screening.export(cache, out, rows)
+        self.assertFalse(out.exists())
+        (cache / "b/native.mp4").write_bytes(b"b")
+        screening.export(cache, out, rows)
+        self.assertEqual((out / "b/native.mp4").read_bytes(), b"b")
+
+    def test_refuse_external_or_stale_sources(self):
+        from web import screening
+
+        cache, out, rows = self.two_takes("studio")
+        original = rows[1]["player"]
+        rows[1]["player"] = ".."
+        with self.assertRaisesRegex(ValueError, "local player"):
+            screening.export(cache, out, rows)
+        rows[1]["player"] = original
+        cfg = cache / "b/config.json"
+        obj = pair.object_json(cfg, 4096)
+        pair.asset.record(cfg, dict(obj, portraitId="nari"))
+        with self.assertRaisesRegex(ValueError, "same portrait"):
+            screening.export(cache, out, rows)
+        pair.asset.record(cfg, obj)
+        script = cache / "b/live.mjs"
+        script.rename(self.root / "script")
+        script.symlink_to(self.root / "script")
+        with self.assertRaisesRegex(ValueError, "links"):
+            screening.export(cache, out, rows)
+        self.assertFalse(out.exists())
+        script.unlink()
+        (self.root / "script").rename(script)
+        screening.export(cache, out, rows)
+        self.assertEqual((out / "studio.mp4").read_bytes(), b"a")

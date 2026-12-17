@@ -469,6 +469,10 @@ def prepare(args, model, info, revision):
 def pair(args):
     root = args.output
     root.parent.mkdir(parents=True, exist_ok=True)
+    if args.site:
+        from web import screening
+
+        screening.destination(root, args.site)
     initialize(root)
     revision = versions()
     model, info = identity(args, revision)
@@ -519,7 +523,10 @@ def pair(args):
         asset.record(out / "validation.json", report)
 
     key = dict(index=asset.fingerprint(locations), validation=asset.fingerprint(report))
-    return cached(root, "pairs", key, save) / "pair.json"
+    result = cached(root, "pairs", key, save) / "pair.json"
+    if args.site:
+        screening.export(root, args.site, locations["takes"])
+    return result
 
 
 def initialize(root):
@@ -538,6 +545,11 @@ def initialize(root):
 def options(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=lambda p: Path(p).absolute())
+    parser.add_argument(
+        "--site",
+        type=lambda p: Path(p).absolute(),
+        help="export a fresh two-take site outside the private cache",
+    )
     origin = parser.add_mutually_exclusive_group()
     origin.add_argument("--fixture", choices=("mara", "nari", "simone"), default="mara")
     origin.add_argument("--portrait", type=Path, nargs=2, metavar=("PHOTO", "LANDMARKS"))
@@ -593,7 +605,10 @@ def main():
     start = time.monotonic()
     try:
         receipt = pair(args)
-        print(json.dumps(dict(receipt=str(receipt), seconds=round(time.monotonic() - start, 3))))
+        result = dict(receipt=str(receipt), seconds=round(time.monotonic() - start, 3))
+        if args.site:
+            result["site"] = str(args.site)
+        print(json.dumps(result))
     except subprocess.CalledProcessError as exc:
         sys.exit(f"{Path(exc.cmd[0]).name} stopped with status {exc.returncode}")
     except (OSError, ValueError) as exc:

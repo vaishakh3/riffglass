@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
-async function fixture(captions, labels = {}) {
+async function fixture(captions, labels = {}, moments = []) {
   const elements = new Map();
   function get(id) {
     if (!elements.has(id)) elements.set(id, {
@@ -34,6 +34,7 @@ async function fixture(captions, labels = {}) {
     requestAnimationFrame(f) { scheduled = f; return 1; },
     cancelAnimationFrame() { scheduled = null; },
     document: { getElementById: get, querySelector: get, addEventListener() {},
+      querySelectorAll: selector => selector === '[data-cue]' ? moments : [],
       documentElement: { lang: 'en' }, createElement: tag => get(tag) },
   });
   await player;
@@ -145,4 +146,25 @@ test('captions follow half-open intervals between frames, mute, seeking and repl
   video.currentTime = .5;
   app.tick();
   assert.equal(cue.textContent, 'One');
+});
+
+test('reviewing a labelled frame always pauses and releases the scrub latch', async () => {
+  const cue = { dataset: { cue: '21' }, setAttribute(k, v) { this[k] = v; } };
+  const { video, get, button, start } = await fixture(undefined, {}, [cue]);
+  assert.equal(cue['aria-pressed'], 'false');
+  await start();
+  cue.onclick();
+  assert.equal(button.textContent, 'Play');
+  assert.equal(cue['aria-pressed'], 'true');
+  assert.equal(get('frame').value, 21);
+  assert.ok(Math.abs(video.currentTime - 21 / 24) < .001);
+  get('forward').onclick();
+  assert.equal(cue['aria-pressed'], 'false');
+  await start();
+  get('frame').valueAsNumber = 72;
+  get('frame').oninput();
+  cue.onclick();
+  get('frame').onchange();
+  assert.equal(button.textContent, 'Play');
+  assert.equal(get('frame').value, 21);
 });

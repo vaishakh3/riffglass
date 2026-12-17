@@ -80,6 +80,7 @@ async function start() {
   const caption = config.captions === undefined ? null : timedCaptions(config.captions, line, duration);
   frame.max = last;
 
+  const moments = document.querySelectorAll('[data-cue]');
   let live, usingVideo = false, hasVideo = false, playing = false, muted = false, resumeSeek = false;
   let cursor = 0, shown = -1, weight, animation, serial = 0;
   const index = () => Math.max(0, Math.min(last, Math.floor(cursor * fps + 1e-8)));
@@ -90,6 +91,9 @@ async function start() {
       shown = i;
       weight = amplitude;
       frame.value = i;
+      for (const button of moments) {
+        button.setAttribute('aria-pressed', String(Number(button.dataset.cue) === i));
+      }
       get('amount').textContent = smile.value + '%';
       get('current').textContent = 'Frame ' + String(i).padStart(3, '0');
       frame.setAttribute('aria-valuetext', 'Frame ' + i + ' of ' + last);
@@ -211,6 +215,14 @@ async function start() {
   };
   get('back').onclick = () => step(-1);
   get('forward').onclick = () => step(1);
+  // A review button always pauses. A scrub can resume on release.
+  for (const button of moments) {
+    button.onclick = () => {
+      resumeSeek = false;
+      pause();
+      seek(Number(button.dataset.cue));
+    };
+  }
   frame.oninput = () => {
     resumeSeek ||= playing;
     pause();

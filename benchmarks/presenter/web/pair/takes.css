@@ -1,0 +1,55 @@
+/* One live player per page. A take change unloads its audio and GL context. */
+.desk header { gap: 8px; justify-content: flex-start; white-space: nowrap; }
+.desk header nav { margin-left: auto; display: flex; gap: 3px; letter-spacing: 0; }
+nav a { font-size: .8rem; font-weight: 600; text-decoration: none; color: #5a392e;
+  border: 1px solid #caaf99; padding: 7px 10px; border-radius: 4px; }
+nav a:hover { background: #e6ddd0; }
+nav a[aria-current] { background: #422b24; border-color: #422b24; color: white; }
+.moments { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+.moments button { min-width: 0; font-size: .78rem; font-weight: 550; height: 34px;
+  padding: 0 .72em; border-color: #cfc4b7; color: #653723; }
+.moments button[aria-pressed=true] { background: #efe2d1; border-color: #a34429; color: #80361f; }
+.desk h1, .desk blockquote { overflow-wrap: anywhere; }
+.desk footer { margin-top: 20px; }
+.desk .expression { margin-top: 16px; padding-top: 12px; }
+@media (max-width: 940px), (max-height: 800px) {
+  nav a { font-size: .78rem; padding: 5px 9px; }
+  .moments { margin-top: 7px; gap: 4px; }
+  .moments button { font-size: .74rem; padding: 0 .6em; height: 30px; }
+  .desk footer { margin-top: 8px; }
+  .desk .expression { margin-top: 8px; padding-top: 5px; }
+}
+@media (max-width: 780px), (max-height: 560px) {
+  .desk header { font-size: 0; gap: 0; }
+  .desk header span { display: none; }
+}
+@media (max-width: 780px) and (min-height: 696px) {
+  .desk { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  header { grid-column: 2; grid-row: 1; }
+  h1 { grid-column: 1; grid-row: 1; }
+  blockquote, fieldset, footer { grid-column: 1 / -1; }
+  main { gap: 10px; }
+}
+@media (max-width: 780px) and (max-height: 695px) {
+  .desk { grid-template-columns: minmax(0, 1fr) auto; }
+  .desk header { justify-self: end; }
+  .moments { margin: 4px 0; gap: 3px; }
+  .moments button { font-size: .71rem; padding: 0 .45em; height: 27px; }
+  .desk .hint { display: none; }
+  .desk .expression { margin-top: 5px; }
+  .desk footer { margin-top: 5px; }
+}
+@media (max-width: 519px) and (max-height: 730px) {
+  .portrait { width: min(64vw, 18svh); }
+}
+@media (min-width: 781px) and (max-height: 800px) {
+  h1 { font-size: 4.5rem; margin-top: .22em; }
+  blockquote { min-height: 0; margin-bottom: 16px; }
+  fieldset { padding-top: 14px; }
+}
+@media (max-height: 540px) {
+  .desk .hint { display: none; }
+  .moments { margin: 4px 0; }
+  .desk .expression { margin-top: 4px; }
+  .desk footer { margin-top: 5px; }
+}

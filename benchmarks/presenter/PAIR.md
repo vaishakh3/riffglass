@@ -29,17 +29,30 @@ stderr. All paths inside the receipt are relative to the private output director
 Each `reading` contains `line.rg`, a `project/` folder, the word editor and `timing.json`.
 Copy a reading **out** before editing it.
 
-To inspect just the first [live player](web/), serve its own folder on localhost.
+## Review both takes
+
+Add `--site` with a **new directory outside the cache**. This copies only the files the
+players need. The exported site includes the speech, captions and meshes, plus the movies
+if you requested full renders. Check the rights to that material before sharing it.
 
 ```sh
-player=$(python3 -c 'import json; print(json.load(open(json.load(open("../pair-run.json"))["receipt"]))["takes"][0]["player"])')
-python3 -m http.server --directory "$out/$player" --bind 127.0.0.1 8071
+python3 -B "$p/pair.py" "$out" --site ../mara-watch
+python3 -m http.server --directory ../mara-watch --bind 127.0.0.1 8071
 ```
 
-Visit [the player](http://127.0.0.1:8071) in a WebGL2 browser. Change `[0]` to
-`[1]` for the second take. The player includes the animated meshes and speech.
-Keep the parent directory private. It may also contain the source crop, landmarks,
-voice metadata and previous dialogue.
+Visit [the player](http://127.0.0.1:8071) in a WebGL2 browser. Switch between **Take A**
+and **Take B**. Only the current take loads. Select **Blink**, **Lip seal** or **Vowel**
+to pause on a measured frame. The arrows step one frame at a time. The available buttons
+depend on the sounds in the line. A tongue movement may be hidden behind the teeth.
+**CC** toggles the captions. On a rendered take, **Open live 3D** keeps your position
+so you can edit the smile. No edits affect the recorded movie.
+
+To rehearse this site in local Chromium, install the repository's Playwright browser
+or set `RIFFGLASS_CHROME` to its executable. Run
+`node "$p/web/pair/smoke.mjs" ../mara-watch ../mara-check` with a fresh report directory.
+The rehearsal serves only the staged assets through Playwright's local route. It checks
+the controls, the active take and the layout at six sizes. Keep `$out` private.
+It can include the source crop, landmarks, voice metadata and previous dialogue.
 
 ## Change a single input
 
