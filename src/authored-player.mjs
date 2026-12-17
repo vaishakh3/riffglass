@@ -5,20 +5,92 @@ export function createGamePictureKey() {
   const assets = new WeakMap();
   let count = 0;
   function asset(value) {
-    if (!assets.has(value)) assets.set(value, ++count);
-    return assets.get(value);
+    const slot = assets.get(value);
+    if (slot !== undefined) return slot;
+    assets.set(value, ++count);
+    return count;
   }
-  return scene => {
+  const mesh = object => asset(object.morph?.rest ?? object.actor?.rest ?? object.waved ??
+    object.instance?.mesh ?? object.mesh);
+  const spin = object => object.instance?.spin ?? object.turns?.tilt;
+  const clip = actor => actor?.full ? asset(actor.clip) : actor?.clip.name;
+  const lighting = light => light?.image
+    ? { ...light, image: { ...light.image, texture: asset(light.image.texture) } } : light;
+  function key(scene) {
     if (Array.isArray(scene)) return JSON.stringify(scene);
     const { view, background, light, objects } = scene;
-    const lighting = light?.image ? { ...light, image: { ...light.image, texture: asset(light.image.texture) } } : light;
-    return JSON.stringify([view, background, lighting, scene.fieldTime, objects.map(object => [
-      asset(object.morph?.rest ?? object.actor?.rest ?? object.waved ?? object.instance?.mesh ?? object.mesh), object.instance?.spin ?? object.turns?.tilt, object.wave,
-      object.actor?.full ? asset(object.actor.clip) : object.actor?.clip.name, object.actor?.seconds,
+    return JSON.stringify([view, background, lighting(light), scene.fieldTime, objects.map(object => [
+      mesh(object), spin(object), object.wave, clip(object.actor), object.actor?.seconds,
       object.actor?.blend && [asset(object.actor.blend.clip), object.actor.blend.seconds, object.actor.blend.amount],
       object.position, object.yaw, object.scale, object.drift, object.morph?.amounts, light?.spheres && object.id,
     ])]);
+  }
+
+  // Remember only the last frame's scalar values. Reusing an object,
+  // position or channel array does not imply its contents stayed the same.
+  const values = [];
+  let header, used, equal;
+  function field(value) {
+    if (values[used] !== value) {
+      equal = false;
+      values[used] = value;
+    }
+    used++;
+  }
+  function vector(v) {
+    field(v?.length);
+    if (v) for (let i = 0; i < v.length; i++) field(v[i]);
+  }
+  key.same = (scene, width, height) => {
+    const grid = Array.isArray(scene);
+    const next = grid ? JSON.stringify([width, height, scene]) : JSON.stringify([
+      width, height, scene.view, scene.background, lighting(scene.light), scene.fieldTime, scene.objects.length,
+    ]);
+    equal = next === header;
+    header = undefined;
+    used = 0;
+    if (!grid) for (const object of scene.objects) {
+      field(mesh(object));
+      vector(object.position);
+      field(object.yaw);
+      field(object.scale);
+      field(object.wave);
+      field(object.drift);
+      if (scene.light?.spheres) field(object.id);
+      vector(spin(object));
+      const { actor, morph } = object;
+      field(clip(actor));
+      if (actor) {
+        field(actor.seconds);
+        field(actor.blend && asset(actor.blend.clip));
+        if (actor.blend) {
+          field(actor.blend.seconds);
+          field(actor.blend.amount);
+        }
+      }
+      const weights = morph?.amounts;
+      field(weights?.length);
+      if (weights) for (const pair of weights) {
+        field(pair[0]);
+        field(pair[1]);
+      }
+      // Reflecting actors have no separate instance. Their lazy mesh
+      // can contain a time-dependent tumble even while the clip holds.
+      if (actor || morph) {
+        if (!object.instance && object.turns?.tumble) {
+          key.reset();
+          return false;
+        }
+        vector(object.instance ? undefined : object.turns?.lean);
+      }
+    }
+    header = next;
+    if (used !== values.length) equal = false;
+    values.length = used;
+    return equal;
   };
+  key.reset = () => { header = undefined; values.length = 0; };
+  return key;
 }
 
 // Serialized into the offline web package together with the evaluator.
@@ -256,15 +328,13 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
   }
 
   const pictureKey = createPictureKey();
-  let drawnView;
   let drawnHud;
   function paint({ tick, tiles, scene, events, hud }, unchangedMaySkip = false) {
     const hudNow = unchangedMaySkip ? `${canvas.width}x${canvas.height}:${JSON.stringify(hud ?? null)}` : undefined;
     if (hudNow === undefined || hudNow !== drawnHud) paintHud(hud);
     drawnHud = hudNow;
-    const viewNow = unchangedMaySkip ? `${canvas.width}x${canvas.height}:${pictureKey(scene ?? tiles)}` : undefined;
-    const same = viewNow !== undefined && viewNow === drawnView;
-    drawnView = viewNow;
+    const same = unchangedMaySkip && pictureKey.same(scene ?? tiles, canvas.width, canvas.height);
+    if (!unchangedMaySkip) pictureKey.reset();
     if (same) {
       // Nothing in view changed.
     } else if (stage) paintStage(scene);
