@@ -2,6 +2,8 @@
 
 To retime an expression or split captions without loading a 3D model, open the [offline word editor](WORDS.md). It exports the reviewed Riffglass source. To see that performance, put the edited source in a project copy and build its player.
 
+[Draw offline PNGs from a packed player](OFFLINE.md) at any frame, including a take in a shared pair. The export returns the exact caption, sample index and renderer settings.
+
 Generate a static portrait player from a [presenter project](../README.md). Run these commands at the repository root after building the project. The web output directory must be new.
 
 ```sh
