@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
-async function fixture(captions) {
+async function fixture(captions, labels = {}) {
   const elements = new Map();
   function get(id) {
     if (!elements.has(id)) elements.set(id, {
@@ -30,7 +30,7 @@ async function fixture(captions) {
     VTTCue: class {
       constructor(start, end, text) { Object.assign(this, { start, end, text }); }
     },
-    fetch: async () => ({ ok: true, json: () => ({ count: 120, fps: 24, proxy: 'native.mp4', captions, line: 'One two.' }) }),
+    fetch: async () => ({ ok: true, json: () => ({ count: 120, fps: 24, proxy: 'native.mp4', captions, line: 'One two.', ...labels }) }),
     requestAnimationFrame(f) { scheduled = f; return 1; },
     cancelAnimationFrame() { scheduled = null; },
     document: { getElementById: get, querySelector: get, addEventListener() {},
@@ -49,6 +49,19 @@ async function fixture(captions) {
     f();
   } };
 }
+
+test('a portrait without a display label keeps its own name on the live and movie controls', async () => {
+  for (const [labels, expected] of [
+    [{ performer: 'mira', portraitId: 'nari-2' }, 'Nari-2'],
+    [{ performer: 'mira', portraitId: 'mara', displayName: 'Mara Hill' }, 'Mara Hill'],
+    [{ performer: 'ines' }, 'Inés'], [{ portraitId: '<b>' }, 'Mira'], [{}, 'Mira'],
+  ]) {
+    const { get, video } = await fixture(undefined, labels);
+    assert.equal(get('name').textContent, expected);
+    assert.equal(get('stage')['aria-label'], expected + ' speaking to camera');
+    assert.equal(video['aria-label'], expected + ' speaking to camera, rendered video');
+  }
+});
 
 test('a final media timestamp cannot pause the video before its ended event', async () => {
   const app = await fixture();

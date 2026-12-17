@@ -1,4 +1,4 @@
-# Mira and Inés in a browser
+# Play a speaking presenter in a browser
 
 To retime an expression or split captions without loading a 3D model, open the [offline word editor](WORDS.md). It exports the reviewed Riffglass source. To see that performance, put the edited source in a project copy and build its player.
 
@@ -9,7 +9,7 @@ node --expose-gc --max-old-space-size=1680 benchmarks/presenter/web/pack.mjs ../
 python3 -m http.server --directory ../mira-site --bind 127.0.0.1 8071
 ```
 
-For Inés, use the Inés project's directory and a fresh site directory in the same commands. The packer reads `performance.json` and uses **Mira** or **Inés** in the page title, heading and accessible labels. Earlier projects without that file or its `performer` field default to Mira. Both use the Riffglass target `Mira`. The footer identifies a supplied recording when `speech.json` specifies `"voice": "supplied"`.
+For Inés, use the Inés project's directory and a fresh site directory in the same commands. The packer reads `performance.json` to label the title, heading, video and canvas. A [fitted portrait](../PORTRAIT.md) uses the identity ID with the first letter capitalized. The player preserves `portraitId` separately from the shared Mira rig, so the name survives a missing display label. Stock projects use **Mira** or **Inés**. Earlier projects without labels default to Mira. All use the Riffglass target `Mira`. The footer identifies a supplied recording when `speech.json` specifies `"voice": "supplied"`.
 
 Open [the player](http://127.0.0.1:8071). Choose **Play** for the five-second performance, drag the timeline to seek, or use the two arrow buttons to move one frame at a time. On frame 104, move **Smile** between 0% and 100%. The face, eyes and mouth use the same adjustment. At a closed M, the lip smile stays zero. With `--independent-cheeks` the cheeks and lids can still respond.
 

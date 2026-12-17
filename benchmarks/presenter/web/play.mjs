@@ -63,7 +63,13 @@ async function start() {
   if (!response.ok) throw Error('Missing performance configuration.');
   const config = await response.json();
   const { fps, count, line, proxy, performer = 'mira', voiceLabel = 'Synthetic voice' } = config;
-  const displayName = config.displayName ?? (performer === 'ines' ? 'Inés' : 'Mira');
+  // A fitted portrait uses Mira's rig. Keep the credited identity separate.
+  const id = config.portraitId;
+  const displayName = config.displayName ?? (
+    typeof id === 'string' && /^[a-z][a-z0-9-]{0,31}$/.test(id)
+      ? id[0].toUpperCase() + id.slice(1)
+      : performer === 'ines' ? 'Inés' : 'Mira'
+  );
   document.title = displayName + ' • Riffglass';
   get('name').textContent = displayName;
   if (get('voice')) get('voice').textContent = voiceLabel;

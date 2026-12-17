@@ -71,6 +71,7 @@ export async function preflight(site, project, directOnly) {
   }
   assert.equal(cfg.line, speech.line);
   assert.equal(cfg.performer ?? 'mira', performer);
+  if (cfg.portraitId !== undefined) assert.equal(cfg.portraitId, perf.identity?.id, 'Wrong portrait ID');
   assert.equal(cfg.displayName ?? 'Mira', name);
   assert.equal(cfg.voiceLabel ?? 'Synthetic voice', voiceLabel);
   if (perf.audio) assert.equal(perf.audio, speech.sha256);
@@ -143,7 +144,10 @@ export async function serve(context, site, info, mode, record) {
   delete cfg.studio;
   if (mode === 'direct') delete cfg.proxy;
   if (mode === 'id' || mode === 'legacy') delete cfg.displayName;
-  if (mode === 'legacy') delete cfg.performer;
+  if (mode === 'legacy') {
+    delete cfg.performer;
+    delete cfg.portraitId;
+  }
   await context.route('**/*', async route => {
     const req = route.request(), url = new URL(req.url());
     const name = url.pathname.slice(prefix.length) || 'index.html';

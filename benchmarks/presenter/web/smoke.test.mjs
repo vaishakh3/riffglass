@@ -49,6 +49,35 @@ function mock(t, performer = 'ines') {
   return {site, project, cfg, take, write};
 }
 
+test('a portrait ID tracks the fitted identity even when its rig is Mira', async t => {
+  const { site, project, cfg, write } = mock(t, 'mira');
+  writeFileSync(join(project, 'performance.json'), JSON.stringify({
+    performer: 'mira', identity: { id: 'mara', format: 'riffglass.portrait/v1' },
+  }));
+  writeFileSync(join(site, 'index.html'), '<title>Mara • Riffglass</title><h1 id="name">Mara</h1>');
+  cfg.displayName = 'Mara';
+  write();
+  assert.equal((await preflight(site, project)).name, 'Mara'); // older pack
+  cfg.portraitId = 'mara';
+  write();
+  const info = await preflight(site, project);
+  for (const mode of ['id', 'legacy']) {
+    let request;
+    await serve({ route(_, callback) { request = callback; } }, site, info, mode, { requests: [], errors: [] });
+    const response = await request({
+      request: () => ({ url: () => 'http://127.0.0.1:18873/local/presenter/config.json',
+        method: () => 'GET', headers: () => ({}) }),
+      fulfill: result => result,
+    });
+    const fallback = JSON.parse(response.body);
+    assert.equal(fallback.displayName, undefined);
+    assert.equal(fallback.portraitId, mode === 'legacy' ? undefined : 'mara');
+  }
+  cfg.portraitId = 'nari';
+  write();
+  await assert.rejects(preflight(site, project), /Wrong portrait ID/);
+});
+
 test('an independent cheek track follows the eyes during lip closure', async t => {
   const { site, project, take, write } = mock(t);
   writeFileSync(join(project, 'performance.json'), JSON.stringify({

@@ -75,6 +75,7 @@ test('pack keeps live bytes and the renderer fingerprint while labelling both pe
     assert.equal(config.takeSha256, hash(bytes));
     assert.equal(config.wavSha256, hash(audio));
     assert.equal(config.displayName, name);
+    assert.equal(config.portraitId, undefined);
     assert.equal(config.voiceLabel, 'Supplied narration');
     assert.equal(config.line, line);
     const html = readFileSync(join(output, 'index.html'), 'utf8');
@@ -95,6 +96,7 @@ test('pack keeps live bytes and the renderer fingerprint while labelling both pe
   const identity = { format: 'riffglass.portrait/v1', id: 'mara' };
   save(metadata, { performer: 'mira', identity });
   assert.equal(pack(project, site + '-baked').displayName, 'Mara');
+  assert.equal(read(join(site + '-baked', 'config.json')).portraitId, 'mara');
   const html = readFileSync(join(site + '-baked', 'index.html'), 'utf8');
   assert.ok(html.includes('<title>Mara • Riffglass</title>'));
   for (const invalid of [null, [], { ...identity, id: '<a>' }, { ...identity, format: 'v2' }]) {

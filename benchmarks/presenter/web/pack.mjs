@@ -28,7 +28,8 @@ function labels(root) {
   }
   const { line, voice } = JSON.parse(readFileSync(resolve(root, 'speech.json'), 'utf8'));
   if (typeof line !== 'string' || !line.trim()) throw Error('Missing line in speech.json.');
-  return { ...(performance.handheld && { handheld: true }), performer, displayName, line,
+  return { ...(performance.identity && { portraitId: performance.identity.id }),
+    ...(performance.handheld && { handheld: true }), performer, displayName, line,
     voiceLabel: voice === 'supplied' ? 'Supplied narration' : 'Synthetic voice' };
 }
 
