@@ -210,6 +210,11 @@ def hook_coverage(plan, trim_hook):
     return end
 
 
+def close_coverage(plan):
+    """Closing presenter pictures stop at the cut, even when the voice continues."""
+    return plan["picture"][2]["endFrame"] - 2 * seq.TAKE
+
+
 def native_recipe(recipe, dims, count, project=None, take=None):
     shot, settings, runtime = recipe.get("shot"), recipe.get("settings"), recipe.get("runtime")
     require(
@@ -246,8 +251,13 @@ def _picture_inputs(info, selected):
 def check(directory, hook, close):
     root = Path(directory).resolve()
     info = seq._json(root / "delivery.json")[0]
-    require(info.get("schema") in ("presenter.delivery/1", "presenter.delivery/2"), "Unexpected delivery schema")
-    archived = info["schema"] == "presenter.delivery/2"
+    require(
+        info.get("schema") in ("presenter.delivery/1", "presenter.delivery/2", "presenter.delivery/3"),
+        "Unexpected delivery schema",
+    )
+    archived = info["schema"] != "presenter.delivery/1"
+    card = info["schema"] == "presenter.delivery/3"
+    shots = {"hook", "detail", "close"} | ({"card"} if card else set())
     require(("trimHook" in info) == archived, "Invalid hook trim declaration")
     w, h = info["width"], info["height"]
     dimensions(w, h, info["review"])
@@ -257,7 +267,7 @@ def check(directory, hook, close):
     if archived:
         names.update(f"cycles-{name}.json" for name, digest in cycles.items() if digest is not None)
     native = info.get("native", {})
-    require(isinstance(native, dict) and native.keys() <= {"hook", "detail", "close"}, "Invalid native shots")
+    require(isinstance(native, dict) and native.keys() <= shots, "Invalid native shots")
     for name, receipt in native.items():
         require(receipt == f"native-{name}.json", "Invalid native receipt name")
         names.add(receipt)
@@ -270,7 +280,8 @@ def check(directory, hook, close):
                 f"Changed {name}")
     plan = seq._json(root / "sequence.json")[0]
     hashes = info["png"]
-    require(set(hashes) == {"hook", "detail", "close"}, "Unexpected RGB sources")
+    require(isinstance(hashes, dict) and set(hashes) == shots, "Unexpected RGB sources")
+    require(plan.get("schema") == (seq.CARD_VERSION if card else seq.VERSION), "Mismatched sequence version")
     for name, frames in hashes.items():
         require(
             isinstance(frames, list) and all(seq._sha(digest) for digest in frames),
@@ -279,8 +290,10 @@ def check(directory, hook, close):
     seq.verify(
         plan, hook, close, renderer=info["renderer"],
         detail_hash=seq._hash(hashes["detail"]), detail_frames=len(hashes["detail"]),
+        end_hash=seq._hash(hashes["card"]) if card else None,
+        end_frames=len(hashes["card"]) if card else None,
     )
-    require(len(hashes["close"]) == seq.TAKE, "Invalid closing frame coverage")
+    require(len(hashes["close"]) == close_coverage(plan), "Invalid closing frame coverage")
     required = hook_coverage(plan, info.get("trimHook", False))
     require(len(hashes["hook"]) == required, "Invalid hook frame coverage")
     for name, digest in cycles.items():
@@ -293,7 +306,7 @@ def check(directory, hook, close):
                 cycles_recipe(recipe, (w, h), take)
     for name, receipt in native.items():
         require(not info["cycles"].get(name), "Ambiguous native and Cycles frame receipts")
-        take = plan["sources"][name]["take"] if name != "detail" else None
+        take = plan["sources"][name]["take"] if name in plan["sources"] else None
         project = {"hook": hook, "close": close}.get(name)
         native_recipe(seq._json(root / receipt)[0], (w, h), len(hashes[name]), project, take)
     inputs = (root / "input.sha256").read_text("ascii")

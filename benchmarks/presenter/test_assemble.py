@@ -13,7 +13,7 @@ import zlib
 from assemble import _cycles, _inspect, _native, assemble, pictures
 import sequence as seq
 import sequence_check as qa
-from test_sequence import fixture, glass, save
+from test_sequence import difference, fixture, glass, save
 
 
 def _png(i, shot):
@@ -245,6 +245,58 @@ class AssemblyTests(unittest.TestCase):
         save(delivery, info)
         with self.assertRaisesRegex(ValueError, "Stale Cycles"):
             qa.check(out, hook, close)
+
+    def test_card_needs_its_own_picture_source_and_original_closing_frames(self):
+        args = self.trimmed()
+        folder = self.root / "card"
+        kw = dict(review=True, edit=glass(), trim_hook=True)
+        for missing in (dict(end_png=folder), dict(end_edit=difference())):
+            with self.assertRaisesRegex(ValueError, "both"):
+                assemble(*args, **kw, **missing)
+        folder.mkdir()
+        for i in range(49):
+            (folder / f"{i:04}.png").write_bytes(_png(i, 3))
+        with self.assertRaisesRegex(ValueError, "End card needs 50"):
+            assemble(*args, **kw, end_edit=difference(), end_png=folder)
+        (folder / "0049.png").write_bytes(_png(49, 3))
+        (args[4] / "0069.png").unlink()
+        with self.assertRaisesRegex(ValueError, "Requested 70 closing"):
+            assemble(*args, **kw, end_edit=difference(), end_png=folder)
+        self.assertFalse(args[-1].exists())
+
+    @unittest.skipUnless(os.environ.get("RIFFGLASS_MEDIA_TEST") == "1", "opt-in media test")
+    def test_native_card_ends_at_last_frame_and_revalidates_against_stereo(self):
+        args = self.trimmed()
+        hook, close, _, _, ending, out = args
+        folder = self.root / "card"
+        folder.mkdir()
+        for i in range(63):
+            (folder / f"{i:04}.png").write_bytes(_png(i, 3))
+        _receipts(folder, count=63)
+        # Frame 70 is outside the presenter picture interval. Its audio must survive.
+        (ending / "0070.png").write_bytes(b"unused")
+        kw = dict(review=True, edit=glass(), trim_hook=True, end_edit=difference(), end_png=folder)
+        result = assemble(*args, **kw)
+        self.assertEqual([c["frame"] for c in result["cuts"]], [70, 310])
+        self.assertEqual(result["aac"]["presentedSamples"], seq.SAMPLES)
+        self.assertEqual(result["picture"][-1]["sourceStartFrame"], 13)
+        self.assertEqual(result, qa.check(out, hook, close))
+        self.assertEqual((out / "native-card.json").read_bytes(), (folder / "native.json").read_bytes())
+        receipt = out / "delivery.json"
+        data = json.loads(receipt.read_bytes())
+        self.assertEqual(data["schema"], "presenter.delivery/3")
+        rgb = data["png"]
+        self.assertEqual(len(rgb["close"]), 70)
+        self.assertEqual(len(rgb["card"]), 63)
+        for bad in (
+            dict(schema="presenter.delivery/2"),
+            dict(png=dict(rgb, close=rgb["close"][:-1])),
+            dict(png=dict(rgb, card=rgb["card"][1:])),
+            dict(png=dict(rgb, card=list(reversed(rgb["card"])))),
+        ):
+            save(receipt, dict(data, **bad))
+            with self.assertRaises(ValueError):
+                qa.check(out, hook, close)
 
     def test_caption_boundaries_and_plain_text(self):
         cue = dict(id="hook.caption.1", text="&<Hello>", startSample=2001, endSample=5999)

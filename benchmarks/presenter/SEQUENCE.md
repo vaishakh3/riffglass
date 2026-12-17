@@ -8,7 +8,7 @@ The benchmark makes a 15-second vertical film from two five-second presenter pro
 | 120–239 | Product | Silence, 240000–479999 |
 | 240–359 | Close | Closing audio, 480000–719999 |
 
-The endpoint at 15 seconds is exclusive. A picture cut may move while the audio and captions keep their original sample positions. Product audio is never mixed. The benchmark does not synthesize a score, ambience or effects.
+The endpoint at 15 seconds is exclusive. Picture cuts may move while the audio and captions keep their original sample positions. Product audio is never mixed. The benchmark does not synthesize a score, ambience or effects.
 
 ## Prepare the edit
 
@@ -112,6 +112,25 @@ python3 -B "$p/sequence_check.py" early hook close
 ```
 
 `presenter.delivery/2` records this choice in `trimHook`. When a Cycles ledger is present, the assembler saves the exact render recipe beside the movie. The verifier rechecks it against the project, re-resolves the cut and checks the number of hook images. It can still check complete `presenter.delivery/1` films using the recorded digest alone.
+
+### Finish on the product while the presenter speaks
+
+Use [the separate 63-frame shot](insert/README.md#close-on-the-fluted-cap) to end on a readable label. The cut is independent of the first product insert. `--difference` requests the start of the first “difference” in the closing line minus 3,840 samples. Alternatively, pass `--end-edit JSON` with the same visualCut fields as the first edit, `"from":"close"`, `"to":"card"` and a distinct cue ID. The delivery uses only the selected prefix of the closing presenter. Both voices keep their full five seconds.
+
+```sh
+python3 -B "$p/sequence.py" hook close final.json --glass --detail-frames 199 \
+  --difference --end-frames 63
+python3 -B "$p/assemble.py" hook close png/hook png/detail png/close final \
+  --glass --trim-hook --difference --end-png png/card --burn \
+  --renderer 'cycles-4.3.2 + native'
+python3 -B "$p/sequence_check.py" final hook close
+```
+
+Check your own alignment first. With the paced Mara readings, “glass” starts at sample 102895. The first cut is frame 50, so the insert uses 190 frames. “Difference” starts at global sample 597389. The requested cut at 593549 falls on frame 297 after rounding, 451 samples later. Frames 240–296 show 57 presenter pictures. Frames 297–359 use all 63 product pictures. A later cut at 310 would use only card frames 13–62. The last picture always comes from the end of the card. An insufficient number of frames fails before encoding.
+
+A closing edit emits `presenter.sequence/2` with `endEdit`, `endSha256` and a fourth picture span. Its `sourceStartFrame` records any skipped prefix. `localFrame` includes that offset. `card.camera` controls the picture while `speaker` stays `close`. The verifier rechecks `presenter.delivery/3` against both projects, both product hashes and the complete card receipt if present. Plans without a closing edit retain the original schema. Timing-only plans need both `--detail-sha256` and `--end-sha256` to bind the picture cache.
+
+### Delivery files
 
 The output includes `sequence.mp4`, `narration.wav`, `captions.vtt`, `sequence.json`, `delivery.json`, `input.sha256` and `check.json`. With `--burn`, it also includes `captions.ass` and requires FFmpeg with libass and DejaVu Sans. The movie uses H.264 BT.709 and AAC-LC stereo. The verifier checks every video timestamp, frame count, selected input hashes, duplicate decoded pictures, sustained freezes, the exact PCM master, AAC priming, decoded padding, both waveform offsets and the silent interval. These checks do not grade performance, product legibility or lighting.
 

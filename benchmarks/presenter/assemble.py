@@ -173,7 +173,8 @@ def _stage(folder, plan, files, hashes, dims, hook, close, review, burn, trim_ho
             _archive(files[name][0].parent / "render.json", folder / output, digest)
             archived.append(output)
     native = {}
-    for name, project in (("hook", hook), ("close", close), ("detail", None)):
+    for name in files:
+        project = {"hook": hook, "close": close}.get(name)
         take = plan["sources"][name]["take"] if project is not None else None
         receipt = _native(folder, name, files[name], hashes[name], dims, project, take)
         if receipt:
@@ -195,7 +196,8 @@ def _stage(folder, plan, files, hashes, dims, hook, close, review, burn, trim_ho
         names.append("captions.ass")
     ffmpeg = subprocess.check_output(["ffmpeg", "-version"], text=True).splitlines()[0]
     delivery = dict(
-        schema="presenter.delivery/2", trimHook=trim_hook, review=review, width=dims[0], height=dims[1], burn=burn,
+        schema="presenter.delivery/3" if "card" in files else "presenter.delivery/2",
+        trimHook=trim_hook, review=review, width=dims[0], height=dims[1], burn=burn,
         encoder=ffmpeg, renderer=plan["renderer"], png=hashes, cycles=recipes, pcmSha256=seq._digest(pcm),
         native=native, files={name: seq._file(folder / name) for name in names},
     )
@@ -208,15 +210,20 @@ def _stage(folder, plan, files, hashes, dims, hook, close, review, burn, trim_ho
 def assemble(
     hook, close, hook_png, detail_png, close_png, destination, *,
     review=False, edit=None, captions=None, burn=False, renderer="unbound", detail_frames=None, trim_hook=False,
+    end_edit=None, end_png=None,
 ):
-    from sequence_check import dimensions, hook_coverage
+    from sequence_check import close_coverage, dimensions, hook_coverage
 
     dest = Path(destination).absolute()
     if dest.exists() or dest.is_symlink():
         raise FileExistsError(f"Use a new directory: {dest}")
     if type(trim_hook) is not bool or (trim_hook and edit is None):
         raise ValueError("Trimming the hook requires a word-relative cut")
-    files = {"detail": pictures(detail_png, detail_frames), "close": pictures(close_png)}
+    if (end_edit is None) != (end_png is None):
+        raise ValueError("An end card requires both a closing edit and its own product frames")
+    files = {"detail": pictures(detail_png, detail_frames)}
+    if end_edit is None:
+        files["close"] = pictures(close_png)
     if not trim_hook:
         files["hook"] = pictures(hook_png)
     if any(len(files[k]) != seq.TAKE for k in files if k != "detail"):
@@ -224,12 +231,19 @@ def assemble(
     dims, hashes = None, {}
     dims, hashes["detail"] = _inspect(files["detail"], dims)
     dimensions(*dims, review)
+    if end_edit is not None:
+        files["card"] = pictures(end_png)
+        _, hashes["card"] = _inspect(files["card"], dims)
     plan = seq.resolve(
         hook, close, detail_frames=len(files["detail"]), edit=edit, captions=captions,
         renderer=renderer, detail_hash=seq._hash(hashes["detail"]),
+        end_edit=end_edit, end_frames=len(files["card"]) if end_edit is not None else None,
+        end_hash=seq._hash(hashes["card"]) if end_edit is not None else None,
     )
     if trim_hook:
         files["hook"] = pictures(hook_png, hook_coverage(plan, True), subject="hook")
+    if end_edit is not None:
+        files["close"] = pictures(close_png, close_coverage(plan), subject="closing")
     for name in ("hook", "close"):
         _, hashes[name] = _inspect(files[name], dims)
     selected = [hashes[r["shot"]][r["localFrame"]] for r in plan["frames"]]
@@ -257,17 +271,14 @@ def main():
     parser.add_argument("--burn", action="store_true", help="also burn captions at displayed frame starts")
     parser.add_argument("--renderer", default="unbound", help="renderer version and settings label")
     parser.add_argument("--captions", type=Path, help="caption edits as a JSON object keyed by cue ID")
-    group = parser.add_mutually_exclusive_group()
-    group.add_argument("--glass", action="store_true", help="cut 3840 samples before the first glass")
-    group.add_argument("--edit", type=Path, help="one visualCut JSON object")
+    seq.add_cut_options(parser)
+    parser.add_argument("--end-png", type=Path, help="closing product sequence, aligned at the last frame")
     args = parser.parse_args()
-    edit = seq._json(args.edit)[0] if args.edit else None
-    if args.glass:
-        edit = seq.visual_cut("glass", occurrence=1, edge="start", offset_samples=-3840)
+    edit, end = seq.read_cuts(args)
     report = assemble(
         args.hook, args.close, args.hook_png, args.detail_png, args.close_png, args.output,
         review=args.review, burn=args.burn, renderer=args.renderer, edit=edit,
-        trim_hook=args.trim_hook, detail_frames=args.detail_frames,
+        trim_hook=args.trim_hook, detail_frames=args.detail_frames, end_edit=end, end_png=args.end_png,
         captions=seq._json(args.captions)[0] if args.captions else None,
     )
     print(json.dumps(report, indent=2))

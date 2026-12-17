@@ -1,7 +1,7 @@
 """Resolve a 15 s presenter / product / presenter benchmark, without rendering.
 
 All intervals are half-open. Output frame i samples the clock at i * 2000.
-The picture cut can move. Speech, word captions and the second entrance cannot.
+Picture cuts can move. Speech, word captions and the second entrance cannot.
 """
 
 import argparse
@@ -24,6 +24,7 @@ BLOCK = TAKE * STEP
 FRAMES = TAKE * 3
 SAMPLES = FRAMES * STEP
 VERSION = "presenter.sequence/1"
+CARD_VERSION = "presenter.sequence/2"
 MODELS = ("face", "eyes", "brows", "hair", "oral", "outfit")
 VOICE = re.compile(r'^input voice: Media = mediaFile\("media/objects/([0-9a-f]{64})\.rgmedia"\)$', re.M)
 WORD = r"[^\W\d_]+(?:['’][^\W\d_]+)*"
@@ -276,26 +277,28 @@ def soundtrack(hook, close):
     return narration(hook) + bytes(4 * BLOCK) + narration(close)
 
 
-def visual_cut(word, *, occurrence, edge, offset_samples, cue_id="show-glass"):
+def visual_cut(word, *, occurrence, edge, offset_samples, cue_id=None, closing=False):
     """The occurrence is one-based. Offsets refer to samples on one audio channel."""
     return {
-        "id": cue_id,
+        "id": ("finish-product" if closing else "show-glass") if cue_id is None else cue_id,
         "kind": "visualCut",
-        "from": "hook",
-        "to": "detail",
+        "from": "close" if closing else "hook",
+        "to": "card" if closing else "detail",
         "anchor": dict(word=word, occurrence=occurrence, edge=edge),
         "offsetSamples": offset_samples,
     }
 
 
-def _cut(edit, words):
+def _cut(edit, words, *, closing=False):
+    source, target = ("close", "card") if closing else ("hook", "detail")
+    start = 2 * BLOCK if closing else 0
     _require(
         isinstance(edit, dict) and set(edit) == {"id", "kind", "from", "to", "anchor", "offsetSamples"},
         "Expected one explicit visual cut",
     )
     _require(
-        edit["kind"] == "visualCut" and edit["from"] == "hook" and edit["to"] == "detail",
-        "Only the first visual cut may move",
+        edit["kind"] == "visualCut" and edit["from"] == source and edit["to"] == target,
+        f"Expected a visual cut from {source} to {target}",
     )
     anchor = edit["anchor"]
     _require(
@@ -309,12 +312,17 @@ def _cut(edit, words):
     matches = [i for i, item in enumerate(words) if item["word"].casefold() == word.casefold()]
     _require(nth <= len(matches), "Unknown word or occurrence")
     i = matches[nth - 1]
-    anchor_sample = words[i][edge + "Sample"]
+    anchor_sample = start + words[i][edge + "Sample"]
     requested = anchor_sample + edit["offsetSamples"]
     # Round exact half-frame ties to the later frame. Validate the
     # unrounded request first. Never clamp an out-of-range request.
     frame = (requested + STEP // 2) // STEP
-    _require(0 <= requested <= BLOCK and 0 < frame <= TAKE, "Cut outside the hook range")
+    # Both the speaker and the card need at least one displayed frame.
+    end = FRAMES - 1 if closing else TAKE
+    _require(
+        start <= requested <= start + BLOCK and start // STEP < frame <= end,
+        f"Cut outside the {source} range",
+    )
     return dict(
         id=edit["id"],
         wordIndex=i,
@@ -379,12 +387,12 @@ def _target(meta, local):
     return "lens"
 
 
-def _records(first, projects, cues):
+def _records(picture, projects, cues):
     for i in range(FRAMES):
         sample = i * STEP
-        shot, local = ("hook", i) if i < first else ("detail", i - first)
-        if i >= 2 * TAKE:
-            shot, local = "close", i - 2 * TAKE
+        span = next(s for s in picture if s["startFrame"] <= i < s["endFrame"])
+        shot = span["shot"]
+        local = span.get("sourceStartFrame", 0) + (i - span["startFrame"])
         speaker = "hook" if i < TAKE else ("close" if i >= 2 * TAKE else None)
         caption = next((c for c in cues if c["startSample"] <= sample < c["endSample"]), None)
         yield dict(
@@ -395,8 +403,8 @@ def _records(first, projects, cues):
             caption=caption["text"] if caption else None,
             captionId=caption["id"] if caption else None,
             cameraCue=shot + ".camera",
-            gestureCue=None if shot == "detail" else shot + ".gesture",
-            target=None if shot == "detail" else _target(projects[shot][1], local),
+            gestureCue=shot + ".gesture" if shot in projects else None,
+            target=_target(projects[shot][1], local) if shot in projects else None,
             speaker=speaker,
         )
 
@@ -407,6 +415,9 @@ def resolve(
     *,
     detail_frames=TAKE,
     edit=None,
+    end_edit=None,
+    end_frames=None,
+    end_hash=None,
     captions=None,
     detail_hash=None,
     renderer="unbound",
@@ -417,6 +428,8 @@ def resolve(
 
     detail_frames counts available RGB frames, with no implied audio or retiming.
     Set detail_hash and renderer to bind the measured product and renderer for export.
+    Supply end_edit and end_frames together to finish on the last frame of an
+    independent product shot. The closing voice and captions always run in full.
     captions maps stable caption IDs to replacement text. Its times stay aligned.
     """
     _require(
@@ -424,6 +437,12 @@ def resolve(
     )
     _require(_int(detail_frames) and 0 < detail_frames < 2**53, "Invalid detail coverage")
     _require(detail_hash is None or _sha(detail_hash), "Invalid detail SHA-256")
+    card = end_edit is not None
+    if card:
+        _require(_int(end_frames) and 0 < end_frames < 2**53, "Invalid end card coverage")
+        _require(end_hash is None or _sha(end_hash), "Invalid end card SHA-256")
+    else:
+        _require(end_hash is None and end_frames is None, "Expected a closing edit for the end card")
     _require(isinstance(renderer, str) and renderer.strip(), "Missing renderer version")
     _require(captions is None or isinstance(captions, dict), "Expected caption IDs")
     projects = {"hook": _project(hook), "close": _project(close)}
@@ -441,6 +460,15 @@ def resolve(
     )
     cuts = [] if edit is None else [_cut(edit, projects["hook"][2]["words"])]
     first = cuts[0]["frame"] if cuts else TAKE
+    last = FRAMES
+    if card:
+        cuts.append(_cut(end_edit, projects["close"][2]["words"], closing=True))
+        last = cuts[-1]["frame"]
+        needed = FRAMES - last
+        _require(
+            end_frames >= needed,
+            f"End card needs {needed} frames, has {end_frames}, short by {needed - end_frames} frames",
+        )
     required = 2 * TAKE - first
     _require(
         detail_frames >= required,
@@ -462,6 +490,8 @@ def resolve(
             ]
         )
     tracks.append(dict(id="detail.camera", kind="camera", camera="product"))
+    if card:
+        tracks.append(dict(id="card.camera", kind="camera", camera="product"))
     _require(not changes, "Unknown caption ID")
     ids = set()
     for item in cues + cuts + tracks:
@@ -475,22 +505,31 @@ def resolve(
     picture = [
         dict(shot="hook", startFrame=0, endFrame=first, availableFrames=TAKE),
         dict(shot="detail", startFrame=first, endFrame=2 * TAKE, availableFrames=detail_frames),
-        dict(shot="close", startFrame=2 * TAKE, endFrame=FRAMES, availableFrames=TAKE),
+        dict(shot="close", startFrame=2 * TAKE, endFrame=last, availableFrames=TAKE),
     ]
+    if card:
+        picture.append(dict(
+            shot="card", startFrame=last, endFrame=FRAMES,
+            sourceStartFrame=end_frames - (FRAMES - last), availableFrames=end_frames,
+        ))
+    # The ending changes the edit, not the clocks or other render layers.
     clocks = [VERSION, timing, 1080, 1920]
     layers = {
         name: _hash([clocks, renderer, s["sourceSha256"], s["performanceSha256"], s["geometry"], s["take"]])
         for name, s in sources.items()
     }
     layers["detail"] = _hash([clocks, renderer, detail_hash, detail_frames]) if detail_hash else None
+    if card:
+        layers["card"] = _hash([clocks, renderer, end_hash, end_frames]) if end_hash else None
     cache = dict(
         layers=layers,
-        picture=_hash([layers, picture]) if detail_hash else None,
+        picture=_hash([layers, picture]) if all(layers.values()) else None,
         narration=_hash([clocks, audio, [s["mediaSha256"] for s in sources.values()]]),
         captions=_hash([clocks, cues]),
     )
     return dict(
-        schema=VERSION,
+        schema=CARD_VERSION if card else VERSION,
+        **(dict(endEdit=deepcopy(end_edit), endSha256=end_hash) if card else {}),
         width=1080,
         height=1920,
         **timing,
@@ -507,7 +546,7 @@ def resolve(
         silence=[dict(startSample=BLOCK, endSample=2 * BLOCK)],
         tracks=tracks,
         captions=cues,
-        frames=list(_records(first, projects, cues)),
+        frames=list(_records(picture, projects, cues)),
     )
 
 
@@ -525,10 +564,17 @@ def caption_at(plan, sample):
     return next((c.copy() for c in plan["captions"] if c["startSample"] <= sample < c["endSample"]), None)
 
 
-def verify(plan, hook, close, *, detail_hash=None, renderer="unbound", detail_frames=None):
+def verify(
+    plan, hook, close, *, detail_hash=None, renderer="unbound", detail_frames=None,
+    end_hash=None, end_frames=None,
+):
     """Rebind all sources and independently resolve the cuts before using a saved plan."""
-    _require(isinstance(plan, dict) and plan.get("schema") == VERSION, "Unknown sequence version")
+    _require(
+        isinstance(plan, dict) and plan.get("schema") in (VERSION, CARD_VERSION), "Unknown sequence version"
+    )
     try:
+        if end_frames is None and plan["schema"] == CARD_VERSION:
+            end_frames = plan["picture"][3]["availableFrames"]
         current = resolve(
             hook,
             close,
@@ -536,12 +582,34 @@ def verify(plan, hook, close, *, detail_hash=None, renderer="unbound", detail_fr
             renderer=renderer,
             detail_frames=plan["picture"][1]["availableFrames"] if detail_frames is None else detail_frames,
             edit=plan["edit"],
+            end_edit=plan.get("endEdit"),
+            end_frames=end_frames,
+            end_hash=end_hash,
             captions=plan["captionEdits"],
         )
     except (KeyError, TypeError, IndexError) as exc:
         raise ValueError("Invalid saved sequence") from exc
     _require(_hash(plan) == _hash(current), "Stale sequence, alignment, renderer or source")
     return True
+
+
+def add_cut_options(parser):
+    first = parser.add_mutually_exclusive_group()
+    first.add_argument("--glass", action="store_true", help="cut 3840 samples before the first glass")
+    first.add_argument("--edit", type=Path, help="hook to detail visualCut JSON object")
+    last = parser.add_mutually_exclusive_group()
+    last.add_argument("--difference", action="store_true", help="end on product 3840 samples before difference")
+    last.add_argument("--end-edit", type=Path, help="close to card visualCut JSON object")
+
+
+def read_cuts(args):
+    edit = _json(args.edit)[0] if args.edit else None
+    if args.glass:
+        edit = visual_cut("glass", occurrence=1, edge="start", offset_samples=-3840)
+    end = _json(args.end_edit)[0] if args.end_edit else None
+    if args.difference:
+        end = visual_cut("difference", occurrence=1, edge="start", offset_samples=-3840, closing=True)
+    return edit, end
 
 
 def main():
@@ -552,15 +620,12 @@ def main():
     parser.add_argument("--detail-frames", type=int, default=TAKE)
     parser.add_argument("--detail-sha256")
     parser.add_argument("--renderer", default="unbound")
-    parser.add_argument("--glass", action="store_true", help="cut 3840 samples before the first glass")
-    parser.add_argument("--edit", type=Path, help="one visualCut JSON object")
+    parser.add_argument("--end-frames", type=int, help="available closing product frames")
+    parser.add_argument("--end-sha256")
+    add_cut_options(parser)
     parser.add_argument("--captions", type=Path, help="JSON object mapping caption IDs to replacement text")
     args = parser.parse_args()
-    if args.glass and args.edit:
-        parser.error("Choose one visual cut")
-    edit = _json(args.edit)[0] if args.edit else None
-    if args.glass:
-        edit = visual_cut("glass", occurrence=1, edge="start", offset_samples=-3840)
+    edit, end = read_cuts(args)
     result = resolve(
         args.hook,
         args.close,
@@ -569,6 +634,9 @@ def main():
         captions=_json(args.captions)[0] if args.captions else None,
         renderer=args.renderer,
         detail_hash=args.detail_sha256,
+        end_edit=end,
+        end_frames=args.end_frames,
+        end_hash=args.end_sha256,
     )
     with args.output.open("x", encoding="utf-8") as stream:
         json.dump(result, stream, ensure_ascii=False, indent=2, allow_nan=False)

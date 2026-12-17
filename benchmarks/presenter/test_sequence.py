@@ -60,6 +60,10 @@ def glass():
     return visual_cut("glass", occurrence=1, edge="start", offset_samples=-3840)
 
 
+def difference():
+    return visual_cut("difference", occurrence=1, edge="start", offset_samples=-3840, closing=True)
+
+
 class SequenceTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -114,6 +118,77 @@ class SequenceTests(unittest.TestCase):
         for key in ("captions", "audio", "silence"):
             self.assertEqual(a[key], b[key])
         self.assertEqual(a["frames"][240:], b["frames"][240:])
+
+    def test_closing_word_cut_preserves_alignment_and_uses_the_product_tail(self):
+        args = dict(edit=glass(), detail_frames=170, detail_hash="a" * 64)
+        first = self.plan(**args)
+        p = self.plan(**args, end_edit=difference(), end_frames=63, end_hash="b" * 64)
+        self.assertEqual(first["schema"], "presenter.sequence/1")
+        self.assertNotIn("endEdit", first)
+        self.assertEqual(p["schema"], "presenter.sequence/2")
+        self.assertEqual(p["cuts"][0], first["cuts"][0])
+        self.assertEqual(p["cuts"][1], dict(
+            id="finish-product", wordIndex=6, anchorSample=624000, requestedSample=620160,
+            frame=310, resolvedSample=620000, errorSamples=-160,
+        ))
+        self.assertEqual(p["picture"][3], dict(
+            shot="card", startFrame=310, endFrame=360, sourceStartFrame=13, availableFrames=63,
+        ))
+        self.assertEqual(p["frames"][:310], first["frames"][:310])
+        self.assertEqual(frame_at(p, 310)["localFrame"], 13)
+        self.assertEqual(frame_at(p, 359)["localFrame"], 62)
+        for row in p["frames"][310:]:
+            self.assertEqual(row["shot"], "card")
+            self.assertEqual(row["cameraCue"], "card.camera")
+            self.assertIsNone(row["gestureCue"])
+            self.assertIsNone(row["target"])
+            self.assertEqual(row["speaker"], "close")
+            self.assertEqual(row["captionId"], first["frames"][row["frame"]]["captionId"])
+        self.assertIsNotNone(frame_at(p, 313)["caption"])
+        for key in ("captions", "narration"):
+            self.assertEqual(p["cache"][key], first["cache"][key])
+        self.assertNotEqual(p["cache"]["picture"], first["cache"]["picture"])
+        for k in ("hook", "detail", "close"):
+            self.assertEqual(p["cache"]["layers"][k], first["cache"]["layers"][k])
+        for k in ("audio", "captions", "silence"):
+            self.assertEqual(p[k], first[k])
+        bound = dict(detail_hash=args["detail_hash"], end_hash="b" * 64)
+        self.assertTrue(verify(p, self.hook, self.close, **bound))
+        for bad in (dict(end_frames=64), dict(end_hash="d" * 64), dict(end_hash=None)):
+            with self.assertRaisesRegex(ValueError, "Stale"):
+                verify(p, self.hook, self.close, **{**bound, **bad})
+        p["picture"][-1]["sourceStartFrame"] = 0
+        with self.assertRaisesRegex(ValueError, "Stale"):
+            verify(p, self.hook, self.close, **bound)
+
+    def test_closing_edit_is_independent_and_cannot_consume_missing_or_unseen_frames(self):
+        end = dict(difference(), offsetSamples=-3000)
+        p = self.plan(end_edit=end, end_frames=49, detail_hash="a" * 64)
+        self.assertEqual(p["picture"][0]["endFrame"], 120)
+        self.assertEqual(len(p["cuts"]), 1)
+        self.assertEqual((p["cuts"][0]["frame"], p["cuts"][0]["errorSamples"]), (311, 1000))
+        self.assertIsNone(p["cache"]["picture"])
+        self.assertIsNone(p["cache"]["layers"]["card"])
+        self.assertTrue(verify(p, self.hook, self.close, detail_hash="a" * 64))
+        with self.assertRaisesRegex(ValueError, "needs 49.*short by 1"):
+            self.plan(end_edit=end, end_frames=48)
+        with self.assertRaisesRegex(ValueError, "Duplicate cue"):
+            self.plan(edit=glass(), detail_frames=170, end_edit=dict(end, id="show-glass"), end_frames=63)
+        for bad in (
+            dict(end_frames=63), dict(end_hash="c" * 64), dict(end_edit=end),
+            dict(end_edit=end, end_frames=63, end_hash="abc"),
+            dict(end_edit=end, end_frames=True), dict(end_edit=end, end_frames=2**53),
+            dict(edit=end), dict(end_edit=glass(), end_frames=63),
+        ):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                self.plan(**bad)
+        for change in (
+            dict(offsetSamples=-144001), dict(offsetSamples=-144000), dict(offsetSamples=95000),
+            dict(offsetSamples=96000), {"from": "hook"}, dict(id="card.camera"), dict(to="detail"),
+            dict(anchor=dict(end["anchor"], word="missing")),
+        ):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.plan(end_edit=dict(end, **change), end_frames=120)
 
     def test_occurrence_edges_and_half_frame_tie(self):
         edit = visual_cut("THE", occurrence=2, edge="end", offset_samples=-200)
@@ -288,7 +363,11 @@ class SequenceTests(unittest.TestCase):
             self.plan()
 
     def test_js_shuffled_seeking_matches_the_resolved_table(self):
-        plan = self.plan(edit=glass(), detail_frames=170)
+        for edits in ({}, dict(end_edit=difference(), end_frames=63)):
+            self._shuffled(self.plan(edit=glass(), detail_frames=170, **edits))
+        self._shuffled(self.plan(end_edit=difference(), end_frames=50))
+
+    def _shuffled(self, plan):
         order = [n * 137 % FRAMES for n in range(FRAMES)] + [0, 70, 239, 359]
         code = """
 import { readFileSync } from 'node:fs';
