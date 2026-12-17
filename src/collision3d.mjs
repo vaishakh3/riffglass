@@ -141,16 +141,23 @@ export function createCollision3d(fault) {
     return { at: point(center), blockedX: blocked[0], blockedY: blocked[1], blockedZ: blocked[2], grounded, contacts, triggers };
   }
 
-  function travel(colliders, center, extent, remaining, loc, slope = false) {
+  function travel(colliders, center, extent, remaining, loc, slope = false, self) {
     const destination = plus(center, remaining);
     const goingUp = remaining[1] > 0;
     if (destination.some(value => Math.abs(value) > area)) fail('The requested move must end inside ±10,000m.', loc);
-    const nearby = colliders.map(collider => {
-      const [low, high] = expanded(collider, extent);
-      return { id: collider.id, sensor: collider.sensor, low, high };
-    });
-    const solids = nearby.filter(collider => !collider.sensor);
-    const sensors = nearby.filter(collider => collider.sensor);
+    // A slide only shortens each component of this sweep. Include face touches
+    // for sensors and the 1mm support probe below the lowest possible center.
+    const minX = Math.min(center[0], destination[0]) - extent[0], maxX = Math.max(center[0], destination[0]) + extent[0];
+    const minY = Math.min(center[1], destination[1]) - extent[1] - 1, maxY = Math.max(center[1], destination[1]) + extent[1];
+    const minZ = Math.min(center[2], destination[2]) - extent[2], maxZ = Math.max(center[2], destination[2]) + extent[2];
+    const solids = [], sensors = [];
+    for (const collider of colliders) {
+      const { low, high } = collider;
+      if (collider === self || high[0] < minX || low[0] > maxX || high[2] < minZ || low[2] > maxZ ||
+          high[1] < minY || low[1] > maxY) continue;
+      const list = collider.sensor ? sensors : solids;
+      list.push({ id: collider.id, low: minus(low, extent), high: plus(high, extent) });
+    }
     const overlap = solids.find(({ low, high }) => inside(center, low, high));
     if (overlap) fail(`A moving box starts inside collider ${overlap.id}. Choose a clear starting position.`, loc);
     const blocked = [false, false, false];
@@ -194,7 +201,6 @@ export function createCollision3d(fault) {
       if (slope && (blocked[0] || blocked[2] || blocked[1] && goingUp)) break;
     }
     sense([0, 0, 0]);
-    const grounded = solids.some(({ low, high }) => cast(center, [0, -1, 0], low, high, true)?.normal[1] === 1);
     const support = solids.filter(({ low, high }) => cast(center, [0, -1, 0], low, high, true)?.normal[1] === 1).map(({ id }) => id);
     return { center, blocked, grounded: support.length > 0, contacts: [...contacts], triggers: [...triggers], struck, support };
   }
@@ -218,8 +224,7 @@ export function createCollision3d(fault) {
     if (bodies.length > bodyLimit) fail(`A simulation step moves up to ${bodyLimit} bodies.`, loc);
     if (!(seconds > 0 && seconds <= 0.25)) fail('A simulation step lasts more than 0s and at most 250ms.', loc);
     if (!(Math.abs(gravity) <= 1000)) fail('Gravity is between −1000 and 1000 m/s².', loc);
-    const fixed = selected(target, mask, loc).filter(collider => !collider.sensor);
-    const sensors = selected(target, mask, loc).filter(collider => collider.sensor);
+    const obstacles = selected(target, mask, loc);
     const names = new Set(target.colliders.map(({ id }) => id));
     const state = bodies.map(item => {
       if (names.has(item.id)) fail(`Body ${item.id} repeats the ID of a collider or another body.`, loc);
@@ -228,19 +233,27 @@ export function createCollision3d(fault) {
     });
     const index = new Map(state.map((item, at) => [item.id, at]));
     let surfaces;
-    for (const box of fixed) if (box.response) (surfaces ??= new Map()).set(box.id, box.response);
+    for (const box of obstacles) if (!box.sensor && box.response) (surfaces ??= new Map()).set(box.id, box.response);
+    // Keep fixed boxes first, followed by one proxy per body in list order.
+    // Later bodies must see earlier moves made during this very step.
+    for (const item of state) {
+      item.proxy = { id: item.id, sensor: false, low: minus(item.center, item.extent), high: plus(item.center, item.extent) };
+      obstacles.push(item.proxy);
+    }
     const fall = gravity * seconds * scale;
     const clampSpeed = value => Math.max(-speedLimit, Math.min(speedLimit, value)) || 0;
     for (const item of state) item.speed[1] = clampSpeed(item.speed[1] - fall);
     for (const item of state) {
-      const others = state.filter(other => other !== item).map(other =>
-        ({ id: other.id, sensor: false, low: minus(other.center, other.extent), high: plus(other.center, other.extent) }));
       // Whole millimeters move now. The fraction is carried to the next step so speed is not rounded away.
       const wanted = item.speed.map((value, axis) => value * seconds + item.part[axis]);
       const step = wanted.map(value => Math.round(value) || 0);
       item.part = wanted.map((value, axis) => value - step[axis] || 0);
-      const moved = travel([...fixed, ...sensors, ...others], item.center, item.extent, step, loc);
+      const moved = travel(obstacles, item.center, item.extent, step, loc, false, item.proxy);
       item.center = moved.center;
+      for (const axis of axes) {
+        item.proxy.low[axis] = item.center[axis] - item.extent[axis];
+        item.proxy.high[axis] = item.center[axis] + item.extent[axis];
+      }
       for (const id of moved.contacts) item.contacts.add(id);
       for (const id of moved.triggers) item.triggers.add(id);
       for (const axis of axes) {
@@ -329,7 +342,7 @@ export function createCollision3d(fault) {
     if (bodies.length > bodyLimit) fail(`A walker meets up to ${bodyLimit} bodies.`, loc);
     const center = vector(mover.at);
     const extent = vector(mover.half);
-    const names = new Set(target.colliders.map(({ id }) => id));
+    const names = bodies.length || terrain ? new Set(target.colliders.map(({ id }) => id)) : null;
     const boxes = bodies.map(item => {
       if (names.has(item.id)) fail(`Body ${item.id} repeats the ID of a collider or another body.`, loc);
       names.add(item.id);
@@ -342,7 +355,8 @@ export function createCollision3d(fault) {
       if (!(terrain.maxSlope >= 0 && terrain.maxSlope <= 90)) fail('A walker climbs slopes from 0deg to 90deg.', loc);
       if (!/^[A-Za-z_][\w-]{0,63}$/.test(terrain.id) || names.has(terrain.id)) fail('The ground needs a valid, unique collider ID.', loc);
     }
-    const colliders = [...selected(target, mask, loc), ...boxes];
+    const colliders = selected(target, mask, loc);
+    if (boxes.length) colliders.push(...boxes);
     const contacts = new Set();
     const triggers = new Set();
     const note = moved => {

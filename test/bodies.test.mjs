@@ -212,3 +212,17 @@ test('plays the authored crate yard the same way twice, delivers a crate, and sa
   play(again, 100, { right: true });
   assert.deepEqual(play(again, 200, { right: true }).last.state, rest.last.state);
 });
+
+test('a following body sees both the vacated and occupied positions of an earlier mover in the same step', () => {
+  const world = collision.world([floor]);
+  const lead = body('lead', point(0, 0.5, 0), { velocity: point(4, 0, 0) });
+  const follow = body('follow', point(-1, 0.5, 0), { velocity: point(8, 0, 0) });
+  const step = () => collision.simulate(world, [lead, follow], 0.25, 0, 1);
+  const [first, second] = step();
+  assert.deepEqual([first.at.x, second.at.x], [1, 0]);
+  assert.deepEqual([first.velocity.x, second.velocity.x], [6, 6]);
+  assert.deepEqual([first.contacts, second.contacts], [['follow'], ['lead']]);
+  assert.deepEqual([lead.at.x, follow.at.x], [0, -1]);
+  assert.deepEqual(step(), [first, second]);
+  assert.deepEqual(world.colliders, [floor]);
+});

@@ -1,0 +1,6 @@
+{"node":"v24.22.3","v8":"13.6.233.17-node.63","cpu":"AMD EPYC 7763 64-Core Processor","flags":["--expose-gc","--max-old-space-size=224","--max-semi-space-size=8"],"mode":"count"}
+{"name":"Warren","ticks":816,"sha256":"bf25b0bf06d45e60ca19b60bb48028d98f3a48674068da2cb151dbfa36e9af2d","counts":[{"casts":93024,"sweeps":1632,"expansions":45696},{"casts":3268,"sweeps":1632,"expansions":1634}]}
+{"name":"Ridge","ticks":280,"sha256":"d7150e694d9bbda776f803be188836eaedf31fc0227eebc69c4d9072d16e2eec","counts":[{"casts":47847,"sweeps":800,"expansions":19200},{"casts":2020,"sweeps":800,"expansions":1010}]}
+{"name":"CrateYard","ticks":320,"sha256":"221b2e1a9a9279a1e066268be2e42d8df464d647c693fa376f2dabba36bd40bd","counts":[{"casts":33551,"sweeps":1280,"expansions":11520},{"casts":5621,"sweeps":1280,"expansions":2277}]}
+{"name":"BurrowRun","ticks":320,"sha256":"78f1424a7b5cd1ae103883f3256ae2ee0267eed8fe6c032238d5435eaa4357c1","counts":[{"casts":0,"sweeps":0,"expansions":0},{"casts":0,"sweeps":0,"expansions":0}]}
+{"name":"Pile","ticks":600,"sha256":"f96625ea99bfbc19993e72841a2ccc2b44ed9d9e5faeef384a701f2e8c4c92cb","counts":[{"casts":6267159,"sweeps":38400,"expansions":2649600},{"casts":111942,"sweeps":38400,"expansions":54928}]}

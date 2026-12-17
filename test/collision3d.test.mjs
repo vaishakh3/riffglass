@@ -117,3 +117,22 @@ test('keeps exact endpoint and ID tie rules across spatial index branches', () =
   const inside = collision.ray(world, from, from, 1, false);
   assert.deepEqual(inside.values[0], { id: 'a-near', at: from, distance: 0, normalX: 0, normalY: 0, normalZ: 0 });
 });
+
+test('keeps the final millimeter of support and a sensor touching only the end of a slide', () => {
+  const wall = box('wall', point(1.5, 1, 0), point(0.25, 1, 4));
+  const floor = box('floor', point(0, -0.5, 0), point(4, 0.5, 4));
+  const tip = (id, z) => box(id, point(1.251, 1.002, z), point(0.001, 0.001, 0.001), 2, true);
+  const world = collision.world([tip('past', 2.252), tip('corner', 2.251), wall, floor]);
+  const start = point(0, 0.501, 0);
+  // The wall changes the path. At rest only the corner touches the sensor.
+  const moved = collision.sweep(world, start, half, point(4, 0, 2), 3);
+  assert.deepEqual(moved.at, point(1, 0.501, 2));
+  assert.deepEqual(moved.contacts, ['wall']);
+  assert.deepEqual(moved.triggers, ['corner']);
+  assert.equal(moved.grounded, true);
+  const idle = (y, mask) => collision.sweep(world, point(1, y, 2), half, point(0, 0, 0), mask);
+  assert.deepEqual(idle(0.501, 3).triggers, ['corner']);
+  assert.deepEqual(idle(0.501, 1).triggers, []);
+  assert.equal(idle(0.501, 1).grounded, true);
+  assert.equal(idle(0.502, 1).grounded, false);
+});
