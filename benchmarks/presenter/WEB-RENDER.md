@@ -1,10 +1,11 @@
 # LAM WebRender compatibility check
 
-**The numerical track works in isolation. The avatar does not import intact.**
+**Named morph deltas and numerical timing pass independent checks.**
+The original skin still exceeds the joint limit.
 This check reads the upstream [ARKit example and expression data][examples]
 separately. It never drives, renders, exports or redistributes a subject. No
-weights, external viewer or inference service are involved. There is no visual
-comparison, speech synchronization score or browser performance result.
+model weights, external viewer or inference service are involved. There is
+no visual comparison, speech synchronization score or browser performance result.
 
 ## Reproduce
 
@@ -25,7 +26,8 @@ different assets. The parser assumes this exact layout.
 ## Measured on Riffglass [c4d3b523][base]
 
 Python 3.12.14, NumPy 2.3.5 and Node 24.22.3 on Linux. The output includes hashes
-of the two fixtures and the tested importer and resampler modules.
+of the fixtures, importer, morph evaluator and resampler. The named test
+below uses the newer importer.
 
 | Input | Observation | Implication |
 | --- | --- | --- |
@@ -40,17 +42,43 @@ Only six joints have positive weights. Keeping those and their joint ancestors
 reduces the palette to ten. A diagnostic copy in memory remaps indices and
 inverse binds while retaining the node tree, verifying every nonzero-weight
 slot still references its original node. The importer then returns all 39,904
-triangles across ten parts but [takes the first eight targets][limit]. All
-eight concern the mouth. `jawOpen`, `mouthClose` and both blinks are lost.
-This isolates two independent barriers. It does not prove pruning preserves
-an external animation, and the check emits no converted asset.
+triangles across ten parts. The [default import][limit] takes the first
+eight targets, all for the mouth. It omits `jawOpen`, `mouthClose` and both
+blinks. The check emits no converted asset.
+
+## Named selection on Riffglass [62b4da03][named]
+
+After the same in-memory pruning, [explicit selection][select] kept the
+following controls together, in request order. Source slots start at zero.
+
+| Control | Source slot | Control | Source slot |
+| --- | ---: | --- | ---: |
+| `jawOpen` | 26 | `eyeBlinkLeft` | 31 |
+| `eyeBlinkRight` | 32 | `mouthSmileRight` | 3 |
+| `mouthSmileLeft` | 2 | `mouthClose` | 28 |
+| `mouthPucker` | 17 | `browInnerUp` | 43 |
+
+Across seven separate imports of up to eight shapes, all 51 labels, original
+slots and lowercase aliases matched. NumPy expanded each sparse accessor in
+triangle order before pruning. The importer returned the same deltas across
+all 119,712 corners per shape, including zero offsets. The check compares
+SHA-256 digests of little-endian float64 components with signed zero normalized.
+
+For the first batch, [the native mixer][mix] accumulates displacements from
+zero. A rest vector and two synthetic mixtures with unequal left and right
+weights matched independent NumPy sums exactly, including out-of-order repeats.
+The importer returned `RG443` for the missing `tongueOut`, colliding aliases
+and a repeated source label in a diagnostic copy. See `archive.namedImport`.
+
+This checks bind-space arithmetic only. Skinning parity, eye closure and
+splat motion remain untested. The source performance stays separate.
+
+## Timing
 
 The track's eight gaze channels are zero throughout. Fourteen moving left/right
 pairs are identical throughout, including both blinks and both smiles. Only
 `browDown` and `browOuterUp` differ between sides. This example cannot evaluate
 gaze, independent blinking or asymmetric smiles.
-
-## Timing
 
 [ExpressionTrack](expression_track.py) samples the 778 display starts at 24 Hz
 within the observed range. For each frame `i`, the independent reference uses
@@ -88,6 +116,9 @@ quality advantage over Three.js.
 [base]: https://github.com/vaishakh3/riffglass/tree/c4d3b523ce8fdf2ca515c33e64c9f2d61f2c195f
 [rig]: https://github.com/vaishakh3/riffglass/blob/c4d3b523ce8fdf2ca515c33e64c9f2d61f2c195f/src/gltf-import.mjs#L395-L402
 [limit]: https://github.com/vaishakh3/riffglass/blob/c4d3b523ce8fdf2ca515c33e64c9f2d61f2c195f/src/gltf-import.mjs#L781
+[named]: https://github.com/vaishakh3/riffglass/tree/62b4da032dd33b932011f6efafda1a86f10a6ea7
+[select]: https://github.com/vaishakh3/riffglass/blob/62b4da032dd33b932011f6efafda1a86f10a6ea7/src/gltf-import.mjs#L569-L591
+[mix]: https://github.com/vaishakh3/riffglass/blob/62b4da032dd33b932011f6efafda1a86f10a6ea7/src/shape-motion.mjs#L178-L228
 [flame]: https://github.com/aigc3d/LAM/blob/339573649dd93df4cba8093a964e85a80d1b61f3/app_lam.py#L187-L200
 [callback]: https://github.com/aigc3d/LAM_WebRender/blob/12174e944957fc6445f235c5e0ff7e3e16ba209a/src/gaussianAvatar.ts#L26-L66
 [renderer]: https://registry.npmjs.org/gaussian-splat-renderer-for-lam/0.0.9-alpha.1

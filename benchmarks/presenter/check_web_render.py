@@ -110,6 +110,99 @@ def import_probe(data):
     return json.loads(result.stdout)
 
 
+# Deliberately request asymmetric pairs out of source order. Exercise the
+# remaining channels in separate imports, always within the eight-slot limit.
+CONTROLS = ("jawOpen", "eyeBlinkLeft", "eyeBlinkRight", "mouthSmileRight",
+            "mouthSmileLeft", "mouthClose", "mouthPucker", "browInnerUp")
+PROBES = ((0,) * 8, (7, 1, 6, 2, 4, 0, 3, 5), (0, 6, 2, 4, 1, 7, 5, 3))  # eighths
+
+
+def named_probe(data, names, expected, poses):
+    # Compare displacements around zero. No performance input. The importer
+    # returns only digests and slot labels across the process boundary.
+    script = """
+      import assert from 'node:assert/strict';
+      import {createHash} from 'node:crypto';
+      import {readFileSync} from 'node:fs';
+      import {endianness} from 'node:os';
+      import {importGlb} from './src/gltf-import.mjs';
+      import {createShapeMotion} from './src/shape-motion.mjs';
+      const input = readFileSync(0), {batches, probes} = JSON.parse(process.argv[1]);
+      const read = (shapes, report, bytes=input) =>
+        importGlb(bytes, undefined, undefined, undefined, undefined, {shapes, report});
+      assert.throws(() => read(['tongueOut']), {code:'RG443', message:/No GLB morph target.*tongueOut/});
+      assert.throws(() => read(['jawOpen', 'jawopen']), {code:'RG443', message:/distinct shape names/});
+      // Equal-length replacement inside the diagnostic JSON chunk only.
+      const duplicate = Buffer.from(input), at = input.indexOf('"jawLeft"');
+      assert(at >= 20 && at + 9 <= 20 + input.readUInt32LE(12));
+      duplicate.write('"jawOpen"', at);
+      assert.throws(() => read(['jawOpen'], undefined, duplicate),
+        {code:'RG443', message:/repeats morph target.*jawOpen/});
+      function digest(parts, faces) {
+        const hash = createHash('sha256');
+        for (const part of parts) {
+          const values = new Float64Array(part.polygons.length * 9);
+          let offset = 0;
+          for (const face of faces(part)) for (const point of face) {
+            assert.equal(point.length, 3);
+            for (let k = 0; k < 3; k++) values[offset++] = point[k] + 0;
+          }
+          assert.equal(offset, values.length);
+          const bytes = Buffer.from(values.buffer);
+          hash.update(endianness() === 'LE' ? bytes : bytes.swap64());
+        }
+        return hash.digest('hex');
+      }
+      const {morphPart} = createShapeMotion({
+        partPolygons: p => p.polygons, solid: polygons => ({polygons})
+      });
+      const selected = [], poses = [];
+      for (const [batch, shapes] of batches.entries()) {
+        let summary;
+        const parts = read(shapes, report => { summary = report; });
+        const aliases = shapes.map(s => s.toLowerCase());
+        for (const p of parts) assert.deepEqual(p.shapes.map(s => s.name), aliases);
+        assert.equal(summary.meshCount, 1);
+        for (const [i, kept] of summary.meshes[0].kept.entries()) {
+          selected.push({...kept, digest:digest(parts, p => p.shapes[i].moves)});
+        }
+        if (batch) continue;
+        // Use only the native bind-space accumulator. All corners start at zero.
+        const zero = [[0,0,0], [0,0,0], [0,0,0]];
+        for (const i of [0, 1, 2, 1, 0, 2]) {
+          const amounts = aliases.map((name, j) => [name, probes[i][j] / 8]);
+          const value = digest(parts, p => morphPart({
+            shapes:p.shapes, polygons:Array(p.polygons.length).fill(zero)
+          }, amounts, false).polygons);
+          if (poses[i]) assert.equal(value, poses[i]);
+          poses[i] = value;
+        }
+      }
+      console.log(JSON.stringify({selected, poses}));
+    """
+    order = [*CONTROLS, *(name for name in names if name not in CONTROLS)]
+    batches = [order[i:i + 8] for i in range(0, len(order), 8)]
+    args = json.dumps(dict(batches=batches, probes=PROBES))
+    run = subprocess.run(["node", "--input-type=module", "-e", script, args], input=data,
+                         stdout=subprocess.PIPE, timeout=60 * len(batches), check=True)
+    result = json.loads(run.stdout)
+    require(result["selected"] == [
+        dict(slot=names.index(name), source=name, name=name.lower(), digest=expected[name])
+        for name in order
+    ], "Named import changed source slot, alias or sparse deltas")
+    require(result["poses"] == poses and len(set(poses)) == len(PROBES), "Bind-space blend mismatch")
+    return dict(imports=len(batches), matchedTargets=len(order), controls=list(CONTROLS),
+                slots=[names.index(k) for k in CONTROLS], exactBlends=len(poses),
+                repeatable=True, missingRejected=True, aliasCollisionRejected=True, duplicateLabelRejected=True)
+
+
+def corner_digest(rows, indices):
+    # Hash every indexed triangle corner, including unaffected rows and seams.
+    expanded = np.asarray(rows[indices], dtype="<f8")
+    expanded[expanded == 0] = 0
+    return sha256(expanded.tobytes()).hexdigest()
+
+
 def reduced(info, data, skin, keep, joints, weights):
     # Keep every directly weighted joint and its ancestors. Leave all nodes,
     # transforms, target arrays and skin weights in place. No file is produced.
@@ -150,9 +243,15 @@ def structure(parts):
             live.add(child)
     keep = [i for i, j in enumerate(members) if j in live]
     names = mesh["extras"]["targetNames"]
+    indices = accessor(info, data, prim["indices"])[:, 0]
+    require(indices.max() < n and len(indices) % 3 == 0, "Triangle indices")
+    expected, controls = {}, {}
+    require(len(set(names)) == len(names) == len(prim["targets"]) and set(CONTROLS) <= set(names),
+            "Target names")
     changes, unique, touched = [], set(), np.zeros(n, dtype=bool)
-    for target in prim["targets"]:
+    for name, target in zip(names, prim["targets"]):
         require(list(target) == ["POSITION"], "Morph attributes")
+        require("sparse" in info["accessors"][target["POSITION"]], "Sparse morph expected")
         delta = accessor(info, data, target["POSITION"])
         require(delta.shape == (n, 3) and np.all(np.isfinite(delta)), "Morph deltas")
         changed = np.any(delta != 0, axis=1)
@@ -160,7 +259,12 @@ def structure(parts):
         changes.append(int(changed.sum()))
         delta[delta == 0] = 0  # Canonicalize signed zero for the equality check.
         unique.add(sha256(delta.tobytes()).digest())
-    require(len(names) == len(set(names)) == len(changes), "Target names")
+        expected[name] = corner_digest(delta, indices)
+        if name in CONTROLS:
+            controls[name] = delta.astype(np.float64)
+    require(min(changes) and len(unique) == len(set(expected.values())) == len(names), "Morph uniqueness")
+    poses = [corner_digest(sum(controls[k] * (w / 8) for k, w in zip(CONTROLS, row)), indices)
+             for row in PROBES]
     animation, _ = glb(parts["animation.glb"])
     clip_joints = {animation["nodes"][i]["name"] for i in animation["skins"][0]["joints"]}
     skin_joints = {info["nodes"][i]["name"] for i in members}
@@ -179,6 +283,7 @@ def structure(parts):
     fields = [x.split()[-1] for x in lines[3:]]
     values = np.frombuffer(raw, "<f4").reshape(n, len(fields))
     require(np.all(np.isfinite(values)), "PLY values")
+    pruned = reduced(info, data, skin, keep, joints, weights)
     report = dict(
         partBytes={k: len(v) for k, v in parts.items()},
         vertices=n, triangles=info["accessors"][prim["indices"]]["count"] // 3,
@@ -191,7 +296,8 @@ def structure(parts):
         touchedByAny=int(touched.sum()), denseBytes=n * 12 * len(names),
         plyRows=n, plyFields=fields, permutation=len(order),
         rawImport=import_probe(parts["skin.glb"]),
-        prunedImport=import_probe(reduced(info, data, skin, keep, joints, weights)),
+        prunedImport=import_probe(pruned),
+        namedImport=named_probe(pruned, names, expected, poses),
     )
     return report, names
 
@@ -264,7 +370,7 @@ def main():
     report = dict(
         upstream=PIN, fixtures={k: dict(bytes=n, sha256=h) for k, (n, h) in FILES.items()},
         modules={p: sha256(Path(p).read_bytes()).hexdigest() for p in
-                 ("src/gltf-import.mjs", "benchmarks/presenter/expression_track.py")},
+                 ("src/gltf-import.mjs", "src/shape-motion.mjs", "benchmarks/presenter/expression_track.py")},
         archive=archive, motion=motion(read(TRACK, args.assets), names),
     )
     print(json.dumps(report, indent=2, allow_nan=False))
