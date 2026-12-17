@@ -171,14 +171,18 @@ export function packImage(image, deflate) {
 function indexCorners(rows) {
   if (!Array.isArray(rows) || rows.length < 16) return rows;
   const values = [], slots = new Map();
-  let corners = 0;
-  const indices = rows.map(face => face.map(value => {
+  let corners = 0, previous = 0;
+  // Neighboring faces tend to reuse recent slots. Restart the running
+  // index for each attribute and part, retaining every face boundary.
+  const deltas = rows.map(face => face.map(value => {
     const key = JSON.stringify(value);
     corners++;
     if (!slots.has(key)) { slots.set(key, values.length); values.push(value); }
-    return slots.get(key);
+    const next = slots.get(key), change = next - previous;
+    previous = next;
+    return change;
   }));
-  return values.length * 4 < corners * 3 ? { values, indices } : rows;
+  return values.length * 4 < corners * 3 ? { values, deltas } : rows;
 }
 
 // The image list is shared across procedural, imported and baked meshes.
@@ -197,6 +201,30 @@ export function packGameAssets(core, textures, meshes, deflate, textureProfile) 
   }
   const named = [...textures].map(([key, image]) => [key, imageSlot(image)]);
   const skins = [], slots = new Map();
+  // Repeated UVs or other attributes can be megabytes apart, beyond the
+  // compressor's window. Intern complete tables by exact serialized value.
+  // Count each use against the budget, including references to prior rows.
+  const attributes = [], dictionary = new Map();
+  let space = 8 << 20;
+  function attribute(part, name) {
+    const table = indexCorners(part[name]);
+    if (!table?.deltas || table.deltas.length < 32 || space < 256) return table;
+    const text = JSON.stringify(table);
+    if (text.length > space) return table;
+    space -= text.length;
+    const first = dictionary.get(text);
+    if (!first) {
+      dictionary.set(text, { part, name });
+      return table;
+    }
+    // Only repeated attributes pay the cost of a second parse.
+    if (first.slot === undefined) {
+      first.slot = attributes.length;
+      attributes.push(text);
+      first.part[first.name] = first.slot;
+    }
+    return first.slot;
+  }
   const models = [...meshes].map(([key, mesh]) => [key, mesh.map(part => {
     const packed = { ...part };
     if (part.skin) {
@@ -204,9 +232,10 @@ export function packGameAssets(core, textures, meshes, deflate, textureProfile) 
       packed.skin = slots.get(part.skin);
     }
     for (const name of core.mapNames) if (part[name]) packed[name] = imageSlot(part[name], true);
-    for (const name of ['polygons', 'uvs', 'uvs1', 'colors', 'normals', 'tangents', 'bind']) if (part[name]) packed[name] = indexCorners(part[name]);
+    for (const name of ['polygons', 'uvs', 'uvs1', 'colors', 'normals', 'tangents', 'bind']) if (part[name]) packed[name] = attribute(packed, name);
     return packed;
   })]);
+  dictionary.clear();
   // A rest mesh is also a language value. Keep it in double precision
   // for edits, collision queries and software rendering. Both GPU backends
   // can share this optional upload copy. Bound the extra work and storage.
@@ -236,7 +265,7 @@ export function packGameAssets(core, textures, meshes, deflate, textureProfile) 
       }),
     }]);
   }
-  const payload = { models, skins, draws };
+  const payload = { models, skins, draws, ...(attributes.length && { attributes }) };
   if (deflate && models.length) {
     const raw = new TextEncoder().encode(JSON.stringify(payload));
     const bytes = deflate(raw);
@@ -255,13 +284,29 @@ export async function openGameAssets({ named, images: encoded, data }, maps) {
     const stream = new Blob([assetBytes(data)]).stream().pipeThrough(new DecompressionStream('deflate'));
     return new Response(stream).json();
   }
-  const [images, { models, skins, draws }] = await Promise.all([openImages(encoded), readModels()]);
+  const [images, { models, skins, draws, attributes }] = await Promise.all([openImages(encoded), readModels()]);
+  let space = 8 << 20;
   for (const [, mesh] of models) for (const part of mesh) {
     if (typeof part.skin === 'number') part.skin = skins[part.skin];
     for (const name of maps) if (typeof part[name] === 'number') part[name] = images[part[name]];
     for (const name of ['polygons', 'uvs', 'uvs1', 'colors', 'normals', 'tangents', 'bind']) {
-      const table = part[name];
-      if (table?.indices) {
+      let table = part[name];
+      if (typeof table === 'number') {
+        const text = attributes?.[table];
+        if (!Number.isInteger(table) || table < 0 || typeof text !== 'string' || text.length > space) throw new Error('Invalid game attribute reference.');
+        space -= text.length;
+        // Parse once per owner so independent channels never alias each other.
+        table = JSON.parse(text);
+      }
+      if (table?.deltas) {
+        let slot = 0;
+        for (const face of table.deltas) for (let i = 0; i < face.length; i++) {
+          slot += face[i];
+          if (!Number.isInteger(slot) || slot < 0 || slot >= table.values.length) throw new Error('Invalid game corner index.');
+          face[i] = table.values[slot];
+        }
+        part[name] = table.deltas;
+      } else if (table?.indices) {
         for (const face of table.indices) for (let i = 0; i < face.length; i++) face[i] = table.values[face[i]];
         part[name] = table.indices;
       }
