@@ -89,7 +89,7 @@ def geometry_views(folder, template, head, face, camera):
 
 def bake(
     photo, landmarks, destination, *, size=1024, review=False, stock_pivots=False, stock_folds=False,
-    stock_pigment=False, stock_lids=False, orbital_support=False, lower_crease=False,
+    stock_pigment=False, stock_lids=False, orbital_support=False, lower_crease=False, alar_fit=False,
 ):
     start = time.monotonic()
     if size not in (512, 1024):
@@ -121,9 +121,10 @@ def bake(
     )
     options["nativeShade"] = dict(mouth=True, eyes=True)
     mark("template")
+    alar = {} if alar_fit else None
     head, poses, cam, names, p1, p2, initial, final = fit(
         template, basis, SOURCE, ann, stock_lids=stock_lids,
-        orbital_pixels=pixels if orbital_support else None,
+        orbital_pixels=pixels if orbital_support else None, alar_report=alar,
     )
     # Bind one calibration before constructing either lens-specific globe.
     calibration = {} if stock_pivots else {"eyePivotLiftMm": fit_eye_lifts(head)}
@@ -141,6 +142,10 @@ def bake(
         if measured is not None:
             calibration["lowerLidCrease"] = measured
     report = measure(ann, SOURCE, template, cam, names, p1, p2, initial, final)
+    if alar_fit:
+        report["alarFit"] = alar
+        if "controlsMm" in alar:
+            calibration["alarFit"] = alar
     if lower_crease:
         report["lowerLidCrease"] = measured
     if orbital_support:
@@ -266,6 +271,11 @@ def main():
         "--stock-lids",
         action="store_true",
         help="skip local eyelid contour fitting for a controlled comparison",
+    )
+    parser.add_argument(
+        "--alar-fit",
+        action="store_true",
+        help="experimentally fit the nose wings, openings and tip to reliable paired landmarks",
     )
     parser.add_argument(
         "--orbital-support",

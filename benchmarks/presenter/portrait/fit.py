@@ -279,7 +279,8 @@ def _bow(mesh, index, cam, points, weight, use):
     return np.clip(trust * np.array([tilt, dip, taper]), -limits, limits)
 
 
-def fit(head, poses, source, annotation, *, stock_lids=False, orbital_pixels=None):
+def fit(head, poses, source, annotation, *, stock_lids=False, orbital_pixels=None, alar_report=None):
+    """Pass a fresh alar_report dict to request and record the optional local nose fit."""
     im = annotation["image"]
     centre = (np.array([im["width"], im["height"]]) - 1) / 2
     features = annotation["points"]
@@ -422,6 +423,10 @@ def fit(head, poses, source, annotation, *, stock_lids=False, orbital_pixels=Non
     from .pinna import sculpt
 
     sculpt(meshes, q, keys, source)
+    if alar_report is not None:
+        from .alar import refine as refine_alae
+
+        alar_report.update(refine_alae(meshes, q, index, source, cam, features))
     neutral, *targets = [dict(zip(keys, xyz / 100)) for xyz in meshes]
     return (
         neutral,

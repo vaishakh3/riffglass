@@ -110,6 +110,35 @@ original pose and requires a stationary neck seam. It cannot detect every
 self-intersection. The skin maintains its original index correspondence and
 the eight face channels retain the existing shape budget.
 
+### Experimental nose fit
+
+For a paired comparison, run the same `reconstruct.py` command in a new
+folder with `--alar-fit --review`. Compare the wireframe and untextured
+front and side views before rebuilding the speaking takes. The [local
+solve](portrait/alar.py) adjusts the spacing of the openings independently
+of the outer wings. It uses the tip, both wings and both nostril centres.
+All five must be visible fit points with confidence of at least 0.5.
+The fitter leaves the hand-traced nostril polygons out of this solve.
+
+The camera, depth, mouth, eye rings and neck seam stay fixed. The same
+offset of at most 2 mm moves each vertex in neutral and all eight absolute
+poses. The step shrinks if a local triangle would turn too far or change
+area excessively in any pose. Check `alarFit` in `fit.json` for the six
+coefficients in mm and peak shift, or the reason for skipping. An applied
+fit also enters `identity.json`. Omit the flag for the original bake.
+
+The [paired tests](test_alar_fit.py) compare seven reserved landmarks
+and the visible inner lining against each traced opening. These are
+development examples. The hand trace follows the dark region in the
+image and can differ from the anatomical opening under another light.
+The projected lining still extends too low toward the outer margins.
+
+| Portrait | Mean held error in px, original → fitted | Lining IoU, subject right | Lining IoU, subject left |
+| --- | ---: | ---: | ---: |
+| Mara | 6.951 → 6.711 | 0.395 → 0.424 | 0.320 → 0.340 |
+| Nari | 7.279 → 6.755 | 0.321 → 0.374 | 0.286 → 0.291 |
+| Simone | 7.317 → 6.641 | 0.386 → 0.397 | 0.429 → 0.447 |
+
 ### Check the lip contour
 
 A final, local solve holds the camera and broad fit fixed. It aligns the mouth

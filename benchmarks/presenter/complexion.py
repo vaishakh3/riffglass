@@ -2,6 +2,7 @@
 
 import numpy as np
 from scipy.ndimage import distance_transform_edt, gaussian_filter
+from alar_roll import OPENINGS
 from meshfile import unit
 from head import SOURCE
 from cast import MIRA, INES
@@ -66,9 +67,7 @@ def _lining(ids):
     # These are the inner edge of each opening, the next ring and the six
     # controls closing its roof. Use the donor's geometric IDs so that UV
     # splits share one value. The last fraction tapers across the rim.
-    margin = (349, 350, 351, 352, 353, 354, 355, 345, 348, 347, 346, 367)
-    opposite = (7110, 7111, 7112, 7113, 7114, 7115, 7116, 7106, 7109, 7108, 7107, 7127)
-    depth = dict.fromkeys(margin + opposite, 0.19)
+    depth = {i: 0.19 for ring in OPENINGS for i in ring}
     for base in (382, 7142):
         depth.update(dict.fromkeys(range(base, base + 12), 0.78))
         depth.update(dict.fromkeys(range(base + 12, base + 18), 1.0))

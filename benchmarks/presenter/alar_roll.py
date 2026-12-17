@@ -3,16 +3,28 @@
 import numpy as np
 
 
+# The two ordered inner rings on HM08, subject right first.
+OPENINGS = (
+    (349, 350, 351, 352, 353, 354, 355, 345, 348, 347, 346, 367),
+    (7110, 7111, 7112, 7113, 7114, 7115, 7116, 7106, 7109, 7108, 7107, 7127),
+)
+
+
+def protected_vertices(source):
+    """Keep the mouth, eyes, neck seam and one surrounding quad ring fixed."""
+    fixed = set(source["neck"])
+    for name in ("mouth", "l-eye", "r-eye"):
+        fixed.update(i for row in source["rings"][name] for i in row)
+        fixed.update(i for f in source["regions"][name] for i, _ in source["f"][f])
+    return {i for f in source["f"] if any(j in fixed for j, _ in f) for i, _ in f}
+
+
 def _offsets(head, source, performer):
     """Measure the profile on the fixed portrait and return local offsets in decimetres."""
     if performer not in ("mira", "ines"):
         raise ValueError("Expected a named adult presenter")
     broad = performer == "ines"
-    fixed = set(source["neck"])
-    for name in ("mouth", "l-eye", "r-eye"):
-        fixed.update(i for row in source["rings"][name] for i in row)
-        fixed.update(i for f in source["regions"][name] for i, _ in source["f"][f])
-    held = {i for f in source["f"] if any(j in fixed for j, _ in f) for i, _ in f}
+    held = protected_vertices(source)
     ids = [
         i
         for i, (x, y, z) in head.items()
