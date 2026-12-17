@@ -1,0 +1,1178 @@
+{
+  "format": "riffglass.portrait-study/1",
+  "source": "5cd8b50f4d5f396fbaeb820412f027592c85c68a",
+  "maraCycles": "c7c882ba3b398f5b9ad45fb2808665a4f63e0bd5",
+  "otherCycles": "5771c754f718ac6ca905242417d57f8f3e3d2f77",
+  "system": {
+    "cpu": "AMD EPYC 7763, shared Linux x86_64, 4 CPU quota",
+    "node": "24.22.3",
+    "python": "3.12.14",
+    "ffmpeg": "7.1.5",
+    "blender": "4.3.2",
+    "oidn": "2.5.1",
+    "speech": "Flite SLT"
+  },
+  "portraits": {
+    "mara": {
+      "source": {
+        "format": "PNG",
+        "sourceSize": [
+          1122,
+          1402
+        ],
+        "orientation": 1,
+        "width": 1122,
+        "height": 1402,
+        "iccSha256": null,
+        "colour": "assumed sRGB",
+        "sha256": "875ad516e00a20f54b47aba1bf6089cec343ccafb13e1484d8278b1f7179ab53",
+        "landmarksSha256": "2b5a2900eb97dd3cafca6fdfbe02abdd35d1811316d80a00b7e0c32e6fb946ac",
+        "cropXYXY": [
+          278,
+          286,
+          861,
+          1105
+        ]
+      },
+      "templateSha256": "696fd60b9a3064bff9c61eb3a5b707875764bd8df7b4d83496b7f1b591484143",
+      "identitySha256": "ae54c1eb524aa727e8c2d4ad62053d395fdac775ae70c7baddbf49e1b1d38163",
+      "neutralSha256": "df6e8e5a21a5f20d7c64e440e56d1df4e9fbf5320a7fa010fb8ec2d94df91f09",
+      "guidesSha256": "40e94924841a6b91c913d9b06496d3b26c1709cfb4c1f9436ce19521e80fe514",
+      "models": {
+        "face": "b222919deaabf99105445be2ecadd6421d4e17acf718a17acc02f645f06f963f",
+        "eyes": "400c2d5d4eaaff6a67ae5564905bc673916b680ac7bad5b5b8e77745197bad67",
+        "brows": "e3e081cdead6be48459358bb231222443e3495f0bc993057748624f16a5cdb02",
+        "hair": "130755a019127ef2e961fa59cd4fdc95bfd18687aa5615c221e85a49c5663387",
+        "oral": "10a58f9b03dddd5a862b0097f5691b77ca0f78458b3a5f5a287702e664b10bc8",
+        "outfit": "62fd2015c9099702207a276e15806eb84b6ed90bb8d76b64e51562ca5b2db401"
+      },
+      "geometry": {
+        "postRigNeutralSha256": "e1956ad3e791724aeb830ad21e0501f37036dcb215a4c17b051ec69c23ec07e7",
+        "parts": 28,
+        "peakDisplacementMm": {
+          "open": 19.88445219,
+          "wide": 7.32711301,
+          "round": 9.97725277,
+          "seal": 3.33658287,
+          "smile": 11.76586979,
+          "blink": 17.1138224,
+          "brow": 4.44947064,
+          "cheek": 8.41772231,
+          "look": 1.83391205,
+          "up": 1.64500069,
+          "inhale": 5.60612902
+        },
+        "faceEnergyFraction": {
+          "open": 0.7305,
+          "wide": 0.9967,
+          "round": 0.9998,
+          "seal": 0.9989,
+          "smile": 0.9997,
+          "blink": 1.0,
+          "brow": 0.98,
+          "cheek": 0.9572
+        },
+        "stationary": [
+          "OutfitNeck.inhale"
+        ],
+        "normalsOnly": [
+          "Socket.blink"
+        ]
+      },
+      "normalization": "observed inter-pupil distance",
+      "ipdPixels": 271.0073799733136,
+      "cameraOnly": {
+        "fit": {
+          "n": 22,
+          "meanPx": 9.10662286384585,
+          "maxPx": 19.100769227223378,
+          "nme": 0.03360285931970778
+        },
+        "held": {
+          "n": 7,
+          "meanPx": 11.60641982189964,
+          "maxPx": 15.701527794909353,
+          "nme": 0.04282695114443945
+        },
+        "outlineFitMAE": 13.337154909231145,
+        "outlineHeldMAE": 13.765911497417612
+      },
+      "fitted": {
+        "fit": {
+          "n": 22,
+          "meanPx": 2.930205619059399,
+          "maxPx": 6.383887215071384,
+          "nme": 0.010812272416153167
+        },
+        "held": {
+          "n": 7,
+          "meanPx": 6.9509076394190545,
+          "maxPx": 11.982682388358821,
+          "nme": 0.025648407213499196
+        },
+        "outlineFitMAE": 2.8920054386954064,
+        "outlineHeldMAE": 3.563269473330223
+      },
+      "texture": {
+        "atlasTexels": 1048576,
+        "mappedTexels": 933127,
+        "counts": {
+          "observed": 296360,
+          "interpolated": 0,
+          "mirrored": 0,
+          "procedural": 665624,
+          "uncertain": 86592
+        },
+        "observedFractionOfMapped": 0.317599
+      },
+      "takes": [
+        {
+          "take": "7c5f7b54d381b9f9a2063003c9b99f86e42f5f5f8ada80adb3150c58530e918b",
+          "line": "Maybe Bob prefers blue.",
+          "alignmentSha256": "1c10eeb9e8feb3880581a97f8d9629b1d1001e2d620689e2cd455274e1e83d06",
+          "stereoPcmSha256": "38c3d38a78b71b281137b8ccb7e4ddf8ee389558f141691b8c20541f9afad34f",
+          "performance": {
+            "blinks": [
+              5,
+              54
+            ],
+            "maxOrdinaryGazeDeg": 1.08407163,
+            "peakVowel": "aa",
+            "vowelFrame": 21,
+            "apertureMm": 12.55681536,
+            "seals": [
+              10,
+              14,
+              15,
+              18,
+              24,
+              25,
+              26,
+              35,
+              36
+            ],
+            "bilabials": 6,
+            "minContactOverlapMs": 18.62294247,
+            "mouthTrackSha256": "84916f3690079048c81144de323b1375b0aa179906e520a4f61954d509f1030b",
+            "labiodentalFrames": [
+              28,
+              29,
+              30
+            ],
+            "tonguePeaks": [
+              38
+            ]
+          },
+          "seek": {
+            "probes": [
+              0,
+              21,
+              5,
+              10,
+              119,
+              0,
+              28,
+              29,
+              30,
+              38
+            ],
+            "shuffle": [
+              0,
+              30,
+              21,
+              10,
+              119,
+              38,
+              29,
+              5,
+              28
+            ],
+            "evaluations": 37,
+            "poseSha256": "07a437b3309a828ca434f01a497f8c60c0f1d5de3cc82347f28c5cb105db30e2",
+            "sdkSha256": "6e979085faa22cdcdd5170ed9213ba34a309413f8b75f64eda83795415cadf4a",
+            "maxSdkAxisErrorMm": 3.154e-05,
+            "maxWeightError": 3e-08
+          }
+        },
+        {
+          "take": "b28715d4ebc0359afc74fd898e0f9c3c5d9eb938e9bc74ffd3a90d0aa791aeb4",
+          "line": "We were really early.",
+          "alignmentSha256": "e908f36159ef7db2084ebb6c303c05afa61d7a02295d0f2562a4e44e13d1ab0d",
+          "stereoPcmSha256": "923638adf4af883016d72267ec7fcde638220b54b9bf69158e4e09787a957719",
+          "performance": {
+            "blinks": [
+              5,
+              43
+            ],
+            "maxOrdinaryGazeDeg": 1.08073939,
+            "peakVowel": "iy",
+            "vowelFrame": 24,
+            "apertureMm": 6.98983876,
+            "seals": [],
+            "bilabials": 0,
+            "minContactOverlapMs": null,
+            "mouthTrackSha256": "eac4516a41b70cc27676132f89fc804a01444643987410a5be8dd0e21e971ae0",
+            "tonguePeaks": [
+              22,
+              28
+            ]
+          },
+          "seek": {
+            "probes": [
+              0,
+              24,
+              5,
+              119,
+              0,
+              22,
+              28
+            ],
+            "shuffle": [
+              28,
+              24,
+              119,
+              5,
+              0,
+              22
+            ],
+            "evaluations": 25,
+            "poseSha256": "b69c506435d1e4808fa588718784bcd46318b8cc12a9073df2fce4969d1cb4e9",
+            "sdkSha256": "21d0a137ad26da0c6dd9442f6a62adbbcf444c1229362a62baab6a57da2046a8",
+            "maxSdkAxisErrorMm": 2.662e-05,
+            "maxWeightError": 3e-08
+          }
+        }
+      ]
+    },
+    "nari": {
+      "source": {
+        "format": "PNG",
+        "sourceSize": [
+          1122,
+          1402
+        ],
+        "orientation": 1,
+        "width": 1122,
+        "height": 1402,
+        "iccSha256": null,
+        "colour": "assumed sRGB",
+        "sha256": "791087fdafd9e4a254074e27dd8850abf52a772e81046e8bc675c39da9ae6fb3",
+        "landmarksSha256": "6eb940864b65deb2daaf01a4b27e3c5fac1d5ecb529de9935bf350a7ed1a97d5",
+        "cropXYXY": [
+          283,
+          257,
+          861,
+          1094
+        ]
+      },
+      "templateSha256": "696fd60b9a3064bff9c61eb3a5b707875764bd8df7b4d83496b7f1b591484143",
+      "identitySha256": "5f16f5c3abf932b2cb84bd201cb3386d9728e512185b99c2b8e08884b2ba822d",
+      "neutralSha256": "2f37d24675b18972d7c3083c7611481ef152c64d7abbeacb23764f6b204eea11",
+      "guidesSha256": "ba4ba02e0f642aa967b4951a5524e21cf2e8d7004a6f1f05c619d3312da0c2f7",
+      "models": {
+        "face": "3657afa2de420e55ee727472123b061e7b63d16b6b89e58ca291fd26587c255b",
+        "eyes": "d3c433c7d828c84a3140d94213f1e845b7c807f6998c08b6259895f1403e6117",
+        "brows": "c4978e70305f2c5d64d75fdba8ab9133c2ec4eb5426c1ffb4fda9e9ef74e150e",
+        "hair": "628c5ef1ba839a649fbf2c9283052baab2aa1086e86e01166fcafac24e68505b",
+        "oral": "57128b94747ca5ea8589755690b1b949fd71b4e0e29ec3a59592754f90e15a42",
+        "outfit": "d7533663b6bc4c2bc6774da13e226ecbbbb8806eb045fa85ec0780f1ec4a704a"
+      },
+      "geometry": {
+        "postRigNeutralSha256": "6ba75e72551ed040e5583e9370197df6bbe3d5016c82a899b08a1c8ca210e88c",
+        "parts": 28,
+        "peakDisplacementMm": {
+          "open": 19.79783751,
+          "wide": 7.19554964,
+          "round": 9.73582285,
+          "seal": 3.28564032,
+          "smile": 11.56943222,
+          "blink": 16.18615249,
+          "brow": 4.35314904,
+          "cheek": 8.33132385,
+          "look": 1.89142962,
+          "up": 1.62304204,
+          "inhale": 5.60612902
+        },
+        "faceEnergyFraction": {
+          "open": 0.7644,
+          "wide": 0.9976,
+          "round": 0.9999,
+          "seal": 0.9995,
+          "smile": 0.9998,
+          "blink": 1.0,
+          "brow": 0.9889,
+          "cheek": 0.9562
+        },
+        "stationary": [
+          "OutfitNeck.inhale"
+        ],
+        "normalsOnly": [
+          "Socket.blink"
+        ]
+      },
+      "normalization": "observed inter-pupil distance",
+      "ipdPixels": 249.0,
+      "cameraOnly": {
+        "fit": {
+          "n": 22,
+          "meanPx": 13.401892813421767,
+          "maxPx": 42.23284664809941,
+          "nme": 0.05382286270450509
+        },
+        "held": {
+          "n": 7,
+          "meanPx": 15.446259539556817,
+          "maxPx": 26.04388638747742,
+          "nme": 0.06203317084159364
+        },
+        "outlineFitMAE": 15.59970498073983,
+        "outlineHeldMAE": 15.84143903555391
+      },
+      "fitted": {
+        "fit": {
+          "n": 22,
+          "meanPx": 3.8857682807420644,
+          "maxPx": 8.569986936468174,
+          "nme": 0.015605495103381785
+        },
+        "held": {
+          "n": 7,
+          "meanPx": 7.2789459940953325,
+          "maxPx": 12.334026193484203,
+          "nme": 0.029232714835724226
+        },
+        "outlineFitMAE": 1.49591217324421,
+        "outlineHeldMAE": 2.585865461789745
+      },
+      "texture": {
+        "atlasTexels": 1048576,
+        "mappedTexels": 933127,
+        "counts": {
+          "observed": 339067,
+          "interpolated": 0,
+          "mirrored": 0,
+          "procedural": 630377,
+          "uncertain": 79132
+        },
+        "observedFractionOfMapped": 0.363366
+      },
+      "takes": [
+        {
+          "take": "7ce26b6d27d30531bf881fb3344bc28cc2d0b27e97492f92dbe79ed4c1cadaa2",
+          "line": "Maybe Bob prefers blue.",
+          "alignmentSha256": "1c10eeb9e8feb3880581a97f8d9629b1d1001e2d620689e2cd455274e1e83d06",
+          "stereoPcmSha256": "38c3d38a78b71b281137b8ccb7e4ddf8ee389558f141691b8c20541f9afad34f",
+          "performance": {
+            "blinks": [
+              5,
+              54
+            ],
+            "maxOrdinaryGazeDeg": 1.08273631,
+            "peakVowel": "aa",
+            "vowelFrame": 21,
+            "apertureMm": 12.37466991,
+            "seals": [
+              10,
+              14,
+              15,
+              18,
+              24,
+              25,
+              26,
+              35,
+              36
+            ],
+            "bilabials": 6,
+            "minContactOverlapMs": 18.55722426,
+            "mouthTrackSha256": "84916f3690079048c81144de323b1375b0aa179906e520a4f61954d509f1030b",
+            "labiodentalFrames": [
+              28,
+              29,
+              30
+            ],
+            "tonguePeaks": [
+              38
+            ]
+          },
+          "seek": {
+            "probes": [
+              0,
+              21,
+              5,
+              10,
+              119,
+              0,
+              28,
+              29,
+              30,
+              38
+            ],
+            "shuffle": [
+              0,
+              30,
+              21,
+              10,
+              119,
+              38,
+              29,
+              5,
+              28
+            ],
+            "evaluations": 37,
+            "poseSha256": "84040b07b6437a7a8c8d012dcd7cac1c555b5ac8270d1f85226dabc56aa52bc3",
+            "sdkSha256": "8c7347c9ee9da9b3d637cdaf98bdafc909f75d3f3eced587ec92001a7fe7e0ad",
+            "maxSdkAxisErrorMm": 2.528e-05,
+            "maxWeightError": 3e-08
+          }
+        },
+        {
+          "take": "e864af22376953cd139a535ba88778d7dd8168037fb3b484ee5c1fa694836436",
+          "line": "We were really early.",
+          "alignmentSha256": "e908f36159ef7db2084ebb6c303c05afa61d7a02295d0f2562a4e44e13d1ab0d",
+          "stereoPcmSha256": "923638adf4af883016d72267ec7fcde638220b54b9bf69158e4e09787a957719",
+          "performance": {
+            "blinks": [
+              5,
+              43
+            ],
+            "maxOrdinaryGazeDeg": 1.07973499,
+            "peakVowel": "iy",
+            "vowelFrame": 24,
+            "apertureMm": 6.89295254,
+            "seals": [],
+            "bilabials": 0,
+            "minContactOverlapMs": null,
+            "mouthTrackSha256": "eac4516a41b70cc27676132f89fc804a01444643987410a5be8dd0e21e971ae0",
+            "tonguePeaks": [
+              22,
+              28
+            ]
+          },
+          "seek": {
+            "probes": [
+              0,
+              24,
+              5,
+              119,
+              0,
+              22,
+              28
+            ],
+            "shuffle": [
+              28,
+              24,
+              119,
+              5,
+              0,
+              22
+            ],
+            "evaluations": 25,
+            "poseSha256": "29e8e71a643b99fd1d6c1d0cb4599ef338d97891669ca874897b32aa90b0575e",
+            "sdkSha256": "63fcdf2c598ec7fe4718b8e4570fa372d9a2c268e98dda996b74e430acd2dd63",
+            "maxSdkAxisErrorMm": 2.526e-05,
+            "maxWeightError": 3e-08
+          }
+        }
+      ]
+    },
+    "simone": {
+      "source": {
+        "format": "PNG",
+        "sourceSize": [
+          1122,
+          1402
+        ],
+        "orientation": 1,
+        "width": 1122,
+        "height": 1402,
+        "iccSha256": null,
+        "colour": "assumed sRGB",
+        "sha256": "8045ec00ee3d9ede35947705feedd20733c298c0086bd26cdb9be75d346e47d4",
+        "landmarksSha256": "1dd943e4fb565ad708b17835e017ff5fc9bb70254bd76ea29e076c3accda752d",
+        "cropXYXY": [
+          237,
+          182,
+          889,
+          1117
+        ]
+      },
+      "templateSha256": "696fd60b9a3064bff9c61eb3a5b707875764bd8df7b4d83496b7f1b591484143",
+      "identitySha256": "b0a361ef2598afe7bfa01a2d3909215675242ddbe6ca129729f508258e4bba09",
+      "neutralSha256": "644bf538ec48b7240fb1f14add8f502e41f2ba5f1717de74ac95c6a266dd79ad",
+      "guidesSha256": "0a9f0127deec046fe6acdb0bfb6e57762b0c51e6a166e62194652e11b440c68f",
+      "models": {
+        "face": "06bc4ce96f0ac2f9cc8eaec773b83e782309ea3c4992ff624b9cb0219d989061",
+        "eyes": "108d7a3adf8486f5a759f742fbf26a3fb3cd46424146cfec3c0df8f26259cc9c",
+        "brows": "f78d89c2a2aedca0e0ed9aa4fd91cfe42b92ee249dac934c9986d7f35e80bc40",
+        "hair": "061e50fd2afec9629d2d0d65b24b66bf3162acde2edc20afadc6e9f8f4710c9b",
+        "oral": "fa9bc6b2e829cc0b9e80dd1a42c1e6ab6407221973a620c7f045c40f48871e66",
+        "outfit": "8b76aa67dc2989d0bc93e2aa24cdd5318e8fa2e023bca919d9331de82ac92bff"
+      },
+      "geometry": {
+        "postRigNeutralSha256": "ab842cd43cd949236dffcaafbb0c9470cde84bd77fc97d8e4d345017ad93b943",
+        "parts": 28,
+        "peakDisplacementMm": {
+          "open": 19.8548798,
+          "wide": 7.35532522,
+          "round": 10.04924018,
+          "seal": 3.33188194,
+          "smile": 11.7581592,
+          "blink": 14.71366446,
+          "brow": 4.38476871,
+          "cheek": 8.38830412,
+          "look": 1.89156926,
+          "up": 1.62969903,
+          "inhale": 5.60709566
+        },
+        "faceEnergyFraction": {
+          "open": 0.7364,
+          "wide": 0.9963,
+          "round": 0.9998,
+          "seal": 0.9986,
+          "smile": 0.9997,
+          "blink": 1.0,
+          "brow": 0.9607,
+          "cheek": 0.9702
+        },
+        "stationary": [
+          "OutfitNeck.inhale"
+        ],
+        "normalsOnly": [
+          "Socket.blink"
+        ]
+      },
+      "normalization": "observed inter-pupil distance",
+      "ipdPixels": 304.0,
+      "cameraOnly": {
+        "fit": {
+          "n": 22,
+          "meanPx": 10.525036592307622,
+          "maxPx": 24.372198252445074,
+          "nme": 0.03462183089574875
+        },
+        "held": {
+          "n": 7,
+          "meanPx": 10.157080686047532,
+          "maxPx": 26.375064943417673,
+          "nme": 0.03341144962515635
+        },
+        "outlineFitMAE": 7.298367465375122,
+        "outlineHeldMAE": 6.274947015556042
+      },
+      "fitted": {
+        "fit": {
+          "n": 22,
+          "meanPx": 4.448928145270008,
+          "maxPx": 13.865747183299492,
+          "nme": 0.014634632056809238
+        },
+        "held": {
+          "n": 7,
+          "meanPx": 7.317239801631294,
+          "maxPx": 13.333098114860336,
+          "nme": 0.024069867768523993
+        },
+        "outlineFitMAE": 2.8128847248375135,
+        "outlineHeldMAE": 3.416274980861589
+      },
+      "texture": {
+        "atlasTexels": 1048576,
+        "mappedTexels": 933127,
+        "counts": {
+          "observed": 273151,
+          "interpolated": 0,
+          "mirrored": 0,
+          "procedural": 654712,
+          "uncertain": 120713
+        },
+        "observedFractionOfMapped": 0.292726
+      },
+      "takes": [
+        {
+          "take": "b54f1dffff66355713c00fe4824058754a415ee879522a00410258d7020a97f8",
+          "line": "Maybe Bob prefers blue.",
+          "alignmentSha256": "1c10eeb9e8feb3880581a97f8d9629b1d1001e2d620689e2cd455274e1e83d06",
+          "stereoPcmSha256": "38c3d38a78b71b281137b8ccb7e4ddf8ee389558f141691b8c20541f9afad34f",
+          "performance": {
+            "blinks": [
+              5,
+              54
+            ],
+            "maxOrdinaryGazeDeg": 1.08472561,
+            "peakVowel": "aa",
+            "vowelFrame": 21,
+            "apertureMm": 12.51481602,
+            "seals": [
+              10,
+              14,
+              15,
+              18,
+              24,
+              25,
+              26,
+              35,
+              36
+            ],
+            "bilabials": 6,
+            "minContactOverlapMs": 18.66968073,
+            "mouthTrackSha256": "84916f3690079048c81144de323b1375b0aa179906e520a4f61954d509f1030b",
+            "labiodentalFrames": [
+              28,
+              29,
+              30
+            ],
+            "tonguePeaks": [
+              38
+            ]
+          },
+          "seek": {
+            "probes": [
+              0,
+              21,
+              5,
+              10,
+              119,
+              0,
+              28,
+              29,
+              30,
+              38
+            ],
+            "shuffle": [
+              0,
+              30,
+              21,
+              10,
+              119,
+              38,
+              29,
+              5,
+              28
+            ],
+            "evaluations": 37,
+            "poseSha256": "f5cb3e9c9762f3cee6dc6b15e6ff66dc896b53407916104d7fc91808dbf04e42",
+            "sdkSha256": "63a191da9e5145353725b9b35d24771a1ce5fa37b5858064df24ec74655caf69",
+            "maxSdkAxisErrorMm": 2.568e-05,
+            "maxWeightError": 3e-08
+          }
+        },
+        {
+          "take": "358834ed79df226065dd33c7e0e5b0f90fb7556afc38d1f7b47d60c21bf93e50",
+          "line": "We were really early.",
+          "alignmentSha256": "e908f36159ef7db2084ebb6c303c05afa61d7a02295d0f2562a4e44e13d1ab0d",
+          "stereoPcmSha256": "923638adf4af883016d72267ec7fcde638220b54b9bf69158e4e09787a957719",
+          "performance": {
+            "blinks": [
+              5,
+              43
+            ],
+            "maxOrdinaryGazeDeg": 1.08119816,
+            "peakVowel": "iy",
+            "vowelFrame": 24,
+            "apertureMm": 6.96261986,
+            "seals": [],
+            "bilabials": 0,
+            "minContactOverlapMs": null,
+            "mouthTrackSha256": "eac4516a41b70cc27676132f89fc804a01444643987410a5be8dd0e21e971ae0",
+            "tonguePeaks": [
+              22,
+              28
+            ]
+          },
+          "seek": {
+            "probes": [
+              0,
+              24,
+              5,
+              119,
+              0,
+              22,
+              28
+            ],
+            "shuffle": [
+              28,
+              24,
+              119,
+              5,
+              0,
+              22
+            ],
+            "evaluations": 25,
+            "poseSha256": "1d6093fad373d3036e9138a68e8d973ba0c737e60b6dc0d5890edcd2d7467a41",
+            "sdkSha256": "cbfe8419a42e3d6a843d064642805da17acf621fd3d197646408af96341fd9f4",
+            "maxSdkAxisErrorMm": 2.568e-05,
+            "maxWeightError": 3e-08
+          }
+        }
+      ]
+    }
+  },
+  "native": {
+    "a": {
+      "line": "Maybe Bob prefers blue.",
+      "wordSamples": [
+        19200,
+        89113
+      ],
+      "renderer": {
+        "backend": "software",
+        "sdk": "0.1.0",
+        "fingerprint": "7213b680d3cec7d8f7b3ec64b407d46dfea3b68ae869b3eb7f43dd37f71637af",
+        "spatial": 2,
+        "temporal": 1
+      },
+      "frameDigest": "c7d7ad9ebb29209abb71cf48421c85d8ddabc170f3fd5e5f0e198243446105b9",
+      "video": {
+        "frames": 120,
+        "range": [
+          0,
+          120
+        ],
+        "width": 432,
+        "height": 768,
+        "rate": "24",
+        "codec": "h264",
+        "pixelFormat": "yuv420p",
+        "color": "bt709",
+        "rangeMode": "limited"
+      },
+      "audio": {
+        "rate": 48000,
+        "channels": 2,
+        "samples": 240000,
+        "containerSamples": 240000,
+        "decodedSamples": 240640,
+        "comparedSamples": 240000,
+        "master": {
+          "samplePeak": [
+            0.437988281,
+            0.437988281
+          ],
+          "peakDbfs": [
+            -7.17075,
+            -7.17075
+          ],
+          "clippedSamples": [
+            0,
+            0
+          ],
+          "truePeak": [
+            0.437988281,
+            0.437988281
+          ],
+          "truePeakDbtp": [
+            -7.17,
+            -7.17
+          ],
+          "loudnessLufs": -16.17
+        },
+        "decoded": {
+          "samplePeak": [
+            0.438162953,
+            0.438162953
+          ],
+          "peakDbfs": [
+            -7.167287,
+            -7.167287
+          ],
+          "clippedSamples": [
+            0,
+            0
+          ],
+          "truePeak": [
+            0.438162953,
+            0.438162953
+          ],
+          "truePeakDbtp": [
+            -7.17,
+            -7.17
+          ],
+          "loudnessLufs": -16.17
+        },
+        "snrDb": 49.791957
+      },
+      "audioLag": {
+        "streamStartSamples": 0,
+        "channel": 0,
+        "lagSamples": 0,
+        "correlation": 1.0,
+        "otherPeak": 0.35485,
+        "totalDelayMs": 0.0
+      },
+      "flaggedFrames": {
+        "local-reversal": [
+          19,
+          22
+        ]
+      },
+      "timingSha256": "83638f6ea29c330ace7bf1b225e734fbea67d2127fa0ce1c80308ce431b1c919",
+      "gzipTakeBytes": 11942330
+    },
+    "b": {
+      "line": "We were really early.",
+      "wordSamples": [
+        19200,
+        66513
+      ],
+      "renderer": {
+        "backend": "software",
+        "sdk": "0.1.0",
+        "fingerprint": "0d2c2ac034dd6a04e068372e2784ee3b4191dfba4a6fa39f057e37851627b950",
+        "spatial": 2,
+        "temporal": 1
+      },
+      "frameDigest": "a8baebff0dbcc3bb88fedaeed2ea11689372b7d3eb9edb7046d61404ebeda211",
+      "video": {
+        "frames": 120,
+        "range": [
+          0,
+          120
+        ],
+        "width": 432,
+        "height": 768,
+        "rate": "24",
+        "codec": "h264",
+        "pixelFormat": "yuv420p",
+        "color": "bt709",
+        "rangeMode": "limited"
+      },
+      "audio": {
+        "rate": 48000,
+        "channels": 2,
+        "samples": 240000,
+        "containerSamples": 240000,
+        "decodedSamples": 240640,
+        "comparedSamples": 240000,
+        "master": {
+          "samplePeak": [
+            0.478363037,
+            0.478363037
+          ],
+          "peakDbfs": [
+            -6.404848,
+            -6.404848
+          ],
+          "clippedSamples": [
+            0,
+            0
+          ],
+          "truePeak": [
+            0.478496126,
+            0.478496126
+          ],
+          "truePeakDbtp": [
+            -6.4,
+            -6.4
+          ],
+          "loudnessLufs": -14.96
+        },
+        "decoded": {
+          "samplePeak": [
+            0.478299618,
+            0.478299618
+          ],
+          "peakDbfs": [
+            -6.405999,
+            -6.405999
+          ],
+          "clippedSamples": [
+            0,
+            0
+          ],
+          "truePeak": [
+            0.478448343,
+            0.478448343
+          ],
+          "truePeakDbtp": [
+            -6.4,
+            -6.4
+          ],
+          "loudnessLufs": -14.97
+        },
+        "snrDb": 44.185284
+      },
+      "audioLag": {
+        "streamStartSamples": 0,
+        "channel": 0,
+        "lagSamples": 0,
+        "correlation": 0.99998,
+        "otherPeak": 0.61212,
+        "totalDelayMs": 0.0
+      },
+      "flaggedFrames": {
+        "local-reversal": [
+          11
+        ]
+      },
+      "timingSha256": "7994cc2642140f2746187688229e0db214eec127f49938d0844a1614840f20c2",
+      "gzipTakeBytes": 11868852
+    }
+  },
+  "media": {
+    "mara-front.png": {
+      "bytes": 390133,
+      "sha256": "8205ad6cc33b940902f49dd11d384d0246245bdbf0dadd3e8662a241f39a93cd",
+      "frame": 0,
+      "recipeSha256": "90aa2d5d4fe6545d5d7a0721da938502a6b0bb3ca6eda7ab8cf23f63308d61a4",
+      "view": "front",
+      "width": 561,
+      "height": 701
+    },
+    "mara-left15.png": {
+      "bytes": 391161,
+      "sha256": "96ed51f283ab572da4c2d811f270239db3e422bb11f933fd437eaf2169a3fa63",
+      "frame": 0,
+      "recipeSha256": "989441e50a64d7f11eb49bd25550266aa1f80ad38b2c849d1ae193f892c08e42",
+      "view": "left15",
+      "width": 561,
+      "height": 701
+    },
+    "mara-right15.png": {
+      "bytes": 389140,
+      "sha256": "d88d77064475b721d1e7e28227832af9ea753e70a195f479a3d4250769ac97be",
+      "frame": 0,
+      "recipeSha256": "068a295754e238823f94f52bed5d2d44327f1e4ad3df63bcf59a2cbaadd60057",
+      "view": "right15",
+      "width": 561,
+      "height": 701
+    },
+    "mara-clay-overview.png": {
+      "bytes": 163630,
+      "sha256": "20c50ae30f79e4836c3fd71eec18f86146948e1690bfa662a619246a6daa6bcd",
+      "width": 2010,
+      "height": 574
+    },
+    "mara-clay-relight.png": {
+      "bytes": 131799,
+      "sha256": "adc6d181ab42eefad4cb1b1aa75bde6bdfc6c7cef852a10a3eec397258a56b61",
+      "width": 1410,
+      "height": 1158
+    },
+    "mara-coverage.png": {
+      "bytes": 13920,
+      "sha256": "1b7c228e652af33616d136576a09f2defdbb57fa5d11412521d92e9a49d60659",
+      "width": 1024,
+      "height": 1024
+    },
+    "mara-a.mp4": {
+      "bytes": 1786810,
+      "sha256": "afae94857ddc63f4bf81898a5f040c4ad5b3b24a0125e23a36584bb235e29706"
+    },
+    "mara-a-review.jpg": {
+      "bytes": 255469,
+      "sha256": "06bc63304be19cec494d030417b1c2de1860ee7dc4d9f11ee19bacf053053293",
+      "width": 1080,
+      "height": 1038
+    },
+    "mara-a05.png": {
+      "bytes": 1481184,
+      "sha256": "f25b434ddb32c15eafd39bbb3249ba26580ccb076df7d8cf0fd53640be6c3ba6",
+      "frame": 5,
+      "recipeSha256": "ef9a0bc675e7cf5a724553b5b9570ca63c5f0850a6aa2a24442db89482d35e0b",
+      "view": "phone",
+      "width": 720,
+      "height": 1280
+    },
+    "mara-a10.png": {
+      "bytes": 1482856,
+      "sha256": "262266c02aec76479ce22e81c19f9edf91b86fa852a2ac8be6b885933f9c8a58",
+      "frame": 10,
+      "recipeSha256": "ef9a0bc675e7cf5a724553b5b9570ca63c5f0850a6aa2a24442db89482d35e0b",
+      "view": "phone",
+      "width": 720,
+      "height": 1280
+    },
+    "mara-a21.png": {
+      "bytes": 1486880,
+      "sha256": "02c9438d70a2384e3bd5f6998dce4c96443f55f7fab22386c3dc040b1f314981",
+      "frame": 21,
+      "recipeSha256": "ef9a0bc675e7cf5a724553b5b9570ca63c5f0850a6aa2a24442db89482d35e0b",
+      "view": "phone",
+      "width": 720,
+      "height": 1280
+    },
+    "mara-b.mp4": {
+      "bytes": 1756878,
+      "sha256": "3cd893212cffcf982dee2bbf0dbb1941dd5f79b9b9c8e278227656604da9d724"
+    },
+    "mara-b-review.jpg": {
+      "bytes": 259251,
+      "sha256": "d1a1e8876bd0559bc52c8ec8067897326533870443a2446070c92c5586026d87",
+      "width": 1080,
+      "height": 1038
+    },
+    "mara-b24.png": {
+      "bytes": 1478246,
+      "sha256": "a673c1bb7512e1c2c7b056289ab7220ae0589d2c59462675c189cad9addd887c",
+      "frame": 24,
+      "recipeSha256": "282302f06ba7e59e2ac5442b21d886127dd28ee29a8869af4a004e00ad7ee0a4",
+      "view": "phone",
+      "width": 720,
+      "height": 1280
+    },
+    "mara-a21-native.png": {
+      "bytes": 438727,
+      "sha256": "5c175570e0c1f3181fd50c96f6e4aecde4b624811bf47ff0240d3d29c9118182",
+      "frame": 21,
+      "width": 432,
+      "height": 768
+    },
+    "nari-front.png": {
+      "bytes": 409548,
+      "sha256": "7cf8681c7acd6d19a08bdd30f60a2fe16e231b0746050d58e07c374fe956b774",
+      "frame": 0,
+      "recipeSha256": "011ff8bdc059f28489dc38a59a557fde0f55d32a7b3fd9ddae28e9c1ad3c82a2",
+      "view": "front",
+      "width": 561,
+      "height": 701
+    },
+    "nari-left15.png": {
+      "bytes": 418318,
+      "sha256": "4524255a71f1e9d17fd18cbab8493ad302810b8e77e0c8e355a943ba714de664",
+      "frame": 0,
+      "recipeSha256": "5cf1b8648c3c338d128e56fe7a526fcbadd280ce99cff80f8b56f10d19a4220d",
+      "view": "left15",
+      "width": 561,
+      "height": 701
+    },
+    "nari-right15.png": {
+      "bytes": 416657,
+      "sha256": "2726a9bec5b60d02fae120baf4978d9d7b074162fe85a94da8cc49589eaa7e9c",
+      "frame": 0,
+      "recipeSha256": "d2b6d0e917f692478b45e8100d3b65a8622ee17df236bedcbaaea26523fe1b2d",
+      "view": "right15",
+      "width": 561,
+      "height": 701
+    },
+    "simone-front.png": {
+      "bytes": 431036,
+      "sha256": "f423ccfd8f810bb020e44c9c2b44de7476ddd1afa6c799ea91948e21952a209d",
+      "frame": 0,
+      "recipeSha256": "1b52ee9808a3f15326dca6bfd52f23a5dfeb83eba3c37dec373218d30b54bd0d",
+      "view": "front",
+      "width": 561,
+      "height": 701
+    },
+    "simone-left15.png": {
+      "bytes": 439495,
+      "sha256": "2f1f0582c7a8ad1db80b6705eddc23df48a179d1d07bca182475b4c48ac2b2d2",
+      "frame": 0,
+      "recipeSha256": "0cbe4e435f346f1f50e07bb530f3c31625f8f62f3932f32fadf0f9fed4fb9ee1",
+      "view": "left15",
+      "width": 561,
+      "height": 701
+    },
+    "simone-right15.png": {
+      "bytes": 428654,
+      "sha256": "2aab68c086983739df182e25526fe1ec32b4d60e26cedbdf2aa89b40827c6eb8",
+      "frame": 0,
+      "recipeSha256": "fb731d92673910451fc3201d064539dc04c3783f83eb3b10da0a699efe2c2d2e",
+      "view": "right15",
+      "width": 561,
+      "height": 701
+    }
+  },
+  "cost": {
+    "bake": {
+      "wallSeconds": 25.864,
+      "cpuSeconds": 25.554,
+      "peakKiB": 323940
+    },
+    "readA": {
+      "wallSeconds": 15.188,
+      "cpuSeconds": 15.095,
+      "peakKiB": 712692
+    },
+    "nativeA": {
+      "wallSeconds": 1412.399,
+      "cpuSeconds": 1153.263,
+      "peakKiB": 1607560
+    },
+    "readB": {
+      "wallSeconds": 19.9,
+      "cpuSeconds": 15.877,
+      "peakKiB": 731120
+    },
+    "nativeB": {
+      "wallSeconds": 1464.69,
+      "cpuSeconds": 1200.536,
+      "peakKiB": 1604352
+    }
+  },
+  "bakeSeconds": {
+    "decode": 0.15847126900189323,
+    "template": 0.41502463199867634,
+    "fitAndCheck": 0.4844882410034188,
+    "transferAndRig": 8.34305128899723,
+    "publish": 3.3821126039983938,
+    "mapsAndDiagnostics": 12.096685459000582
+  },
+  "webGeometry": [
+    {
+      "id": "outfit",
+      "names": [
+        "inhale"
+      ],
+      "triangles": 22324,
+      "vertices": 11932,
+      "matrices": 11932
+    },
+    {
+      "id": "hair",
+      "names": [],
+      "triangles": 41662,
+      "vertices": 35233,
+      "matrices": 0
+    },
+    {
+      "id": "face",
+      "names": [
+        "open",
+        "wide",
+        "round",
+        "seal",
+        "smile",
+        "blink",
+        "brow",
+        "cheek"
+      ],
+      "triangles": 8440,
+      "vertices": 4462,
+      "matrices": 26772
+    },
+    {
+      "id": "brows",
+      "names": [
+        "brow"
+      ],
+      "triangles": 30400,
+      "vertices": 16809,
+      "matrices": 16809
+    },
+    {
+      "id": "eyes",
+      "names": [
+        "look",
+        "up",
+        "blink",
+        "cheek"
+      ],
+      "triangles": 8664,
+      "vertices": 5644,
+      "matrices": 11288
+    },
+    {
+      "id": "oral",
+      "names": [
+        "open",
+        "smile",
+        "wide",
+        "round",
+        "seal"
+      ],
+      "triangles": 11200,
+      "vertices": 5638,
+      "matrices": 22552
+    }
+  ]
+}

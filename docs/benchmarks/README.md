@@ -8,6 +8,8 @@ Use the [revision map](../release/revision-map.tsv) to match a commit in a raw r
 
 [**Moving shadows**](game-shadows/README.md) · Fewer draw calls still cost more time on a moving view. See the rejected change, all six recordings and a verifier.
 
+[**One portrait, two performances**](portrait/README.md) · Watch both takes, inspect three fitted heads from several angles and check the measured contact frames, audio and geometry.
+
 [**Mira**](mira/README.md) · Compare two speaking performances using the same six models, including measured lip seals, blinks and an SDK smile edit.
 
 [**Waymark**](../examples/waymark/README.md) · Hear the latch in Last Train and watch the moving light in Daybreak. Both 1080p masters have ordered frame and audio comparisons. The editable clock retained 35 named groups in Blender and Three.js.

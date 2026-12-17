@@ -43,6 +43,8 @@ Keep the performance. Change the [camera and focus](docs/render-quality.md), [tr
 | [![A paddle ferry sails beneath the lantern bridge at sunset](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/examples/tidelands/opening.jpg)](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/benchmarks/demos/tidelands/Evening.mp4) | [![Light shines through a perfume bottle between a whole orange and a cut half](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/benchmarks/films/Solstice-film.jpg)](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/benchmarks/films/Solstice.mp4) |
 | [Steer the ferry in **Tidelands**](docs/examples/tidelands/README.md#cast-off). [Cut your crossing into six shots](docs/examples/tidelands/README.md#film-the-crossing). | [Trace sunlight through **Solstice**](docs/path-tracing.md#solstice) or [direct a new edition](docs/solstice-campaign.md#direct-an-edition). |
 
+[**Direct a digital actor**](docs/benchmarks/portrait/) · Fit one annotated portrait, change the script and watch two takes with the same six models.
+
 ## Measured against Three.js
 
 | Matched workload | Riffglass | Three.js r187 | Time saved |

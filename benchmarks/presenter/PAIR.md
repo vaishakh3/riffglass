@@ -1,6 +1,6 @@
 # One portrait, two readings
 
-[Source portrait](portrait/fixtures/mara/) · [Line A](lines/mara-a.rg) · [Line B](lines/mara-b.rg) · [How the fit works](PORTRAIT.md)
+[Watch the two takes](../../docs/benchmarks/portrait/) · [Source portrait](portrait/fixtures/mara/) · [Line A](lines/mara-a.rg) · [Line B](lines/mara-b.rg) · [How the fit works](PORTRAIT.md)
 
 Build one 3D actor, then direct two five-second takes. Each reading has its own script,
 voice, face motion, camera track, editable project and browser player. Both use the same
