@@ -56,18 +56,26 @@ export async function openImages(list) {
     const field = sky ? 'packedSky' : 'packed';
     const packed = image[field];
     if (packed === undefined) return image;
-    const stream = new Blob([assetBytes(packed)]).stream().pipeThrough(new DecompressionStream('deflate'));
+    // Legacy interleaved deltas have no prefix. A colon is outside Base64.
+    const layout = packed[1] === ':' ? packed.slice(0, 2) : '';
+    const planar = layout === 'p:', raw = layout === 'r:', green = layout === 'g:';
+    if (layout && !planar && (sky || !(raw || green))) throw new Error('Unexpected game image layout.');
+    const stream = new Blob([assetBytes(packed.slice(layout.length))]).stream().pipeThrough(new DecompressionStream('deflate'));
     const colors = new Uint8Array(await new Response(stream).arrayBuffer());
     const { width, height } = image;
     if (colors.length !== width * height * (sky ? 4 : 3)) throw new Error('Game image has the wrong dimensions.');
-    const pixels = sky ? colors : new Uint8Array(width * height * 4);
-    for (let y = 0, source = 0, i = 0; y < height; y++) {
+    const pixels = sky && !planar ? colors : new Uint8Array(width * height * 4);
+    const step = planar ? width * height : 1;
+    const stride = planar ? 1 : sky ? 4 : 3;
+    for (let y = 0, at = 0, i = 0; y < height; y++) {
       let r = 0, g = 0, b = 0, e = 0;
-      for (let x = 0; x < width; x++) {
-        pixels[i++] = r += colors[source++];
-        pixels[i++] = g += colors[source++];
-        pixels[i++] = b += colors[source++];
-        pixels[i++] = sky ? e += colors[source++] : 255;
+      for (let x = 0; x < width; x++, at += stride) {
+        const dg = colors[at + step], add = green ? dg : 0;
+        if (raw) r = g = b = 0;
+        pixels[i++] = r += colors[at] + add;
+        pixels[i++] = g += dg;
+        pixels[i++] = b += colors[at + 2 * step] + add;
+        pixels[i++] = sky ? e += colors[at + 3 * step] : 255;
       }
     }
     // Rendering can upload these bytes directly. Only a texture operation
@@ -94,6 +102,48 @@ function encodeBytes(bytes) {
   return btoa(text);
 }
 
+// Compare planar deltas (p), RGB deltas relative to green (g) and plain
+// RGB (r). A material map often has unrelated channels, while a color
+// texture can share large changes in brightness across all three.
+function imageLayout(colors, text, sky, layout, start, count) {
+  const stride = sky ? 4 : 3;
+  const result = new Uint8Array(count * stride);
+  for (let i = 0; i < count; i++) {
+    const at = stride * (start + i);
+    if (layout === 'p:') {
+      for (let c = 0; c < stride; c++) result[c * count + i] = colors[at + c];
+    } else if (layout === 'g:') {
+      result[3 * i] = colors[at] - colors[at + 1];
+      result[3 * i + 1] = colors[at + 1];
+      result[3 * i + 2] = colors[at + 2] - colors[at + 1];
+    } else {
+      for (let c = 0; c < 3; c++) result[3 * i + c] = text.charCodeAt(4 * (start + i) + c);
+    }
+  }
+  return result;
+}
+
+// Sample at most 16K pixels. Try only the winning alternative at full
+// resolution and keep it only if the measured gain covers decoder overhead.
+function alternativeImage(colors, text, sky, deflate, baseline) {
+  const total = text.length / 4;
+  if (total < 8192 || total > 1024 * 1024) return;
+  const count = Math.min(total, 16384);
+  const start = (total - count) >> 1, stride = sky ? 4 : 3;
+  let best = count === total ? baseline : deflate(colors.subarray(stride * start, stride * (start + count)));
+  let choice;
+  for (const layout of sky ? ['p:'] : ['p:', 'g:', 'r:']) {
+    const sample = deflate(imageLayout(colors, text, sky, layout, start, count));
+    if (sample.length < best.length) {
+      choice = layout;
+      best = sample;
+    }
+  }
+  if (!choice) return;
+  const bytes = count === total ? best : deflate(imageLayout(colors, text, sky, choice, 0, total));
+  if (bytes.length + 1024 < baseline.length) return choice + encodeBytes(bytes);
+}
+
 // Write each channel less its value to the left, then deflate. Keep an image
 // verbatim if the result would be larger or it has non-opaque alpha.
 export function packImage(image, deflate) {
@@ -109,8 +159,9 @@ export function packImage(image, deflate) {
     colors[sky ? at : (at >> 2) * 3 + at % 4] = code - ((at >> 2) % image.width ? text.charCodeAt(at - 4) : 0);
   }
   const bytes = deflate(colors);
-  if (bytes.length >= text.length) return image;
-  const packed = encodeBytes(bytes);
+  const alternate = alternativeImage(colors, text, sky, deflate, bytes);
+  if (!alternate && bytes.length >= text.length) return image;
+  const packed = alternate ?? encodeBytes(bytes);
   if (packed.length >= image[field].length) return image;
   return Object.fromEntries(Object.entries(image).map(([name, value]) => name === field ? [sky ? 'packedSky' : 'packed', packed] : [name, value]));
 }
