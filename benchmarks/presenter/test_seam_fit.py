@@ -87,6 +87,21 @@ class SeamFit(unittest.TestCase):
                 reconstruct.main()
             self.assertEqual(bake.call_args.kwargs["fit_seam"], bool(args))
 
+    def test_boundary_report_is_independent_of_seam_fitting(self):
+        from reconstruct import _fit_report
+
+        for result, seam in ((self.original, None), (self.result, self.details)):
+            report = _fit_report(self.ann, self.head, result, seam)
+            self.assertEqual("seamFit" in report, seam is not None)
+            self.assertEqual(report.get("seamFit"), seam)
+            marks = report["lipCrossings"]
+            self.assertEqual(set(marks), {"upperLip", "lowerLip"})
+            self.assertEqual(marks, lip_crossings(self.ann, result[0], result[2]))
+            for key in marks:
+                donor = report["fitted"]["landmarks"][key]
+                np.testing.assert_array_equal(donor["estimated"], result[-1][0][list(ANCHORS).index(key)])
+                self.assertEqual(marks[key]["set"], "hold")
+
     def test_mara_and_held_coordinates(self):
         self.assertEqual(self.details["observation"], "paired-ridges")
         self.check_pair(self.original, self.result, self.ann, self.details)

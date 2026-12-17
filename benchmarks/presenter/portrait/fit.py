@@ -399,6 +399,7 @@ def _guard_lining(meshes, donor, source, index):
 def fit(
     head, poses, source, annotation, *, stock_lids=False, orbital_pixels=None, alar_report=None,
     seam_pixels=None, seam_report=None,
+    helix_pixels=None, helix_report=None,
 ):
     """Optional alar_report requests the nose fit. Supply oriented RGB for the seam fit."""
     im = annotation["image"]
@@ -544,6 +545,12 @@ def fit(
     from .pinna import sculpt
 
     sculpt(meshes, q, keys, source)
+    if helix_pixels is not None:
+        from .helix import refine as fit_helix
+
+        rims = fit_helix(meshes, donor, keys, source, cam, features, helix_pixels)
+        if helix_report is not None:
+            helix_report.update(rims)
     if alar_report is not None:
         from .alar import refine as refine_alae
 

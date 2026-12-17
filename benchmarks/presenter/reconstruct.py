@@ -28,7 +28,9 @@ from portrait_brows import brows
 
 
 class Appearance:
-    def __init__(self, pixels, annotation, camera, *, regional=False):
+    def __init__(self, pixels, annotation, camera, *, regional=False, upper_lip=False, lower_lip=False):
+        self.upper_lip = upper_lip
+        self.lower_lip = lower_lip
         self.regional = regional
         self.rgb = pixels
         self.ann = annotation
@@ -69,6 +71,26 @@ class Appearance:
                 face, self.coverage, self.rgb, self.ann["contours"], self.skin.get("medianSrgb"),
                 exposure=self.skin.get("exposureEV", 0),
             )
+            if self.upper_lip:
+                from portrait.upper_vermilion import balance
+
+                tissue = self.report["tissue"]
+                tissue["upperVermilion"] = balance(
+                    face, surface.skin_ids(), SOURCE["rings"]["mouth"], self.rgb, self.ann,
+                    self.skin, tissue["patches"]["upper"],
+                )
+                if tissue["upperVermilion"]["changed"]:
+                    tissue["method"] += "+upper-vermilion/v1"
+            if self.lower_lip:
+                from portrait.lower_vermilion import balance as balance_lower
+
+                tissue = self.report["tissue"]
+                tissue["lowerVermilion"] = balance_lower(
+                    face, surface.skin_ids(), SOURCE["rings"]["mouth"], self.rgb, self.cam,
+                    self.ann["points"]["seam"],
+                )
+                if tissue["lowerVermilion"]["changed"]:
+                    tissue["method"] += "+lower-vermilion/v1"
         self.report.update(skin=self.skin, iris=self.iris)
         self.report["distortion"] = distortion(xy, depth, uv, tri, self.coverage)
 
@@ -87,18 +109,34 @@ def geometry_views(folder, template, head, face, camera):
     compare(*pair, tris, camera, folder / "clay", ids=ids)
 
 
+def _fit_report(ann, template, result, seam):
+    head, _, cam, names, p1, p2, initial, final = result
+    report = measure(ann, SOURCE, template, cam, names, p1, p2, initial, final)
+    if seam is not None:
+        report["seamFit"] = seam
+    # Measure the material boundary separately from the donor landmarks.
+    report["lipCrossings"] = lip_crossings(ann, head, cam)
+    return report
+
+
 def bake(
-    photo, landmarks, destination, *, size=1024, review=False, stock_pivots=False, stock_folds=False,
+    photo, landmarks, destination, *, size=1024, review=False, upper_lip=False, lower_lip=False,
+    stock_pivots=False, stock_folds=False,
     incisal_wear=False,
     stock_pigment=False, stock_lids=False, orbital_support=False, lower_crease=False, alar_fit=False,
     native_roots=False,
     soft_glints=False,
     fit_iris=False,
     fit_seam=False,
+    fit_helix=False,
 ):
     start = time.monotonic()
     if size not in (512, 1024):
         raise ValueError("Use a 512 or 1024 pixel atlas")
+    if upper_lip and stock_pigment:
+        raise ValueError("--upper-lip requires regional pigment. Remove --stock-pigment.")
+    if lower_lip and stock_pigment:
+        raise ValueError("--lower-lip requires regional pigment. Remove --stock-pigment.")
     destination = destination.absolute()
     if destination.exists() or destination.is_symlink():
         raise FileExistsError(f"Choose an unused identity folder at {destination}")
@@ -130,11 +168,14 @@ def bake(
     mark("template")
     alar = {} if alar_fit else None
     seam = {} if fit_seam else None
-    head, poses, cam, names, p1, p2, initial, final = fit(
+    helix = {} if fit_helix else None
+    result = fit(
         template, basis, SOURCE, ann, stock_lids=stock_lids,
         orbital_pixels=pixels if orbital_support else None, alar_report=alar,
         seam_pixels=pixels if fit_seam else None, seam_report=seam,
+        helix_pixels=pixels if fit_helix else None, helix_report=helix,
     )
+    head, poses, cam = result[:3]
     # Bind one calibration before constructing either lens-specific globe.
     calibration = {} if stock_pivots else {"eyePivotLiftMm": fit_eye_lifts(head)}
     if soft_glints:
@@ -152,16 +193,17 @@ def bake(
         measured = fit_creases(pixels, ann, cam)
         if measured is not None:
             calibration["lowerLidCrease"] = measured
-    report = measure(ann, SOURCE, template, cam, names, p1, p2, initial, final)
-    if fit_seam:
-        report["seamFit"] = seam
-        report["lipCrossings"] = lip_crossings(ann, head, cam)
-        if "fraction" in seam:
-            calibration["seamFit"] = seam
+    report = _fit_report(ann, template, result, seam)
+    if seam is not None and "fraction" in seam:
+        calibration["seamFit"] = seam
     if alar_fit:
         report["alarFit"] = alar
         if "controlsMm" in alar:
             calibration["alarFit"] = alar
+    if fit_helix:
+        report["helixFit"] = helix
+        if any("liftMm" in helix[name] for name in ("right", "left")):
+            calibration["helixFit"] = helix
     if lower_crease:
         report["lowerLidCrease"] = measured
     if orbital_support:
@@ -172,7 +214,9 @@ def bake(
     for k in poses:
         report["geometry"][k] = geometry((basis[k], poses[k]), SOURCE)
     mark("fitAndCheck")
-    portrait = Appearance(pixels, ann, cam, regional=not stock_pigment)
+    portrait = Appearance(
+        pixels, ann, cam, regional=not stock_pigment, upper_lip=upper_lip, lower_lip=lower_lip,
+    )
     if fit_iris:
         from portrait.iris import fit_scale
 
@@ -338,6 +382,11 @@ def main():
         help="estimate paired lower lid creases for the optional Cycles portrait pass",
     )
     parser.add_argument(
+        "--fit-helix",
+        action="store_true",
+        help="estimate a bounded upper ear lift from visible warm rims on a frontal portrait",
+    )
+    parser.add_argument(
         "--stock-folds",
         action="store_true",
         help="skip upper lid crease calibration for a controlled comparison",
@@ -351,6 +400,16 @@ def main():
         "--stock-pigment",
         action="store_true",
         help="use the previous albedo, relief and ear and neck treatment for a matched comparison",
+    )
+    parser.add_argument(
+        "--upper-lip",
+        action="store_true",
+        help="estimate the raised upper roll pigment from a softly lit portrait with closed lips",
+    )
+    parser.add_argument(
+        "--lower-lip",
+        action="store_true",
+        help="extend lower lip pigment only when the portrait shows a reliable colour edge",
     )
     parser.add_argument(
         "--review",

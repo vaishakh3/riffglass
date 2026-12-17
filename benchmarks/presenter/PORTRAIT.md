@@ -206,6 +206,38 @@ the original actor folder to replay older studies. Use the updated fitter
 to produce a new pair before comparing its two readings. Both original
 Mara fits retained identical head positions.
 
+### Fit the upper ear rim
+
+Run the same reconstruction in a new folder with `--fit-helix --review`
+for a frontal portrait with both ears exposed. The [solver](portrait/helix.py)
+checks each side independently. The flank and lobe must be visible fit
+points with confidence of at least 0.4. Automatic drafts currently skip
+this step. Inspect `helixFit` in `fit.json` for the lift or skip reason.
+An applied fit also enters `identity.json`.
+
+Four vertical scans one projected millimetre apart locate a sustained
+transition to a warm rim. The median gap above the mesh drives a lift of
+at most 3.8 mm. It tapers to zero within 11 mm of the donor crest. All
+eight absolute poses share the neutral correction. Local triangle area and
+orientation limit each step. The [tests](test_helix.py) check stationary ear
+anchors, scalp samples, neck and the crest angle at 0° and ±15° yaw.
+
+The solver reads four intervening columns per ear only after choosing
+the lift. Erasing them leaves the geometry unchanged. These are mean
+absolute vertical gaps in original pixels on the intervening columns.
+Subject right appears on image left.
+
+| Development portrait | Right lift (mm) | Right before → after (px) | Left lift (mm) | Left before → after (px) |
+| --- | ---: | ---: | ---: | ---: |
+| Mara | 3.80 | 20.31 → 4.64 | 3.80 | 28.27 → 12.53 |
+| Nari | 3.32 | 14.36 → 1.11 | 3.80 | 25.53 → 9.67 |
+| Simone | 1.75 | 9.00 → 2.49 | 3.37 | 16.04 → 3.70 |
+
+The comparison shares the fit's colour heuristic. It measures the projected
+mesh. Inspect the rendered silhouette separately as smoothing or hair may
+change it. This experiment can only raise a crest. It can miss dark or
+low-contrast rims and mistake jewellery or a warm background for skin.
+
 ### Experimental nose fit
 
 For a paired comparison, run the same `reconstruct.py` command in a new
@@ -332,6 +364,69 @@ detail. The inferred relief is limited to ±20 micrometres. Coverage
 tracks visibility separately from the material estimate. Inspect
 `transfer.json` under `tissue` and `periphery` before approving a bake.
 Use `--stock-pigment` on `reconstruct.py` for a control.
+
+### Measure the dry upper lip
+
+On a neutral, closed-mouth portrait in soft frontal light, try a separate
+`--upper-lip` bake. Keep the default regional pass enabled. The dry-band
+median from each side supplies one bounded linear RGB gain for the raised
+upper roll. Each channel can darken by at most 36% in linear light. The
+gain tapers before the skin boundary, both corners and the contact lining.
+It leaves the lower lip, roughness, normals, geometry and articulation alone.
+No pixel pattern or line is copied onto the lips.
+
+Check `tissue.upperVermilion` in `transfer.json`. A weak seam mark, clipped
+or inconsistent samples, a flagged skin estimate or a manual swatch keeps
+the prior material. A changed map gets its own identity digest. Keep both
+caches for comparison.
+
+```sh
+python3 -B "$p/reconstruct.py" "$ref/mara.png" "$ref/landmarks.json" "$m/roll" --upper-lip
+# Render both identities as neutral source views under --portrait-light front.
+python3 -B "$p/check_upper_lip.py" "$ref/mara.png" "$ref/landmarks.json" \
+    "$m/front" "$m/roll-front"
+```
+
+Pass two Cycles inspection folders with `render.json`, `0000.png` and the frame receipt.
+The checker compares each band's median sRGB against the same source,
+reporting dry lip, rim and adjacent skin separately. The dry band calibrates
+the gain. These are in-sample colour errors under one light. Inspect side
+lighting and speech separately. A slope or seam alignment error needs a
+geometry correction.
+
+### Test the lower lip colour
+
+Use `--lower-lip` on its own or alongside `--upper-lip`. Both require
+regional pigment. This pass looks for a consistent change in the ratio
+of green to blue below the closed lip. It samples 37 columns across
+the central 18 mm. At least ten columns on each side must agree.
+A weak seam, clipped light, deep shadow, inconsistent slopes or poor
+registration can leave the atlas unchanged.
+
+The fitted rings define the dry strip. Move the colour boundary by at
+most 1.2 mm within that strip and leave the geometry, teeth, contact
+and all expression deltas fixed. Preserve linear luminance before 8-bit
+rounding. Inspect `tissue.lowerVermilion` in `transfer.json` for the
+measured edge offset, applied shift and changed texels or a skip reason.
+`lipCrossings` in `fit.json` always describes the original projected
+ring locations, independently of the colour adjustment.
+
+In an atlas study on the three manual fits, a first version overshot
+Nari’s rim. Limiting the adjustment to half the remaining log colour
+difference gave the following results. Each row compares the same
+visible strip with pixels used to estimate the colour. It includes
+unchanged samples. The error is mean absolute log(G/B) difference.
+
+| Portrait | Shift in mm | Projected pixels | Error before → after |
+| --- | ---: | ---: | ---: |
+| Mara | 0.742 | 1,167 | 0.0542 → 0.0409 |
+| Nari | 0.715 | 1,043 | 0.0226 → 0.0192 |
+| Simone | skipped | 1,682 | 0.0644 → 0.0644 |
+
+The hand trace served as a separate check. All 708 altered projected
+samples fell inside it for Mara. For Nari, 27 of 490 fell below the
+trace. Inspect the edge in a lit neutral view and in motion before
+choosing this material. This option stays off by default.
 
 ### Calibrate materials
 
