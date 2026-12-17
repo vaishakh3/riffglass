@@ -31,6 +31,26 @@ Each line uses the same 48 kHz WAV and sample alignment across cameras and perfo
 
 A JSON file per pair includes all 120 samples of each series. `gapMm` measures the projected separation of seam vertices 521 and 524 along the viewing plane’s up axis. Negative values mean overlap in this projection. `widthMm` measures the 3D span between lip-border vertices 502 and 7251. `crownsPx` and `tonguePx` count visible samples in a 288 × 168 mouth crop. The PNGs show a central strip from the label buffer. Ivory and beige mark upper and lower crowns. The pass omits shading, antialiasing, hair occlusion and motion blur. A single exposure in this pass need not cause a visible flicker in a finished film.
 
+## Compare two fitted identities
+
+The same 24-take check accepts two already baked [portrait assets](PORTRAIT.md). For the supplied fictional adults, prepare the identities once or point the last command at two existing identity folders.
+
+```sh
+export OPENBLAS_NUM_THREADS=1
+p=benchmarks/presenter
+for actor in mara nari
+do
+  ref="$p/portrait/fixtures/$actor"
+  python3 -B "$p/reconstruct.py" "$ref/$actor.png" "$ref/landmarks.json" \
+    "../$actor-fit" --orbital-support --lower-crease
+done
+python3 -B "$p/check_lip_timing.py" ../fitted-study --portraits ../mara-fit ../nari-fit --stills
+```
+
+Both timings use short-vowel redistribution, fitted F/V contact where present, and tongue lift. The phone takes add handheld motion, refocus and fixation. Only the two lip timing curves vary within each pair. Both editions undergo the full matrix checks, including distinct neutral geometry across actors. Optional `--stills` renders one 360 × 640 software picture per take. The fixed comparison frames are 37 for the bilabials, 11 for the glides and 26 for the question. Omit the option for depth labels and measurements alone.
+
+Choose a private output directory. The script prints the final `results.json` path after both editions pass. Follow each relative `directory` from the chosen output root to its `pair.json`, `depth.png` and optional stills. Temporary projects and SDK captures are discarded after each take. A completed pair keeps a [receipt](pair.py) covering every retained file. Repeating the command checks these files and resumes unfinished pairs. Changing either identity, the synthesized recording or alignment, the code or the stills option invalidates affected pairs. Use a new directory after changing runtime dependencies or editing a cached file.
+
 ## Results
 
 [Measured rows and hashes](../../docs/benchmarks/portrait/lip-matrix.json) cover the 24 stock takes, four short-vowel trials and one calibrated portrait pair. The stock captures used the presenter code at `44d4006`. The additional trials used `9e2d67b` for stock and `1fc8468` for Mara with the short-vowel change released in `9d66490`. Different versions of the fixture, Flite or the renderer can produce different counts and hashes.

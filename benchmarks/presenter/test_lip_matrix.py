@@ -1,11 +1,19 @@
 """Small geometric and pairing checks for the optional SDK matrix."""
 
+from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
+from io import StringIO
+from itertools import product
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
+import check_lip_timing as timing
 from check_lip_timing import (
     SIZE, compare_motion, compare_vowel, controls_digest, depth_pass, matrix, project_vertices,
     single_exposure, split_arch, without_editor_id,
@@ -101,6 +109,94 @@ class MatrixTests(unittest.TestCase):
             compare_motion(a, b)
         with self.assertRaisesRegex(ValueError, "Incomplete"):
             matrix({})
+
+
+class FittedMatrixTests(unittest.TestCase):
+    @staticmethod
+    def row(actor, camera, line, trial):
+        data = baseline(trial)
+        data.update(
+            identity=dict(id=actor, sha256=actor), camera=camera, line=timing.LINES[line]["line"],
+            take=(actor + camera + line + str(trial)), glance=line == "pause", shortVowels=True,
+            labiodental=dict(pitch=-10) if line == "bilabials" else None,
+            models=dict(eyes=camera, face=actor), geometry=dict(postRigNeutralSha256=actor),
+            alignmentSha256=line, stereoPcmSha256=line,
+            maxTargetErrorDeg=1.5, minBlinkReductionPct=99, peakKeys=123,
+            seek=dict(evaluations=10, maxSdkAxisErrorMm=.001, maxWeightError=.0001),
+        )
+        data["performance"].update(mouthTrackSha256=line, tonguePeaks=[23])
+        data["samples"].update(crownsPx=np.zeros(120))
+        return data
+
+    def test_identity_and_calibration_match_in_both_timing_variants(self):
+        actors = {"mara": "mara", "nari": "nari"}
+        rows = {k: self.row(*k, False) for k in product(actors, ("phone", "studio"), timing.LINES)}
+        matrix(rows, actors)
+        key = ("mara", "phone", "bilabials")
+        a, b = rows[key], self.row(*key, True)
+        compare_motion(a, b, short_vowels=True)
+        for field in ("identity", "labiodental", "shortVowels"):
+            with self.assertRaises(ValueError):
+                compare_motion(a, dict(b, **{field: None}), short_vowels=True)
+        with self.assertRaisesRegex(ValueError, "Wrong fitted identity"):
+            matrix(rows, dict(actors, mara="unrelated"))
+        for k, row in rows.items():
+            row["geometry"]["postRigNeutralSha256"] = "same"
+        with self.assertRaisesRegex(ValueError, "Repeated fitted geometry"):
+            matrix(rows, actors)
+
+    def test_checked_resume_after_interruption(self):
+        def generate(folder, **kwargs):
+            folder.mkdir()
+            for suffix in ("wav", "json"):
+                (folder / ("speech." + suffix)).write_text(kwargs["line"])
+
+        def run_take(out, recording, actor, camera, *, trial, identity, short_vowels, still):
+            self.assertEqual(identity.name, actor)
+            self.assertTrue(short_vowels)
+            self.assertEqual(still[1], timing.REVIEW[recording.name])
+            invoked.append((actor, camera, recording.name, trial))
+            if len(invoked) == 3:
+                raise OSError("interrupted")
+            data = self.row(actor, camera, recording.name, trial)
+            data.update(wavSha256=timing.digest(recording / "speech.wav"),
+                        alignmentSha256=timing.digest(recording / "speech.json"))
+            return data, [np.zeros((168, 288), dtype=np.uint8)] * 120
+
+        def resources(folder, actor):
+            return (dict(sha256=actor),)
+
+        invoked = []
+        with TemporaryDirectory() as tmp, redirect_stdout(StringIO()), redirect_stderr(StringIO()), \
+                patch.object(timing, "run_take", run_take), patch.object(timing, "generate", generate), \
+                patch.object(timing, "fitted_tools", return_value="sdk"), \
+                patch("portrait.asset.resources", resources):
+            portraits = [Path(tmp) / actor for actor in ("mara", "nari")]
+            for folder in portraits:
+                folder.mkdir()
+                (folder / "identity.json").write_text(json.dumps(dict(id=folder.name)))
+            out = Path(tmp) / "results"
+
+            def run():
+                timing.check_fitted(out, portraits, stills=True)
+
+            with self.assertRaisesRegex(OSError, "interrupted"):
+                run()
+            self.assertEqual(len(list(out.rglob("pair.json"))), 1)
+            self.assertFalse(list(out.rglob("results.json")))
+            run()
+            self.assertEqual(len(invoked), 25)
+            self.assertEqual(len(set(invoked)), 24)
+            report, = out.rglob("results.json")
+            result = json.loads(report.read_bytes())
+            self.assertEqual(len(result["pairs"]), 12)
+            self.assertEqual(result["totals"]["frames"], 2880)
+            self.assertEqual(result["totals"]["seekEvaluations"], 240)
+            run()
+            self.assertEqual(len(invoked), 25)
+            (out / result["pairs"][0]["directory"] / "depth.png").write_bytes(b"edited")
+            with self.assertRaisesRegex(ValueError, "Changed lip-pairs cache"):
+                run()
 
 
 if __name__ == "__main__":
