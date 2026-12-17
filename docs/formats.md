@@ -70,6 +70,20 @@ Check `asset.quantization` in the model’s `.mesh.manifest.json`. `positionBits
 - The scene's `extras.riffglass` and companion manifest describe the result. The background color is recorded in extras. Standard glTF omits the background, environment lighting, cast shadow settings, fog, water shader, underwater lighting, depth of field, grade, bloom, captions, sound and path tracer. A non-3D frame or visible picture layer gives `RG405`. The full scene can exceed the size and triangle limits for importing an individual model.
 - [Tests](../test/scene-glb.test.mjs) compare world vertices and camera axes against GLTFLoader and check that a game and its take export identical frames. In Blender 4.3, Saffron Court frame 68 opened as 233 instances of six meshes, with 114,968 triangles in the scene and 2,512 triangles stored. The 168,024-byte GLB had zero Khronos validator errors or warnings.
 
+#### GPU instances in a frozen scene
+
+```sh
+cd docs/examples/sunthread
+node ../../../bin/riffglass.mjs capture Sunthread --input route.json --out takes/dash.take --compact
+node ../../../bin/riffglass.mjs render LastLight --frame 29 --glb --glb-instances
+```
+
+Add `--glb-instances` to a single-frame export to combine repeated opaque meshes into [`EXT_mesh_gpu_instancing`](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Vendor/EXT_mesh_gpu_instancing) batches. Share the mesh by using the same value in multiple placements. The `.instances.glb` and matching manifest live alongside the editable file. With `--check --json`, `scene.instancing` counts batches, grouped placements and remaining individual objects.
+
+Each batch keeps the first object's name. `node.extras.riffglassInstanceIds` maps each zero-based row to its original ID. For a Three.js raycast hit, start at `hit.object`, look for `userData.riffglassInstanceIds` on it or its parent, then index with `hit.instanceId`. A mesh with several materials can have multiple draws sharing that list. The extension stores float32 world placements. Local quantization, when present, is folded into each transform. The precision of the world position depends on the distance from the origin.
+
+The camera, lights, singletons, translucent or transmitting meshes and individually baked world-dependent surfaces stay separate. A file with batches requires an extension-aware reader such as Three.js r187 GLTFLoader. If your workflow relies on one editable node per object, or needs per-object culling, use the default export. An animated shot keeps its individual tracks. In the [CLI test](../test/instance-export.test.mjs) with 4,096 identical boxes, the editable GLB was 418,640 bytes and the instanced GLB was 100,028 bytes (76.1% smaller). Three.js r187 loaded a single `InstancedMesh`, and Riffglass read back all 49,152 triangles. The ratio depends on names, transforms and mesh reuse. Run `node --test test/instance-export.test.mjs` for the byte counts, a multi-material picking check and the world-space comparisons. See [import limits](#read-an-instanced-glb).
+
 #### Animated scenes
 
 Use `riffglass render Meridian --glb` for a whole single-shot film, `riffglass render Solstice --glb --shot blossom` for a named shot or `riffglass render Meridian --glb --range 12:36` for frames 12 to 35. A range starts its local clock at zero. By default the last pose holds for one frame. A static selection writes no animation tracks.

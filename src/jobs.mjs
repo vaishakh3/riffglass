@@ -189,6 +189,9 @@ function renderLimits(project, request) {
 // edit preview or framing check for every frame of the source film.
 export function prepareTimeline(project, item, options = {}, checkedPlan) {
   if (item.type !== 'Video') throw new Diagnostic('RG404', `${item.name} is not a video target.`);
+  if (options.glbInstances !== undefined && (!options.glb || options.frame === undefined || options.glbInstances !== true)) {
+    throw new Diagnostic('RG405', 'Use --glb-instances with --glb and a single --frame.');
+  }
   if (options.glbLoop !== undefined && (!options.glb || options.frame !== undefined)) {
     throw new Diagnostic('RG405', 'Use --glb-loop with animated --glb only. Omit --frame.');
   }
@@ -294,7 +297,7 @@ export function prepareRender(project, item, options = {}, checkedPlan) {
     prepared.estimate = { ...estimate, limits };
   }
   if (options.glb) {
-    prepared.stage = options.frame !== undefined ? stageForGlb(timeline.sample(core.frameTime(first, fps)), width, height)
+    prepared.stage = options.frame !== undefined ? stageForGlb(timeline.sample(core.frameTime(first, fps)), width, height, { instancing: options.glbInstances })
       : motionForGlb(timeline, fps, first, last, width, height, item.name, options.glbSubdivisions, options.glbLoop);
     if (prepared.estimate) prepared.estimate.scene = prepared.stage.description;
   } else if (!options.exr && timeline.subtitles.length && options.frame === undefined && options.range === undefined && !shot && !options.audioOnly) {
@@ -864,7 +867,7 @@ function writeScene(project, { stage, plan, width, height, first, last, fps, det
   const suffix = animated ? `clip-${stamp(first)}-${stamp(last)}` : 'frame-' + stamp(first);
   const steps = stage.description.animation?.subdivisions;
   const loop = stage.description.animation?.loop;
-  const base = `${plan.item.path.slice(0, -4)}.scene/${width}x${height}/${suffix}${steps ? '.sub' + steps : ''}${loop ? '.loop' : ''}`;
+  const base = `${plan.item.path.slice(0, -4)}.scene/${width}x${height}/${suffix}${steps ? '.sub' + steps : ''}${loop ? '.loop' : ''}${stage.description.instancing ? '.instances' : ''}`;
   const name = base + '.glb';
   const manifest = `build/${base}.manifest.json`;
   const bytes = stage.encode(copyrightLine(plan.legal));

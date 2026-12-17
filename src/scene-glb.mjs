@@ -128,8 +128,44 @@ function delivery(graph, animation) {
   return { description, encode: copyright => encodeGlbScene({ ...graph, models, animation, extras }, copyright) };
 }
 
-export function stageForGlb(scene, width, height) {
-  return delivery(graphForGlb(scene, width, height));
+// Instance tables replace per-object nodes only on request. Keep transparent
+// draws independently sortable, and never combine distinct mesh identities.
+function groupInstances(graph) {
+  const groups = new Map();
+  for (const node of graph.nodes) {
+    if (node.mesh === undefined) continue;
+    if (!groups.has(node.mesh)) groups.set(node.mesh, []);
+    groups.get(node.mesh).push(node);
+  }
+  let batches = 0, placements = 0;
+  for (const [index, members] of groups) {
+    if (members.length < 2 ||
+        graph.models[index].mesh.some(part => part.opacity || part.material?.glass)) {
+      groups.delete(index);
+      continue;
+    }
+    batches++;
+    placements += members.length;
+  }
+  const nodes = [];
+  for (const node of graph.nodes) {
+    const group = groups.get(node.mesh);
+    if (!group) nodes.push(node);
+    else if (group[0] === node) nodes.push({ name: node.name, mesh: node.mesh, instances: group });
+  }
+  graph.nodes = nodes;
+  graph.description.instancing = { batches, placements, individual: graph.description.objects - placements };
+}
+
+export function stageForGlb(scene, width, height, options = {}) {
+  if (!options || typeof options !== 'object' || ![Object.prototype, null].includes(Object.getPrototypeOf(options)) ||
+      Reflect.ownKeys(options).some(key => key !== 'instancing') ||
+      (options.instancing !== undefined && typeof options.instancing !== 'boolean')) {
+    throw new Diagnostic('RG405', 'Frame GLB options accept only a boolean instancing flag.');
+  }
+  const graph = graphForGlb(scene, width, height);
+  if (options.instancing) groupInstances(graph);
+  return delivery(graph);
 }
 
 // Bare GLTFLoader plays node transforms and morph weights. A viewer with

@@ -170,10 +170,10 @@ export function openProject(directory) {
           const options = { ...frameSelection(frame, range), shot, size, portrait, preset };
           return framing(prepareTimeline(project, target, options, plan), { subject, part, stride, clearance, margin });
         },
-        frameGlb(index, width = 640, height = 360) {
+        frameGlb(index, width = 640, height = 360, options) {
           checkFrame(index, width, height);
           const scene = timeline.sample(core.frameTime(index, plan.fps));
-          return stageForGlb(scene, width, height).encode(copyrightLine(plan.legal));
+          return stageForGlb(scene, width, height, options).encode(copyrightLine(plan.legal));
         },
         animationGlb(first = 0, last = frames, width = 640, height = 360) {
           let subdivisions = 1, loop = false, motionKeys = false;
@@ -248,8 +248,8 @@ export function openProject(directory) {
               now = world.step(commandInput({ keys, axes, pointer }));
               return told();
             },
-            frameGlb(width = 640, height = 360) {
-              return stageForGlb(now.scene, width, height).encode(copyrightLine(legal));
+            frameGlb(width = 640, height = 360, options) {
+              return stageForGlb(now.scene, width, height, options).encode(copyrightLine(legal));
             },
             framePng(width, height) {
               if (!now.scene) throw new Diagnostic('RG404', 'Only a stage game has a picture here; a grid game gives its tiles.');

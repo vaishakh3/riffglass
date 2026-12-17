@@ -96,6 +96,7 @@ Options:
   --compare              Check decoded frames in verify-film or pair saved and draft sheets in inspect --input
   --png-only             Save PNGs and WAV without encoding MP4
   --glb                  Export an editable 3D frame, range or shot to binary glTF
+  --glb-instances        Group repeated opaque meshes in a single --glb --frame export
   --glb-loop             Close an animated GLB on its first pose for repeat playback
   --glb-subdivisions <1–8>  Split each interval between animated GLB poses (default 1)
   --exr                  Write scene-linear, full-float OpenEXR frames from traced 3D shots
@@ -203,7 +204,7 @@ try {
       version: { type: 'boolean', short: 'v' }, out: { type: 'string' }, ticks: { type: 'string' }, compact: { type: 'boolean' },
       frame: { type: 'string' }, range: { type: 'string' }, shot: { type: 'string' }, portrait: { type: 'boolean' },
       size: { type: 'string' }, preset: { type: 'string' }, spatial: { type: 'string' }, temporal: { type: 'string' }, shutter: { type: 'string' },
-      glb: { type: 'boolean' }, 'glb-loop': { type: 'boolean' }, 'glb-subdivisions': { type: 'string' },
+      glb: { type: 'boolean' }, 'glb-instances': { type: 'boolean' }, 'glb-loop': { type: 'boolean' }, 'glb-subdivisions': { type: 'string' },
       exr: { type: 'boolean' }, passes: { type: 'boolean' }, editable: { type: 'boolean' },
       'png-only': { type: 'boolean' }, renderer: { type: 'string' }, chrome: { type: 'string' },
       'audio-only': { type: 'boolean' }, stems: { type: 'boolean' }, loudness: { type: 'string' },
@@ -240,7 +241,7 @@ try {
     }
     if (values.compact && command !== 'capture') throw new Diagnostic('RG000', '--compact is only available for capture.');
     if (values.editable && command !== 'build') throw new Diagnostic('RG000', '--editable is only available for build.');
-    for (const option of ['out', 'ticks', 'input', 'budget', 'frame', 'range', 'shot', 'portrait', 'size', 'preset', 'spatial', 'temporal', 'shutter', 'glb', 'glb-loop', 'glb-subdivisions', 'exr', 'passes', 'png-only', 'audio-only', 'stems', 'loudness', 'renderer', 'chrome']) {
+    for (const option of ['out', 'ticks', 'input', 'budget', 'frame', 'range', 'shot', 'portrait', 'size', 'preset', 'spatial', 'temporal', 'shutter', 'glb', 'glb-instances', 'glb-loop', 'glb-subdivisions', 'exr', 'passes', 'png-only', 'audio-only', 'stems', 'loudness', 'renderer', 'chrome']) {
       if (values[option] === undefined) continue;
       const supported = ['out', 'ticks', 'input'].includes(option) ? command === 'capture' || (['migrate-save', 'doctor', 'inspect', 'pack-take', 'unpack-take'].includes(command) && option === 'out') || (['trace', 'repaint', 'propose', 'inspect'].includes(command) && option === 'input') :
         command === 'render' || (['inspect', 'preview-orbit'].includes(command) && ['shot', 'size'].includes(option)) || (command === 'framing' && ['frame', 'range', 'shot', 'portrait', 'size', 'preset'].includes(option)) ||
@@ -315,6 +316,12 @@ try {
       if (values[option] === undefined) continue;
       if (!/^\d{1,3}$/.test(values[option])) throw new Diagnostic('RG000', `--${option} takes an integer.`);
       settings[option] = Number(values[option]);
+    }
+    if (values['glb-instances']) {
+      if (tokens.filter(t => t.kind === 'option' && t.name === 'glb-instances').length !== 1) {
+        throw new Diagnostic('RG000', 'Give --glb-instances once.');
+      }
+      settings.glbInstances = true;
     }
     if (values['glb-loop']) {
       if (tokens.filter(t => t.kind === 'option' && t.name === 'glb-loop').length !== 1) {

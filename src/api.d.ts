@@ -154,6 +154,10 @@ export interface GameSnapshot {
   /** A grid game's drawn tiles. */
   tiles?: { x: number; y: number; color: string }[];
 }
+export interface FrameGlbOptions {
+  /** Group repeated opaque meshes with EXT_mesh_gpu_instancing. Off by default. */
+  instancing?: boolean;
+}
 export interface GameRun {
   snapshot(): GameSnapshot;
   /** One tick. Optional axes are [right, up] from −1 to 1. Digital directions take priority on each axis. */
@@ -161,7 +165,7 @@ export interface GameRun {
   /** A stage game's current view from the software renderer, as PNG bytes. No HUD. */
   framePng(width: number, height: number): Uint8Array;
   /** Current stage pose, camera and lights as binary glTF. Aspect defaults to 16:9. */
-  frameGlb(width?: number, height?: number): Uint8Array;
+  frameGlb(width?: number, height?: number, options?: FrameGlbOptions): Uint8Array;
 }
 export interface Game { kind: 'grid' | 'stage'; tickRate: number; keys: GameKey[]; start(): GameRun }
 /** Declared work for one selected delivery, before any cache reuse. */
@@ -321,7 +325,7 @@ export interface Film {
   framing(options?: FramingOptions): FramingReport;
   framePng(index: number, width: number, height: number, options?: FrameSampling): Uint8Array;
   /** Freeze a 3D shot or stage take as binary glTF. Width and height set the camera aspect. */
-  frameGlb(index: number, width?: number, height?: number): Uint8Array;
+  frameGlb(index: number, width?: number, height?: number, options?: FrameGlbOptions): Uint8Array;
   /** Split each interval between displayed poses into 1–8 equal steps (default 1).
    * Over [first, last), hold the last pose by default. For a repeating
    * shot, loop samples the last interval and closes on the first pose.

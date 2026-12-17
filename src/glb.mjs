@@ -685,6 +685,34 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     return finish(file, writeModel(file, data, name), copyright);
   }
 
+  // The extension applies TRS after reading the mesh. Fold a quantized
+  // mesh's local decode transform into every placement before storing it.
+  function instanceNode(file, node, decode) {
+    const { name, mesh, instances } = node;
+    const positions = new Float32Array(instances.length * 3);
+    const rotations = new Float32Array(instances.length * 4);
+    const scales = new Float32Array(instances.length * 3);
+    let rotating = false, scaled = false;
+    for (let i = 0; i < instances.length; i++) {
+      const { translation, rotation, scale } = instances[i];
+      const delta = decode?.scale && core.rotated(rotation, decode.translation);
+      for (let k = 0; k < 3; k++) {
+        positions[i * 3 + k] = translation[k] + (delta ? delta[k] * scale[k] : 0);
+        const factor = scale[k] * (decode?.scale?.[k] ?? 1);
+        scales[i * 3 + k] = factor;
+        if (factor !== 1) scaled = true;
+      }
+      rotations.set(rotation, i * 4);
+      if (rotation[0] || rotation[1] || rotation[2]) rotating = true;
+    }
+    const attributes = { TRANSLATION: file.accessor(positions, 'VEC3', 3, 5126, 34962) };
+    if (rotating) attributes.ROTATION = file.accessor(rotations, 'VEC4', 4, 5126, 34962);
+    if (scaled) attributes.SCALE = file.accessor(scales, 'VEC3', 3, 5126, 34962);
+    file.instanced = true;
+    return { name, mesh, extensions: { EXT_mesh_gpu_instancing: { attributes } },
+      extras: { riffglassInstanceIds: instances.map(object => object.name) } };
+  }
+
   function encodeGlbScene({ models, nodes: sourceNodes, cameras, lights, extras, rigs, animation }, copyright) {
     const file = fileWriter();
     file.materialIds = new Map();
@@ -698,7 +726,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       return entry;
     });
     const meshes = templates.map(entry => entry.meshes[0]);
-    const nodes = sourceNodes.map(node => ({ ...node }));
+    const nodes = sourceNodes.map(node => node.instances ? instanceNode(file, node, templates[node.mesh].nodes[0]) : { ...node });
     const roots = nodes.map((_, i) => i);
     const skeletons = new Map(), morphNodes = new Map();
     const skins = [];
@@ -712,6 +740,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     // Leave authored transforms and animation tracks untouched. Reuse
     // one quantized geometry under a decode node on each rigid instance.
     for (const node of [...nodes]) {
+      if (node.extensions?.EXT_mesh_gpu_instancing) continue;
       const decode = templates[node.mesh]?.nodes[0];
       if (!decode?.scale) continue;
       node.children = [nodes.length];
@@ -767,8 +796,10 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
 
   function finish(file, { roots, nodes, meshes, skins, animations, cameras, lights, extras }, copyright) {
     const { buffers, bufferViews, byteLength, accessors, materials, images, textures } = file;
-    const extensionsUsed = [];
-    if (file.quantized) extensionsUsed.push('KHR_mesh_quantization');
+    const extensionsRequired = [];
+    if (file.quantized) extensionsRequired.push('KHR_mesh_quantization');
+    if (file.instanced) extensionsRequired.push('EXT_mesh_gpu_instancing');
+    const extensionsUsed = [...extensionsRequired];
     if (file.transforms) extensionsUsed.push('KHR_texture_transform');
     if (lights?.length) extensionsUsed.push('KHR_lights_punctual');
     if (file.pointers) extensionsUsed.push('KHR_animation_pointer');
@@ -782,7 +813,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       ...(cameras && { cameras }), ...(lights?.length && { extensions: { KHR_lights_punctual: { lights } } }),
       ...(skins && { skins }), ...(animations && { animations }),
       ...(extensionsUsed.length && { extensionsUsed }),
-      ...(file.quantized && { extensionsRequired: ['KHR_mesh_quantization'] }),
+      ...(extensionsRequired.length && { extensionsRequired }),
       materials, accessors, bufferViews, buffers: [{ byteLength }],
       ...(images.length && { images, textures, samplers: file.samplers }),
     }));
