@@ -778,6 +778,13 @@ export function loadProject(directory, sources = new Map(), {
     const { charge, remaining, textureSlots } = targetTextures(textureProfile);
     let fontBytes = 0;
     let subtitleBytes = 0;
+    function readGlb(path, location) {
+      const bytes = get(path, glbLimit, location);
+      const digest = hash(bytes);
+      if (inputs.has(path) && inputs.get(path) !== digest) throw new Diagnostic('RG443', 'The GLB changed between imports. Retry the build.', location);
+      inputs.set(path, digest);
+      return bytes;
+    }
     function readMedia(path, location) {
       const digest = typeof path === 'string' && mediaPath.exec(path)?.[1];
       if (!digest) throw new Diagnostic('RG409', 'Use the content-addressed path printed by riffglass ingest.', location);
@@ -835,14 +842,12 @@ export function loadProject(directory, sources = new Map(), {
       },
       readLights(path, name, location) {
         if (!relativePath(path) || !/\.glb$/i.test(path)) throw new Diagnostic('RG443', 'Expected a project-relative .glb path.', location);
-        const bytes = get(path, glbLimit, location);
-        inputs.set(path, hash(bytes));
+        const bytes = readGlb(path, location);
         return importGlbLights(bytes, location, name);
       },
       readView(path, name, location) {
         if (!relativePath(path) || !/\.glb$/i.test(path)) throw new Diagnostic('RG443', 'Expected a project-relative .glb path.', location);
-        const bytes = get(path, glbLimit, location);
-        inputs.set(path, hash(bytes));
+        const bytes = readGlb(path, location);
         const views = importGlbViews(bytes, location);
         const view = name === '' ? views[0] : views.find(item => item.name === name);
         if (!view) {
@@ -861,7 +866,7 @@ export function loadProject(directory, sources = new Map(), {
         if (!relativePath(path) || !/\.glb$/i.test(path)) throw new Diagnostic('RG443', 'Expected a project-relative .glb path.', location);
         const key = glbMeshKey(path, shapes, location);
         if (meshes.has(key)) return meshes.get(key);
-        const bytes = get(path, glbLimit, location);
+        const bytes = readGlb(path, location);
         if (meshes.size === 32) throw new Diagnostic('RG443', 'A target supports up to 32 imported meshes.', location);
         const readImage = (image, side) => decodeStill(image, side, side === 512);
         const mesh = importGlb(bytes, location, readImage, (width, height, pixels) => {
@@ -871,9 +876,6 @@ export function loadProject(directory, sources = new Map(), {
           charge(width, height, location, true);
           return map;
         }, unpackDraco, { shapes, report: summary => meshImports.push({ path, ...summary }) });
-        const digest = hash(bytes);
-        if (inputs.has(path) && inputs.get(path) !== digest) throw new Diagnostic('RG443', 'The GLB changed between imports. Retry the build.', location);
-        inputs.set(path, digest);
         meshes.set(key, mesh);
         return mesh;
       },

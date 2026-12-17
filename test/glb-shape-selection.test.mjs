@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import validator from 'gltf-validator';
+import { projectText, rigFile } from './fixtures/light-rig.mjs';
 import { encodeGlb, meshBuffers } from '../src/artifacts.mjs';
 import { compile } from '../src/compiler.mjs';
 import { importGlb } from '../src/gltf-import.mjs';
@@ -265,6 +266,24 @@ test('variants cannot combine geometry from different revisions of a GLB', t => 
     if (path === 'model.glb' && ++reads === 1) writeFileSync(join(root, path), fixture({ mode: 'STEP' }));
   }), { code: 'RG443', message: /changed between imports/ });
   assert.equal(reads, 2);
+});
+
+test('a mesh, camera and light rig must describe one revision of a GLB', t => {
+  const bytes = rigFile();
+  const edited = rigFile((doc, lights) => { lights[1].intensity /= 2; });
+  const root = projectFixture(t, projectText.replaceAll('set.glb', 'model.glb'), bytes);
+  const project = loadProject(root);
+  const target = project.target('Inspect');
+  assert.deepEqual(project.plan(target).inputs, { 'model.glb': hash(bytes) });
+  for (const boundary of [1, 2]) {
+    writeFileSync(join(root, 'model.glb'), bytes);
+    let reads = 0;
+    assert.throws(() => project.plan(target, path => {
+      if (path === 'model.glb' && ++reads === boundary) writeFileSync(join(root, path), edited);
+    }), { code: 'RG443', message: /changed between imports/ });
+    assert.equal(reads, boundary + 1);
+  }
+  assert.deepEqual(project.plan(target).inputs, { 'model.glb': hash(edited) });
 });
 
 test('distinct selection variants share the 32-import budget and eight shapes remain available', t => {
