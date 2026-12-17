@@ -1,0 +1,9 @@
+Fourth portrait protocol, fixed before running the detector
+Detector SHA-256 cfa9277b6ee87fdc3a58f5d00a3367940d17292c89fa84c914ce6a3742e01d9c
+Input is a single OpenAI-generated frontal still of a fictional clothed adult. No real actor likeness.
+Manual portrait observations were made directly in original source pixels before running inference. No ear fit.
+ID dev, 3900px focal prior, loose-knot. Use full size. No identity-specific changes to the geometry solve.
+Same primary measures as Mara, Nari and Simone. Raw 2D mean Euclidean pixel distance to 18 visible training annotations.
+Project 7 held points of the neutral donor at fitted source camera. Divide mean Euclidean error by hand pupil spacing.
+Verify triangle projection and neck displacement across neutral, 8 shapes. Score donor and pigment separately.
+No retracing for the first run. A failure or rejected fit stays in the results.

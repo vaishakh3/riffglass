@@ -1,0 +1,234 @@
+{
+  "format": "riffglass.draft-check/1",
+  "modelSha256": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
+  "cases": {
+    "mara": {
+      "sourceSha256": "875ad516e00a20f54b47aba1bf6089cec343ccafb13e1484d8278b1f7179ab53",
+      "manualSha256": "2b5a2900eb97dd3cafca6fdfbe02abdd35d1811316d80a00b7e0c32e6fb946ac",
+      "draftVersion": "0.10.35",
+      "wingEvidence": [
+        true,
+        true
+      ],
+      "hairlinePriorCount": 0,
+      "geometry": {
+        "poses": 9,
+        "trianglesPerPose": 8440,
+        "minAreaRatio": 0.6400250556796142,
+        "maxAreaRatio": 1.6340299791719504,
+        "maxNeckMm": 8.886119947416683e-14
+      },
+      "rejected": null,
+      "handIpdPx": 271.0073799733136,
+      "draftFit": {
+        "n": 18,
+        "meanPx": 3.4010151270898086,
+        "nme": 0.012549529564193824,
+        "worst": "rightLidTop",
+        "maxPx": 8.336103706168709
+      },
+      "draftHeld": {
+        "n": 7,
+        "meanPx": 3.999784348268443,
+        "nme": 0.014758949917387142,
+        "worst": "lowerLip",
+        "maxPx": 7.043155329821978
+      },
+      "projectedFit": {
+        "n": 18,
+        "meanPx": 3.9080972885357506,
+        "nme": 0.01442063049692811,
+        "worst": "rightLidTop",
+        "maxPx": 8.12417910041165
+      },
+      "projectedHeld": {
+        "n": 7,
+        "meanPx": 7.888219909811243,
+        "nme": 0.02910702989190923,
+        "worst": "upperLip",
+        "maxPx": 11.852907017330228
+      },
+      "pigmentDeltaPx": {
+        "upperLip": [
+          0.7324775758283977,
+          0.3682456712883777
+        ],
+        "lowerLip": [
+          6.611588665521936,
+          -11.844066776193813
+        ]
+      }
+    },
+    "nari": {
+      "sourceSha256": "791087fdafd9e4a254074e27dd8850abf52a772e81046e8bc675c39da9ae6fb3",
+      "manualSha256": "6eb940864b65deb2daaf01a4b27e3c5fac1d5ecb529de9935bf350a7ed1a97d5",
+      "draftVersion": "0.10.35",
+      "wingEvidence": [
+        true,
+        true
+      ],
+      "hairlinePriorCount": 1,
+      "geometry": {
+        "poses": 9,
+        "trianglesPerPose": 8440,
+        "minAreaRatio": 0.47011215733631817,
+        "maxAreaRatio": 1.6379743872783403,
+        "maxNeckMm": 8.886119947416683e-14
+      },
+      "rejected": null,
+      "handIpdPx": 249.0,
+      "draftFit": {
+        "n": 18,
+        "meanPx": 3.881000253527842,
+        "nme": 0.015586346399710209,
+        "worst": "rightOuterEye",
+        "maxPx": 8.49069755673817
+      },
+      "draftHeld": {
+        "n": 7,
+        "meanPx": 2.4786449382644244,
+        "nme": 0.009954397342427408,
+        "worst": "rightRim",
+        "maxPx": 4.018672666440958
+      },
+      "projectedFit": {
+        "n": 18,
+        "meanPx": 5.0656739973235965,
+        "nme": 0.020344072278408017,
+        "worst": "leftLidBase",
+        "maxPx": 8.236185909602643
+      },
+      "projectedHeld": {
+        "n": 7,
+        "meanPx": 8.418921338395418,
+        "nme": 0.03381092906986111,
+        "worst": "upperLip",
+        "maxPx": 13.04181806464714
+      },
+      "pigmentDeltaPx": {
+        "upperLip": [
+          0.08051191965819271,
+          -0.9412846023369639
+        ],
+        "lowerLip": [
+          2.09617130564709,
+          -8.954385857067678
+        ]
+      }
+    },
+    "simone": {
+      "sourceSha256": "8045ec00ee3d9ede35947705feedd20733c298c0086bd26cdb9be75d346e47d4",
+      "manualSha256": "1dd943e4fb565ad708b17835e017ff5fc9bb70254bd76ea29e076c3accda752d",
+      "draftVersion": "0.10.35",
+      "wingEvidence": [
+        false,
+        true
+      ],
+      "hairlinePriorCount": 0,
+      "geometry": {
+        "poses": 9,
+        "trianglesPerPose": 8440,
+        "minAreaRatio": 0.6224597911625335,
+        "maxAreaRatio": 1.631920584857122,
+        "maxNeckMm": 8.886119947416683e-14
+      },
+      "rejected": null,
+      "handIpdPx": 304.0,
+      "draftFit": {
+        "n": 18,
+        "meanPx": 4.305851081500342,
+        "nme": 0.014163983820724809,
+        "worst": "rightWing",
+        "maxPx": 11.86346492387449
+      },
+      "draftHeld": {
+        "n": 7,
+        "meanPx": 3.9327912688418105,
+        "nme": 0.01293681338434806,
+        "worst": "lowerLip",
+        "maxPx": 6.12684731325988
+      },
+      "projectedFit": {
+        "n": 18,
+        "meanPx": 5.843401871243232,
+        "nme": 0.01922171668172116,
+        "worst": "rightWing",
+        "maxPx": 20.300694720681445
+      },
+      "projectedHeld": {
+        "n": 7,
+        "meanPx": 8.254165872610896,
+        "nme": 0.027151861423062158,
+        "worst": "upperLip",
+        "maxPx": 14.548599548745889
+      },
+      "pigmentDeltaPx": {
+        "upperLip": [
+          2.096035429335643,
+          -1.9229702804185536
+        ],
+        "lowerLip": [
+          4.035922210003378,
+          -23.780589871632174
+        ]
+      }
+    },
+    "dev": {
+      "sourceSha256": "4633bb5834a0829ed0f0f8e6a08a536d3f9a926957e22b3d7b14710772c2cc52",
+      "manualSha256": "35edb12f2c96d8c30c27737e2554d6af760fcfa5bac18ecdbd3d78ad79f6030d",
+      "draftVersion": "0.10.35",
+      "wingEvidence": [
+        true,
+        true
+      ],
+      "hairlinePriorCount": 0,
+      "geometry": {
+        "poses": 9,
+        "trianglesPerPose": 8440,
+        "minAreaRatio": 0.4341110891197986,
+        "maxAreaRatio": 1.629565883355253,
+        "maxNeckMm": 8.886119947416683e-14
+      },
+      "rejected": null,
+      "handIpdPx": 276.0018115882575,
+      "draftFit": {
+        "n": 18,
+        "meanPx": 6.195072764402051,
+        "nme": 0.022445768485186347,
+        "worst": "leftWing",
+        "maxPx": 17.31612199656721
+      },
+      "draftHeld": {
+        "n": 7,
+        "meanPx": 8.37363158119752,
+        "nme": 0.030339045722241106,
+        "worst": "leftRim",
+        "maxPx": 18.75368339820211
+      },
+      "projectedFit": {
+        "n": 18,
+        "meanPx": 6.024455181149738,
+        "nme": 0.02182759289325639,
+        "worst": "rightPeak",
+        "maxPx": 14.990716172396423
+      },
+      "projectedHeld": {
+        "n": 7,
+        "meanPx": 10.245453097895702,
+        "nme": 0.03712096322461818,
+        "worst": "leftRim",
+        "maxPx": 17.31874753656
+      },
+      "pigmentDeltaPx": {
+        "upperLip": [
+          0.7423807786907446,
+          -0.8282154975554477
+        ],
+        "lowerLip": [
+          13.390540339001177,
+          -14.28368904294473
+        ]
+      }
+    }
+  }
+}

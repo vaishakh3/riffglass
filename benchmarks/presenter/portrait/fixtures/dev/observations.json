@@ -1,0 +1,125 @@
+{
+  "sha256": "4633bb5834a0829ed0f0f8e6a08a536d3f9a926957e22b3d7b14710772c2cc52",
+  "format": "riffglass.portrait-observations/v1",
+  "width": 1122,
+  "height": 1402,
+  "coordinates": "oriented-pixel-centres",
+  "observations": {
+    "rightOuterEye": [
+      376,
+      565
+    ],
+    "rightInnerEye": [
+      515,
+      569
+    ],
+    "leftInnerEye": [
+      654,
+      568
+    ],
+    "leftOuterEye": [
+      787,
+      566
+    ],
+    "rightLidTop": [
+      443,
+      538
+    ],
+    "rightLidBase": [
+      443,
+      581
+    ],
+    "leftLidTop": [
+      718,
+      537
+    ],
+    "leftLidBase": [
+      718,
+      578
+    ],
+    "tip": [
+      599,
+      712
+    ],
+    "rightWing": [
+      499,
+      719
+    ],
+    "leftWing": [
+      684,
+      720
+    ],
+    "rightNostril": [
+      541,
+      739
+    ],
+    "leftNostril": [
+      654,
+      740
+    ],
+    "rightCorner": [
+      470,
+      855
+    ],
+    "leftCorner": [
+      704,
+      854
+    ],
+    "rightPeak": [
+      553,
+      817
+    ],
+    "leftPeak": [
+      629,
+      815
+    ],
+    "seam": [
+      590,
+      850
+    ],
+    "rightIris": [
+      442,
+      555
+    ],
+    "leftIris": [
+      718,
+      554
+    ],
+    "rightRim": [
+      557,
+      744
+    ],
+    "leftRim": [
+      641,
+      743
+    ],
+    "upperLip": [
+      596,
+      825
+    ],
+    "lowerLip": [
+      584,
+      909
+    ],
+    "noseBase": [
+      596,
+      767
+    ],
+    "rightEar": [
+      188,
+      609
+    ],
+    "leftEar": [
+      952,
+      605
+    ],
+    "rightLobe": [
+      256,
+      810
+    ],
+    "leftLobe": [
+      890,
+      816
+    ]
+  }
+}
