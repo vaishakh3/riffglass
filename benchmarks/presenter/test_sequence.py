@@ -294,6 +294,25 @@ class SequenceTests(unittest.TestCase):
         self.close.joinpath("guides.npz").write_bytes(b"guide")
         self.plan()
 
+    def test_the_native_room_is_bound_separately_from_the_performer(self):
+        plain = self.plan()
+        source, meta = self.hook / "main.rg", self.hook / "performance.json"
+        source.write_text('input seatBase: Mesh = meshFile("seat.glb")\n' + source.read_text())
+        with self.assertRaisesRegex(ValueError, "mesh bindings"):
+            self.plan()
+        room = self.hook / "seat.glb"
+        room.write_bytes(b"set")
+        record = dict(bytes=3, sha256=sha256(room.read_bytes()).hexdigest())
+        save(meta, dict(json.loads(meta.read_bytes()), nativeRoom=record, nativeWindow=True))
+        bound = self.plan()
+        self.assertEqual(bound["sources"]["hook"]["geometry"], plain["sources"]["hook"]["geometry"])
+        self.assertNotEqual(bound["cache"]["layers"]["hook"], plain["cache"]["layers"]["hook"])
+        for k in ("captions", "narration"):
+            self.assertEqual(bound["cache"][k], plain["cache"][k])
+        room.write_bytes(b"bad")
+        with self.assertRaisesRegex(ValueError, "native room"):
+            self.plan()
+
     def test_single_active_narration_and_model_bindings(self):
         path = self.hook / "main.rg"
         source = path.read_text()

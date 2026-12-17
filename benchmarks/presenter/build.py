@@ -76,6 +76,7 @@ def construct(
     native_window=False,
     native_fill=False,
     native_shade=False,
+    native_room=False,
     independent_cheeks=False,
     jaw_inertia=False,
     lip_timing=None,
@@ -259,6 +260,8 @@ def construct(
                     pivots=eye_lifts(performance.get("identity", {})),
                 )
             )
+        if native_room:
+            native_window = True
         if native_shade:
             native_fill = True
             performance["nativeFillShade"] = True
@@ -297,6 +300,10 @@ def construct(
             from native_window import stage
 
             studio = stage(studio, performer, fill=native_fill)
+        if native_room:
+            import native_seat
+
+            studio, performance["nativeRoom"] = native_seat.install(studio, out)
         if handheld:
             studio = phone.stage(studio, movement)
         studio = studio.replace("// CAMERA", lens.source())
@@ -427,6 +434,9 @@ if __name__ == "__main__":
     parser.add_argument(
         "--native-shade", action="store_true", help="shade eyes and dental arches (implies --native-fill)"
     )
+    parser.add_argument(
+        "--native-room", action="store_true", help="add the apartment set to the native preview"
+    )
     parser.add_argument("--identity", type=Path, help="reusable portrait cache from reconstruct.py")
     parser.add_argument("--identity-id", help="expected identity ID")
     parser.add_argument(
@@ -473,6 +483,7 @@ if __name__ == "__main__":
         native_window=args.native_window,
         native_fill=args.native_fill,
         native_shade=args.native_shade,
+        native_room=args.native_room,
         independent_cheeks=args.independent_cheeks,
         jaw_inertia=args.jaw_inertia,
         lip_timing=offsets,

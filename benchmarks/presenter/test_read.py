@@ -172,7 +172,7 @@ class ReadingTests(unittest.TestCase):
 
         _, take = read.resolve(self.script)
         for portrait in (False, True):
-            for lighting in ({}, {"native_fill": True}, {"native_shade": True}):
+            for lighting in ({}, {"native_fill": True}, {"native_shade": True}, {"native_room": True}):
                 with self.subTest(portrait=portrait, **lighting), mock.patch.object(
                     read, "resolve", return_value=(b"", take)
                 ):
@@ -184,6 +184,7 @@ class ReadingTests(unittest.TestCase):
                     (command,) = call.call_args.args
                     self.assertEqual(command.count("--native-fill"), int("native_fill" in lighting))
                     self.assertEqual(command.count("--native-shade"), int("native_shade" in lighting))
+                    self.assertEqual(command.count("--native-room"), int("native_room" in lighting))
                     for option in read.portrait_options(take):
                         self.assertEqual(command.count(option), int(portrait))
                     self.assertIn("--handheld", command)

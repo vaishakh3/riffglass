@@ -133,9 +133,9 @@ def versions():
     # Separate the paths that influence baking, motion, SDK export and packaging.
     # External libraries and voice binaries belong to the fixed local environment.
     runtime = [p for p in HERE.glob("*.py") if not p.name.startswith(("test_", "check_"))]
-    utilities = "pair sequence sequence_check assemble validate_portrait filmcheck".split()
+    utilities = "pair campaign sequence sequence_check assemble validate_portrait filmcheck".split()
     runtime = [p for p in runtime if p.stem not in utilities]
-    motion = "read speech delivery narration phrasing cues build timing handheld fixation".split()
+    motion = "read speech delivery narration phrasing cues build timing handheld fixation native_seat".split()
     baking = [p for p in runtime if p.stem not in motion]
     portraits = [*(HERE / "portrait").glob("*.py"), HERE / "source/portrait.json.gz"]
     sdk = tools([*ROOT.joinpath("src").rglob("*.mjs"), ROOT / "package.json", ROOT / "package-lock.json"])
@@ -221,8 +221,12 @@ def voice_key(voice):
     }
 
 
-def reading(root, script, voice, model, info, revision, *, native_fill=False, native_shade=False):
+def reading(
+    root, script, voice, model, info, revision, *, native_fill=False, native_shade=False, native_room=False
+):
     flags = READ
+    if native_room:
+        flags = (*flags, "--native-room")
     if native_shade:
         flags = (*flags, "--native-shade")
     elif native_fill:
@@ -469,7 +473,7 @@ def prepare(args, model, info, revision):
         return [
             reading(
                 args.output, s, v, model, info, revision,
-                native_fill=args.native_fill, native_shade=args.native_shade,
+                native_fill=args.native_fill, native_shade=args.native_shade, native_room=args.native_room,
             )
             for s, v in zip(paths, voices, strict=True)
         ]
@@ -582,6 +586,7 @@ def options(argv=None):
     parser.add_argument(
         "--native-shade", action="store_true", help="shade eye and dental surfaces with --native-fill"
     )
+    parser.add_argument("--native-room", action="store_true", help="include the native window seat set")
     parser.add_argument("--frames", type=int, nargs="+", help="Cycles previews only, e.g. 5 10 21")
     parser.add_argument("--views", action="store_true", help="also render 21 controlled stills with Cycles")
     parser.add_argument("--blender", default=os.environ.get("RIFFGLASS_BLENDER_BIN", "blender"))
@@ -591,6 +596,8 @@ def options(argv=None):
     )
     parser.add_argument("--threads", type=int, default=1, help="CPU threads for one Cycles job")
     args = parser.parse_args(argv)
+    if args.native_room and (args.render == "cycles" or args.views):
+        parser.error("Cycles builds its own set. Use --native-room with live or native only")
     if args.campaign and (args.speech_a or args.speech_b):
         parser.error("Use --scripts without pitch and duration controls for recorded narration")
     if args.frames and (

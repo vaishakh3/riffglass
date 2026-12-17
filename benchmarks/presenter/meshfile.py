@@ -195,6 +195,10 @@ def glb(parts):
         if "uv" in part:
             attr["TEXCOORD_0"] = accessor(uv[order])
         mat = dict(name=name, pbrMetallicRoughness=pbr, doubleSided=bool(part.get("doubleSided", False)))
+        if "bounce" in part or "glow" in part:
+            mat["emissiveFactor"] = list(part.get("bounce", (1, 1, 1)))
+        if "glow" in part:
+            mat["emissiveTexture"] = texture(part["glow"])
         if "texture" in part:
             pbr["baseColorTexture"] = texture(part["texture"])
         if "surface" in part:

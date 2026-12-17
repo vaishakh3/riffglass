@@ -28,6 +28,12 @@ export function takeDigest(project) {
       throw Error('Changed model: ' + key + '.glb. Rebuild and capture again.');
     }
   }
+  if (Object.hasOwn(take, 'nativeRoom')) {
+    const set = bytes('seat.glb');
+    if (!take.nativeWindow || take.nativeRoom?.bytes !== set.length || take.nativeRoom.sha256 !== hash(set)) {
+      throw Error('Changed native set. Rebuild and capture again.');
+    }
+  }
   seal.update(metadata).update(bytes('main.rg')).update(bytes('guides.npz'));
   return seal.digest('hex');
 }

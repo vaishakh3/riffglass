@@ -314,6 +314,8 @@ def bind_identity(folder, proof, perf, guide_digest):
 def world(base, deltas, rig, shot, i, part=None):
     """Reconstruct shape deformation, head, optional oral children and root lift."""
     xyz = base.astype(float)
+    if rig == "windowSeat":
+        return xyz
     for name, delta in deltas.items():
         xyz += shot.w[name][i] * delta
     lifted = xyz + [0, shot.lift[i], 0]
@@ -468,11 +470,29 @@ def poses(shot, events, parts, capture, take):
     return result
 
 
+def static_room(project, parts, record):
+    """Keep the room outside the actor model and compare its triangle corners on every seek."""
+    from portrait.asset import _triangles
+
+    room = timing.Mesh(project / "seat.glb")
+    require(len(room.meshes) == len(room.d["meshes"]) > 0, "Empty or duplicate room parts")
+    triangles = 0
+    for name, mesh in room.meshes.items():
+        (primitive,) = mesh["primitives"]
+        require(not primitive.get("targets"), "Room must not have shape targets")
+        base = room.attr(name)
+        require(base.shape[1] == 3 and np.isfinite(base).all(), "Bad room positions")
+        indices = _triangles(room, name, len(base))
+        triangles += len(indices)
+        parts["windowSeat", name] = base, indices, {}
+    require(record.get("triangles") == triangles, "Wrong room triangle count")
+
+
 def audit(project, capture=None, identity=None):
     proof, perf, speech, _, pcm = sequence._project(project)
     src = (project / "main.rg").read_text(encoding="utf-8")
     paths = re.findall(r'input (\w+)Base: Mesh = meshFile\("(\w+)\.glb"\)', src)
-    require(sorted(paths) == sorted((k, k) for k in sequence.MODELS), "Wrong mesh inputs")
+    require(sorted(paths) == sorted((k, k) for k in sequence.mesh_bindings(perf)), "Wrong mesh inputs")
     guides = timing.digest(project / "guides.npz")
     bind_identity(identity, proof, perf, guides)
     shot = timing.Shot(src)
@@ -495,6 +515,8 @@ def audit(project, capture=None, identity=None):
         # Sample the first frame of each local maximum and any plateau.
         peaks = (lift > np.r_[0, lift[:-1]]) & (lift >= np.r_[lift[1:], 0])
         result["tonguePeaks"] = np.flatnonzero(peaks).tolist()
+    if "nativeRoom" in perf:
+        static_room(project, parts, perf["nativeRoom"])
     seek_info = poses(shot, result, parts, capture, proof["take"])
     return dict(
         take=proof["take"], performer=proof["performer"], identity=perf.get("identity"),

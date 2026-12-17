@@ -532,6 +532,8 @@ def inspect(project, root, capture=None):
     )
     for name, m in perf["models"].items():
         require(digest(project / f"{name}.glb") == m["sha256"], "Model changed: " + name)
+    if "nativeRoom" in perf:
+        require(digest(project / "seat.glb") == perf["nativeRoom"]["sha256"], "Native set changed")
     (media,) = re.findall(
         r'input voice: Media = mediaFile\("(media/objects/[0-9a-f]{64}\.rgmedia)"\)', text
     )

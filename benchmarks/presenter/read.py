@@ -139,7 +139,7 @@ def expression_inputs(take, fingerprint, supplied, expressions, expression_map):
 def render(
     script, destination, *, supplied=None, player=True, portrait=False, identity=None,
     lip_timing=None, labiodental=False, short_vowels=False, tongue_lift=False,
-    expressions=None, expression_map=None, native_fill=False, native_shade=False,
+    expressions=None, expression_map=None, native_fill=False, native_shade=False, native_room=False,
 ):
     if tongue_lift and identity is None:
         raise ValueError("Use --tongue-lift with --identity")
@@ -191,6 +191,8 @@ def render(
                 build.append("--fixation")
         elif portrait:
             build.extend(portrait_options(take))
+        if native_room:
+            build.append("--native-room")
         if native_shade:
             build.append("--native-shade")
         elif native_fill:
@@ -268,6 +270,9 @@ def main():
     cli.add_argument(
         "--native-shade", action="store_true", help="shade eyes and dental arches (implies --native-fill)"
     )
+    cli.add_argument(
+        "--native-room", action="store_true", help="include the window seat, plants and sunlit wall"
+    )
     cli.add_argument("--no-player", action="store_true", help="skip the browser player")
     cli.add_argument(
         "--portrait",
@@ -305,6 +310,8 @@ def main():
                 take["expressions"] = motion
             if fingerprint:
                 take["identitySha256"] = fingerprint
+            if args.native_room:
+                take["nativeRoom"] = True
             if args.native_fill or args.native_shade:
                 take["nativeFill"] = True
             if args.native_shade:
@@ -332,6 +339,7 @@ def main():
                 short_vowels=args.short_vowels,
                 native_fill=args.native_fill,
                 native_shade=args.native_shade,
+                native_room=args.native_room,
                 labiodental=args.labiodental,
                 tongue_lift=args.tongue_lift,
                 expressions=args.expressions,

@@ -119,7 +119,7 @@ class PairTests(unittest.TestCase):
 
         with patch.object(pair, "run", side_effect=fake) as build:
 
-            def line(voice=None, name="one", fill=False, shade=False):
+            def line(voice=None, name="one", fill=False, shade=False, room=False):
                 return pair.reading(
                     self.root,
                     script,
@@ -129,6 +129,7 @@ class PairTests(unittest.TestCase):
                     dict(read="a", sdk="b"),
                     native_fill=fill,
                     native_shade=shade,
+                    native_room=room,
                 )
 
             self.assertFalse(self.args.native_fill)
@@ -142,6 +143,11 @@ class PairTests(unittest.TestCase):
             self.assertEqual(build.call_args.args.count("--native-shade"), 1)
             self.assertNotIn("--native-fill", build.call_args.args)
             self.assertEqual(line(fill=True, shade=True), shaded)
+            self.assertFalse(self.args.native_room)
+            apartment = line(room=pair.options([str(self.root), "--native-room"]).native_room, shade=True)
+            self.assertEqual(build.call_args.args.count("--native-room"), 1)
+            self.assertEqual(build.call_args.args.count("--native-shade"), 1)
+            self.assertEqual(line(room=True, shade=True), apartment)
             first = line(voice)
             audio.write_bytes(b"v2")
             second = line(voice)
@@ -150,8 +156,8 @@ class PairTests(unittest.TestCase):
             changed = line(name="two")
             self.assertEqual(line(), original)
             script.write_bytes(b"line 2")
-            self.assertEqual(len({original, filled, shaded, first, second, third, changed, line()}), 8)
-            self.assertEqual(build.call_count, 8)
+            self.assertEqual(len({original, filled, shaded, apartment, first, second, third, changed, line()}), 9)
+            self.assertEqual(build.call_count, 9)
 
     def test_frame_selection_does_not_change_the_render_recipe(self):
         stream = self.root / "shot.bin"
@@ -204,6 +210,8 @@ class PairTests(unittest.TestCase):
             ["--campaign", "--speech-b", "recording"],
             ["--campaign", "--scripts", "a.rg", "b.rg"],
             ["--render", "native", "--frames", "1"],
+            ["--native-room", "--views"],
+            ["--native-room", "--render", "cycles"],
             ["--render", "cycles", "--frames", "120"],
             ["--render", "cycles", "--frames", "-1"],
             ["--render", "cycles", "--frames", "7", "7"],

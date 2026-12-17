@@ -82,6 +82,31 @@ Each delivery includes `build/native.mp4` and a lossless `build/native.wav`.
 The frame cache key includes the rendered project fingerprint and quality.
 For a high-quality offline render use the [Cycles instructions](cycles/).
 
+### Apartment preview
+
+Use a separate scene mesh to frame the actor in the browser or the native
+renderer. Both scripts below use the same baked portrait. The window, chair,
+leaves, wall and floor stay fixed in world space as the camera moves.
+
+```sh
+python3 -B "$p/pair.py" ../mara-set --identity "$m/identity" --native-shade --native-room --site ../window-seat
+# Or build one editable reading with an existing identity.
+python3 -B "$p/read.py" "$p/lines/mara-a.rg" ../take-at-home \
+  --identity "$m/identity" --native-room --native-shade
+```
+
+`--native-room` implies the native window. Its 6,122 extra triangles and
+256 × 352 wall lighting map are stored in `seat.glb`. The map bakes fixed
+daylight and leaf shadows. It cannot respond to a moving light. The seated
+actor does not cast a dynamic shadow onto the wall. For relighting or an
+offline camera view, leave off this flag and build the [Cycles set](cycles/).
+
+The six meshes in `performance.json` identify the performer. A separate
+`nativeRoom` record binds the seventh mesh by size and SHA-256. Staging a
+new room invalidates the shot without changing the reconstructed face.
+The portrait checker compares the room's indexed geometry to the SDK
+capture and checks for accidental motion during seeks.
+
 ## Prepare another portrait
 
 Use a rights-cleared image of a fictional adult in neutral pose with both

@@ -129,14 +129,18 @@ def _words(speech):
     return tokens
 
 
+def mesh_bindings(meta):
+    return MODELS + (("seat",) if "nativeRoom" in meta else ())
+
+
 def _source(source, alignment, meta):
     # This benchmark consumes the one shot emitted by build.py / read.py.
     # Check that generated structure before reading the raw PCM.
     program, marker, saved = source.partition("// riffglass.words/1 ")
     bindings = re.findall(r'^input (\w+)Base: Mesh = meshFile\("(\w+)\.glb"\)$', program, re.M)
     _require(
-        sorted(bindings) == sorted((k, k) for k in MODELS),
-        "Expected the six generated mesh bindings",
+        sorted(bindings) == sorted((k, k) for k in mesh_bindings(meta)),
+        "Expected the six presenter mesh bindings and any declared room",
     )
     clips = re.findall(r"^\s*video\b", program, re.M)
     # Accept the generated optional view and caption tracks. Reject a second
@@ -210,6 +214,16 @@ def _project(project):
     _require(pcm.count(0) != len(pcm), "Silent recorded narration")
     models = meta.get("models")
     _require(isinstance(models, dict) and set(models) == set(MODELS), "Expected six presenter meshes")
+    if "nativeRoom" in meta:
+        room = meta["nativeRoom"]
+        path = root / "seat.glb"
+        _require(
+            meta.get("nativeWindow") is True and isinstance(room, dict)
+            and not path.is_symlink() and path.is_file() and _int(room.get("bytes"))
+            and 0 < room["bytes"] == path.stat().st_size <= 32 << 20
+            and _file(path) == room.get("sha256"),
+            "Stale native room",
+        )
     geometry = {}
     for name in MODELS:
         entry = models[name]
