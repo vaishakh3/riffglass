@@ -1,6 +1,6 @@
 # One portrait, two performances
 
-[**Maybe Bob prefers blue.**](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/benchmarks/portrait/mara-a.mp4) · [**We were really early.**](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/benchmarks/portrait/mara-b.mp4) · [Build both](../../../benchmarks/presenter/PAIR.md) · [Measurements](measurements.json)
+[**Watch both lines in Cycles · 4.25 s**](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/benchmarks/portrait/mara-cycles.mp4) · [Software take A](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/benchmarks/portrait/mara-a.mp4) · [Software take B](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/benchmarks/portrait/mara-b.mp4) · [Build both](../../../benchmarks/presenter/PAIR.md) · [Measurements](measurements.json)
 
 Mara starts with [one generated still and a hand trace](../../../benchmarks/presenter/portrait/fixtures/mara/). A perspective fit shapes an adult head, then a visibility pass projects skin detail. Riffglass builds the eyes, teeth, tongue, groom and clothing as separate geometry. Change [one line of dialogue](../../../benchmarks/presenter/lines/mara-a.rg) and the fit stays put.
 
@@ -8,7 +8,22 @@ Mara starts with [one generated still and a hand trace](../../../benchmarks/pres
 | --- | --- | --- | --- |
 | ![Lids meet during the first blink](mara-a05.png) | ![Lips touching at the start of Maybe](mara-a10.png) | ![Teeth and tongue during Bob](mara-a21.png) | ![A different lip shape during the second line](mara-b24.png) |
 
-These are **Cycles stills** at 720 × 1280, with a window, soft focus, three shutter samples and 15 paths per pixel in total. The two linked films are **Riffglass software previews** at 432 × 768. Compare [the same instant in the software renderer](mara-a21-native.png). The movie has a plain background, harder shadows and visibly coarser hair.
+The **Cycles cut** shows “Maybe Bob prefers blue” and “We were really
+early” in the same room. These are four original 720 × 1280 frames from
+the two takes. Each pixel uses 15 paths over three shutter samples.
+The edit takes frames 0–50 of each reading and cuts at frame 51. It keeps
+every spoken sound and trims the silent tails. A synthetic voice and an
+abrupt return to the starting pose make the cut easy to hear and see.
+
+The [delivery check](mara-cycles.json) found 102 displayed pictures at
+24 fps, 204,000 presented stereo sample frames at 48 kHz and zero measured
+audio delay on each side of the edit. It checked the shared identity,
+neutral positions, hair guides and six model hashes before encoding.
+[Reproduce the cut](../../../benchmarks/presenter/PAIR.md#cut-a-short-cycles-sample).
+
+The two five-second **software previews** use 432 × 768 and a plain set.
+Compare [the same instant in the software renderer](mara-a21-native.png).
+The shadows are harder and the hair is visibly coarser.
 
 ### Frame 21 at the window
 
@@ -69,7 +84,7 @@ Frame numbers start at zero. A's shortest measured contact overlaps a bilabial b
 
 - The two scripts produced different audio, mouth curves and take hashes. All six GLBs, the groom guides, the fitted neutral and the assembled rest geometry matched within each identity. Mara uses 122,690 triangles across the six models. The face has eight named shapes. Separate geometry carries the gaze and tongue movements.
 - The [paired validator](../../../benchmarks/presenter/validate_portrait.py) sampled 62 poses per actor counting repeats, reversed order and shuffled seeks. Returning to frame zero reproduced the pose. Across the sampled positions the largest per-axis SDK difference was 0.00003154 mm. This tests numerical agreement between evaluators.
-- Both movies contain 120 displayed frames at 24 fps. The audio comparison covers 240,000 samples per channel at 48 kHz. Decoding AAC produced 640 extra samples of padding per channel. Zero audio lag measures the transport of the waveform. Lip sync also depends on the speech timings and geometry.
+- Both software previews contain 120 displayed frames at 24 fps. The audio comparison covers 240,000 samples per channel at 48 kHz. Decoding AAC produced 640 extra samples of padding per channel. Zero audio lag measures the transport of the waveform. Lip sync also depends on the speech timings and geometry.
 - Flite SLT synthesized the speech. The [native fitter](../../../benchmarks/presenter/PORTRAIT.md) uses explicit geometry, image processing and numerical optimization on a [MakeHuman-derived template](../../../benchmarks/presenter/source/). Cycles used Open Image Denoise 2.5.1, a learned filter. The choreography, camera and speech tracks are evaluated from code. There is no video generation model.
 
 ## Try it

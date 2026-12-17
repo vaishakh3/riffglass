@@ -1,0 +1,131 @@
+{
+  "schema": "presenter.paired-sample-check/1",
+  "movieSha256": "af4184d277ac665e2ac023dceffe11caa01ba1c5c35b493514ae54d452862395",
+  "frames": 102,
+  "fps": 24,
+  "hardCutFrame": 51,
+  "stereoPcm16": "294fe560ec620ce8a051f83713219291731a2b9ab6f30194aa6c6fed7fe5e534",
+  "aac": {
+    "packets": 201,
+    "skipSamples": 1024,
+    "presentedSamples": 204000,
+    "decodedSamples": 204800,
+    "endPadding": 800,
+    "clips": {
+      "a": {
+        "lag": {
+          "streamStartSamples": 0,
+          "channel": 0,
+          "lagSamples": 0,
+          "correlation": 1,
+          "otherPeak": 0.35483,
+          "totalDelayMs": 0
+        },
+        "relativeError": [
+          0.000010495800912393105,
+          0.000010495800912393105
+        ]
+      },
+      "b": {
+        "lag": {
+          "streamStartSamples": 0,
+          "channel": 0,
+          "lagSamples": 0,
+          "correlation": 0.99997,
+          "otherPeak": 0.61195,
+          "totalDelayMs": 0
+        },
+        "relativeError": [
+          0.00006065585269184853,
+          0.00006066042523132262
+        ]
+      }
+    }
+  },
+  "decodedPicturesSha256": "e2bd54b9fd329c073b343d0cf605ce135d2ca823986744528da89b649c147ba7",
+  "sourceRevision": "5cd8b50f4d5f396fbaeb820412f027592c85c68a",
+  "cyclesRevision": "c7c882ba3b398f5b9ad45fb2808665a4f63e0bd5",
+  "assemblyRevision": "3cd82fc",
+  "size": [
+    720,
+    1280
+  ],
+  "sourceFrames": [
+    0,
+    51
+  ],
+  "sourceSamples": [
+    0,
+    102000
+  ],
+  "sourceHashes": {
+    "a": {
+      "performer": "mira",
+      "sourceSha256": "5965b631cd795ac32d0ae12c7ab002645d2be4ed1b274b1d0f29aafa7fe542e0",
+      "alignmentSha256": "1c10eeb9e8feb3880581a97f8d9629b1d1001e2d620689e2cd455274e1e83d06",
+      "performanceSha256": "9ed31470b5c26b88db8b32d95d12212ab2c904dfe1c12149a1fffd3e4dc6f487",
+      "take": "7c5f7b54d381b9f9a2063003c9b99f86e42f5f5f8ada80adb3150c58530e918b",
+      "geometry": {
+        "face": "b222919deaabf99105445be2ecadd6421d4e17acf718a17acc02f645f06f963f",
+        "eyes": "400c2d5d4eaaff6a67ae5564905bc673916b680ac7bad5b5b8e77745197bad67",
+        "brows": "e3e081cdead6be48459358bb231222443e3495f0bc993057748624f16a5cdb02",
+        "hair": "130755a019127ef2e961fa59cd4fdc95bfd18687aa5615c221e85a49c5663387",
+        "oral": "10a58f9b03dddd5a862b0097f5691b77ca0f78458b3a5f5a287702e664b10bc8",
+        "outfit": "62fd2015c9099702207a276e15806eb84b6ed90bb8d76b64e51562ca5b2db401"
+      },
+      "mediaSha256": "082292e97bd4bf3eff8275f2a53e6f35d1af518e19573abd889196d3fe444202",
+      "audioSha256": "334c3347a6003777b9605956b96182269f560229911081ff5d98ccc9c6c9e770",
+      "identitySha256": "ae54c1eb524aa727e8c2d4ad62053d395fdac775ae70c7baddbf49e1b1d38163",
+      "line": "Maybe Bob prefers blue.",
+      "words": [
+        19200,
+        89113
+      ],
+      "neutral": "df6e8e5a21a5f20d7c64e440e56d1df4e9fbf5320a7fa010fb8ec2d94df91f09",
+      "guides": "40e94924841a6b91c913d9b06496d3b26c1709cfb4c1f9436ce19521e80fe514",
+      "recipeSha256": "ef9a0bc675e7cf5a724553b5b9570ca63c5f0850a6aa2a24442db89482d35e0b"
+    },
+    "b": {
+      "performer": "mira",
+      "sourceSha256": "e676b9e2eccc5bc06959c863d53e6d7a0475ddd9864274d61602f9a5c094cf9c",
+      "alignmentSha256": "e908f36159ef7db2084ebb6c303c05afa61d7a02295d0f2562a4e44e13d1ab0d",
+      "performanceSha256": "f72b56cee3e6ce9ceb30ed65bf5d9c449aa4ebd353773513f8482efcf68bce3d",
+      "take": "b28715d4ebc0359afc74fd898e0f9c3c5d9eb938e9bc74ffd3a90d0aa791aeb4",
+      "geometry": {
+        "face": "b222919deaabf99105445be2ecadd6421d4e17acf718a17acc02f645f06f963f",
+        "eyes": "400c2d5d4eaaff6a67ae5564905bc673916b680ac7bad5b5b8e77745197bad67",
+        "brows": "e3e081cdead6be48459358bb231222443e3495f0bc993057748624f16a5cdb02",
+        "hair": "130755a019127ef2e961fa59cd4fdc95bfd18687aa5615c221e85a49c5663387",
+        "oral": "10a58f9b03dddd5a862b0097f5691b77ca0f78458b3a5f5a287702e664b10bc8",
+        "outfit": "62fd2015c9099702207a276e15806eb84b6ed90bb8d76b64e51562ca5b2db401"
+      },
+      "mediaSha256": "8038378286bed677311e28493ef17cd32f1e379d47c28949f98dc84bf87dd022",
+      "audioSha256": "f0bc69072161447d4dd75f2a4ddaea6faa8e5fbc2a91e639411f5a063d17102b",
+      "identitySha256": "ae54c1eb524aa727e8c2d4ad62053d395fdac775ae70c7baddbf49e1b1d38163",
+      "line": "We were really early.",
+      "words": [
+        19200,
+        66513
+      ],
+      "neutral": "df6e8e5a21a5f20d7c64e440e56d1df4e9fbf5320a7fa010fb8ec2d94df91f09",
+      "guides": "40e94924841a6b91c913d9b06496d3b26c1709cfb4c1f9436ce19521e80fe514",
+      "recipeSha256": "282302f06ba7e59e2ac5442b21d886127dd28ee29a8869af4a004e00ad7ee0a4"
+    }
+  },
+  "timing": {
+    "assemble": {
+      "start": "2026-12-17T07:30:04.231919+00:00",
+      "elapsed": 173.44219470699318,
+      "cpu": 56.308979,
+      "rssKiB": 260984,
+      "exit": 0
+    },
+    "verify": {
+      "start": "2026-12-17T07:32:57.922544+00:00",
+      "elapsed": 113.37185970899009,
+      "cpu": 24.222945000000003,
+      "rssKiB": 54316,
+      "exit": 0
+    }
+  }
+}
