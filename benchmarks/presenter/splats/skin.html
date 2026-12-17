@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Mara · Skin attachment study</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; background: #141919; color: #f1ede3; font: 16px/1.45 system-ui, sans-serif }
+main { max-width: 870px; margin: 5vh auto; padding: 22px }
+header, footer, .line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px }
+header, footer, dt, .label { color: #aec0b9; font: 12px/1.6 ui-monospace, monospace }
+header { letter-spacing: .13em; padding-bottom: 12px; border-bottom: 1px solid #455250 }
+article { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; margin: 24px 0; align-items: center }
+canvas { display: block; width: 100%; image-rendering: pixelated; background: #232d2c; aspect-ratio: 4/5 }
+h1 { font: normal 38px/1.14 Georgia,serif; margin: 0 }
+p { color: #c6ceca; font-size: 14px; margin: 10px 0 22px }
+input { accent-color: #fac388; width: 100%; margin: 10px 0 4px }
+output, strong { color: #fac388; font-weight: 500 }
+fieldset { border: 0; padding: 0; margin: 0 }
+label, legend { padding: 0; font-size: 14px }
+fieldset fieldset { margin-top: 16px }
+legend { margin: 0 0 6px }
+button { flex: 1; border: 1px solid #51605d; background: #202927; color: #fff9ed; padding: 10px 5px;
+  font: inherit; font-size: 13px; border-radius: 4px; cursor: pointer }
+button:hover { border-color: #fac388 }
+button[aria-pressed=true] { background: #fac388; border-color: #fac388; color: #151a19 }
+:focus-visible { outline: 2px solid #a6e2e4; outline-offset: 3px }
+dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin: 24px 0 0 }
+dd { margin: 2px 0; font-variant-numeric: tabular-nums }
+footer { padding-top: 12px; border-top: 1px solid #455250; overflow-wrap: anywhere }
+@media(max-width: 680px) { main { margin: 0 auto } article { grid-template-columns: 1fr; gap: 16px }
+canvas { width: min(100%, 35vh); margin: auto } h1 { font-size: 30px } }
+</style>
+<main>
+<header><strong>RIFFGLASS</strong><span>FACE STUDY / MARA</span></header>
+<article>
+  <canvas aria-label="Mara's fitted facial surface" id="picture"></canvas>
+  <section>
+    <h1>Skin attachment</h1>
+    <p>Inspect how the pigment follows the moving face. Clay shows the opaque surface. Coverage shows where pigment reaches it.</p>
+    <fieldset id="controls" disabled>
+      <div class="line"><label for="seek">Sampled pose</label><output id="pose" for="seek"></output></div>
+      <input id="seek" type="range" min="0" step="1" value="0">
+      <div class="line label"><span>Rest</span><span>24 fps</span><span id="end"></span></div>
+      <fieldset><legend>Added yaw</legend>
+        <div class="line" id="angles"></div>
+      </fieldset>
+      <fieldset><legend>Layer</legend>
+        <div class="line" id="modes"></div>
+      </fieldset>
+    </fieldset>
+    <dl><div><dt>Lip gap</dt><dd id="gap">—</dd></div>
+        <div><dt>Coverage</dt><dd id="coverage">—</dd></div>
+        <div><dt>Leaks</dt><dd id="leaks">—</dd></div></dl>
+  </section>
+</article>
+<footer><span id="status" role="status">Loading local samples…</span><span id="binding"></span></footer>
+</main>
+<script id="payload" type="application/octet-stream">PACKED_SAMPLES</script>
+<script type="module">
+/*SPLAT_PASS*/
+
+const byId = id => document.getElementById(id);
+const encode = c => Math.round(255 * (c <= .0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - .055));
+
+// A depth-derived clay surface for checking registration.
+// One-sided differences avoid joining the cheek and the background across a silhouette.
+function shade(image, pixels, depth, cam, mode) {
+  const { width, height, fx, fy, near } = cam;
+  let surface = 0, covered = 0, leaks = 0;
+  const slope = (a, b) => !Number.isFinite(a) ? b || 0
+    : !Number.isFinite(b) || Math.abs(a) < Math.abs(b) ? a : b;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const i = 4 * (x + y * width), z = depth[y][x], alpha = pixels[i + 3];
+    let rgb = [.016, .026, .025];
+    if (z > near) {
+      surface++;
+      if (alpha >= .5) covered++;
+      const dz = (u, v) => depth[v]?.[u] > near ? depth[v][u] - z : NaN;
+      const dx = slope(-dz(x - 1, y), dz(x + 1, y)) * fx / z;
+      const dy = slope(-dz(x, y - 1), dz(x, y + 1)) * fy / z;
+      const light = .3 + .7 * Math.max(0, (.79 + .39 * dx + .47 * dy) / Math.hypot(dx, dy, 1));
+      rgb = [.36, .40, .39].map((c, k) => light *
+        (mode === 'Clay' ? c : pixels[i + k] + c * (1 - alpha)));
+      if (mode === 'Coverage') rgb = [.16 + .65 * alpha, .09 + .43 * alpha, .055 + .18 * alpha];
+    } else if (alpha > 0) {
+      leaks++;
+      rgb = [1, 0, .3];
+    }
+    for (let k = 0; k < 3; k++) image.data[i + k] = encode(rgb[k]);
+    image.data[i + 3] = 255;
+  }
+  return { surface, covered, leaks };
+}
+
+async function open() {
+  const compressed = Uint8Array.from(atob(byId('payload').textContent), c => c.charCodeAt(0));
+  const body = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const data = await new Response(body).json();
+  const { camera, frames, yaw, rgba, samples } = data;
+  check(data.schema === 'presenter.skin-view/1' && samples.length === frames.length * yaw.length, 'Invalid sample table');
+  const { width, height } = camera;
+  const canvas = byId('picture');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const gl = document.createElement('canvas').getContext('webgl2', { antialias: false, depth: false });
+  check(gl, 'WebGL2 unavailable');
+  const pass = createSplatPass(gl, { width, height, capacity: rgba.length });
+  const image = ctx.createImageData(width, height);
+  const track = byId('seek'), modes = ['Attached', 'Clay', 'Coverage'];
+  track.max = frames.length - 1;
+  byId('end').textContent = 'Frame ' + frames.at(-1);
+  byId('binding').textContent = 'Binding ' + data.bindingSha256.slice(0, 12);
+  let selected = null, turn = 0, layer = modes[0];
+
+  function seek(frame, angle, mode = 'Attached') {
+    const index = frames.indexOf(frame), side = yaw.indexOf(angle);
+    check(index >= 0 && side >= 0 && modes.includes(mode), 'Unsampled frame, yaw or layer');
+    const entry = samples[index * yaw.length + side];
+    check(entry.frame === frame && entry.yawDeg === angle, 'Mismatched sample index');
+    const work = pass.render({ ...entry, camera, rgba, schema: 'presenter.splats/1' });
+    const { pixels, readbackMs } = pass.readback();
+    const stats = shade(image, pixels, entry.meshDepth, camera, mode);
+    ctx.putImageData(image, 0, 0);
+    selected = frame;
+    turn = angle;
+    layer = mode;
+    track.value = index;
+    const name = frame === null ? 'Rest' : 'Frame ' + frame +
+      (frame === data.seal ? ' · seal' : frame === data.opened ? ' · open' : '');
+    byId('pose').textContent = name;
+    track.setAttribute('aria-valuetext', name);
+    for (const btn of document.querySelectorAll('button')) {
+      btn.setAttribute('aria-pressed', btn.value === String(turn) || btn.value === layer);
+    }
+    byId('gap').textContent = frame === null ? '—' : entry.stats.filmMouthGapMm.toFixed(1) + ' mm';
+    byId('coverage').textContent = (100 * stats.covered / stats.surface).toFixed(1) + '%';
+    byId('leaks').textContent = stats.leaks;
+    byId('status').textContent = width + ' × ' + height + ' · ' + rgba.length + ' anchors · ' + pass.info.precision;
+    return { pixels, work, readbackMs, stats };
+  }
+
+  function button(group, key, label, click) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.value = key;
+    b.textContent = label;
+    b.onclick = click;
+    byId(group).append(b);
+  }
+  for (const y of yaw) button('angles', y, (y > 0 ? '+' : '') + y + '°', () => seek(selected, y, layer));
+  for (const m of modes) button('modes', m, m, () => seek(selected, turn, m));
+  track.oninput = () => seek(frames[track.valueAsNumber], turn, layer);
+  seek(null, 0);
+  byId('controls').disabled = false;
+  window.skinStudy = Object.freeze({ seek, frames: Object.freeze(frames), yaw: Object.freeze(yaw), info: pass.info });
+  addEventListener('pagehide', e => { if (!e.persisted) pass.dispose(); });
+}
+
+open().catch(error => {
+  byId('status').textContent = 'Could not load the study. ' + error.message;
+  byId('status').setAttribute('role', 'alert');
+});
+</script>
+</html>

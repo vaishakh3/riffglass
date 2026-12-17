@@ -2,6 +2,8 @@
 
 This optional experiment binds samples of the fictional adult's estimated pigment to her existing animated face. It reads the baked identity and a measured five-second project. It runs entirely on the CPU without the original portrait, image inference, external avatars, research checkpoints, Blender or a browser.
 
+To inspect the samples at three angles in an offline browser, [build the WebGL2 viewer](SKIN.md). You can toggle the clay surface, pigment and coverage map at the same pose.
+
 From the repository root with the presenter's NumPy, SciPy and Pillow environment, point `take` at a Mara take with sibling `project/` and `timing.json`.
 
 ```sh
