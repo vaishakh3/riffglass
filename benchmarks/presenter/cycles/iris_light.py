@@ -6,6 +6,8 @@ Snell's law. Apply their ratio to the stroma only. Traced camera refraction,
 reflections, the pupil and opaque limbus stay on their existing paths.
 """
 
+from functools import lru_cache
+
 import numpy as np
 
 from tearfilm_soft import _ease, _unit, aperture
@@ -16,11 +18,12 @@ _CELL = 0.00050  # metres in the iris plane
 _SIZE = 33
 
 
-def _aperture(*, portrait=False):
+@lru_cache(maxsize=8)
+def _aperture(*, portrait=False, iris_scale=1.0):
     # Four samples on each original globe cell. Follow its two triangles,
     # including the original UV aperture profile from tearfilm_soft.shade.
     v, u = np.mgrid[0.25:20:0.5, 0.25:48:0.5]
-    r = np.hypot((u - 24) * 32.4 / 48, (v - 10) * 19 / 20) / 6.1
+    r = np.hypot((u - 24) * 32.4 / 48, (v - 10) * 19 / 20) / (6.1 * iris_scale)
     inner, outer = aperture(portrait)
     mask = _ease((outer - r) / (outer - inner))
     v, u = v[mask > 0], u[mask > 0]
@@ -34,12 +37,8 @@ def _aperture(*, portrait=False):
     return ids, weights, smooth, 0.25 * mask[mask > 0]
 
 
-_DEFAULT = _aperture()
-_PORTRAIT = _aperture(portrait=True)
-
-
-def _surface(grid, normals, *, portrait=False):
-    ids, barycentric, smooth, coverage = _PORTRAIT if portrait else _DEFAULT
+def _surface(grid, normals, *, portrait=False, iris_scale=1.0):
+    ids, barycentric, smooth, coverage = _aperture(portrait=portrait, iris_scale=iris_scale)
 
     def sample(field, weights):
         return (weights[:, :, None] * field.reshape(-1, 3)[ids]).sum(1)
@@ -134,7 +133,7 @@ def _flux(points, directions, energy):
     return field.ravel() / _CELL**2
 
 
-def gain(iris, grid, normals, pivot, lids, rays, weights, *, portrait=False):
+def gain(iris, grid, normals, pivot, lids, rays, weights, *, portrait=False, iris_scale=1.0):
     """Bound the ratio in deep shade, where a multiplicative correction is uncertain."""
     apex = grid[10, 24]
     front = _unit(apex - pivot)
@@ -145,7 +144,7 @@ def gain(iris, grid, normals, pivot, lids, rays, weights, *, portrait=False):
     direct = np.maximum(incoming[:, 2], 0.0) @ weights
     if direct <= 0:
         return np.ones(len(iris))
-    points, normal, area = _surface(grid, normals, portrait=portrait)
+    points, normal, area = _surface(grid, normals, portrait=portrait, iris_scale=iris_scale)
     cosine = np.maximum(normal @ rays.T, 0.0)
     beam = _visibility(points, lids, rays) * cosine * area[:, None] * weights
     bent, transmitted = _snell(incoming, (normal @ basis)[:, None], cosine)
@@ -160,5 +159,5 @@ def gain(iris, grid, normals, pivot, lids, rays, weights, *, portrait=False):
     ratio = (b - a) / (a + 0.28 * direct)
     ratio *= _ease(direct / max(0.16 * weights.sum(), 1e-12))
     radius = np.linalg.norm(xy, axis=1)
-    mask = _ease((radius - 0.00193) / 0.00051) * _ease((0.00566 - radius) / 0.00094)
+    mask = _ease((radius - 0.00193) / 0.00051) * _ease((0.00566 * iris_scale - radius) / 0.00094)
     return 1.0 + np.clip(ratio, -0.50, 0.85) * mask

@@ -18,7 +18,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent)]
 
 from bridge import Source, Bridge
 from render_log import Frames, recipe, verify_models
-from cast import CAMERAS, CAST, eye_lifts, lid_folds, lower_crease
+from cast import CAMERAS, CAST, eye_lifts, iris_scale, lid_folds, lower_crease
 import drape
 import enamel
 from filterlight import filter_directory, render_filtered
@@ -47,7 +47,7 @@ def shader(name):
 
 def material(
     actor, part, info, maps, *, bob, density, finish=pores.finish, soft_limbus=False,
-    mulberry=True, sweater=None, portrait=False, skin_signal=False,
+    mulberry=True, sweater=None, portrait=False, skin_signal=False, iris_ratio=1.0,
 ):
     """One independent shader per original named part."""
     mat, tree, bs = shader(actor + "." + part)
@@ -74,7 +74,7 @@ def material(
         if soft_limbus and slot == "texture" and part in ("EyeR", "EyeL"):
             from limbus import scatter
 
-            return scatter(tree, image)
+            return scatter(tree, image, iris_scale=iris_ratio)
         return image.outputs[0]
 
     def color_mult(a, b):
@@ -135,7 +135,7 @@ def material(
             else drape.shade(tree, bs, part, tone, mulberry=mulberry, sweater=sweater)
         )
     elif part in ("EyeR", "EyeL"):
-        tone = cornea.shade(tree, bs, tone, portrait=portrait)
+        tone = cornea.shade(tree, bs, tone, portrait=portrait, iris_scale=iris_ratio)
     elif actor == "oral":
         tone = enamel.shade(tree, bs, part, tone, tongue_fill=0.041)
     elif actor == "brows" or actor == "eyes":
@@ -274,8 +274,10 @@ def shoot(cfg, *, filter_lock=None):
     if cfg.skin_signal:
         layer = scene.view_layers[0].aovs.add()
         layer.name, layer.type = "SkinSignal", "COLOR"
+    iris_ratio = iris_scale(take.get("identity", {}))
     mat = partial(
-        material, skin_signal=cfg.skin_signal, bob=bob, density=cfg.density, finish=skin.finish, soft_limbus=cfg.soft_limbus,
+        material, iris_ratio=iris_ratio, skin_signal=cfg.skin_signal, bob=bob, density=cfg.density,
+        finish=skin.finish, soft_limbus=cfg.soft_limbus,
         sweater=take.get("sweater", "mulberry"), portrait=cfg.portrait_surface,
     )
     if cfg.fabric:
@@ -346,7 +348,7 @@ def shoot(cfg, *, filter_lock=None):
         opening = FROSTED
     eyes = Eyes(
         rig, eye_lamp, power=1.24, focus=cfg.detail, iris_light=cfg.iris_light, opening=opening,
-        pivots=eye_lifts(take.get("identity", {})), portrait=cfg.portrait_surface,
+        pivots=eye_lifts(take.get("identity", {})), portrait=cfg.portrait_surface, iris_scale=iris_ratio,
     )
     down = Vellus(rig, density=1.0)
     brow_fit = CAST[take["performer"]] if cfg.brow_fibres else None

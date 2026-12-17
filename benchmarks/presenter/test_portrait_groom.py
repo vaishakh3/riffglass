@@ -85,6 +85,33 @@ class CollectedHairTests(unittest.TestCase):
                 roots = data["fibres"][(counts.cumsum() - counts)[counts == 7]]
                 self._planted(roots)
 
+    def test_fitted_native_roots(self):
+        for style, kit in self.kits.items():
+            guides = _guides(kit)
+            original = kit[0]["texture"].copy()
+            stock = native_hair(kit, self.face, bob=False)
+            trial = native_hair(kit, self.face, bob=False, root_skin="#b56f4a")
+            np.testing.assert_array_equal(kit[0]["texture"], original)
+            self.assertEqual(guides, _guides(kit))
+            for field in ("positions", "normals", "triangles", "uv", "normalMap"):
+                self.assertIs(trial[0][field], kit[0][field])
+            tint = trial[0]["texture"]
+            self.assertGreater(tint[1].mean(), original[1].mean())
+            np.testing.assert_array_equal(tint[32:], original[32:])
+            # Compare the exported centrelines, including every planted root.
+            with np.load(BytesIO(_guides(stock))) as src, np.load(BytesIO(_guides(trial))) as dst:
+                counts = src["counts"]
+                loops = np.flatnonzero(counts == 22)
+                keep = np.ones(len(counts), dtype=bool)
+                if style == "loose-knot":
+                    self.assertGreater(len(loops), 60)
+                    keep[loops] = np.arange(len(loops)) % 3 == 0
+                np.testing.assert_array_equal(dst["counts"], counts[keep])
+                np.testing.assert_array_equal(dst["fibres"], src["fibres"][np.repeat(keep, counts)])
+                tri = trial[1]["triangles"]
+                self.assertEqual(len(tri), 2 * sum(dst["counts"] - 1))
+                self.assertLess(tri.max(), len(trial[1]["positions"]))
+
     def _planted(self, roots):
         self.assertGreater(len(roots), 250)
         n = _unit((roots - [0, -0.050, 0.746]) / np.square([0.070, 0.092, 0.090]))

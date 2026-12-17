@@ -223,6 +223,34 @@ common vertical bias to distinguish a misplaced mouth from an error in its
 shape. The traced seam stays out of the solve. Its central landmark is
 part of the fit.
 
+### Fit a closed seam from the source pixels
+
+For a controlled frontal portrait with a closed mouth, try a separate bake.
+
+```sh
+python3 -B "$p/reconstruct.py" "$ref/mara.png" "$ref/landmarks.json" "$m/seam" --fit-seam
+```
+
+`fit.json` records the decision in `seamFit`. At 33 positions across the
+central 16 mm of the lips, compare the depth-tested lip contact with dark
+troughs in the photograph. Weak contrast falls back to the central `seam`
+fit mark. An unreliable mark, a large or inconsistent displacement, or
+missing surface coverage skips the update. The same correction reaches all
+poses, with a local area and normal check. The total `mouthLift` stays
+within ±0.6 mm. The camera and all other controls stay fixed.
+
+Keep the three measurements separate. The stock portraits reserve both
+`upperLip` and `lowerLip` points. `fitted.landmarks` still scores vertices
+363 and 493. `lipCrossings` compares the projected half-pigment boundaries
+against the same marks. `lipSeam` scores the visible contact curve. Neither
+held landmarks nor hand-traced lip curves enter the solve. The source
+pixels and central fit mark are shared with the evaluation image.
+
+On Mara, Simone and Nari the mean absolute seam error fell from 2.53,
+7.40 and 2.68 px to 1.58, 6.17 and 1.79 px. Mean training landmark error
+rose by 0.06–0.09 px. These neutral-view checks leave speech and appearance
+to be judged separately.
+
 ### Transfer appearance
 
 The [paint step](portrait/texture.py) rasterizes the fitted skin both in the
@@ -289,6 +317,17 @@ Keep `presenter.rg` beside the scripts. The actual curl pattern and the bun
 or tail behind the head are generated, including in regions the picture
 cannot show.
 
+For those three traced styles, try `reconstruct.py --native-roots` in a fresh
+identity folder. This experiment mixes the fitted skin colour into the first
+32 rows of the 512-row hair atlas in linear light. Dark fibres cover the
+skin sooner. The shared texture also affects roots behind the head and the
+backing visible between Cycles strands. For a loose knot, the exported
+ribbons retain every third long temple loop to reduce the halo at phone
+resolution. Neither change depends on the camera, frame or script.
+Compare `hair.glb` and the identity digest against a bake without the flag.
+The neutral face and `guides.npz` should match. The original Cycles guide
+curves retain every loop. Check the temples and the bun in oblique views.
+
 Run `python3 -B "$p/check_portrait_groom.py" "$ref/simone.png" "$ref/landmarks.json" --density 0.68`
 with `ref=$p/portrait/fixtures/simone` or substitute Mara's or Nari's directory and filename.
 The diagnostic measures the nearest visible hair edge at the traced hairline
@@ -312,6 +351,21 @@ gain based on the nearby eye white. Both eyes share the accepted pair
 of colours. Low resolution, obstruction, inconsistent radii or incompatible
 palettes retain the prior brown colours. See `transfer.json` for fallback
 reasons. Striations and wet surfaces remain procedural.
+
+Use `--fit-iris` during reconstruction to estimate a shared visible iris
+diameter. The [fitter](portrait/iris.py) compares the two observed radii
+with a 5.95 mm template projected at the depth of each eye opening. It
+rejects untrusted swatches, inconsistent radii, high scatter and changes
+below sampling uncertainty. It limits the scale to 0.91–1.04 because one
+portrait cannot establish the true depth. Inspect `irisFit` in `fit.json`
+for the input radii, estimate or fallback reason. The observed diameter is
+a fitting input and cannot independently validate the reconstruction.
+
+The accepted change travels with the baked eye textures for both lenses.
+Cycles reads the same `irisScale` to adjust the clear aperture, light passing
+through it and the limbal transition. The pupil, globe surface, eyelids and
+gaze animation stay fixed. Compare neutral and turned views with the same
+camera, eye direction and lights. Check for halos at the iris border.
 
 The baked eye pivots follow the fitted opening. Each eye moves up by
 `clamp(0.48 × gapMm − 3.12, 0, 1.32)` millimetres to let the upper lid
@@ -355,6 +409,12 @@ This optional articulation pass redistributes opening around a short vowel
 between two bilabials. It does not change the recording or the fitted
 identity. Check both the tooth exposure and the duration of the neighbouring
 contacts. See the [24-take study](LIP-MATRIX.md) for the observed tradeoff.
+
+## Vary the front teeth
+
+Add `--incisal-wear` to `reconstruct.py` to shape the cutting edges and
+the contacts between adjacent lower teeth. The [two-line comparison](INCISORS.md)
+measures what becomes visible behind the teeth and checks lip clearance.
 
 ## Bring the lower lip toward the incisors on F and V
 

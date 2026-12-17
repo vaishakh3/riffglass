@@ -48,6 +48,21 @@ def eye_lifts(identity):
     return tuple(values)
 
 
+# Conservative limits on the *visible* iris-to-globe ratio. Single-view
+# depth errors can look like a change in iris diameter.
+IRIS_RANGE = (0.91, 1.04)
+
+
+def iris_scale(identity):
+    """Shared corneal aperture and pigment scale. Keep stock and older bakes unchanged."""
+    if not isinstance(identity, dict):
+        raise ValueError("Expected a portrait identity")
+    value = identity.get("irisScale", 1.0)
+    if type(value) not in (int, float) or not IRIS_RANGE[0] <= value <= IRIS_RANGE[1]:
+        raise ValueError("Invalid portrait iris scale")
+    return value
+
+
 # Each row spans one aperture, from the nasal to the temporal side.
 FOLD_METHOD = "upper-lid-ridge/v1"
 MIN_FOLD_MM, MAX_FOLD_MM = 1.75, 5.5

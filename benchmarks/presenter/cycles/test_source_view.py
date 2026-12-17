@@ -142,6 +142,7 @@ class InspectionTest(unittest.TestCase):
         meta = json.loads(path.read_bytes())
         del meta["sha256"]
         lifts = meta["eyePivotLiftMm"] = [1.25, 0.62]
+        meta["irisScale"] = 0.925
         folds = meta["upperLidFold"] = dict(
             method="upper-lid-ridge/v1", heightMm=[[2, 2, 2.5], [3, 2.5, 3]],
             confidence=[0.86, 0.75],
@@ -161,6 +162,9 @@ class InspectionTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "identity"):
             Inspection(self.src, self.take, self.cfg)
         self.take["identity"]["lowerLidCrease"] = crease
+        with self.assertRaisesRegex(ValueError, "identity"):
+            Inspection(self.src, self.take, self.cfg)
+        self.take["identity"]["irisScale"] = 0.925
         self.cfg.source_fixate = True
         with patch("source_view._fixation", return_value={"weights": {}}) as fn:
             Inspection(self.src, self.take, self.cfg)

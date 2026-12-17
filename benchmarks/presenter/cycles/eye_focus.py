@@ -70,7 +70,7 @@ def _smooth(t):
     return x * x * (3.0 - 2.0 * x)
 
 
-def chamber(iris, apex, pivot, key):
+def chamber(iris, apex, pivot, key, *, iris_scale=1.0):
     """Estimate the concentration of transmitted light on the stroma.
 
     The analytic cornea traces camera refraction but lets shadow rays travel
@@ -97,7 +97,7 @@ def chamber(iris, apex, pivot, key):
     factor = np.clip(1.0 - depth * (1.0 - eta) / 0.0084, 0.86, 1.0)
     entry = np.linalg.norm(tangent + depth[:, None] * slope, axis=1) / factor
     pupil = _smooth((radius - 0.00193) / 0.00051)
-    limbus = _smooth((0.00566 - radius) / 0.00094)
+    limbus = _smooth((0.00566 * iris_scale - radius) / 0.00094)
     # The extended window casts a broad penumbra across the aperture.
-    gain = (factor**-2 - 1.0) * _smooth((0.00655 - entry) / 0.00235)
+    gain = (factor**-2 - 1.0) * _smooth((0.00655 * iris_scale - entry) / 0.00235)
     return 1.0 + gain * pupil * limbus * _smooth(cosine / 0.42)

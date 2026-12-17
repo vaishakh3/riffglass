@@ -2,7 +2,8 @@
 
 Keep the original hair kit for write_guides. Only the exported glTF needs
 the two-sided bob and sparse ribbons. When rendering actual fibres, Cycles
-hides HairWisps and the raised cards. Leave the visible backing untouched.
+hides HairWisps and the raised cards. Only the optional fitted root
+treatment changes the shared backing texture.
 """
 
 import numpy as np
@@ -47,9 +48,30 @@ def _ribbons(mesh, curves, knots, strands, *, roots=False):
         mesh.filament(paths[i], facing[i], widths[i], rgb[i])
 
 
-def _retain(mesh, wisps, bob):
+def _roots(texture, skin):
+    """Mix the fitted skin under thin bundles at the foot of the strand atlas."""
+    from portrait.texture import _LINEAR, _encode
+
+    swatch = np.frombuffer(bytes.fromhex(skin.removeprefix("#")), dtype=np.uint8)
+    if swatch.shape != (3,) or texture.shape != (512, 512, 3) or texture.dtype != np.uint8:
+        raise ValueError("Expected an RGB skin swatch and the fitted strand atlas")
+    # Keep the same dark fibres at every scale. Derive the irregular edge
+    # from the authored strand map, never the camera or a playback clock.
+    result = texture.copy()
+    band = texture[:32]
+    tone = band.mean(axis=2)
+    contrast = (tone - tone.mean(axis=1, keepdims=True)) / 32
+    spread = np.clip(1 + 0.44 * contrast, 0.57, 1.28)
+    v = np.arange(len(band))[:, None] + 0.5
+    amount = 0.54 * np.maximum(0, 1 - v / (25 * spread)) ** 2
+    base = _LINEAR[band]
+    result[:len(band)] = _encode(base + amount[..., None] * (_LINEAR[swatch] - base))
+    return result
+
+
+def _retain(mesh, wisps, bob, *, thin_loops=False):
     """Retain the bob's scattered tips or the updo's coil, curls and flyaways."""
-    start = face = 0
+    start = face = loop = 0
     while start < len(wisps["positions"]):
         count = int(wisps["triangles"][face].max()) - start
         if count < 2:
@@ -58,6 +80,11 @@ def _retain(mesh, wisps, bob):
         # Use the original, unmerged triangles, including their per-vertex
         # shading. Both grooms have 272 seven-knot baby hairs to replace.
         keep = count in (11, 14) if bob else count != 7
+        if thin_loops and count == 22:
+            # _LooseKnot.wisps emits groups of 3–6 escaped arcs per temple.
+            # Retain complete paths at fixed intervals in authored order.
+            keep = loop % 3 == 0
+            loop += 1
         if keep:
             mesh.p.append(wisps["positions"][start:end])
             mesh.data.append(wisps["colors"][start:end])
@@ -161,7 +188,7 @@ def _ends(body, mesh):
     return dict(body, positions=positions, normals=normals, doubleSided=True)
 
 
-def native_hair(parts, face, *, bob):
+def native_hair(parts, face, *, bob, root_skin=None):
     """Return a fresh export kit. Leave source grids, maps and guides untouched."""
     body, wisps = parts
     if body["name"] != "HairSections" or wisps["name"] != "HairWisps" or face["name"] != "Face":
@@ -171,7 +198,12 @@ def native_hair(parts, face, *, bob):
     # Each half of the fitted cap starts with a brow, temple and rear panel.
     caps = _basis(body["positions"][:4200]).reshape((2, 70, 30, 3))
     mesh = _Mesh()
-    _retain(mesh, wisps, bob)
+    groom = body.get("groom")
+    if root_skin is not None:
+        if bob or groom not in ("loose-knot", "ponytail", "textured"):
+            raise ValueError("Native roots need a fitted portrait hairline")
+        body = dict(body, texture=_roots(body["texture"], root_skin))
+    _retain(mesh, wisps, bob, thin_loops=root_skin is not None and groom == "loose-knot")
     for side, contours in enumerate((wave._LEFT, wave._RIGHT)):
         rng = np.random.default_rng(413968 + side)
         front = caps[side, :28]

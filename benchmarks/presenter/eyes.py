@@ -134,7 +134,7 @@ class _Cornea:
             z -= self._pressure(x)
         return np.stack((x, y, z), -1)
 
-    def globe(self, name, actor=MIRA):
+    def globe(self, name, actor=MIRA, *, iris_scale=1.0):
         u, v = np.meshgrid(np.linspace(0.0, 1.0, 49), np.linspace(1.0, 0.0, 21))
         a, b = (u.ravel() * 2 - 1) * self.rx, (1 - 2 * v.ravel()) * self.ry
         points = self.surface(a, b)
@@ -152,14 +152,14 @@ class _Cornea:
             normals=gloss(""),
             triangles=_grid(*u.shape),
             uv=np.stack((u.ravel(), v.ravel()), 1),
-            texture=self.texture(actor),
+            texture=self.texture(actor, iris_scale=iris_scale),
             color="#ffffff",
             roughness=0.50,
             poses=poses,
             poseNormals={g: gloss(g) for g in poses},
         )
 
-    def texture(self, actor=MIRA):
+    def texture(self, actor=MIRA, *, iris_scale=1.0):
         # Stable coordinates in millimetres on the rotating upper-left UV
         # chart. All absorption and stromal patterns are independent of pose.
         x, y = np.meshgrid(
@@ -168,6 +168,10 @@ class _Cornea:
         )
         rng = np.random.default_rng(8721 + self.side * 13)
         r = np.hypot(x, y)
+        if iris_scale != 1.0:
+            # Reparameterize the stromal band while keeping the pupil and
+            # the vascular pattern fixed in the native globe chart.
+            r /= 1.0 + (iris_scale - 1.0) * _step(2.30, 4.35, r)
         phase = np.arctan2(y, x) / (2 * np.pi)
         temporal = x * self.side
 
@@ -258,15 +262,30 @@ class _Cornea:
         shade *= 1 - 0.056 * _step(0.022, -0.009, 0.01 * y - low)
         return _rgb(color * shade[..., None])
 
-    def catches(self, name):
+    def catches(self, name, *, soft=False):
         # The warm key is above the viewer's left. Reflection tracks only
         # part of the iris excursion as the cornea turns.
         centres, faces = [], []
-        for u, v, w, h in (
+        reflections = (
             (-0.017, 0.0125, 0.0058, 0.0041),
             (-0.008, 0.016, 0.0017, 0.0021),
             (0.021, -0.014, 0.0015, 0.0010),
-        ):
+        )
+        paint = {}
+        if soft:
+            # A 2 × 1.8 mm reflection spans about three pixels in the phone
+            # proxy. Interpolate neutral attenuation across each triangle.
+            # Keep the warm tint and let the iris move independently.
+            reflections = (
+                (-0.006, 0.0085, 0.0100, 0.0090),
+                (0.0065, 0.0125, 0.0017, 0.0021),
+                reflections[2],
+            )
+            # sRGB8 at the centre and rim. meshfile writes linear COLOR_0.
+            levels = np.repeat([46, 56, 53], 13).astype(np.uint8)
+            levels[::13] = [174, 103, 82]
+            paint["colors"] = np.repeat(levels[:, None], 3, axis=1)
+        for u, v, w, h in reflections:
             idx = len(centres)
             centres.append((u, v))
             for i in range(12):
@@ -293,6 +312,7 @@ class _Cornea:
             positions=surface(),
             triangles=np.array(faces),
             color="#fff4dc",
+            **paint,
             roughness=0.34,
             poses={g: surface(g) for g in ("look", "up", "blink")},
         )
@@ -363,7 +383,7 @@ def _lashes(name, upper, edges, side, rng, lift="smile"):
 
 def eyes(
     head, blink, smile=None, *, actor=MIRA, camera=STUDIO.eye, lift="smile", sockets=False,
-    pivots=(0.0, 0.0),
+    pivots=(0.0, 0.0), iris_scale=1.0, soft_glints=False,
 ):
     """Build independent CCW GLB primitives from absolute head poses."""
     out = []
@@ -375,8 +395,8 @@ def eyes(
 
         poses = [points(pose) for pose in (head, blink, smile) if pose is not None]
         globe = _Cornea(*poses[0][:2], side, camera=camera, sockets=sockets, pivot_mm=mm)
-        out.append(globe.globe("Eye" + tag, actor))
-        out.append(globe.catches("EyeCatch" + tag))
+        out.append(globe.globe("Eye" + tag, actor, iris_scale=iris_scale))
+        out.append(globe.catches("EyeCatch" + tag, soft=soft_glints))
         for i, part in enumerate(("Upper", "Lower")):
             edges = [(p[i], p[i + 2]) for p in poses]
             out.append(_lashes("Eye" + part + tag, i == 0, edges, side, rng, lift))

@@ -17,7 +17,7 @@ import numpy as np
 
 import sequence
 import timing
-from cast import eye_lifts, lid_folds, lower_crease
+from cast import eye_lifts, iris_scale, lid_folds, lower_crease
 from timing import require
 
 
@@ -302,6 +302,7 @@ def bind_identity(folder, proof, perf, guide_digest):
     for field in ("sha256", "format", "rig", "neutralSha256", "guidesSha256"):
         require(identity[field] == info[field], "Different identity field " + field)
     require(identity.get("eyePivotLiftMm") == info.get("eyePivotLiftMm"), "Stale eye calibration")
+    require(iris_scale(identity) == iris_scale(info), "Stale iris calibration")
     require(lid_folds(identity) == lid_folds(info), "Stale upper lid calibration")
     require(lower_crease(identity) == lower_crease(info), "Stale lower lid calibration")
     require(timing.digest(folder / "guides.npz") == guide_digest, "Hair guides changed")

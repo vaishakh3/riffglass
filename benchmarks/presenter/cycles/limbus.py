@@ -22,7 +22,7 @@ def _mapping(k):
     return (1.0 + d, 1.0 + d, 1.0), (-0.5 * d, -0.5 * d, 0.0)
 
 
-def scatter(tree, original):
+def scatter(tree, original, *, iris_scale=1.0):
     """Blend a small annulus of the globe texture before lighting and occlusion."""
     link, node = tree.links.new, tree.nodes.new
     uv = node("ShaderNodeTexCoord").outputs["UV"]
@@ -32,7 +32,7 @@ def scatter(tree, original):
     link(uv, center.inputs[0])
     point = node("ShaderNodeVectorMath")
     point.operation = "MULTIPLY"
-    point.inputs[1].default_value = SIZE
+    point.inputs[1].default_value = tuple(s / iris_scale for s in SIZE)
     link(center.outputs[0], point.inputs[0])
     radius = node("ShaderNodeVectorMath")
     radius.operation = "LENGTH"

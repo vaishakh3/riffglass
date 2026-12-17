@@ -389,6 +389,26 @@ class IdentityCache(unittest.TestCase):
             with self.assertRaises(ValueError):
                 read.binding(actor, path, stock)
 
+    def test_cache_binds_optional_iris_scale_for_both_lenses(self):
+        from validate_portrait import bind_identity
+
+        seed = {k: v for k, v in self.info.items() if k not in ("format", "rig", "sha256")}
+        for invalid in (None, True, "1.0", 0.9, 1.05, [0.95]):
+            asset.complete(self.root, dict(seed, irisScale=invalid))
+            with self.assertRaisesRegex(ValueError, "iris scale"):
+                asset.instantiate(self.root, "mara", "phone", self.output, {})
+            self.assertFalse(list(self.output.iterdir()))
+        baked = asset.complete(self.root, dict(seed, irisScale=0.95))
+        self.assertNotEqual(baked["sha256"], self.info["sha256"])
+        for lens in ("studio", "phone"):
+            performance = {}
+            asset.instantiate(self.root, "mara", lens, self.output, performance)
+            self.assertEqual(performance["identity"]["irisScale"], 0.95)
+            bind_identity(self.root, dict(geometry={}), performance, baked["guidesSha256"])
+            del performance["identity"]["irisScale"]
+            with self.assertRaisesRegex(ValueError, "Stale iris"):
+                bind_identity(self.root, dict(geometry={}), performance, baked["guidesSha256"])
+
     def test_cache_binds_only_valid_pivot_offsets(self):
         seed = {k: v for k, v in self.info.items() if k not in ("format", "rig", "sha256")}
         for invalid in (None, "1", [0], [0, True], [0, -0.01], [1.4, 0], [1, 1, 1]):

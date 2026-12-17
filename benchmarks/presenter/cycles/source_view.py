@@ -92,7 +92,7 @@ def calibration(folder, take, project):
     key = info.pop("sha256", None)
     body = json.dumps(info, sort_keys=True, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
     fields = ("id", "format", "rig", "neutralSha256", "guidesSha256")
-    fields += tuple(k for k in ("eyePivotLiftMm", "upperLidFold", "lowerLidCrease") if k in info)
+    fields += tuple(k for k in ("eyePivotLiftMm", "upperLidFold", "lowerLidCrease", "irisScale") if k in info)
     if (
         info.get("format") != "riffglass.portrait/v1"
         or info.get("rig") != "adult-hm08-split/v1"

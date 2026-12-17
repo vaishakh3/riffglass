@@ -21,7 +21,7 @@ from portrait import asset, periphery, source, surface
 from portrait.eyelid import fit_folds
 from portrait.iris import iris_swatches
 from portrait.swatches import skin_swatch
-from portrait.diagnostics import geometry, measure, overlays
+from portrait.diagnostics import geometry, lip_crossings, measure, overlays
 from portrait.fit import fit, project
 from portrait.texture import distortion, transfer
 from portrait_brows import brows
@@ -89,7 +89,12 @@ def geometry_views(folder, template, head, face, camera):
 
 def bake(
     photo, landmarks, destination, *, size=1024, review=False, stock_pivots=False, stock_folds=False,
+    incisal_wear=False,
     stock_pigment=False, stock_lids=False, orbital_support=False, lower_crease=False, alar_fit=False,
+    native_roots=False,
+    soft_glints=False,
+    fit_iris=False,
+    fit_seam=False,
 ):
     start = time.monotonic()
     if size not in (512, 1024):
@@ -98,6 +103,8 @@ def bake(
     if destination.exists() or destination.is_symlink():
         raise FileExistsError(f"Choose an unused identity folder at {destination}")
     pixels, im, ann = source.load(photo, landmarks)
+    if native_roots and ann["groom"] not in ("loose-knot", "ponytail", "textured"):
+        raise ValueError("--native-roots needs a traced loose knot, ponytail or textured knot")
     times = {}
 
     def mark(name):
@@ -122,12 +129,16 @@ def bake(
     options["nativeShade"] = dict(mouth=True, eyes=True)
     mark("template")
     alar = {} if alar_fit else None
+    seam = {} if fit_seam else None
     head, poses, cam, names, p1, p2, initial, final = fit(
         template, basis, SOURCE, ann, stock_lids=stock_lids,
         orbital_pixels=pixels if orbital_support else None, alar_report=alar,
+        seam_pixels=pixels if fit_seam else None, seam_report=seam,
     )
     # Bind one calibration before constructing either lens-specific globe.
     calibration = {} if stock_pivots else {"eyePivotLiftMm": fit_eye_lifts(head)}
+    if soft_glints:
+        calibration["softGlints"] = True
     options.update(calibration)
     # The fold changes only the optional Cycles display surface. Never
     # change the source GLBs, iris alignment or neutral positions for it.
@@ -142,6 +153,11 @@ def bake(
         if measured is not None:
             calibration["lowerLidCrease"] = measured
     report = measure(ann, SOURCE, template, cam, names, p1, p2, initial, final)
+    if fit_seam:
+        report["seamFit"] = seam
+        report["lipCrossings"] = lip_crossings(ann, head, cam)
+        if "fraction" in seam:
+            calibration["seamFit"] = seam
     if alar_fit:
         report["alarFit"] = alar
         if "controlsMm" in alar:
@@ -157,7 +173,15 @@ def bake(
         report["geometry"][k] = geometry((basis[k], poses[k]), SOURCE)
     mark("fitAndCheck")
     portrait = Appearance(pixels, ann, cam, regional=not stock_pigment)
-    kits = rig.assemble(head, poses, "mira", "phone", options, portrait=portrait)
+    if fit_iris:
+        from portrait.iris import fit_scale
+
+        report["irisFit"] = fit_scale(head, cam, portrait.iris)
+        if report["irisFit"]["scale"] != 1.0:
+            options["irisScale"] = calibration["irisScale"] = report["irisFit"]["scale"]
+    kits = rig.assemble(
+        head, poses, "mira", "phone", options, portrait=portrait, incisal_wear=incisal_wear
+    )
     face = kits["face"][0]
     if not stock_pigment and "skin" not in ann:
         portrait.report["periphery"] = periphery.finish(kits, portrait.coverage, portrait.actor.skin)
@@ -166,7 +190,10 @@ def bake(
     with tempfile.TemporaryDirectory(prefix=".bake-", dir=destination.parent) as work:
         folder = Path(work) / "asset"
         folder.mkdir()
-        models = rig.publish(folder, kits, "mira", options, native_hair=True)
+        models = rig.publish(
+            folder, kits, "mira", options, native_hair=True,
+            root_skin=portrait.actor.skin if native_roots else None,
+        )
         # The lens controls the convergence of the two eyeballs. Save both
         # calibrations without baking a shot, speech track or gaze animation.
         studio = eyes(
@@ -178,6 +205,8 @@ def bake(
             lift="cheek",
             sockets=True,
             pivots=calibration.get("eyePivotLiftMm", (0.0, 0.0)),
+            soft_glints=soft_glints,
+            iris_scale=calibration.get("irisScale", 1.0),
         )
         studio = native_shade(head, {"eyes": studio}, eyes=True)["eyes"]
         data = glb(studio)
@@ -225,6 +254,7 @@ def bake(
                 controls=report["controls"],
                 assets=atlas,
                 hair=ann["groom"],
+                **({"nativeRoots": "strand-pigment/v1"} if native_roots else {}),
                 brows="projected-guides/v1",
                 pigment="local-absorption/v1" if stock_pigment else portrait.report["tissue"]["method"],
                 appearance=asdict(portrait.actor),
@@ -235,6 +265,7 @@ def bake(
                     fallback=portrait.iris["fallback"],
                 ),
                 geometry="shared neutral in metres, eight additive face targets",
+                **({"dentalProfile": "incisal-wear/v1"} if incisal_wear else {}),
                 calibration={name: list(camera.eye) for name, camera in CAMERAS.items()},
                 **({"crew": portrait.crew} if portrait.crew is not None else {}),
                 **calibration,
@@ -263,6 +294,20 @@ def main():
     parser.add_argument("destination", type=Path)
     parser.add_argument("--size", type=int, choices=(512, 1024), default=1024)
     parser.add_argument(
+        "--native-roots", action="store_true",
+        help="soften fitted hairline pigment and thin loose-knot temple loops in the exported hair",
+    )
+    parser.add_argument(
+        "--soft-glints",
+        action="store_true",
+        help="bake wider, feathered corneal reflections for the native renderer",
+    )
+    parser.add_argument(
+        "--fit-iris",
+        action="store_true",
+        help="fit a shared iris diameter from reliable bilateral limbus observations",
+    )
+    parser.add_argument(
         "--stock-pivots",
         action="store_true",
         help="use the legacy eye centres for a controlled comparison",
@@ -278,6 +323,11 @@ def main():
         help="experimentally fit the nose wings, openings and tip to reliable paired landmarks",
     )
     parser.add_argument(
+        "--fit-seam",
+        action="store_true",
+        help="refine the visible contact of closed neutral lips within the mouth lift limit",
+    )
+    parser.add_argument(
         "--orbital-support",
         action="store_true",
         help="experimentally relax the brow ridge for bright upper lids in diffuse front light",
@@ -291,6 +341,11 @@ def main():
         "--stock-folds",
         action="store_true",
         help="skip upper lid crease calibration for a controlled comparison",
+    )
+    parser.add_argument(
+        "--incisal-wear",
+        action="store_true",
+        help="vary the front cutting edges and round the contacts between the lower teeth",
     )
     parser.add_argument(
         "--stock-pigment",

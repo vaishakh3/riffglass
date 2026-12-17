@@ -103,10 +103,49 @@ def _vermilion(ann, source, template, cam, names, p2):
     )
 
 
-def _seam(ann, source, keys, xy, depth):
-    """Visible neutral lip boundary in the source view, separate from the outer pigment."""
+def lip_crossings(ann, head, cam):
+    """Report half-pigment marks separately from the original 29 donor landmarks."""
+    results = {}
+    for name, inner, outer in (("upperLip", 467, 456), ("lowerLip", 497, 493)):
+        mark = ann["points"][name]
+        if mark["visible"] and mark["confidence"] > 0:
+            # Same 2:1 weights as _vermilion. A held boundary is for scoring only.
+            xy = project(100 * (2 * head[inner] + head[outer]) / 3, cam)[0]
+            results[name] = dict(
+                set=mark["set"], donorVertices=ANCHORS[name], pigmentVertices=[inner, outer],
+                estimated=xy.tolist(), deltaPx=(xy - mark["xy"]).tolist(),
+            )
+    return results
+
+
+def _lip_transitions(source, index, uv, depth, width, height):
+    """Upper-to-lower occlusions on a supplied grid, independent of any hand trace."""
     from .texture import _cross, _raster
 
+    # The upper loop has 23 interior columns, the lower 13. Exclude the
+    # two common end columns. Use the same diagonal as the face mesh.
+    rings = np.asarray([[index[i] for i in row] for row in source["rings"]["mouth"]])
+    faces = np.asarray([[index[i] for i, _ in face] for face in source["f"]])
+    tri = faces[:, [0, 1, 2, 0, 2, 3]].reshape(-1, 3)
+    a, b, c = uv[tri].transpose(1, 0, 2)
+    tri = tri[_cross(b - a, c - a) < 0]
+    layers = np.zeros((2, height, width))
+    for surface, ids in zip(layers, (rings[:, 15:], rings[:, 1:14]), strict=True):
+        local = tri[np.isin(tri, ids).all(1)]
+        if not len(local):
+            return None
+        reciprocal = 1 / depth[local]
+        for x, y, i, bary in _raster(uv, local, surface.shape):
+            np.maximum.at(surface, (y, x), (reciprocal[i] * bary).sum(1))
+
+    # Only count unambiguous upper-to-lower transitions. Holes must not
+    # turn into an apparent seam or bias the grid toward the source trace.
+    upper, lower = layers
+    return (upper > lower)[:-1] & (lower > upper)[1:]
+
+
+def _seam(ann, source, keys, xy, depth):
+    """Visible neutral lip boundary in the source view, separate from the outer pigment."""
     index = {i: k for k, i in enumerate(keys)}
     trace = np.asarray(ann["contours"]["seam"], float)
     if trace[-1, 0] < trace[0, 0]:
@@ -127,26 +166,9 @@ def _seam(ann, source, keys, xy, depth):
     y0 = anchor("seam")[1] - (height - 1) * step / 2
     uv = (xy - [x0, y0]) / step
 
-    # The upper loop has 23 interior columns, the lower 13. Exclude the
-    # two common end columns. Use the same diagonal as the face mesh.
-    rings = np.asarray([[index[i] for i in row] for row in source["rings"]["mouth"]])
-    faces = np.asarray([[index[i] for i, _ in face] for face in source["f"]])
-    tri = faces[:, [0, 1, 2, 0, 2, 3]].reshape(-1, 3)
-    a, b, c = uv[tri].transpose(1, 0, 2)
-    tri = tri[_cross(b - a, c - a) < 0]
-    layers = np.zeros((2, height, width))
-    for surface, ids in zip(layers, (rings[:, 15:], rings[:, 1:14]), strict=True):
-        local = tri[np.isin(tri, ids).all(1)]
-        if not len(local):
-            return dict(reason="Missing front-facing lip surface")
-        reciprocal = 1 / depth[local]
-        for x, y, i, bary in _raster(uv, local, surface.shape):
-            np.maximum.at(surface, (y, x), (reciprocal[i] * bary).sum(1))
-
-    # Only count unambiguous upper-to-lower transitions. Holes must not
-    # turn into an apparent seam or bias the grid toward the source trace.
-    upper, lower = layers
-    edge = (upper > lower)[:-1] & (lower > upper)[1:]
+    edge = _lip_transitions(source, index, uv, depth, width, height)
+    if edge is None:
+        return dict(reason="Missing front-facing lip surface")
     x = x0 + np.arange(width) * step
     valid = (edge.sum(0) == 1) & (x >= trace[0, 0]) & (x <= trace[-1, 0])
     result = dict(columns=width, matched=int(valid.sum()), stepPx=float(step))

@@ -70,6 +70,22 @@ class IrisLightTest(unittest.TestCase):
             self.assertTrue(np.isfinite(pigment).all() and np.min(pigment) > 0)
             np.testing.assert_array_equal(pigment, film._stroma(side, portrait=True))
 
+    def test_baked_scale_keeps_optics_concentric_and_preserves_iris_depth(self):
+        _, grid, normals, _, _ = _globe()
+        for portrait in (False, True):
+            original, uv, faces = film._disc(portrait=portrait)
+            a, b = film.aperture(portrait)
+            for scale in (0.91, 0.95, 1.04):
+                disc, tuned, topology = film._disc(portrait=portrait, iris_scale=scale)
+                np.testing.assert_array_equal(disc, original)
+                np.testing.assert_array_equal(tuned[:96 * 8], uv[:96 * 8])
+                self.assertEqual(faces, topology)
+                radius = np.linalg.norm((tuned - 0.5) * [32.4, 19], axis=1)
+                self.assertAlmostEqual(radius.max(), 5.66 * scale)
+                goal = np.pi * (0.0061 * scale)**2 * (((a + b) / 2)**2 + (b - a)**2 / 20)
+                _, n, area = light._surface(grid, normals, portrait=portrait, iris_scale=scale)
+                self.assertAlmostEqual((area * n[:, 2]).sum() / goal, 1, delta=0.002)
+
     def test_snell_and_fresnel(self):
         angle = np.deg2rad([0, 30, 60, 80, 90])
         toward = np.stack((np.sin(angle), angle * 0, np.cos(angle)), 1)

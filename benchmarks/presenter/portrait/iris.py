@@ -120,6 +120,44 @@ def _eye(rgb, polygon, centre, prior, stats):
     return np.clip(255 * np.where(c > 0.0031308, 1.055 * c ** (1 / 2.4) - 0.055, 12.92 * c), 0, 255)
 
 
+def fit_scale(head, camera, palette):
+    """Estimate one visible diameter using the fitted projection and both lower limbi."""
+    from cast import IRIS_RANGE
+    from .fit import ANCHORS, project
+
+    result = dict(method="bilateral-limbus/v1", scale=1.0)
+    if palette["fallback"]:
+        return dict(result, reason="Unreliable paired iris boundaries")
+    eyes = palette["eyes"]
+    measured = np.array([e["radiusPx"] for e in eyes])
+    spread = np.array([e["radiusMadPx"] for e in eyes])
+    # Use the depth of each fitted opening. With a near-frontal portrait
+    # the limbus is close to that plane. The radius uses f in pixels and
+    # depth in mm. Preserve the original optical axes and pupil size.
+    centres = [np.mean([head[k] for k in ANCHORS[name]], axis=0) for name in ("rightIris", "leftIris")]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        _, depth = project(100.0 * np.asarray(centres), camera)
+    if not np.all(np.isfinite(depth) & (depth > 0)):
+        return dict(result, reason="Eye opening outside camera")
+    predicted = 5.95 * camera["f"] / (1000.0 * depth)
+    ratio = measured / predicted
+    result.update(observedPx=measured.tolist(), templatePx=predicted.tolist())
+    if (
+        measured.min() < 12
+        or max(spread / measured) > 0.04
+        or np.ptp(ratio) > 0.06
+        or min(ratio) < 0.80
+        or max(ratio) > 1.20
+    ):
+        return dict(result, reason="Insufficient resolution or inconsistent apparent scale")
+    # Do not fit a subpixel discrepancy or a change within the scanline scatter.
+    if abs(np.mean(measured - predicted)) <= max(0.75, 2.0 * max(spread)):
+        return dict(result, reason="Within sampling uncertainty")
+    estimate = float(np.mean(ratio))
+    scale = round(float(np.clip(estimate, *IRIS_RANGE)), 4)
+    return dict(result, scale=scale, limited=not IRIS_RANGE[0] <= estimate <= IRIS_RANGE[1])
+
+
 def iris_swatches(rgb, contours, *, fallback_inner, fallback_edge):
     """Use oriented sRGB and validated portrait contours. Preserve the prior on either eye's failure."""
     rgb = np.asarray(rgb)

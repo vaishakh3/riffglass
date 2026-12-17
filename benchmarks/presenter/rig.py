@@ -92,7 +92,7 @@ def template(
     return head, poses
 
 
-def assemble(head, poses, performer, camera, performance, *, portrait=None):
+def assemble(head, poses, performer, camera, performance, *, portrait=None, incisal_wear=False):
     actor = portrait.actor if portrait else CAST[performer]
     lens = CAMERAS[camera]
     lift = "cheek" if "cheek" in poses else "smile"
@@ -129,8 +129,10 @@ def assemble(head, poses, performer, camera, performance, *, portrait=None):
         eyes=eyes(
             head, poses["blink"], poses[lift], actor=actor, camera=lens.eye, lift=lift, sockets=sockets,
             pivots=performance.get("eyePivotLiftMm", (0, 0)),
+            soft_glints=performance.get("softGlints", False),
+            iris_scale=performance.get("irisScale", 1.0),
         ),
-        oral=oral(head, poses, incisor_contours=incisor_contours),
+        oral=oral(head, poses, incisor_contours=incisor_contours, incisal_wear=incisal_wear),
         hair=portrait.hair(head) if portrait else (waves(head) if actor == INES else hair(head)),
         brows=portrait.brows(head, poses["brow"]) if portrait else brows(head, poses["brow"], actor=actor),
         outfit=add_inhale(clothes),
@@ -156,7 +158,7 @@ def assemble(head, poses, performer, camera, performance, *, portrait=None):
     return kits
 
 
-def publish(out, kits, performer, performance, *, native_hair=False):
+def publish(out, kits, performer, performance, *, native_hair=False, root_skin=None):
     actor = CAST[performer]
     files = {}
     for key, parts in kits.items():
@@ -165,7 +167,7 @@ def publish(out, kits, performer, performance, *, native_hair=False):
 
             # Publish the lightweight surface only. The strand groom uses
             # the original topology in kits, including its guide indices.
-            parts = style(parts, kits["face"][0], bob=actor == INES)
+            parts = style(parts, kits["face"][0], bob=actor == INES, root_skin=root_skin)
             performance["nativeHair"] = True
         model = glb(parts)
         (out / (key + ".glb")).write_bytes(model)

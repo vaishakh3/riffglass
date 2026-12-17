@@ -7,7 +7,7 @@ import re
 
 import numpy as np
 
-from cast import CAMERAS, YARNS, eye_lifts, lid_folds, lower_crease
+from cast import CAMERAS, YARNS, eye_lifts, iris_scale, lid_folds, lower_crease
 from .source import check_name, crew_fit, decode, read_bytes
 
 FORMAT = "riffglass.portrait/v1"
@@ -68,6 +68,7 @@ def manifest(folder, expected):
         raise ValueError("Identity metadata has changed. Bake a fresh portrait.")
     info["sha256"] = digest
     eye_lifts(info)
+    iris_scale(info)
     lid_folds(info)
     lower_crease(info)
     crew_fit(info)
@@ -136,7 +137,7 @@ def instantiate(folder, expected, camera, out, performance):
             guidesSha256=info["guidesSha256"],
         ),
     )
-    for name in ("eyePivotLiftMm", "upperLidFold", "lowerLidCrease"):
+    for name in ("eyePivotLiftMm", "upperLidFold", "lowerLidCrease", "irisScale"):
         if name in info:
             performance["identity"][name] = info[name]
     return files

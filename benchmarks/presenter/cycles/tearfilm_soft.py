@@ -105,7 +105,7 @@ def _link_glass(tree, base, mask, analytic, *, portrait=False):
     link(combined.outputs[0], tree.nodes.get("Material Output").inputs["Surface"])
 
 
-def shade(tree, bs, tone, *, analytic=True, portrait=False):
+def shade(tree, bs, tone, *, analytic=True, portrait=False, iris_scale=1.0):
     """Leave the vessel texture on the sclera. Clear the iris aperture."""
     link = tree.links.new
     node = tree.nodes.new
@@ -117,7 +117,7 @@ def shade(tree, bs, tone, *, analytic=True, portrait=False):
     # The existing UV patch is 32.4 by 19 mm, with a 6.1 mm iris radius.
     scale = node("ShaderNodeVectorMath")
     scale.operation = "MULTIPLY"
-    scale.inputs[1].default_value = (32.4 / 6.1, 19 / 6.1, 0.0)
+    scale.inputs[1].default_value = (32.4 / (6.1 * iris_scale), 19 / (6.1 * iris_scale), 0.0)
     link(center.outputs[0], scale.inputs[0])
     length = node("ShaderNodeVectorMath")
     length.operation = "LENGTH"
@@ -419,7 +419,7 @@ def _pivot(rows, pivot_mm=0.0):
     return np.array([x, ys[1] + 0.52 * (ys[0] - ys[1]) + pivot_mm / 1000, 0.5 * sum(zs) - 0.0123])
 
 
-def _disc(n=96, *, portrait=False):
+def _disc(n=96, *, portrait=False, iris_scale=1.0):
     # The stroma starts at a narrow annulus over a recessed, dark pupil.
     # Continue past the limbus so oblique transmitted rays still find pigment.
     radial = np.array(
@@ -457,7 +457,7 @@ def _disc(n=96, *, portrait=False):
     depth = 2.81 + 1.04 * _ease((1.88 - r) / 0.35) - ridge - folds
     xy = r[:, None] * np.column_stack((np.cos(theta), np.sin(theta)))
     # The source image includes a little sclera beyond its 6.1 mm limbus.
-    paint = np.minimum(1.0, 5.66 / np.maximum(r, 1.0))
+    paint = np.minimum(1.0, 5.66 * iris_scale / np.maximum(r, 1.0))
     uv = 0.5 + xy * paint[:, None] / [32.4, 19.0]
     if portrait:
         # A brighter key in the portrait setup. Constrict the pupil in
@@ -702,9 +702,11 @@ class Eyes:
         opening=None,
         pivots=(0, 0),
         portrait=False,
+        iris_scale=1.0,
     ):
         self.portrait = portrait
         self.iris_light = iris_light
+        self.iris_scale = iris_scale
         self.opening = opening
         self.focus = None
         if focus:
@@ -722,6 +724,9 @@ class Eyes:
         ]
         self.globe, self.grids = [], []
         self.plate = _CONSTRICTED if portrait else _PLATE
+        # The baked texture carries the measured limbus. Sample only its
+        # pigment even on rays reaching the disc behind the opaque globe.
+        uv = _UV if iris_scale == 1.0 else _disc(iris_scale=iris_scale)[1]
         self.stroma = [_stroma(side, portrait=portrait) for side in (-1, 1)]
         self.broad_gain = 0.372 if portrait else 1.0
         self.iris, self.duct, self.parts = [], [], []
@@ -734,7 +739,7 @@ class Eyes:
             mat = rig.objects["eyes"].data.materials[slot]
             image = next(n.image for n in mat.node_tree.nodes if n.type == "TEX_IMAGE")
             self.iris.append(
-                _part(rig, "Mira.Iris." + tag, len(_UV), _TRIANGLES, _pigment(image, tag, portrait), _UV)
+                _part(rig, "Mira.Iris." + tag, len(_UV), _TRIANGLES, _pigment(image, tag, portrait), uv)
             )
             self.duct.append(
                 _part(rig, "Mira.Caruncle." + tag, 23 * 13, _faces((23, 13), i).tolist(), duct_mat)
@@ -847,10 +852,13 @@ class Eyes:
                 normals = _unit(eyes.normals[self.grids[i]] @ rotation)
                 lamps = iris_light.windows(self.rig.scene, grid[10, 24], rotation, shift)
                 pigment *= iris_light.gain(
-                    iris, grid, normals, self.pivot[i], rows, *lamps, portrait=self.portrait
+                    iris, grid, normals, self.pivot[i], rows, *lamps, portrait=self.portrait,
+                    iris_scale=self.iris_scale,
                 )
             elif self.window is not None:
-                pigment *= self.focus.chamber(iris, grid[10, 24], self.pivot[i], self.window)
+                pigment *= self.focus.chamber(
+                    iris, grid[10, 24], self.pivot[i], self.window, iris_scale=self.iris_scale
+                )
             self.iris[i].data.attributes["iris_shade"].data.foreach_set("value", pigment.astype(np.float32))
             _place(self.iris[i], iris, rotation, shift)
             strip, visible = _strip(rows, None, grid, portrait=self.portrait)

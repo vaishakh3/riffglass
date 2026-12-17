@@ -49,6 +49,64 @@ class IrisTests(unittest.TestCase):
             for band in ("inner", "edge"):
                 self.assertLess(eye[band]["retained"], eye[band]["candidates"])
 
+    def test_shared_diameter_respects_camera_and_bilateral_uncertainty(self):
+        from portrait.fit import ANCHORS, ORIGIN
+        from portrait.iris import fit_scale
+
+        camera = dict(f=4000.0, t=np.array([0, 0, -850.0]), principal=np.zeros(2), R=np.eye(3))
+        head = {k: ORIGIN / 100 for name in ("rightIris", "leftIris") for k in ANCHORS[name]}
+
+        def measure(a, b, spread=0.35, **overrides):
+            stats = [dict(radiusPx=r, radiusMadPx=spread) for r in (a, b)]
+            return fit_scale(head, dict(camera, **overrides), dict(eyes=stats, fallback=False))
+
+        self.assertEqual(fit_scale(head, camera, dict(fallback=True))["scale"], 1)
+        self.assertEqual(measure(27, 26)["scale"], 0.9464)
+        self.assertEqual(measure(27, 26)["scale"], measure(54, 52, f=8000)["scale"])
+        self.assertTrue(measure(24, 24)["limited"])
+        self.assertEqual(measure(24, 24)["scale"], 0.91)
+        self.assertEqual(measure(31, 31)["scale"], 1.04)
+        for sample in (
+            measure(24, 26), measure(26, 26, 1.1), measure(28, 27.5), measure(32, 32, f=2000),
+            measure(10, 10, f=1600), measure(27, 27, t=np.zeros(3)),
+        ):
+            self.assertIn("reason", sample)
+            self.assertEqual(sample["scale"], 1)
+
+    def test_native_diameter_keeps_pupil_and_globe_motion(self):
+        from eyes import _Cornea
+
+        x = np.linspace(-0.14, 0.14, 15)
+        edges = [
+            np.column_stack([x, 7.3 + side * 0.04 * (1 - (x / 0.14) ** 2), 1.29 - x * x])
+            for side in (1, -1)
+        ]
+        cornea = _Cornea(*edges, 1)
+        base = cornea.globe("EyeL")
+        rgb = base["texture"]
+        h, w = rgb.shape[:2]
+        x, y = np.meshgrid(((np.arange(w) + 0.5) / w - 0.5) * 32.4, ((np.arange(h) + 0.5) / h - 0.5) * 19)
+        radius = np.hypot(x, y)
+        for ratio in (0.91, 1.0, 1.04):
+            tuned = cornea.globe("EyeL", iris_scale=ratio)
+            for name in ("positions", "normals", "uv", "triangles"):
+                np.testing.assert_array_equal(tuned[name], base[name])
+            for group in ("poses", "poseNormals"):
+                for key in base[group]:
+                    np.testing.assert_array_equal(tuned[group][key], base[group][key])
+            colour = tuned["texture"]
+            pinned = (radius < 2.3) | (radius > 10)
+            np.testing.assert_array_equal(colour[pinned], rgb[pinned])
+            if ratio == 1.0:
+                np.testing.assert_array_equal(colour, rgb)
+            # Locate the strongest dark-to-light transition on both sides.
+            for side in (-1, 1):
+                scan = (abs(y) < 0.2) & (side * x > 4.7) & (side * x < 7)
+                values = np.median(colour[scan].reshape(scan.any(axis=1).sum(), -1, 3), axis=(0, 2))
+                middle = np.argmax(side * np.diff(values))
+                r = abs(x[scan][middle] + 0.5 * 32.4 / w)
+                self.assertAlmostEqual(r, ratio * 5.95, delta=0.19)
+
     def test_real_fixture(self):
         root = Path(__file__).resolve().parent / "portrait" / "fixtures" / "mara"
         image, _, ann = load(root / "mara.png", root / "landmarks.json")
