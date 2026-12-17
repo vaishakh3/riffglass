@@ -82,6 +82,15 @@ and a repeated source label in a diagnostic copy. See `archive.namedImport`.
 This checks bind-space arithmetic only. Skinning parity, eye closure and
 splat motion remain untested. The source performance stays separate.
 
+## A separate raster test
+
+The [NumPy projection](splats/README.md) carries synthetic ellipsoids on a
+moving triangle. The [WebGL2 pass](splats/WEB.md) tests mesh occlusion and
+alpha blending against those samples. On Chromium's software WebGL backend,
+shuffled seeks repeated exactly. The maximum absolute channel difference
+was 4.49 × 10⁻⁷ in a 32-bit float target. This experiment does not decode
+the archive, reproduce its deformation model or measure an avatar frame rate.
+
 ## Timing
 
 The track's eight gaze channels are zero throughout. Fourteen moving left/right
