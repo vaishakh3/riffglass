@@ -10,6 +10,26 @@ Mara starts with [one generated still and a hand trace](../../../benchmarks/pres
 
 These are **Cycles stills** at 720 × 1280, with a window, soft focus, three shutter samples and 15 paths per pixel in total. The two linked films are **Riffglass software previews** at 432 × 768. Compare [the same instant in the software renderer](mara-a21-native.png). The movie has a plain background, harder shadows and visibly coarser hair.
 
+### Frame 21 at the window
+
+| Plain room · software | Window seat · software | Window seat · WebGL2 |
+| --- | --- | --- |
+| ![Original plain set](mara-a21-native.png) | ![Mara with fixed daylight and a chair](mara-a21-window.png) | ![Chrome WebGL2 capture at the same instant](mara-a21-webgl.png) |
+
+All three frames show “Bob” at 0.875 s. The two window views use one take
+with `--native-room --native-shade` and the same 432 × 768 output size.
+The new set adds 6,122 triangles. The camera moves through 120 distinct
+views while the set stays still. Its daylight and leaf shadows are baked.
+The soft shadow helps separate the nose from the cheek, but the hairline
+still has a hard edge and individual brow hairs break into dots.
+
+The software renderer used `--spatial 2`. Chrome 159 used SwiftShader
+with four antialiasing samples. Each WebGL capture drew 128,812 triangles
+in 22 calls. Seeking 21 → 5 → 10 → 21 reproduced every RGBA byte at
+frame 21 on this machine. The two renderers differ at the eyelashes,
+brows and collar. [Rebuild the set](../../../benchmarks/presenter/PORTRAIT.md#apartment-preview)
+or [read the browser frames](../../../benchmarks/presenter/web/OFFLINE.md).
+
 ## What the fit recovered
 
 | Original fictional adult | −15° | Fitted camera | +15° |

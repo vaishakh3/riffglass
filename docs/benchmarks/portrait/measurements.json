@@ -68,7 +68,7 @@
           "round": 0.9998,
           "seal": 0.9989,
           "smile": 0.9997,
-          "blink": 1.0,
+          "blink": 1,
           "brow": 0.98,
           "cheek": 0.9572
         },
@@ -190,8 +190,8 @@
             "evaluations": 37,
             "poseSha256": "07a437b3309a828ca434f01a497f8c60c0f1d5de3cc82347f28c5cb105db30e2",
             "sdkSha256": "6e979085faa22cdcdd5170ed9213ba34a309413f8b75f64eda83795415cadf4a",
-            "maxSdkAxisErrorMm": 3.154e-05,
-            "maxWeightError": 3e-08
+            "maxSdkAxisErrorMm": 0.00003154,
+            "maxWeightError": 3e-8
           }
         },
         {
@@ -238,8 +238,8 @@
             "evaluations": 25,
             "poseSha256": "b69c506435d1e4808fa588718784bcd46318b8cc12a9073df2fce4969d1cb4e9",
             "sdkSha256": "21d0a137ad26da0c6dd9442f6a62adbbcf444c1229362a62baab6a57da2046a8",
-            "maxSdkAxisErrorMm": 2.662e-05,
-            "maxWeightError": 3e-08
+            "maxSdkAxisErrorMm": 0.00002662,
+            "maxWeightError": 3e-8
           }
         }
       ]
@@ -299,7 +299,7 @@
           "round": 0.9999,
           "seal": 0.9995,
           "smile": 0.9998,
-          "blink": 1.0,
+          "blink": 1,
           "brow": 0.9889,
           "cheek": 0.9562
         },
@@ -311,7 +311,7 @@
         ]
       },
       "normalization": "observed inter-pupil distance",
-      "ipdPixels": 249.0,
+      "ipdPixels": 249,
       "cameraOnly": {
         "fit": {
           "n": 22,
@@ -421,8 +421,8 @@
             "evaluations": 37,
             "poseSha256": "84040b07b6437a7a8c8d012dcd7cac1c555b5ac8270d1f85226dabc56aa52bc3",
             "sdkSha256": "8c7347c9ee9da9b3d637cdaf98bdafc909f75d3f3eced587ec92001a7fe7e0ad",
-            "maxSdkAxisErrorMm": 2.528e-05,
-            "maxWeightError": 3e-08
+            "maxSdkAxisErrorMm": 0.00002528,
+            "maxWeightError": 3e-8
           }
         },
         {
@@ -469,8 +469,8 @@
             "evaluations": 25,
             "poseSha256": "29e8e71a643b99fd1d6c1d0cb4599ef338d97891669ca874897b32aa90b0575e",
             "sdkSha256": "63fcdf2c598ec7fe4718b8e4570fa372d9a2c268e98dda996b74e430acd2dd63",
-            "maxSdkAxisErrorMm": 2.526e-05,
-            "maxWeightError": 3e-08
+            "maxSdkAxisErrorMm": 0.00002526,
+            "maxWeightError": 3e-8
           }
         }
       ]
@@ -530,7 +530,7 @@
           "round": 0.9998,
           "seal": 0.9986,
           "smile": 0.9997,
-          "blink": 1.0,
+          "blink": 1,
           "brow": 0.9607,
           "cheek": 0.9702
         },
@@ -542,7 +542,7 @@
         ]
       },
       "normalization": "observed inter-pupil distance",
-      "ipdPixels": 304.0,
+      "ipdPixels": 304,
       "cameraOnly": {
         "fit": {
           "n": 22,
@@ -652,8 +652,8 @@
             "evaluations": 37,
             "poseSha256": "f5cb3e9c9762f3cee6dc6b15e6ff66dc896b53407916104d7fc91808dbf04e42",
             "sdkSha256": "63a191da9e5145353725b9b35d24771a1ce5fa37b5858064df24ec74655caf69",
-            "maxSdkAxisErrorMm": 2.568e-05,
-            "maxWeightError": 3e-08
+            "maxSdkAxisErrorMm": 0.00002568,
+            "maxWeightError": 3e-8
           }
         },
         {
@@ -700,8 +700,8 @@
             "evaluations": 25,
             "poseSha256": "1d6093fad373d3036e9138a68e8d973ba0c737e60b6dc0d5890edcd2d7467a41",
             "sdkSha256": "cbfe8419a42e3d6a843d064642805da17acf621fd3d197646408af96341fd9f4",
-            "maxSdkAxisErrorMm": 2.568e-05,
-            "maxWeightError": 3e-08
+            "maxSdkAxisErrorMm": 0.00002568,
+            "maxWeightError": 3e-8
           }
         }
       ]
@@ -795,9 +795,9 @@
         "streamStartSamples": 0,
         "channel": 0,
         "lagSamples": 0,
-        "correlation": 1.0,
+        "correlation": 1,
         "otherPeak": 0.35485,
-        "totalDelayMs": 0.0
+        "totalDelayMs": 0
       },
       "flaggedFrames": {
         "local-reversal": [
@@ -897,7 +897,7 @@
         "lagSamples": 0,
         "correlation": 0.99998,
         "otherPeak": 0.61212,
-        "totalDelayMs": 0.0
+        "totalDelayMs": 0
       },
       "flaggedFrames": {
         "local-reversal": [
@@ -1070,6 +1070,22 @@
       "view": "right15",
       "width": 561,
       "height": 701
+    },
+    "mara-a21-window.png": {
+      "bytes": 567059,
+      "sha256": "4a1b6477626f2f460f3d280f82b3a5a502cb3e160ea37dd3f2930704bce79a5c",
+      "frame": 21,
+      "view": "phone",
+      "width": 432,
+      "height": 768
+    },
+    "mara-a21-webgl.png": {
+      "bytes": 573221,
+      "sha256": "06ae6ac538e3f1e9f0db6306a385237f2e04022336ced7bfa5ca7eaacdac4924",
+      "frame": 21,
+      "view": "phone",
+      "width": 432,
+      "height": 768
     }
   },
   "cost": {
@@ -1174,5 +1190,141 @@
       "vertices": 5638,
       "matrices": 22552
     }
-  ]
+  ],
+  "apartment": {
+    "identity": "ae54c1eb524aa727e8c2d4ad62053d395fdac775ae70c7baddbf49e1b1d38163",
+    "options": [
+      "--native-room",
+      "--native-shade",
+      "--short-vowels",
+      "--tongue-lift",
+      "--labiodental"
+    ],
+    "room": {
+      "file": "seat",
+      "sha256": "780493c0b378c2688f0b07c15592b2180e95d2020aea190358cfeda36ade85f0",
+      "triangles": 6122,
+      "meshes": 56,
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 1,
+      "issues": [
+        "IMAGE_NPOT_DIMENSIONS"
+      ]
+    },
+    "software": {
+      "schema": "presenter.native/1",
+      "project": "a84f2d309b7abfc766fd2ff88e3048f0ddb5a4585c1d9f1627ad858d49be6b9c",
+      "sdk": "28771a48a9c6560b7a79923809d2e804a8171ebfd5fe50ff8df4fd88acbb2ada",
+      "fingerprint": "c6638486412d906698c5ba2c5a55b6e4f8f483864d8182c5b9eb0908410707cf",
+      "version": "0.1.0",
+      "runtime": {
+        "node": "v24.22.3",
+        "zlib": "1.3.2.1-motley-285e94b",
+        "platform": "linux",
+        "arch": "x64"
+      },
+      "shot": {
+        "name": "Mira",
+        "take": "112d66f335aa52b07269b02608665ad8ba693e400553868b4727d440420accc0",
+        "frames": 120,
+        "fps": 24,
+        "seconds": 5,
+        "width": 432,
+        "height": 768
+      },
+      "settings": {
+        "backend": "software",
+        "spatial": 2,
+        "temporal": 1
+      }
+    },
+    "web": {
+      "source": {
+        "configSha256": "edfc437be48c3eb16dc5009b1266f86466d87e65370c8a6f9e8f0a211febe3a2",
+        "takeSha256": "46b4b3eba98ebc57abe295dece03818fef4c8927ceac11546da9a35423d940cb",
+        "wavSha256": "f826fd2bb1a6f4e86e620820550bab489bf88c234560cccd104c7f41a3959893",
+        "fingerprint": "c6638486412d906698c5ba2c5a55b6e4f8f483864d8182c5b9eb0908410707cf",
+        "line": "Maybe Bob prefers blue.",
+        "performer": "mira",
+        "portraitId": "mara",
+        "format": "mira.web/2",
+        "fps": 24,
+        "count": 120,
+        "rate": 48000,
+        "samples": 240000,
+        "captions": [
+          {
+            "start": 400,
+            "end": 1857,
+            "text": "Maybe Bob prefers blue."
+          }
+        ],
+        "rawSha256": "07ac97078a4b46dff333eefefbf6f3c5eb07353f5820ebecb71e55ff91d7dd71",
+        "transportSha256": "46b4b3eba98ebc57abe295dece03818fef4c8927ceac11546da9a35423d940cb"
+      },
+      "renderer": {
+        "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "samples": 4,
+        "alpha": false,
+        "colorSpace": "srgb",
+        "antialias": true,
+        "width": 432,
+        "height": 768,
+        "browser": "159.0.8154.6",
+        "modules": {
+          "graphics.mjs": "7740bad1708f0a97cec8c6cbf2344876b0d9779652a19e24f14874bfe1990348",
+          "panels.mjs": "671ec15eda4288d6396207a9305380ea9ec7713f139e6b621b3ba28f1f86d676",
+          "panel-fit.mjs": "5735195219c46434077af38295aa0d38ce896f4b790bf6c238ca19ba3e0c7dbe",
+          "morph-stream.mjs": "cf501d1ed18779e70640395578fa4fd26e6571af843fbed0b5beca369ed6897f",
+          "stage-gl.mjs": "31c6e977ba3b5ab1c94573f21388a12b0b556bcbc93683814f7a79648d8c49f0",
+          "stream.mjs": "777991ebd5f9a53c1fbc98f9fc0a450df6742671a02c6a4a9af3fa8a8c733087"
+        }
+      },
+      "replay": [
+        {
+          "index": 21,
+          "sample": 42000,
+          "calls": 22,
+          "triangles": 128812,
+          "visibleInstances": 7,
+          "rgbaSha256": "dbd3e65518c2cf3fd64225c83a1245f12b904d6cb344624425c75cf07fed8d36",
+          "sha256": "06ae6ac538e3f1e9f0db6306a385237f2e04022336ced7bfa5ca7eaacdac4924"
+        },
+        {
+          "index": 5,
+          "sample": 10000,
+          "calls": 22,
+          "triangles": 128812,
+          "visibleInstances": 7,
+          "rgbaSha256": "2882598cff9c5aa47a490fb5b505ca93c02a4ecb1f1fca8bc9b272c2ccfd551a",
+          "sha256": "c084a730634a9220c97abe48c51689ec72a52aed7cc99af715ecb234910e088b"
+        },
+        {
+          "index": 10,
+          "sample": 20000,
+          "calls": 22,
+          "triangles": 128812,
+          "visibleInstances": 7,
+          "rgbaSha256": "bed2db31d24556360346f95b1c94e8676ea1987e5039345b6b02ec34b1dde874",
+          "sha256": "4ec55244077e17caf8ce14e25602cf12b6e15b1b5a5946dd129dafe17b69ac10"
+        },
+        {
+          "index": 21,
+          "sample": 42000,
+          "calls": 22,
+          "triangles": 128812,
+          "visibleInstances": 7,
+          "rgbaSha256": "dbd3e65518c2cf3fd64225c83a1245f12b904d6cb344624425c75cf07fed8d36",
+          "sha256": "06ae6ac538e3f1e9f0db6306a385237f2e04022336ced7bfa5ca7eaacdac4924"
+        }
+      ],
+      "poseCheck": {
+        "frames": 120,
+        "distinctCameraViews": 120,
+        "distinctAnimatedPalettes": 120,
+        "seatPoses": 1
+      }
+    }
+  }
 }
