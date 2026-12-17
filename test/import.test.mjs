@@ -1315,6 +1315,51 @@ test('shape and joint keys use one clip clock, retain bind weights and play thro
   }
 });
 
+test('normalized rotation and morph keys play together through Three.js and re-export', async t => {
+  const bytes = exported(voice);
+  const size = bytes.readUInt32LE(12);
+  const doc = JSON.parse(bytes.subarray(20, 20 + size));
+  const source = bytes.subarray(28 + size), bin = Buffer.from(source);
+  const [both] = doc.animations;
+  const keys = path => doc.accessors[both.samplers[both.channels.find(c => c.target.path === path).sampler].output];
+  const rotation = keys('rotation'), weights = keys('weights');
+  const pack = (accessor, componentType, Kind, min, max) => {
+    const view = doc.bufferViews[accessor.bufferView];
+    const start = view.byteOffset, count = accessor.count * (accessor.type === 'VEC4' ? 4 : 1);
+    const raw = new Float32Array(source.buffer, source.byteOffset + start, count);
+    const packed = Kind.from(raw, v => Math.round(Math.max(min, Math.min(v, 1)) * max));
+    Buffer.from(packed.buffer).copy(bin, start);
+    view.byteLength = packed.byteLength;
+    Object.assign(accessor, { componentType, normalized: true });
+  };
+  pack(rotation, 5122, Int16Array, -1, 32767);
+  pack(weights, 5120, Int8Array, -1, 127);
+  const input = glb(doc, bin);
+  const parts = imported(input);
+  const track = parts[0].shapeClips[0].tracks.find(track => track.shape === 'drop');
+  assert.equal(track.keys[2].incoming, -1);
+  const times = [0, 0.05, 0.25, 0.49, 0.7, 0.92, 1.14];
+  const output = Buffer.from(encodeGlb(meshBuffers(parts), 'again'));
+  for (const file of [input, output]) {
+    const { issues } = await validator.validateBytes(file);
+    assert.equal(issues.numErrors, 0, JSON.stringify(issues.messages));
+    const { count, furthest } = await playedGap(file, 'call', times, time => played(input, 'call', time));
+    assert.ok(count >= 8 * times.length);
+    assert.ok(furthest < 5e-5, String(furthest));
+    t.diagnostic(`${count} vertices, maximum difference ${furthest} m`);
+  }
+  for (const accessor of [rotation, weights]) {
+    accessor.normalized = false;
+    assert.throws(() => importGlb(glb(doc, bin)), { code: 'RG443', message: /normalized integers/ });
+    accessor.normalized = true;
+  }
+  pack(rotation, 5123, Uint16Array, 0, 65535);
+  pack(weights, 5121, Uint8Array, 0, 255);
+  const [unsigned] = imported(glb(doc, bin));
+  assert.equal(unsigned.shapeClips[0].tracks[0].keys[1].amount, 1);
+  assert.equal(unsigned.shapeClips[0].tracks[1].keys[1].amount, 128 / 255);
+});
+
 test('unnamed and repeated glTF animation names only link channels from the same animation', () => {
   const bytes = exported(voice);
   const size = bytes.readUInt32LE(12);

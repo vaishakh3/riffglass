@@ -615,6 +615,17 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack, { unp
     return name;
   }
 
+  // glTF allows normalized integer keys for quaternions and weights.
+  // Normalize only quaternion keyframes after conversion, never cubic slopes.
+  function unitKeys(id, type, what) {
+    const output = index(id, accessors, 'animation accessor');
+    const float = output?.componentType === 5126;
+    if (float ? output.normalized !== undefined && output.normalized !== false : output?.normalized !== true) {
+      fail(`The GLB ${what} must use floats or normalized integers.`);
+    }
+    return read(id, type, [5120, 5121, 5122, 5123, 5126], what);
+  }
+
   function readClips() {
     const clips = [];
     for (const animation of list(document.animations)) {
@@ -633,7 +644,8 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack, { unp
         if (!['LINEAR', 'STEP', 'CUBICSPLINE'].includes(mode)) fail('A GLB animation uses an unknown interpolation.');
         const times = animationTimes(animation, sampler);
         const width = path === 'rotation' ? 4 : 3;
-        const values = read(sampler.output, path === 'rotation' ? 'VEC4' : 'VEC3', path === 'rotation' ? [5121, 5123, 5126] : [5126], 'animation values');
+        const values = path === 'rotation' ? unitKeys(sampler.output, 'VEC4', 'animation rotations') :
+          read(sampler.output, 'VEC3', [5126], 'animation values');
         const cubic = mode === 'CUBICSPLINE';
         const stride = width * (cubic ? 3 : 1);
         if (times.length < (cubic ? 2 : 1) || values.length !== times.length * stride || !values.every(Number.isFinite) ||
@@ -764,7 +776,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack, { unp
         const mode = sampler?.interpolation ?? 'LINEAR';
         if (!['LINEAR', 'STEP', 'CUBICSPLINE'].includes(mode)) fail('A GLB animation uses an unknown interpolation.');
         const times = animationTimes(animation, sampler);
-        const values = read(sampler.output, 'SCALAR', [5126], 'animation weights');
+        const values = unitKeys(sampler.output, 'SCALAR', 'animation weights');
         const cubic = mode === 'CUBICSPLINE';
         const stride = values.length / times.length;
         const width = stride / (cubic ? 3 : 1);

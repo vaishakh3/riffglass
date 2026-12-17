@@ -187,6 +187,8 @@ Use `input tree: Mesh = meshFile("tree.glb")` in a Node project. Riffglass decod
 
 Keep the compressed bytes in the GLB binary chunk. A required extension can reserve one URI-free placeholder buffer. For example, use `gltfpack -i tree.glb -o packed.glb -cc -ce ext` or substitute `khr`. Avoid `-cf` when it writes an external fallback file. Riffglass rejects external buffers and reports a damaged compressed stream with `RG443` even when fallback bytes are present.
 
+Rotation and morph weight animation tracks can use normalized signed or unsigned bytes and shorts as well as floats. Translation and scale tracks require floats. For skinned models, use `gltfpack -cc -ce ext -noq` to keep positions and morph offsets in meters. Meshopt compression can still store compact rotation and weight tracks. Quantized skins with large integer positions or morph offsets can exceed the importer's 500 m bound before inverse bind matrices apply.
+
 Each import supports 4,096 compressed views of up to 196,608 elements each. Compressed ranges and expanded views each share a separate 16 MiB allowance. Repeated compressed ranges count each time. Expanded sizes include four-byte alignment. The usual geometry and animation limits still apply.
 
 #### Read an instanced GLB
