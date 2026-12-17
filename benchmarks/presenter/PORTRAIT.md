@@ -8,6 +8,8 @@ three-dimensional head, articulated mouth and eyes, moving brows, hair guides,
 neck and sweater. Change the line, camera or acting without supplying a portrait
 again. The output is still recognizably synthetic.
 
+[Build and check both takes with one command](PAIR.md) or run the stages below separately.
+
 ## Two speaking takes
 
 Run the [presenter setup](README.md#make-your-first-shot) first. Use a fresh

@@ -1,0 +1,128 @@
+# One portrait, two readings
+
+[Source portrait](portrait/fixtures/mara/) · [Line A](lines/mara-a.rg) · [Line B](lines/mara-b.rg) · [How the fit works](PORTRAIT.md)
+
+Build one 3D actor, then direct two five-second takes. Each reading has its own script,
+voice, face motion, camera track, editable project and browser player. Both use the same
+six models. [Mara](portrait/fixtures/mara/), [Nari](portrait/fixtures/nari/) and
+[Simone](portrait/fixtures/simone/) are fictional adults. Each started with one generated
+still and a manual trace. No video model runs during fitting, speech or rendering.
+
+## Make the pair
+
+Run the [presenter setup](README.md#make-your-first-shot) from the checkout root.
+Use Python 3.10+, NumPy, SciPy, Pillow, Node 22+ with the locked dependencies and
+Flite SLT for the examples. Give the builder a **private** directory outside the
+checkout. Reuse that directory across commands.
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+p=benchmarks/presenter
+out=../mara-pair
+python3 -B "$p/pair.py" "$out" > ../pair-run.json
+```
+
+The final JSON on stdout points to a checked `pair.json` receipt. Progress goes to
+stderr. All paths inside the receipt are relative to the private output directory.
+`validation.json` beside it records geometry, contact, gaze and seek checks.
+`identityFolder` contains the [fitted actor and diagnostics](PORTRAIT.md#files-and-invalidation).
+Each `reading` contains `line.rg`, a `project/` folder, the word editor and `timing.json`.
+Copy a reading **out** before editing it.
+
+To inspect just the first [live player](web/), serve its own folder on localhost.
+
+```sh
+player=$(python3 -c 'import json; print(json.load(open(json.load(open("../pair-run.json"))["receipt"]))["takes"][0]["player"])')
+python3 -m http.server --directory "$out/$player" --bind 127.0.0.1 8071
+```
+
+Visit [the player](http://127.0.0.1:8071) in a WebGL2 browser. Change `[0]` to
+`[1]` for the second take. The player includes the animated meshes and speech.
+Keep the parent directory private. It may also contain the source crop, landmarks,
+voice metadata and previous dialogue.
+
+## Change a single input
+
+```sh
+python3 -B "$p/pair.py" "$out" --scripts "$p/lines/mara-a.rg" "$p/lines/mara-finish.rg"
+python3 -B "$p/pair.py" "$out" --fixture nari
+python3 -B "$p/pair.py" "$out" --campaign
+```
+
+The first command keeps the A performance and replaces B with the closing line.
+The second fits Nari and directs the same two default lines. The last returns
+to Mara with the two paced [Solstice readings](SEQUENCE.md). The product insert
+and assembly are separate steps.
+
+- Pass `--portrait PHOTO LANDMARKS` for another [annotated portrait](PORTRAIT.md#prepare-another-portrait).
+  Use an authorized, front-facing adult with a relaxed mouth and visible eyes.
+  PNG, WebP and JPEG stills work. A photo alone supplies no landmark correspondences.
+- Pass `--identity DIR` for a previously baked portrait. The builder checks the
+  manifest, both eye calibrations, meshes and hair guides. In that case
+  `identityFolder` is null. Keep the supplied directory if you plan to reuse it.
+- For custom readings use two different lines, one matching `Presenter.Portrait`
+  ID and phone framing in both [.rg scripts](lines/mara-a.rg).
+  `--speech-a DIR` and `--speech-b DIR` take [aligned recordings](NARRATION.md).
+  Omit synthesis controls on recorded lines. The words and audio must match.
+- The default reconstruction runs `--review --orbital-support --lower-crease`.
+  The speech passes enable `--short-vowels --labiodental --tongue-lift`.
+  To compare other fits, run [reconstruct.py](reconstruct.py) first and pass its output
+  as `--identity`.
+
+## Choose a render
+
+```sh
+python3 -B "$p/pair.py" "$out" --render native
+python3 -B "$p/pair.py" "$out" --render cycles --frames 5 10 21 24
+python3 -B "$p/pair.py" "$out" --views
+```
+
+| Option | What it produces |
+| --- | --- |
+| Default | [Live WebGL2](web/) and two SDK motion captures |
+| `--render native` | [Two native movies](web/NATIVE.md) at 432 × 768 with live playback available |
+| `--render cycles --frames …` | Selected 720 × 1280 Cycles frames for each reading and two live players |
+| `--render cycles` | Both full [studio movies](cycles/ENCODING.md) and matching players |
+| `--campaign --render cycles` | Two 1080 × 1920 campaign takes, 12 samples per pixel |
+| `--views` | 21 independent stills of the same identity at the fitted camera |
+
+Movies require FFmpeg with libx264 and AAC, plus FFprobe. Each contains 120 displayed
+frames at 24 fps and 240,000 stereo sample frames at 48 kHz. Both paths run
+the delivery verifier and [film review](FILMCHECK.md). Inspect the `movie` and
+`review` paths in the receipt. Investigate flags in their surrounding frames.
+
+[Cycles](cycles/) and `--views` use Blender 4.3.2 CPU. Pass `--blender PATH`
+if needed. The default CPU thread count is one. The 720-wide shot uses 15 samples
+per pixel and three shutter times. Try selected frames before paying for both
+movies. Even a list of all frame indices requests previews only. Omit `--frames`
+to finish and encode. Keep identical renderer options to reuse earlier images.
+`--oidn PATH` selects a local Open Image Denoise executable for learned denoising.
+With multiple workers, use the same `--filter-lock DIRECTORY` to serialize their
+highest-memory filter passes.
+
+For `--views`, inspect neutral, seal, open, blink, brow, smile, wide, round and
+cheek in that order. The neutral pose also appears at ±15°, ±35° and ±90°
+and under left, right, overhead, warm, cool and rim light. Profiles are
+extrapolations. The projected texture covers only the visible part of the face.
+
+## What gets reused
+
+Each stage checks its inputs and output hashes before reuse. An interrupted build can
+leave completed stages or individual Cycles frames. Run the same command again.
+Keep a fixed local toolchain. After changing system libraries, voice binaries or
+codecs, choose a fresh output directory. The receipts are local checksums.
+
+| Change | Stages affected |
+| --- | --- |
+| Photo or annotation bytes, bake settings or fitter | A new identity and dependent work if its manifest changes |
+| One script or its recording | Its reading, motion capture, player and any derived movies |
+| Capture dimensions or sampling code | Capture and dependent renders |
+| Cycles settings, executable, denoiser or renderer code | A new frame directory |
+| Player code | Player packaging |
+| Order of requested frames | The receipt records the request. Existing verified frames remain usable. |
+
+Both takes undergo the [paired audit](PORTRAIT.md#what-the-paired-audit-covers) even
+on a warm run. The test rejects different geometry, repeated audio, identical mouth
+tracks, missing M/B/P seals and inconsistent sampled poses. It cannot decide
+whether someone resembles the portrait or whether the acting feels human.
+Use the [offline comparison](panel/LIKENESS.md) for those questions.

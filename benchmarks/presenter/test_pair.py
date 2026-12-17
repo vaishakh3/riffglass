@@ -1,0 +1,235 @@
+"""Stage caching, fixed clocks and trusted-local publication for pair.py."""
+
+import contextlib
+from io import StringIO
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import Mock, patch
+
+import pair
+
+
+class PairTests(unittest.TestCase):
+    def setUp(self):
+        d = TemporaryDirectory(prefix="test portrait pair ")
+        self.addCleanup(d.cleanup)
+        self.root = Path(d.name)
+        self.args = pair.options([str(self.root)])
+        self.quiet = contextlib.redirect_stderr(StringIO())
+        self.quiet.__enter__()
+        self.addCleanup(self.quiet.__exit__, None, None, None)
+
+    def test_examples_keep_the_typed_reading_and_replace_only_the_identity(self):
+        from read import resolve
+
+        for campaign, expected in [
+            (False, ["Maybe Bob prefers blue.", "We were really early."]),
+            (
+                True,
+                ["Watch the light move across the glass.", "That little detail makes all the difference."],
+            ),
+        ]:
+            self.args.campaign = campaign
+            script = self.root / "test.rg"
+            for text, line in zip(pair.scripts(self.args, "nari"), expected, strict=True):
+                script.write_bytes(text)
+                _, take = resolve(script)
+                self.assertEqual(take["identity"], "nari")
+                self.assertEqual(take["camera"], "phone")
+                self.assertTrue(take["handheld"])
+                self.assertEqual(take["line"], line)
+
+    def test_preflight_both_readings_before_any_synthesis(self):
+        a = pair.HERE / "lines/mara-a.rg"
+        for scripts, actor, diagnostic in [
+            ([a, a], "mara", "different lines"),
+            ([a, pair.HERE / "lines/mara-b.rg"], "simone", "portrait ID"),
+            ([a, pair.HERE / "lines/mira.rg"], "mara", "portrait ID"),
+        ]:
+            self.args.scripts = scripts
+            with patch.object(pair, "reading", side_effect=AssertionError):
+                with self.assertRaisesRegex(ValueError, diagnostic):
+                    pair.prepare(self.args, None, dict(id=actor), {})
+
+    def test_only_owned_directories_and_complete_immutable_stages(self):
+        other = self.root / "untouched"
+        other.write_text("keep")
+        with self.assertRaisesRegex(ValueError, "new directory"):
+            pair.initialize(self.root)
+        self.assertEqual(list(self.root.iterdir()), [other])
+        cache = self.root / "new"
+        pair.initialize(cache)
+        pair.initialize(cache)
+
+        def write(out):
+            out.mkdir()
+            (out / "data").write_bytes(b"abc")
+
+        build = Mock(side_effect=write)
+        get = lambda: pair.cached(cache, "captures", {"input": "hash"}, build)
+        p = get()
+        self.assertEqual(get(), p)
+        build.assert_called_once()
+        (p / "data").write_bytes(b"bad")
+        with self.assertRaisesRegex(ValueError, "Changed captures cache"):
+            get()
+        build.assert_called_once()
+        self.assertEqual((p / "data").read_bytes(), b"bad")
+        with self.assertRaisesRegex(ValueError, "Incomplete"):
+            pair.cached(cache, "readings", {}, lambda out: out.mkdir())
+        self.assertFalse(any((cache / "readings").iterdir()))
+
+    def test_interrupted_stage_is_never_published(self):
+        def fail(out):
+            out.mkdir()
+            (out / "file").write_bytes(b"incomplete")
+            raise OSError("interrupted")
+
+        with self.assertRaisesRegex(OSError, "interrupted"):
+            pair.cached(self.root, "players", dict(actor="nari"), fail)
+        self.assertFalse(any((self.root / "players").iterdir()))
+
+    def test_cache_cannot_follow_a_link(self):
+        try:
+            (self.root / "players").symlink_to(self.root, target_is_directory=True)
+        except OSError:
+            self.skipTest("directory links unavailable")
+        with self.assertRaisesRegex(ValueError, "local directory"):
+            pair.cached(self.root, "players", {}, Mock(side_effect=AssertionError))
+
+    def test_cache_keys_are_local_to_each_line_and_voice(self):
+        model = self.root / "m"
+        voice = self.root / "voice"
+        voice.mkdir()
+        audio = voice / "speech.wav"
+        alignment = voice / "speech.json"
+        audio.write_bytes(b"v1")
+        alignment.write_bytes(b"[]")
+        script = self.root / "line.rg"
+        script.write_bytes(b"line 1")
+
+        def fake(*cmd):
+            dest = cmd[4]
+            dest.mkdir()
+            (dest / "line.rg").write_bytes(cmd[3].read_bytes())
+
+        with patch.object(pair, "run", side_effect=fake) as build:
+
+            def line(voice=None, name="one"):
+                return pair.reading(
+                    self.root, script, voice, model, dict(sha256=name), dict(read="a", sdk="b")
+                )
+
+            original = line()
+            first = line(voice)
+            audio.write_bytes(b"v2")
+            second = line(voice)
+            alignment.write_bytes(b"[1]")
+            third = line(voice)
+            changed = line(name="two")
+            self.assertEqual(line(), original)
+            script.write_bytes(b"line 2")
+            self.assertEqual(len({original, first, second, third, changed, line()}), 6)
+            self.assertEqual(build.call_count, 6)
+
+    def test_frame_selection_does_not_change_the_render_recipe(self):
+        stream = self.root / "shot.bin"
+        stream.write_bytes(b"geometry")
+        run = Mock()
+        args = pair.options(
+            [
+                str(self.root),
+                "--render",
+                "cycles",
+                "--blender",
+                sys.executable,
+                "--frames",
+                "21",
+                "5",
+                "119",
+                "0",
+            ]
+        )
+        with patch.object(pair, "run", run):
+            p = pair.shoot(args, self.root, stream)
+            cmd = run.call_args.args
+            self.assertEqual(cmd[cmd.index(p) + 1 : cmd.index("--samples")], ("21", "5", "119", "0"))
+            self.assertEqual(cmd[cmd.index("--samples") + 1], "15")
+            self.assertEqual(cmd[cmd.index("--taps") + 1], "3")
+            self.assertIn("--portrait-fill", cmd)
+            self.assertIn("--resume", cmd)
+            args.frames = None
+            self.assertEqual(pair.shoot(args, self.root, stream), p)
+            args.campaign = True
+            self.assertNotEqual(pair.shoot(args, self.root, stream), p)
+            cmd = run.call_args.args
+            self.assertEqual(cmd[cmd.index("--samples") + 1], "12")
+            args.frames = [21]
+            (self.root / "fit.json").write_text("{}")
+            cases = pair.review(args, self.root, stream, self.root)
+            self.assertEqual(len(set(cases.values())), 13)
+            commands = [call.args for call in run.call_args_list[3:]]
+            self.assertEqual(sum(c.count("--source-pose") for c in commands), 21)
+            for c in commands:
+                self.assertNotIn("--phone-sensor", c)
+                self.assertNotIn("21", c)
+                self.assertIn("--source-fixate", c)
+                self.assertEqual(c[c.index("--taps") + 1], "1")
+
+    def test_cli_rejects_invalid_clocks_and_ambiguous_sources(self):
+        base = [str(self.root), "--blender", sys.executable]
+        for argv in [
+            ["--fixture", "mara", "--identity", "baked"],
+            ["--campaign", "--speech-b", "recording"],
+            ["--campaign", "--scripts", "a.rg", "b.rg"],
+            ["--render", "native", "--frames", "1"],
+            ["--render", "cycles", "--frames", "120"],
+            ["--render", "cycles", "--frames", "-1"],
+            ["--render", "cycles", "--frames", "7", "7"],
+            ["--threads", "0"],
+        ]:
+            with self.assertRaises(SystemExit):
+                pair.options(base + argv)
+
+    def test_concurrent_identical_build_rechecks_the_published_stage(self):
+        def write(out):
+            out.mkdir()
+            (out / "data").write_bytes(b"winner")
+
+        def colliding(out):
+            self.winner = pair.cached(self.root, "players", {}, write)
+            write(out)
+
+        result = pair.cached(self.root, "players", {}, colliding)
+        self.assertEqual(result, self.winner)
+        self.assertEqual((result / "data").read_bytes(), b"winner")
+        self.assertEqual(list((self.root / "players").iterdir()), [result.parent])
+        (result.parent / "receipt.json").write_text('{"files": {}}')
+        with self.assertRaisesRegex(ValueError, "Changed players"):
+            pair.cached(self.root, "players", {}, Mock(side_effect=AssertionError))
+
+    def test_views_check_fit_even_for_prebuilt_assets(self):
+        self.args.identity = self.root
+        self.args.views = True
+        (self.root / "identity.json").write_text('{"id": "mara"}')
+        (self.root / "fit.json").write_text('{"sourceCamera": {"distance": 1}, "controls": {}}')
+        meta = dict(sourceCamera=dict(distance=2), controls={})
+        with patch.object(pair.asset, "resources", return_value=(meta,)):
+            with self.assertRaisesRegex(ValueError, "source camera"):
+                pair.identity(self.args, {})
+            meta["sourceCamera"]["distance"] = 1
+            self.assertEqual(pair.identity(self.args, {}), (self.root, meta))
+            (self.root / "fit.json").write_text("[]")
+            with self.assertRaisesRegex(ValueError, "JSON object"):
+                pair.identity(self.args, {})
+
+    def test_movie_tools_preflight_before_render(self):
+        for missing in ("ffmpeg", "ffprobe"):
+            with patch.object(pair.shutil, "which", side_effect=lambda x: x != missing):
+                for mode in ("cycles", "native"):
+                    with self.assertRaises(SystemExit):
+                        pair.options([str(self.root), "--render", mode])
+                pair.options([str(self.root), "--render", "cycles", "--frames", "21"])
+                pair.options([str(self.root)])
