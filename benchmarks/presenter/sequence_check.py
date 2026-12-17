@@ -73,7 +73,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     return "".join(lines)
 
 
-def _streams(source, width, height):
+def _streams(source, width, height, *, frames=seq.FRAMES):
     fields = (
         "stream=index,codec_type,codec_name,profile,width,height,pix_fmt,color_range,color_space,"
         "color_primaries,color_transfer,channels,sample_rate,time_base,start_pts,duration_ts:"
@@ -97,11 +97,11 @@ def _streams(source, width, height):
     )
     for stream in (video, audio):
         duration = stream["duration_ts"] * Fraction(stream["time_base"])
-        require(stream["start_pts"] == 0 and duration == 15, "Unexpected stream timing")
+        require(stream["start_pts"] == 0 and duration * seq.FPS == frames, "Unexpected stream timing")
     packets = probe["packets"]
     tick = Fraction(video["time_base"]) * seq.FPS
-    frames = sorted(p["pts"] * tick for p in packets if p["stream_index"] == video["index"])
-    require(frames == list(range(seq.FRAMES)), "Non-contiguous video presentation timestamps")
+    starts = sorted(p["pts"] * tick for p in packets if p["stream_index"] == video["index"])
+    require(starts == list(range(frames)), "Non-contiguous video presentation timestamps")
     require(
         all(p["duration"] * tick == 1 for p in packets if p["stream_index"] == video["index"]),
         "Unexpected video packet duration",
@@ -114,11 +114,11 @@ def _streams(source, width, height):
     for p in snd:
         require(p["pts"] == t and 0 < p["duration"] <= 1024, "Audio gap or overlap")
         t += p["duration"]
-    require(t == seq.SAMPLES, "Wrong AAC presentation length")
+    require(t == frames * seq.STEP, "Wrong AAC presentation length")
     return dict(packets=len(snd), skipSamples=skip, presentedSamples=t)
 
 
-def _decoded(args):
+def _decoded(args, *, frames=seq.FRAMES):
     # Frame hashes stream the full-resolution *decoded* pictures without
     # retaining a frame stack. Also flag low-motion runs longer than 250 ms.
     vf = "freezedetect=n=0.0001:d=0.25,metadata=mode=print:key=lavfi.freezedetect.freeze_start:file=-"
@@ -128,8 +128,8 @@ def _decoded(args):
     ], 131072).decode()
     require("freeze_start" not in raw, "Decoded picture freeze for at least 250 ms")
     hashes = re.findall(r",\s*([0-9a-f]{64})$", raw, re.M)
-    require(len(hashes) == seq.FRAMES, "Missing decoded pictures")
-    require(len(set(hashes)) == seq.FRAMES, "Duplicate decoded picture")
+    require(len(hashes) == frames, "Missing decoded pictures")
+    require(len(set(hashes)) == frames, "Duplicate decoded picture")
     return seq._hash(hashes)
 
 
@@ -148,10 +148,19 @@ def _audio(master, decoded):
     mid = decoded[a:b]
     peak = int(np.abs(np.frombuffer(mid, "<i2").astype(np.int32)).max())
     require(peak <= 8, "Unexpected audio in the silent product interval")
+    clips = _clips(master, decoded, (("hook", 0), ("close", 2 * seq.BLOCK)))
+    return dict(decodedSamples=samples, endPadding=padding, quietPeak=peak, clips=clips)
+
+
+def _clips(master, decoded, offsets, *, length=seq.BLOCK):
+    import numpy as np
+
     clips = {}
-    for name, start in (("hook", 0), ("close", 2 * seq.BLOCK)):
-        span = slice(4 * start, 4 * (start + seq.BLOCK))
-        lag = audio_lag(master[span], decoded[span], 0)
+    for name, start in offsets:
+        span = slice(4 * start, 4 * (start + length))
+        # The lag probe averages groups of six samples. Zero-pad its inputs only.
+        pad = bytes(4 * (-length % 6))
+        lag = audio_lag(master[span] + pad, decoded[span] + pad, 0)
         require(
             lag["lagSamples"] is not None and abs(lag["lagSamples"]) <= 1,
             f"{name} AAC waveform differs from source or is late",
@@ -163,7 +172,7 @@ def _audio(master, decoded):
         error = np.sum((a - b) ** 2, axis=0) / np.maximum(1, np.sum(a * a, axis=0))
         require(np.all(error < 0.08), f"{name} decoded channel mismatch")
         clips[name] = dict(lag=lag, relativeError=error.tolist())
-    return dict(decodedSamples=samples, endPadding=padding, quietPeak=peak, clips=clips)
+    return clips
 
 
 def _native_project(directory):

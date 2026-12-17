@@ -127,7 +127,7 @@ def _native(folder, name, files, hashes, dims, project, take):
     return output
 
 
-def _encode(folder, files, plan, burn):
+def _encode(folder, files, plan, burn, *, movie_timescale=None):
     # Match the presenter sRGB to limited-range BT.709 conversion. No
     # frame-rate resampling and no soundtrack from the product footage.
     vf = (
@@ -148,6 +148,10 @@ def _encode(folder, files, plan, burn):
         "-movflags", "+faststart", "sequence.mp4",
         "-map", "0:v:0", "-c:v", "copy", "-f", "framehash", "-hash", "sha256", "input.sha256",
     ]
+    if movie_timescale is not None:
+        # Avoid rounding a fractional-millisecond audio edit to the default MP4 clock.
+        at = cmd.index("sequence.mp4")
+        cmd[at:at] = ["-movie_timescale", str(movie_timescale)]
     with subprocess.Popen(cmd, cwd=folder, stdin=subprocess.PIPE) as process:
         with process.stdin as sink:
             for row in plan["frames"]:

@@ -142,6 +142,33 @@ cheek in that order. The neutral pose also appears at ±15°, ±35° and ±90°
 and under left, right, overhead, warm, cool and rim light. Profiles are
 extrapolations. The projected texture covers only the visible part of the face.
 
+## Cut a short Cycles sample
+
+For a **two-excerpt sample**, render the same prefix of both readings.
+Use the `reading/project` and `frames` directories from each entry in
+`pair.json` as A, B, A_FRAMES and B_FRAMES below. The example uses pictures
+0–50 from each take and cuts directly to the second performance at frame 51.
+At 24 fps this yields 102 frames over 4.25 seconds. The new entrance may
+change head position or expression abruptly. Both full five-second takes
+remain separate.
+
+```sh
+python3 -B "$p/pair.py" "$out" --render cycles --frames $(seq 0 50)
+python3 -B "$p/proof_pair.py" --frames-per-take 51 A B A_FRAMES B_FRAMES ../sample
+python3 -B "$p/proof_pair.py" --verify --frames-per-take 51 A B A_FRAMES B_FRAMES ../sample
+```
+
+Choose 10–60 frames per take, default 60. Keep every aligned word, spoken
+phone and nonzero PCM sample. For Mara’s measured Flite pair the first
+line ends at sample 89,113, yet its waveform continues through 101,728.
+A 46-frame cut would truncate it. The tool refuses missing, repeated or
+stale images. It keeps the exact stereo prefixes in `narration.wav` and
+writes `sample.mp4`, the FFmpeg input hashes and `sample.json` in a new
+directory. Keep the projects and Cycles ledgers to rerun verification.
+It rechecks the selected source frames, compares both decoded AAC excerpts
+to the PCM and checks the movie for gaps, freezes and duplicate pictures.
+A waveform match alone cannot establish perceptual lip sync.
+
 ## What gets reused
 
 Each stage checks its inputs and output hashes before reuse. An interrupted build can
