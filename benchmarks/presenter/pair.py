@@ -221,19 +221,20 @@ def voice_key(voice):
     }
 
 
-def reading(root, script, voice, model, info, revision):
+def reading(root, script, voice, model, info, revision, *, native_fill=False):
+    flags = (*READ, "--native-fill") if native_fill else READ
     inputs = dict(
         code=revision["read"],
         sdk=revision["sdk"],
         script=digest(script),
         speech=voice_key(voice),
         identity=info["sha256"],
-        flags=list(READ),
+        flags=list(flags),
     )
 
     def compile_take(out):
         supplied = ("--speech", voice.absolute()) if voice else ()
-        run(*PYTHON, HERE / "read.py", script, out, "--identity", model, *READ, *supplied)
+        run(*PYTHON, HERE / "read.py", script, out, "--identity", model, *flags, *supplied)
         if voice_key(voice) != inputs["speech"] or digest(out / "line.rg") != inputs["script"]:
             raise ValueError("Inputs changed while compiling the reading")
 
@@ -462,7 +463,8 @@ def prepare(args, model, info, revision):
         if len(lines) != 2:
             raise ValueError("Use two different lines")
         return [
-            reading(args.output, s, v, model, info, revision) for s, v in zip(paths, voices, strict=True)
+            reading(args.output, s, v, model, info, revision, native_fill=args.native_fill)
+            for s, v in zip(paths, voices, strict=True)
         ]
 
 
@@ -566,6 +568,9 @@ def options(argv=None):
         choices=("live", "native", "cycles"),
         default="live",
         help="pack WebGL by default, or also deliver verified 5 s movies",
+    )
+    parser.add_argument(
+        "--native-fill", action="store_true", help="soften shadows in the live players and native movies"
     )
     parser.add_argument("--frames", type=int, nargs="+", help="Cycles previews only, e.g. 5 10 21")
     parser.add_argument("--views", action="store_true", help="also render 21 controlled stills with Cycles")

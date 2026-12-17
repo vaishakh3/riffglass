@@ -38,8 +38,8 @@ class NativeWindow(unittest.TestCase):
         # Replace only the cast and voice. Evaluate real Riffglass source,
         # then sample incident panel light at two corresponding cheek planes.
         shots = []
-        for name, lens in (("mira", STUDIO), ("ines", PHONE)):
-            source = native_window.stage(SOURCE, name).replace("// CAMERA", lens.source())
+        for name, lens, fill in (("mira", STUDIO, False), ("ines", PHONE, False), ("mira", PHONE, True)):
+            source = native_window.stage(SOURCE, name, fill=fill).replace("// CAMERA", lens.source())
             lead, rest = source.split("bodyRoot,")
             _, tail = rest.split("presenterOral")
             box = 'object3d("face", box(0.1m, 0.15m, 0.1m), lightAim)'
@@ -70,7 +70,7 @@ class NativeWindow(unittest.TestCase):
             ["node", "--input-type=module", "-e", script],
             cwd=REPO, input=json.dumps(shots), text=True,
         )
-        mira, ines = json.loads(data)
+        mira, ines, filled = json.loads(data)
         for shot in (mira, ines):
             light = shot["light"]
             self.assertEqual(len(light["panels"]), 3)
@@ -83,6 +83,18 @@ class NativeWindow(unittest.TestCase):
             for window, bounce in zip(left, right, strict=True):
                 self.assertGreater(window, 2 * bounce)
                 self.assertGreater(bounce, 0)
+        # Fill the shadow cheek without re-exposing the whole image or
+        # sacrificing the far pane. Keep some modelling on the face.
+        panels = filled["light"]["panels"]
+        self.assertEqual(len(panels), 3)
+        self.assertEqual(panels[1], mira["light"]["panels"][1])
+        self.assertEqual(filled["light"], dict(mira["light"], panels=panels))
+        for base, new in zip(mira["cheeks"][0], filled["cheeks"][0], strict=True):
+            self.assertAlmostEqual(new / base, 1, delta=0.08)
+        for base, new in zip(mira["cheeks"][1], filled["cheeks"][1], strict=True):
+            self.assertGreater(new, 2 * base)
+        for left, right in zip(*filled["cheeks"], strict=True):
+            self.assertTrue(1.3 < left / right < 2)
         ratio = ines["light"].pop("exposure") / mira["light"].pop("exposure")
         self.assertAlmostEqual(ratio, 2**0.267, places=3)
         self.assertEqual(mira["light"], ines["light"])

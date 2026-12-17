@@ -117,12 +117,23 @@ class PairTests(unittest.TestCase):
 
         with patch.object(pair, "run", side_effect=fake) as build:
 
-            def line(voice=None, name="one"):
+            def line(voice=None, name="one", fill=False):
                 return pair.reading(
-                    self.root, script, voice, model, dict(sha256=name), dict(read="a", sdk="b")
+                    self.root,
+                    script,
+                    voice,
+                    model,
+                    dict(sha256=name),
+                    dict(read="a", sdk="b"),
+                    native_fill=fill,
                 )
 
+            self.assertFalse(self.args.native_fill)
             original = line()
+            self.assertNotIn("--native-fill", build.call_args.args)
+            filled = line(fill=pair.options([str(self.root), "--native-fill"]).native_fill)
+            self.assertEqual(build.call_args.args.count("--native-fill"), 1)
+            self.assertEqual(line(fill=True), filled)
             first = line(voice)
             audio.write_bytes(b"v2")
             second = line(voice)
@@ -131,8 +142,8 @@ class PairTests(unittest.TestCase):
             changed = line(name="two")
             self.assertEqual(line(), original)
             script.write_bytes(b"line 2")
-            self.assertEqual(len({original, first, second, third, changed, line()}), 6)
-            self.assertEqual(build.call_count, 6)
+            self.assertEqual(len({original, filled, first, second, third, changed, line()}), 7)
+            self.assertEqual(build.call_count, 7)
 
     def test_frame_selection_does_not_change_the_render_recipe(self):
         stream = self.root / "shot.bin"

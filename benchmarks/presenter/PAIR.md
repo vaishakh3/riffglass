@@ -99,6 +99,12 @@ python3 -B "$p/pair.py" "$out" --views
 | `--campaign --render cycles` | Two 1080 × 1920 campaign takes, 12 samples per pixel |
 | `--views` | 21 independent stills of the same identity at the fitted camera |
 
+Add `--native-fill` to widen the window and lower the reflector in the native
+scene. Both live players and both native movies use this lighting. You can
+reuse the baked identity and change the light without changing the scripts.
+Cycles sets up its own lights. Its cache still checks the editable scene, so
+keep the option consistent when resuming renders.
+
 Movies require FFmpeg with libx264 and AAC, plus FFprobe. Each contains 120 displayed
 frames at 24 fps and 240,000 stereo sample frames at 48 kHz. Both paths run
 the delivery verifier and [film review](FILMCHECK.md). Inspect the `movie` and

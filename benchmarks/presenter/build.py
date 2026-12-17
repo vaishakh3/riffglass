@@ -74,6 +74,7 @@ def construct(
     native_eyes=False,
     native_hair=False,
     native_window=False,
+    native_fill=False,
     independent_cheeks=False,
     jaw_inertia=False,
     lip_timing=None,
@@ -257,6 +258,9 @@ def construct(
                     pivots=eye_lifts(performance.get("identity", {})),
                 )
             )
+        if native_fill:
+            native_window = True
+            performance["nativeFill"] = True
         if native_window:
             performance["nativeWindow"] = True
         if identity is None:
@@ -288,7 +292,7 @@ def construct(
         if native_window:
             from native_window import stage
 
-            studio = stage(studio, performer)
+            studio = stage(studio, performer, fill=native_fill)
         if handheld:
             studio = phone.stage(studio, movement)
         studio = studio.replace("// CAMERA", lens.source())
@@ -413,6 +417,9 @@ if __name__ == "__main__":
     parser.add_argument(
         "--native-window", action="store_true", help="use three native panels to approximate window light"
     )
+    parser.add_argument(
+        "--native-fill", action="store_true", help="broaden the window and reflector (implies --native-window)"
+    )
     parser.add_argument("--identity", type=Path, help="reusable portrait cache from reconstruct.py")
     parser.add_argument("--identity-id", help="expected identity ID")
     parser.add_argument(
@@ -457,6 +464,7 @@ if __name__ == "__main__":
         native_eyes=args.native_eyes,
         native_hair=args.native_hair,
         native_window=args.native_window,
+        native_fill=args.native_fill,
         independent_cheeks=args.independent_cheeks,
         jaw_inertia=args.jaw_inertia,
         lip_timing=offsets,

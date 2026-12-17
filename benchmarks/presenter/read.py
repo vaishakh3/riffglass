@@ -139,7 +139,7 @@ def expression_inputs(take, fingerprint, supplied, expressions, expression_map):
 def render(
     script, destination, *, supplied=None, player=True, portrait=False, identity=None,
     lip_timing=None, labiodental=False, short_vowels=False, tongue_lift=False,
-    expressions=None, expression_map=None,
+    expressions=None, expression_map=None, native_fill=False,
 ):
     if tongue_lift and identity is None:
         raise ValueError("Use --tongue-lift with --identity")
@@ -191,6 +191,8 @@ def render(
                 build.append("--fixation")
         elif portrait:
             build.extend(portrait_options(take))
+        if native_fill:
+            build.append("--native-fill")
         if labiodental:
             build.append("--labiodental")
         if tongue_lift:
@@ -258,6 +260,9 @@ def main():
     cli.add_argument("--speech", type=Path, help="prepared narration with identical transcript")
     cli.add_argument("--identity", type=Path, help='baked folder for Presenter.Portrait("id")')
     cli.add_argument("--check", action="store_true", help="resolve only, without synthesis or rendering")
+    cli.add_argument(
+        "--native-fill", action="store_true", help="use a broad window and reflector in the native shot"
+    )
     cli.add_argument("--no-player", action="store_true", help="skip the browser player")
     cli.add_argument(
         "--portrait",
@@ -295,6 +300,8 @@ def main():
                 take["expressions"] = motion
             if fingerprint:
                 take["identitySha256"] = fingerprint
+            if args.native_fill:
+                take["nativeFill"] = True
             if args.short_vowels:
                 take["shortVowels"] = True
             if args.labiodental:
@@ -316,6 +323,7 @@ def main():
                 identity=args.identity,
                 lip_timing=offsets,
                 short_vowels=args.short_vowels,
+                native_fill=args.native_fill,
                 labiodental=args.labiodental,
                 tongue_lift=args.tongue_lift,
                 expressions=args.expressions,

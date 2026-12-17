@@ -48,6 +48,13 @@ The generated project uses the existing Mira target and adult rig. Its identity
 field in `performance.json` distinguishes this fitted performer from stock
 Mira. The second example changes the text to “We were really early.”
 
+For softer side lighting, add `--native-fill` to `read.py` for both takes.
+The native window covers more of the courtyard and a lower reflector returns
+light to the shadow cheek. The player and native movie use the same three
+panels in `main.rg`. This changes the frame cache key and records
+`nativeFill` in `performance.json`. Reuse the same identity. Cycles has its
+own lighting controls.
+
 To render each native 432 × 768 movie at 24 fps and check the decoded delivery
 against its own speech and pose timing, continue at the checkout root.
 

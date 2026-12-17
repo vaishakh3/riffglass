@@ -171,14 +171,17 @@ class ReadingTests(unittest.TestCase):
             pass
 
         _, take = read.resolve(self.script)
-        for portrait in (False, True):
-            with self.subTest(portrait=portrait), mock.patch.object(
+        for portrait, fill in ((False, False), (True, False), (False, True), (True, True)):
+            with self.subTest(portrait=portrait, fill=fill), mock.patch.object(
                 read, "resolve", return_value=(b"", take)
             ):
                 with mock.patch.object(read.subprocess, "run", side_effect=StopAfterBuild) as call:
                     with self.assertRaises(StopAfterBuild):
-                        read.render(self.script, self.root / "out", supplied=self.root, portrait=portrait)
+                        read.render(
+                            self.script, self.root / "out", supplied=self.root, portrait=portrait, native_fill=fill
+                        )
                 (command,) = call.call_args.args
+                self.assertEqual(command.count("--native-fill"), int(fill))
                 for option in read.portrait_options(take):
                     self.assertEqual(command.count(option), int(portrait))
                 self.assertIn("--handheld", command)
