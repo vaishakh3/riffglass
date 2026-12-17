@@ -46,6 +46,58 @@ test('indexed stage restores all 4,096 draw slots across reordering and archival
   assert.throws(() => validate(packed), /compact stage frame/);
 });
 
+test('stage interpolation preserves held rows, ID changes and exact cut boundaries through seeks', () => {
+  const rows = field(521);
+  rows[1][5] = 0.1; // Hand-written yaw can round during normalization.
+  rows[2][5] = -0;
+  rows[3][2] = -0;
+  rows[4][3] = -0;
+  rows[5][4] = -0;
+  const next = rows.slice();
+  next[0] = ['tree0', 0, 0.25, 0, -1, 358, 1.5];
+  next[6] = ['tree6', 0, 100, 0, 0, 5, 2]; // Teleport.
+  next[7] = ['tree7', 1, 7.25, 0, 0, 20, 1]; // Mesh change.
+  next[8] = ['new', 0, 2, 0, 0, 0, 1];
+  next[500] = ['tree500', 0, rows[500][2] - 1, 0, rows[500][4], 10, 1];
+  [next[400], next[500]] = [next[500], next[400]];
+  const raw = stage(rows, next, next.slice(1), rows);
+  raw.scene.assets.push([{ ...box, color: '#abcdef' }]);
+  const take = validate(packStageTake(raw));
+  const start = core.zero, duration = core.tickTime(4, 30);
+  const clip = { kind: 'take', take, start, duration, interpolation: { distance: 2, camera: true } };
+  const film = core.timeline([clip]);
+  const time = core.tickTime(1, 60);
+  const half = film.sample(time);
+  assert.equal(take.samples[1][2][1], take.samples[0][2][1]);
+  assert.notEqual(half.objects[1].yaw, 0.1);
+  assert.equal(half.objects[1].yaw, (0.1 % 360 + 360) % 360);
+  assert.equal(half.objects[2].yaw, 0);
+  for (let i = 0; i < 3; i++) assert.equal(half.objects[i + 3].position[i], 0);
+  assert.equal(film.sample(start).objects[3].position[0], -0);
+  assert.deepEqual(half.objects[0], { id: 'tree0', mesh: take.scene.assets[0], position: [0.125, 0, -0.5], yaw: 359, scale: 1.25 });
+  assert.equal(half.objects[6].position[0], 6);
+  assert.equal(half.objects[7].mesh, take.scene.assets[0]);
+  assert.equal(half.objects[8].id, 'tree8');
+  assert.equal(half.objects[500].position[0], rows[500][2] - 0.5);
+  const cut = film.sample(core.tickTime(1, 30));
+  assert.equal(cut.objects[7].mesh, take.scene.assets[1]);
+  assert.equal(cut.objects[8].id, 'new');
+  assert.equal(cut.objects[400].id, 'tree500');
+  assert.equal(film.sample(core.tickTime(1, 15)).objects.length, 520);
+  const replay = film.sample(time, { animated: true });
+  assert.deepEqual(replay, half);
+  replay.objects[99].position[0] = -1;
+  assert.deepEqual(film.sample(time), half);
+  const replacement = [{ ...box, color: '#00ff00' }];
+  const edit = core.timeline([{ ...clip, selection: { only: new Set(['tree500']) },
+    bindings: new Map([['tree500', { mesh: replacement }]]) }]);
+  const selected = edit.sample(core.fraction(7n, 390n)).objects;
+  assert.equal(selected.length, 1);
+  assert.equal(selected[0].mesh, replacement);
+  assert.equal(selected[0].position[0], rows[500][2] - 7 / 13);
+  assert.equal(film.sample(time).objects[500].mesh, take.scene.assets[0]);
+});
+
 test('expanded slot and changed pose limits are independent, including null and moved rows', () => {
   const rows = field(4096);
   const packed = packStageTake(stage(rows, rows));

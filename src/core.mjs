@@ -4314,11 +4314,26 @@ function createTimeline({
         const near = Math.max(0, Math.min(1, -dot(from, delta) / (dot(delta, delta) || 1)));
         if (Math.hypot(...from.map((x, i) => x + delta[i] * near)) >= 0.001) view = blendView(view, next, mix);
       }
-      const byId = only ? undefined : new Map(later.map(row => [row[0], row]));
+      let byId;
       if (only) rows = rows.filter(([name]) => name === only);
-      const poses = rows.map(row => {
+      const poses = rows.map((row, slot) => {
+        let other = later[slot];
+        if (other?.[0] !== row[0]) {
+          // Stable slots need no index. Match by ID after insertions, removals or reordering.
+          if (only) other = later.find(next => next[0] === row[0]);
+          else {
+            if (!byId) {
+              byId = new Map();
+              for (const next of later) byId.set(next[0], next);
+            }
+            other = byId.get(row[0]);
+          }
+        }
+        // Compact takes reuse held rows. Mixing can still round hand-authored
+        // yaw or change the sign of zero. Keep the original math in those cases.
+        if (row === other && row.length === 7 && Number.isFinite(phase) && Object.is(row[5], normalizedYaw(row[5])) &&
+            !Object.is(row[2], -0) && !Object.is(row[3], -0) && !Object.is(row[4], -0) && !Object.is(row[6], -0)) return row;
         const [id, mesh, x, y, z, yaw, scale, amounts, turns] = row;
-        const other = only ? later.find(([name]) => name === id) : byId.get(id);
         if (!other || other[1] !== mesh || !close(row, other, 2)) return row;
         const turn = (other[5] - yaw + 540) % 360 - 180;
         const pose = [id, mesh, mix(x, other[2]), mix(y, other[3]), mix(z, other[4]), normalizedYaw(yaw + turn * phase), mix(scale, other[6])];
@@ -4481,12 +4496,21 @@ function createTimeline({
         if (cameraOnly) return camera;
         const light = shotLighting(clip, recorded, camera, takeTime);
         const selected = clip.selection ? objects.filter(([id]) => visibleObject(clip.selection, id)) : objects;
-        const usage = selected.reduce((level, [id, asset]) =>
-          Math.max(level, meshFields(clip.bindings?.get(id)?.mesh ?? take.scene.assets[asset])), 0);
+        let usage = 0, previous, rigid;
+        for (const row of selected) {
+          const mesh = clip.bindings?.get(row[0])?.mesh ?? take.scene.assets[row[1]];
+          if (mesh !== previous) usage = Math.max(usage, meshFields(mesh));
+          previous = mesh;
+        }
         return { kind: 'scene3d', view: camera, background, ...fieldClock(usage, poseTime, light), ...(light && { light }), ...(clip.tracing && { tracing: clip.tracing }), caption: clip.caption,
-          objects: selected.map(([id, asset, x, y, z, yaw, scale, amounts, turns]) => {
-            const replacement = clip.bindings?.get(id)?.mesh;
-            const rest = replacement ?? take.scene.assets[asset];
+          objects: selected.map(row => {
+            const id = row[0], replacement = clip.bindings?.get(id)?.mesh;
+            const rest = replacement ?? take.scene.assets[row[1]];
+            if (row.length === 7 && (rest === rigid || !rest.some(part => part.waves || part.mirror?.drift))) {
+              rigid = rest;
+              return { id, mesh: rest, position: [row[2], row[3], row[4]], yaw: row[5], scale: row[6] };
+            }
+            const [, , x, y, z, yaw, scale, amounts, turns] = row;
             const keyed = replacement ? undefined : Array.isArray(amounts) ? amounts : amounts?.shapes;
             let playback, actor, action;
             if (amounts?.clip && rest[0]?.skin) {
