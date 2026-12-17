@@ -1,7 +1,7 @@
 # LAM WebRender compatibility check
 
-**Named morph deltas and numerical timing pass independent checks.**
-The original skin still exceeds the joint limit.
+**The original skin imports with `compactSkin = true`.** Named morph
+deltas, bind weights and numerical timing pass independent checks.
 This check reads the upstream [ARKit example and expression data][examples]
 separately. It never drives, renders, exports or redistributes a subject. No
 model weights, external viewer or inference service are involved. There is
@@ -26,13 +26,13 @@ different assets. The parser assumes this exact layout.
 ## Measured on Riffglass [c4d3b523][base]
 
 Python 3.12.14, NumPy 2.3.5 and Node 24.22.3 on Linux. The output includes hashes
-of the fixtures, importer, morph evaluator and resampler. The named test
-below uses the newer importer.
+of the fixtures, importer, morph evaluator and resampler. The palette and
+named selection checks below use the newer importer.
 
 | Input | Observation | Implication |
 | --- | --- | --- |
 | `arkit/p2-1.zip` | 4,093,443 bytes. Four payloads total 7,404,409 bytes before compression. | This bundle differs from [the FLAME export][flame] that also needs parameters, a bone tree and weights. |
-| `skin.glb` | 20,018 positions, 39,904 triangles, 262 joints. Only positions, joint indices and weights in the base attributes. | The raw importer reports `RG443` at the [256-joint limit][rig]. The GLB alone cannot recover the splat appearance. |
+| `skin.glb` | 20,018 positions, 39,904 triangles, 262 joints. Only positions, joint indices and weights in the base attributes. | Default import reports `RG443` at the [256-joint limit][rig]. The GLB alone cannot recover the splat appearance. |
 | Sparse position morphs | 51 distinct finite nonzero arrays. 188,603 affected rows, 720–7,287 per target, 14,085 unique vertices affected. Dense float32 storage would take 12,251,016 bytes before any GPU or triangle expansion. | Numerical differences establish neither anatomical quality nor useful expression intensity. |
 | `animation.glb` | 12 clips, each addressing 170 joint names shared with the skin. | Separate skeletal clips are absent from the skin import. No retargeting tested. |
 | `offset.ply` and `vertex_order.json` | 20,018 finite rows of 17 floats each and a permutation of 0…20,017. | Matching cardinality does not establish mapping direction, pose fidelity or relighting support. |
@@ -46,9 +46,18 @@ triangles across ten parts. The [default import][limit] takes the first
 eight targets, all for the mouth. It omits `jawOpen`, `mouthClose` and both
 blinks. The check emits no converted asset.
 
-## Named selection on Riffglass [62b4da03][named]
+## Palette and named selection on Riffglass [d17d61d2](https://github.com/vaishakh3/riffglass/commit/d17d61d2e5d3e725439be1cad81b16dc993eb201)
 
-After the same in-memory pruning, [explicit selection][select] kept the
+With `compactSkin = true` the importer accepts the original GLB and keeps
+six weighted slots and four ancestors. We compared this path with the
+independent in-memory rewrite above. A single digest covers the positions,
+triangle boundaries, 170,435 normalized influences at 119,712 corners, joint
+indices, rest transforms, fixed parent transforms and inverse binds. Both
+paths returned `190036a36a8c238a6bd1c7a6572c91cb441632d04d9525f4f532065a698df9e4`.
+See `archive.compactImport`. External animation clips stay separate. Do
+not discard their original skeleton or presume that all clips retarget.
+
+Using the original bytes, [explicit selection][select] kept the
 following controls together, in request order. Source slots start at zero.
 
 | Control | Source slot | Control | Source slot |
@@ -60,7 +69,7 @@ following controls together, in request order. Source slots start at zero.
 
 Across seven separate imports of up to eight shapes, all 51 labels, original
 slots and lowercase aliases matched. NumPy expanded each sparse accessor in
-triangle order before pruning. The importer returned the same deltas across
+triangle order before import. The importer returned the same deltas across
 all 119,712 corners per shape, including zero offsets. The check compares
 SHA-256 digests of little-endian float64 components with signed zero normalized.
 

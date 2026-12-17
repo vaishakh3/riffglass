@@ -50,10 +50,10 @@ are separate. Check the [project status](../../README.md) and
 1. **Hold back a second view.** Compare untextured fits from the same front
    portrait with and without depth estimates. Score the unseen profile and
    eye contours. Move the light to expose baked shadows. For a Gaussian
-   comparison, first solve the [WebRender import failures](WEB-RENDER.md).
-   The sample had 262 joints against a limit of 256. After pruning the
-   joints, default import omitted jaw opening and both blinks. Named
-   selection recovered their sparse offsets. Seven independent imports
+   comparison, [WebRender's 262-joint skin](WEB-RENDER.md) now fits with
+   `compactSkin = true`. The ten retained joints and 170,435 influences
+   matched an independent reduction. Default target order omitted jaw
+   opening and both blinks. Named selection recovered their sparse offsets. Seven independent imports
    preserved all 51 channels across 119,712 triangle corners each. Three
    synthetic blends matched the independent reference exactly in bind space.
    The runtime still accepts eight active shapes per mesh.

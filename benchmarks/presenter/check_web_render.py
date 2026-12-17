@@ -117,6 +117,60 @@ CONTROLS = ("jawOpen", "eyeBlinkLeft", "eyeBlinkRight", "mouthSmileRight",
 PROBES = ((0,) * 8, (7, 1, 6, 2, 4, 0, 3, 5), (0, 6, 2, 4, 1, 7, 5, 3))  # eighths
 
 
+def compact_probe(original, reduced_copy, original_count, kept):
+    """Compare automatic compaction to the independent NumPy rewrite."""
+    script = """
+      import assert from 'node:assert/strict';
+      import {readFileSync} from 'node:fs';
+      import {createHash} from 'node:crypto';
+      import {importGlb} from './src/gltf-import.mjs';
+      const input = readFileSync(0), split = input.readUInt32LE(8);
+      const {shapes} = JSON.parse(process.argv[1]);
+      const read = (bytes, compactSkin) => {
+        let report;
+        const parts = importGlb(bytes, undefined, undefined, undefined, undefined,
+          {shapes, compactSkin, report: r => { report = r; }});
+        const {joints, rig} = parts[0].skin;
+        const weighted = new Set(), digest = createHash('sha256');
+        let corners = 0, influences = 0;
+        for (const p of parts) {
+          assert.equal(p.bind.length, p.polygons.length);
+          assert.equal(p.skin, parts[0].skin);
+          for (const tri of p.bind) for (const weights of tri) {
+            assert.ok(weights.length >= 1 && weights.length <= 4);
+            let total = 0;
+            for (const [index, value] of weights) {
+              assert.ok(Number.isInteger(index) && index >= 0 && index < joints.length && value > 0);
+              weighted.add(index);
+              total += value;
+              influences++;
+            }
+            assert.ok(Math.abs(total - 1) < 1e-12);
+            corners++;
+          }
+          // Hash boundaries, positions, slot indices and all normalized weights.
+          digest.update(JSON.stringify([p.polygons, p.bind]));
+        }
+        digest.update(JSON.stringify([joints, rig.rest, rig.before, rig.inverse]));
+        return {pair: {bindingSha256: digest.digest('hex'), corners, influences,
+          weighted: weighted.size, slots: joints.length, parts: parts.length},
+          report: report.skin};
+      };
+      const a = read(input.subarray(0,split), true);
+      const b = read(input.subarray(split), false);
+      assert.deepEqual(a.pair, b.pair);
+      assert.equal(b.report, undefined);
+      console.log(JSON.stringify({...a.pair, ...a.report}));
+    """
+    args = json.dumps(dict(shapes=CONTROLS))
+    run = subprocess.run(["node", "--input-type=module", "-e", script, args],
+                         input=original + reduced_copy, stdout=subprocess.PIPE, timeout=240, check=True)
+    stats = json.loads(run.stdout)
+    require((stats["sourceCount"], stats["kept"], stats["dropped"], stats["fixed"]) ==
+            (original_count, kept, original_count - kept, 0), "Skin palette mismatch")
+    return stats
+
+
 def named_probe(data, names, expected, poses):
     # Compare displacements around zero. No performance input. The importer
     # returns only digests and slot labels across the process boundary.
@@ -129,7 +183,7 @@ def named_probe(data, names, expected, poses):
       import {createShapeMotion} from './src/shape-motion.mjs';
       const input = readFileSync(0), {batches, probes} = JSON.parse(process.argv[1]);
       const read = (shapes, report, bytes=input) =>
-        importGlb(bytes, undefined, undefined, undefined, undefined, {shapes, report});
+        importGlb(bytes, undefined, undefined, undefined, undefined, {shapes, report, compactSkin:true});
       assert.throws(() => read(['tongueOut']), {code:'RG443', message:/No GLB morph target.*tongueOut/});
       assert.throws(() => read(['jawOpen', 'jawopen']), {code:'RG443', message:/distinct shape names/});
       // Equal-length replacement inside the diagnostic JSON chunk only.
@@ -297,8 +351,11 @@ def structure(parts):
         plyRows=n, plyFields=fields, permutation=len(order),
         rawImport=import_probe(parts["skin.glb"]),
         prunedImport=import_probe(pruned),
-        namedImport=named_probe(pruned, names, expected, poses),
+        compactImport=compact_probe(parts["skin.glb"], pruned, len(members), len(keep)),
+        namedImport=named_probe(parts["skin.glb"], names, expected, poses),
     )
+    require((report["compactImport"]["weighted"], report["compactImport"]["corners"]) ==
+            (len(weighted), len(indices)), "Skin coverage mismatch")
     return report, names
 
 
