@@ -1622,6 +1622,46 @@ ${graphics.thinFilm.shader('glsl')}`);
   const cache = new Map();
   const maps = new Map();
   const rgb = hex => [1, 3, 5].map(i => Number.parseInt(hex.slice(i, i + 2), 16) / 255);
+  const toLinear = value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+
+  // Uniform values survive program switches. A location belongs to one
+  // linked program, so evicting a variant also releases its snapshots.
+  // Compare components, since the host can edit a vector in place.
+  const inputs = new WeakMap();
+  function uniformChanged(location, x, y, z) {
+    if (location == null) return false;
+    const last = inputs.get(location);
+    if (!last) inputs.set(location, [x, y, z]);
+    else {
+      if (Object.is(x, last[0]) && Object.is(y, last[1]) && Object.is(z, last[2])) return false;
+      last[0] = x;
+      last[1] = y;
+      last[2] = z;
+    }
+    return true;
+  }
+  function set1i(location, x) {
+    if (uniformChanged(location, x)) gl.uniform1i(location, x);
+  }
+  function set1f(location, x) {
+    if (uniformChanged(location, x)) gl.uniform1f(location, x);
+  }
+  function set2f(location, x, y) {
+    if (uniformChanged(location, x, y)) gl.uniform2f(location, x, y);
+  }
+  function set3f(location, x, y, z) {
+    if (uniformChanged(location, x, y, z)) gl.uniform3f(location, x, y, z);
+  }
+  function set3i(location, x, y, z) {
+    if (uniformChanged(location, x, y, z)) gl.uniform3i(location, x, y, z);
+  }
+  function set3fv(location, values) {
+    if (uniformChanged(location, values[0], values[1], values[2])) gl.uniform3fv(location, values);
+  }
+  function radiance(location, color, strength, gain = 1) {
+    if (uniformChanged(location, color, strength, gain)) gl.uniform3fv(location, rgb(color).map(value => toLinear(value) * strength * gain));
+  }
+
   // The table of skyReflectance() in graphics.mjs, read with linear filtering on unit 7.
   const shine = gl.createTexture();
   gl.activeTexture(gl.TEXTURE7);
@@ -1869,7 +1909,6 @@ ${graphics.thinFilm.shader('glsl')}`);
     const view = capture && !below ? { ...scene.view, eye: reflection.eye } : scene.view;
     const perspective = view.mode === 'perspective';
     const focal = perspective ? 1 / Math.tan(view.size * Math.PI / 360) : 2 / view.size;
-    const toLinear = value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
     // Every drifting part in a scene tells the same time.
     const driftTime = objects.find(object => object.drift !== undefined)?.drift ?? 0;
     const glow = !capture && light?.bloom && floats ? glareBuffers(canvas.width, canvas.height) : undefined;
@@ -2007,28 +2046,30 @@ ${graphics.thinFilm.shader('glsl')}`);
     }
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     if (capture) gl.disable(gl.SCISSOR_TEST);
-    gl.uniform3fv(uniforms.eye, view.eye);
-    gl.uniform3fv(uniforms.forward, forward);
-    gl.uniform3fv(uniforms.right, right);
-    gl.uniform3fv(uniforms.up, up);
-    gl.uniform2f(uniforms.projection, focal * canvas.height / canvas.width, focal);
-    gl.uniform2f(uniforms.lensShift, view.shift?.[0] ?? 0, view.shift?.[1] ?? 0);
+    set3fv(uniforms.eye, view.eye);
+    set3fv(uniforms.forward, forward);
+    set3fv(uniforms.right, right);
+    set3fv(uniforms.up, up);
+    set2f(uniforms.projection, focal * canvas.height / canvas.width, focal);
+    set2f(uniforms.lensShift, view.shift?.[0] ?? 0, view.shift?.[1] ?? 0);
     if (light) {
-      gl.uniform3fv(uniforms.toSun, light.toSun);
-      gl.uniform3fv(uniforms.sunLight, rgb(light.sun).map(value => toLinear(value) * light.sunStrength));
-      gl.uniform3fv(uniforms.skyLight, rgb(light.sky).map(value => toLinear(value) * light.skyStrength * (light.image?.strength ?? 1)));
+      set3fv(uniforms.toSun, light.toSun);
+      radiance(uniforms.sunLight, light.sun, light.sunStrength);
+      radiance(uniforms.skyLight, light.sky, light.skyStrength, light.image?.strength ?? 1);
       if (light.image) {
         gl.uniform1fv(uniforms.skyRough, bindSky(light.image.texture));
         gl.activeTexture(gl.TEXTURE0);
       }
-      if (light.ground) gl.uniform3fv(uniforms.groundLight, rgb(light.ground).map(value => toLinear(value) * light.skyStrength));
-      gl.uniform1f(uniforms.shadows, light.shadows ?? 0);
+      if (light.ground) radiance(uniforms.groundLight, light.ground, light.skyStrength);
+      set1f(uniforms.shadows, light.shadows ?? 0);
       const displayFog = Boolean(light.fog?.space);
-      const fog = light.fog ? rgb(light.fog.color) : [0, 0, 0];
-      gl.uniform4f(uniforms.fog, ...(displayFog ? fog : fog.map(toLinear)), displayFog ? 1 : 0);
-      gl.uniform3f(uniforms.fogRange, light.fog?.density ?? light.fog?.start ?? 0, light.fog?.density ? 0 : light.fog?.end ?? 1,
+      if (uniformChanged(uniforms.fog, light.fog?.color, displayFog)) {
+        const fog = light.fog ? rgb(light.fog.color) : [0, 0, 0];
+        gl.uniform4f(uniforms.fog, ...(displayFog ? fog : fog.map(toLinear)), displayFog ? 1 : 0);
+      }
+      set3f(uniforms.fogRange, light.fog?.density ?? light.fog?.start ?? 0, light.fog?.density ? 0 : light.fog?.end ?? 1,
         light.fog?.falloff === 'smooth' ? 1 : 0);
-      gl.uniform1f(uniforms.exposure, light.exposure ?? 1);
+      set1f(uniforms.exposure, light.exposure ?? 1);
       const lamps = light.lamps ?? [];
       if (lamps.length) {
         const radians = Math.PI / 180;
@@ -2095,7 +2136,7 @@ ${graphics.thinFilm.shader('glsl')}`);
       const frame = sunFrame;
       const veilWidth = frame.size * (frame.around ? 3 : frame.focus ? 2 : 1);
       const place = (names, { center, radius, deep }) => {
-        gl.uniform3fv(names.toSun, frame.toSun);
+        set3fv(names.toSun, frame.toSun);
         gl.uniform3fv(names.shadowCenter, center);
         gl.uniform3fv(names.shadowRight, frame.right);
         gl.uniform3fv(names.shadowUp, frame.up);
@@ -2234,7 +2275,7 @@ ${graphics.thinFilm.shader('glsl')}`);
     const shadowCalls = calls;
     const shadowMaps = redraw.filter(Boolean).length + (updateLamps ? frames.length : 0);
     const reusedShadowMaps = parts.filter(Boolean).length + frames.length - shadowMaps;
-    if (light) gl.uniform1i(uniforms.veiled, veiled);
+    if (light) set1i(uniforms.veiled, veiled);
     for (const [batch, , poses] of batches) upload(batch, poses);
     let opaquePicture;
     const opacityOf = range => capture && range.glass ? range.shadowOpacity : range.opacity ?? 1;
@@ -2243,9 +2284,9 @@ ${graphics.thinFilm.shader('glsl')}`);
       if (range.paint) {
         const { tint, albedo, surface, glow } = range.paint;
         if (used.compact) {
-          gl.uniform3fv(uniforms.skinColor, light ? albedo : tint);
-          gl.uniform3fv(uniforms.skinFinish, surface);
-          gl.uniform3fv(uniforms.skinGlow, glow);
+          set3fv(uniforms.skinColor, light ? albedo : tint);
+          set3fv(uniforms.skinFinish, surface);
+          set3fv(uniforms.skinGlow, glow);
         } else {
           // For a mix of compact and ordinary meshes, leave a single shader
           // bound and supply constant values on the disabled attributes.
@@ -2295,8 +2336,8 @@ ${graphics.thinFilm.shader('glsl')}`);
       const wrapsMap = name => Boolean((repeat && placements?.[name]?.set !== 1) || placements?.[name]?.wrap);
       if (used.independent) gl.uniform1i(uniforms.independentMaps, Number(Boolean(placements)));
       const scale = placements ? undefined : repeat;
-      gl.uniform2f(uniforms.tiling, scale?.[0] ?? 1, scale?.[1] ?? 1);
-      gl.uniform3i(uniforms.mapped, Number(Boolean(light && surfaceMap)), Number(Boolean(light && glowMap)), Number(Boolean(light && shadeMap)));
+      set2f(uniforms.tiling, scale?.[0] ?? 1, scale?.[1] ?? 1);
+      set3i(uniforms.mapped, Number(Boolean(light && surfaceMap)), Number(Boolean(light && glowMap)), Number(Boolean(light && shadeMap)));
       for (const [unit, map, name] of [[8, surfaceMap, 'surfaceMap'], [9, glowMap, 'glowMap'], [10, shadeMap, 'shadeMap']]) {
         if (!light || !map) continue;
         gl.activeTexture(gl.TEXTURE0 + unit);
@@ -2304,21 +2345,21 @@ ${graphics.thinFilm.shader('glsl')}`);
         bindMap(map, soft, unit === 9, range.filter?.linear);
         gl.activeTexture(gl.TEXTURE0);
       }
-      gl.uniform1i(uniforms.textured, Number(Boolean(texture)));
-      gl.uniform1f(uniforms.anisotropy, soft ? range.filter?.taps ?? 8 : 1);
-      gl.uniform1i(uniforms.linearMaps, +Boolean(range.filter?.linear));
+      set1i(uniforms.textured, Number(Boolean(texture)));
+      set1f(uniforms.anisotropy, soft ? range.filter?.taps ?? 8 : 1);
+      set1i(uniforms.linearMaps, +Boolean(range.filter?.linear));
       wraps = wrapsMap('texture');
       if (texture) bindMap(texture, soft, true, range.filter?.linear);
-      gl.uniform1f(uniforms.normalScale, light && normalMap ? normalScale : 0);
+      set1f(uniforms.normalScale, light && normalMap ? normalScale : 0);
       if (light && normalMap && normalScale > 0) {
-        gl.uniform1f(uniforms.normalTiling, normalRepeat ?? 1);
+        set1f(uniforms.normalTiling, normalRepeat ?? 1);
         gl.activeTexture(gl.TEXTURE6);
         wraps = Boolean(normalRepeat) || wrapsMap('normalMap');
         bindMap(normalMap, soft);
         wraps = Boolean(repeat);
         gl.activeTexture(gl.TEXTURE0);
       }
-      gl.uniform1f(uniforms.opacity, opacityOf(range));
+      set1f(uniforms.opacity, opacityOf(range));
     };
     if (capture || mirrored) gl.uniform4fv(uniforms.mirrorPlane, reflection?.plane ?? [0, 0, 0, 0]);
     if (capture) {
@@ -2432,7 +2473,7 @@ ${graphics.thinFilm.shader('glsl')}`);
         }
         pointInstances(current[0], current.places.get(object));
         const seen = current.seen;
-        gl.uniform1f(uniforms.opacity, 0);
+        set1f(uniforms.opacity, 0);
         for (const { range, count } of current.depthSpans) {
           if (used.doubleSided) drawSides(range);
           gl.drawElementsInstanced(gl.TRIANGLES, count, indexType, range.offset * indexBytes, 1);
@@ -2441,7 +2482,7 @@ ${graphics.thinFilm.shader('glsl')}`);
         for (const range of seen) {
           if (used.doubleSided) drawSides(range);
           if (range !== prepared) prepare(prepared = range);
-          else gl.uniform1f(uniforms.opacity, opacityOf(range));
+          else set1f(uniforms.opacity, opacityOf(range));
           gl.drawElementsInstanced(gl.TRIANGLES, range.count, indexType, range.offset * indexBytes, 1);
           triangles += range.count / 3;
           calls++;
