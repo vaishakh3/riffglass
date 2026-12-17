@@ -28,7 +28,7 @@ def _rows(count):
 def _reading(project, count):
     end_sample = count * seq.STEP
     proof, meta, speech, _, pcm = seq._project(project)
-    require("identity" in meta and meta.get("alignmentSha256") == proof["alignmentSha256"]
+    require(isinstance(meta.get("identity"), dict) and meta.get("alignmentSha256") == proof["alignmentSha256"]
             and meta.get("mediaSha256") == proof["mediaSha256"], "Use an aligned portrait reading")
     start, end = speech["words"][0]["startSample"], speech["words"][-1]["endSample"]
     phones = speech.get("phones")
@@ -39,15 +39,18 @@ def _reading(project, count):
     require(not any(pcm[4 * end_sample:]), "The cut would discard non-silent audio")
     source = dict(**proof, line=speech["line"], words=[start, end], neutral=meta["identity"]["neutralSha256"],
                   guides=meta["identity"]["guidesSha256"])
-    return source, pcm[:4 * end_sample]
+    return source, pcm[:4 * end_sample], meta["identity"]["id"]
 
 
 def _inputs(a, b, a_frames, b_frames, frames_per_take):
     # The lag check needs more than its two 200 ms margins.
     require(type(frames_per_take) is int and 10 <= frames_per_take <= DEFAULT,
             "Choose 10–60 frames per take")
-    first, left = _reading(a, frames_per_take)
-    second, right = _reading(b, frames_per_take)
+    first, left, left_id = _reading(a, frames_per_take)
+    second, right, right_id = _reading(b, frames_per_take)
+    # The v1 receipt already binds the IDs through the performance digests.
+    # Keep that layout so older cuts still verify with their original inputs.
+    require(left_id == right_id, "Both takes must share the same fitted portrait ID")
     require(all(first[k] == second[k] for k in ("identitySha256", "performer", "neutral", "guides", "geometry")),
             "Both takes must share the same fitted identity and meshes")
     require(first["line"] != second["line"] and left != right, "Use two different performances")

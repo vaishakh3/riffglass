@@ -17,8 +17,9 @@ abrupt return to the starting pose make the cut easy to hear and see.
 
 The [delivery check](mara-cycles.json) found 102 displayed pictures at
 24 fps, 204,000 presented stereo sample frames at 48 kHz and zero measured
-audio delay on each side of the edit. It checked the shared identity,
-neutral positions, hair guides and six model hashes before encoding.
+audio delay on each side of the edit. It compared the recorded identity and
+neutral geometry digests and verified the hair guides and six model files
+before encoding. The `performer` field names the underlying Mira rig.
 [Reproduce the cut](../../../benchmarks/presenter/PAIR.md#cut-a-short-cycles-sample).
 
 The two five-second **software previews** use 432 × 768 and a plain set.
@@ -68,6 +69,9 @@ The [coverage map](mara-coverage.png) marks 296,360 of Mara's 933,127 mapped tex
 [Move the key light across the bare mesh](mara-clay-relight.png). These views isolate the head surface before assembly. The open eye sockets and neck edge show where the other parts attach.
 
 ## What changed when the script changed
+
+The measurements below cover both full five-second readings. Frame 54 of
+A falls outside the shorter Cycles cut.
 
 | Check on Mara | A | B |
 | --- | --- | --- |

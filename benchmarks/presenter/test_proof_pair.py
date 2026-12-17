@@ -102,6 +102,17 @@ class ProofPairTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "same fitted"):
             pair._inputs(*self.args, 60)
 
+    def test_missing_or_changed_portrait_id_before_render(self):
+        meta = seq._json(self.b / "performance.json")[0]
+        meta["identity"]["id"] = "other"
+        save(self.b / "performance.json", meta)
+        with self.assertRaisesRegex(ValueError, "same fitted portrait ID"):
+            pair._inputs(*self.args, 51)
+        meta["identity"] = None
+        save(self.b / "performance.json", meta)
+        with self.assertRaisesRegex(ValueError, "aligned portrait"):
+            pair._inputs(*self.args, 51)
+
     def test_missing_stale_or_repeated_frame(self):
         self.frames()
         file = self.fb / "0059.png"

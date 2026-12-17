@@ -149,11 +149,14 @@ Use the `reading/project` and `frames` directories from each entry in
 `pair.json` as A, B, A_FRAMES and B_FRAMES below. The example uses pictures
 0–50 from each take and cuts directly to the second performance at frame 51.
 At 24 fps this yields 102 frames over 4.25 seconds. The new entrance may
-change head position or expression abruptly. Both full five-second takes
-remain separate.
+change head position or expression abruptly. The five-second projects
+remain independent. This example builds with your checkout. The
+[published sample](../../docs/benchmarks/portrait/mara-cycles.json)
+records the earlier source and renderer revisions. It used Blender 4.3.2
+and Open Image Denoise 2.5.1.
 
 ```sh
-python3 -B "$p/pair.py" "$out" --render cycles --frames $(seq 0 50)
+python3 -B "$p/pair.py" "$out" --render cycles --frames $(seq 0 50) --oidn ../oidn/bin/oidnDenoise
 python3 -B "$p/proof_pair.py" --frames-per-take 51 A B A_FRAMES B_FRAMES ../sample
 python3 -B "$p/proof_pair.py" --verify --frames-per-take 51 A B A_FRAMES B_FRAMES ../sample
 ```
