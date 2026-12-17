@@ -5,7 +5,7 @@ import { createStageRenderer } from '../src/stage-gl.mjs';
 
 // Capture effective bindings at clears, uploads and draws. Handles start at
 // the same value per renderer so a cached and an uncached run can be compared.
-function record(exclusiveContext) {
+function record(exclusiveContext, graphics = createGraphics()) {
   let next = 0, unit = 0;
   const state = { textures: [] }, calls = [], commands = [];
   const gl = new Proxy({
@@ -28,6 +28,8 @@ function record(exclusiveContext) {
         if (key === 'bindFramebuffer') state[a] = b;
         if (key === 'viewport' || key === 'clearColor') state[key] = args;
         if (key === 'texSubImage2D') commands.push([key, unit, state.textures[unit], ...args.slice(2, 6)]);
+        if (key === 'bufferSubData') commands.push([key, b, args[2].slice(args[3], args[3] + args[4])]);
+        if (key === 'vertexAttribPointer') commands.push([key, ...args]);
         if (key === 'clear') commands.push([key, a, state.FRAMEBUFFER, state.clearColor]);
         if (key === 'drawArrays' || key === 'drawElementsInstanced') {
           commands.push([key, ...args, structuredClone(state)]);
@@ -36,7 +38,7 @@ function record(exclusiveContext) {
     },
   });
   const canvas = { width: 640, height: 360, getContext: () => gl };
-  const stage = createStageRenderer(canvas, createGraphics(), { exclusiveContext });
+  const stage = createStageRenderer(canvas, graphics, { exclusiveContext });
   return {
     gl,
     run(scene, width) {
@@ -106,4 +108,48 @@ test('private WebGL stage reuses direct bindings, shared stage restores them bet
   compare();
   for (let i = 0; i < 70; i++) compare({ ...scene, objects: [actor('mesh' + i)] });
   compare();
+});
+
+test('dense WebGL stages preserve uploads, draw order and changes in instance layout', () => {
+  const scalar = createGraphics(), frustum = scalar.frustum;
+  scalar.frustum = (...args) => {
+    const include = frustum(...args);
+    return object => include(object);
+  };
+  const fast = record(true), control = record(true, scalar);
+  const mesh = [{ kind: 'box', center: [0, 0, 0], size: [0.5, 0.5, 0.5], color: '#77cc99' }];
+  const objects = Array.from({ length: 321 }, (_, i) => ({
+    position: [i % 12 * 0.2, 0, (i % 7) - 6], yaw: i * 7, scale: 1, mesh,
+  }));
+  const scene = { kind: 'scene3d', view, objects, background: '#ffffff' };
+  const check = (next = scene) => {
+    const result = fast.run(next);
+    assert.deepEqual(result, control.run(next));
+    return result.stats;
+  };
+  assert.equal(check().visibleInstances, objects.length);
+  assert.equal(check().uploads, 0);
+  objects[300].position[0] = 100;
+  assert.equal(check().culled, 1);
+  objects[299].yaw += 4;
+  assert.equal(check().uploads, 1);
+  objects[298].spin = [0.6, 0, 0, 0.8];
+  check();
+  delete objects[298].spin;
+  check();
+  const glass = [{ ...mesh[0], opacity: 0.5 }];
+  for (const o of objects) {
+    o.mesh = glass;
+    o.position[0] = 100;
+  }
+  for (const i of [0, 1, 20, 320]) objects[i].position[0] = 0;
+  assert.equal(check().visibleInstances, 4);
+  objects.reverse();
+  check();
+  objects[10].mesh = mesh;
+  objects[10].position[0] = 0;
+  check();
+  check({ ...scene, light: { ...light, shadows: 0.5 } });
+  check({ ...scene, view: { ...view, target: [0, 0, 10] } });
+  check();
 });

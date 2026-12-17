@@ -52,6 +52,43 @@ test('rotated bounds agree with a corner oracle for orthographic, shifted, pitch
   assert.ok(!visible(object(box([1, 1, 1]), [0, 0, 7])));
 });
 
+test('dense block culling keeps exact per-object order after camera and pose changes', () => {
+  const mesh = box([2.8, 0.2, 0.7], '#ff0000', [3, -1, 0.7]);
+  const objects = Array.from({ length: 527 }, (_, i) =>
+    object(mesh, [(i % 16 - 8) * 0.18, 0.5, Math.floor(i / 16) - 20], i * 37, 0.17 + i % 7 * 0.08));
+  const check = (inView, single) => {
+    const blocks = inView.blocks(objects);
+    if (single !== undefined) assert.equal(blocks.single, single);
+    const expected = objects.filter(inView);
+    assert.equal(blocks.kept.length, expected.length);
+    expected.forEach((o, i) => assert.equal(blocks.kept[i], o));
+  };
+  const front = graphics.frustum(perspective, 16 / 9);
+  assert.equal(front.blocks(objects.slice(0, 256)), undefined);
+  check(front, true);
+  for (const view of [orthographic, perspective, { ...perspective, roll: 21, shift: [0.18, -0.3] }]) {
+    const basis = graphics.cameraBasis(view);
+    for (const axis of Object.values(basis)) axis[1] *= -1;
+    for (const aspect of [0.45, 2]) check(graphics.frustum(view, aspect, basis));
+  }
+  objects[295].position[0] = 4;
+  objects[295].scale = 1.4;
+  objects[295].yaw = 179;
+  check(front, true);
+  objects[200].spin = [0, 0.6, 0, 0.8];
+  objects[201].mesh = box([3, 3, 3]);
+  objects[202].skinBox = { center: [20, 0, -1], half: [1, 1, 1] };
+  check(front, false);
+  // The float32 tolerance matters even to a block just outside the viewport.
+  const far = graphics.frustum({ ...orthographic, eye: [8e6, 0, 6], target: [8e6, 0, 0] }, 1);
+  const cube = box([1, 1, 1]);
+  for (let i = 0; i < objects.length; i++) objects[i] = object(cube, [8e6 + (i < 256 ? 12 : 120), 0, 0]);
+  assert.equal(objects.filter(far).length, 256);
+  check(far);
+  objects.reverse();
+  check(far);
+});
+
 function shadowScene() {
   const wall = box([5, 5, 0.2]);
   const caster = box([0.7, 1.2, 0.8], '#ff0000');

@@ -501,7 +501,68 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         planes.push([...normal, perspective ? 0 : extent]);
       }
     }
-    return withinPlanes(eye, planes);
+    const visible = withinPlanes(eye, planes);
+    visible.blocks = objects => rigidBlocks(objects, eye, planes, visible);
+    return visible;
+  }
+
+  // Dense layers usually end in runs of nearby props sharing one mesh.
+  // Refit each block in source order. No retained transforms or spatial index.
+  function rigidBlocks(objects, eye, planes, visible) {
+    if (objects.length <= 256) return;
+    const mesh = objects.at(-1).mesh;
+    if (!mesh || mesh !== objects.at(-2).mesh) return;
+    const { center, half } = volume(mesh);
+    // The XZ sum encloses every yaw, including an off-center mesh.
+    const extent = Math.max(Math.abs(center[0]) + half[0] + Math.abs(center[2]) + half[2],
+      Math.abs(center[1]) + half[1]);
+    const origin = Math.max(1, Math.abs(eye[0]), Math.abs(eye[1]), Math.abs(eye[2]));
+    const kept = [];
+    let single = true, skipped = false;
+    for (let start = 0; start < objects.length; start += 16) {
+      // Stop grouping a scattered or mixed list after eight inconclusive blocks.
+      if (start === 128 && !skipped) {
+        for (let i = start; i < objects.length; i++) if (visible(objects[i])) kept.push(objects[i]);
+        return { kept, single: false };
+      }
+      const end = Math.min(start + 16, objects.length);
+      let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity, size = 0;
+      let i = start;
+      for (; i < end; i++) {
+        const o = objects[i];
+        if (o.mesh !== mesh || o.spin || o.skinBox || o.jointBase || !Number.isFinite(o.yaw * Math.PI)) break;
+        const p = o.position;
+        x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]);
+        y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]);
+        z0 = Math.min(z0, p[2]); z1 = Math.max(z1, p[2]);
+        size = Math.max(size, Math.abs(o.scale));
+      }
+      let inside = false, outside = false;
+      if (i !== end) single = false;
+      else {
+        // withinPlanes' float32 pad includes translation by eye and center,
+        // so bound it by more than 3 * 2e-6 times the largest input.
+        const radius = size * extent;
+        const margin = radius + 1e-5 * Math.max(origin, radius, -x0, x1, -y0, y1, -z0, z1);
+        const x = (x0 + x1) * 0.5 - eye[0], y = (y0 + y1) * 0.5 - eye[1], z = (z0 + z1) * 0.5 - eye[2];
+        const w = (x1 - x0) * 0.5 + margin, h = (y1 - y0) * 0.5 + margin, t = (z1 - z0) * 0.5 + margin;
+        inside = Number.isFinite(margin);
+        for (const plane of planes) {
+          const a = plane[0], b = plane[1], d = plane[2];
+          const distance = a * x + b * y + d * z + plane[3];
+          const support = Math.abs(a) * w + Math.abs(b) * h + Math.abs(d) * t;
+          if (distance < -support) {
+            outside = true;
+            break;
+          }
+          if (distance <= support) inside = false;
+        }
+        if (inside || outside) skipped = true;
+      }
+      if (outside) continue;
+      for (i = start; i < end; i++) if (inside || visible(objects[i])) kept.push(objects[i]);
+    }
+    return { kept, single };
   }
 
   // Caster visibility belongs to the light. A sun cascade clips only in

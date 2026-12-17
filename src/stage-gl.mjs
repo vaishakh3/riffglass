@@ -1971,13 +1971,15 @@ ${graphics.thinFilm.shader('glsl')}`);
     }
     const { width, height } = canvas;
     const inView = graphics.frustum(view, width / height, { forward, right, up });
-    const visible = objects.filter(inView);
+    const blocks = objects.length > 256 && !capture && !mirrored && !needsShadows && !skin.actors && inView.blocks?.(objects);
+    const visible = blocks?.kept ?? objects.filter(inView);
+    const rigid = blocks?.single;
     const batches = [];
     const batchOf = new Map();
     const shadowBatches = [];
     let uploads = 0, uploadedBytes = 0;
     const upload = (batch, poses) => {
-      if (!batch.spinning && poses.some(object => object.spin)) {
+      if (!batch.spinning && !rigid && poses.some(object => object.spin)) {
         // Promote only the meshes that need full rotation. Keep their vertex and index buffers.
         batch.spinning = true;
         batch.transforms = new Float32Array(0);
@@ -2003,7 +2005,8 @@ ${graphics.thinFilm.shader('glsl')}`);
         shadowBatches.push([batch, poses]);
       }
     }
-    for (const [mesh, poses] of Map.groupBy(visible, object => object.mesh)) {
+    const groups = rigid && visible.length ? [[visible[0].mesh, visible]] : Map.groupBy(visible, object => object.mesh);
+    for (const [mesh, poses] of groups) {
       const skinned = Boolean(poses[0].jointBase);
       const batch = geometry(light || skinned ? mesh : graphics.unlitMesh(mesh), skinned);
       batches.push([batch, poses.length, poses]);
@@ -2012,7 +2015,8 @@ ${graphics.thinFilm.shader('glsl')}`);
     const veils = needsShadows ? shadowBatches.some(([{ ranges }]) => ranges.some(range => range.opacity && !range.noShadow)) : Boolean(state?.veils);
     const fieldPrograms = new Set();
     const used = { spheres: light?.spheres?.length ?? 0, water: Boolean(light?.water), mist: Boolean(light?.mist && !capture), vertexColors: batches.some(([batch]) => batch.vertexColors), dielectricOnly: batches.every(([batch]) => batch.dielectricOnly),
-      compact: batches.length > 0 && batches.every(([batch]) => batch.paint), skinned: visible.some(o => o.jointBase), morphed: visible.some(o => o.jointBase < 0), spinning: visible.some(object => Boolean(object.spin)), texture: false, allTextured: true, anisotropic: false, linear: false, encoded: false, independent: false, normalMap: false, maps: false, coat: false,
+      compact: batches.length > 0 && batches.every(([batch]) => batch.paint), skinned: !rigid && visible.some(o => o.jointBase),
+      morphed: !rigid && visible.some(o => o.jointBase < 0), spinning: !rigid && visible.some(object => Boolean(object.spin)), texture: false, allTextured: true, anisotropic: false, linear: false, encoded: false, independent: false, normalMap: false, maps: false, coat: false,
       material: false, normals: false, doubleSided: false, transparent: false, transmission: false, veils };
     if (used.morphed) {
       // WebGL2 shares a program across the visible batches. Only fold a
