@@ -265,6 +265,19 @@ const operations = {
 };
 const physics = ['colliders', 'boxCollider', 'body', 'walker', 'rampColliders', 'meshColliders', 'collisionWorld'];
 
+// Only the stand-alone page needs this form. Keep the source program and its
+// fingerprint intact. The evaluator uses bound arguments (in evaluation order,
+// including defaults), never the duplicate syntax tree under args or callee.
+// A JSON string also avoids compiling thousands of JS object literals on load.
+function playerProgram(language) {
+  const text = JSON.stringify(JSON.parse(language), function (key, value) {
+    if ((key === 'args' || key === 'callee') && Array.isArray(this.bound) &&
+        ['call', 'method', 'emit', 'sound-cue'].includes(this.kind)) return undefined;
+    return value;
+  });
+  return "JSON.parse('" + text.replace(/[\\']/g, '\\$&') + "')";
+}
+
 // `deflate` returns a zlib stream of its bytes; without one, images are written as they are.
 export function createWebPackage(read, core, deflate) {
   // The mesh modules import nothing, so each runs in the page as its source with the exports returned by name.
@@ -293,6 +306,7 @@ export function createWebPackage(read, core, deflate) {
     const { language, meshes, usedNames } = plan.player ?? plan;
     const sounds = plan.sounds?.map(([id, sound]) => [id, plan.soundRecipes?.get(id) ?? sound]);
     const escape = string => string.replaceAll('<', '\\u003c');
+    const program = escape(playerProgram(language));
     const packed = packGameAssets(core, textures, meshes, deflate, plan.textureProfile);
     const assets = 'textures, models';
     const open = meshes.size || packed.images.length
@@ -338,11 +352,11 @@ export function createWebPackage(read, core, deflate) {
         withAssets(`${targets ? `const createMorphTargets = ${createMorphTargets};` : ''}
 ${needsGraphics ? `const createGraphics = ${createGraphics};` : ''}
 const runtime = ${runtime};
-(${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${JSON.stringify(value.version)}, ${escape(language)}, ${escape(JSON.stringify(sounds))}, runtime, ${renderer}, ${createGameSaveCodec}, ${createGameSaveSlot}, (sounds, unavailable) => (${createGameAudio})(sounds, unavailable, synthesizeSound), (${createGameInput})(false), ${mountGameControls}, ${maxAuthoredRecordingTicks}, ${assets}, ${createGamePictureKey}, ${themed ? mountGameTitle : 'undefined'}, ${watch}, ${escape(JSON.stringify(locales.map(({ locale, name, messages, ui }) => ({ locale, name, messages, ui }))))}${gpu});`));
+(${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${JSON.stringify(value.version)}, ${program}, ${escape(JSON.stringify(sounds))}, runtime, ${renderer}, ${createGameSaveCodec}, ${createGameSaveSlot}, (sounds, unavailable) => (${createGameAudio})(sounds, unavailable, synthesizeSound), (${createGameInput})(false), ${mountGameControls}, ${maxAuthoredRecordingTicks}, ${assets}, ${createGamePictureKey}, ${themed ? mountGameTitle : 'undefined'}, ${watch}, ${escape(JSON.stringify(locales.map(({ locale, name, messages, ui }) => ({ locale, name, messages, ui }))))}${gpu});`));
     }
     const viewEngine = value.view === 'top' ? createTopEngine : createChaseEngine;
     const { meshes: [mesh, gameMesh, arch] } = core.packTextureMeshes([value.mesh, value.gameMesh, value.arch]);
     return credited(rallyShell).replace('/* RIFFGLASS_BOOT */', () =>
-      withAssets(`(${startPlayer})(${escape(JSON.stringify({ ...value, mesh, gameMesh, arch }))}, ${escape(language)}, ${runtime}, (${createGraphics})(), ${createWebGLBatch}, ${viewEngine}, (${createGameInput})(true), ${mountGameControls}, ${assets}, ${escape(JSON.stringify(locales.map(({ locale, name, ui }) => ({ locale, name, ui }))))}, ${JSON.stringify(rallyWords)});`));
+      withAssets(`(${startPlayer})(${escape(JSON.stringify({ ...value, mesh, gameMesh, arch }))}, ${program}, ${runtime}, (${createGraphics})(), ${createWebGLBatch}, ${viewEngine}, (${createGameInput})(true), ${mountGameControls}, ${assets}, ${escape(JSON.stringify(locales.map(({ locale, name, ui }) => ({ locale, name, ui }))))}, ${JSON.stringify(rallyWords)});`));
   }
 }
