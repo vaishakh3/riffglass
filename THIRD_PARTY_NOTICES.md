@@ -21,6 +21,7 @@ npm installs these alongside the `riffglass` package. Each package carries its o
 | harfbuzzjs | 1.6.4 | MIT |
 | hono | 4.13.23 | MIT |
 | isexe | 2.0.0 | ISC |
+| meshoptimizer | 1.3.0 | MIT |
 | path-key | 3.1.1 | MIT |
 | require-from-string | 2.0.2 | MIT |
 | shebang-command | 2.0.0 | MIT |

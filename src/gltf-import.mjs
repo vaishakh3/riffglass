@@ -191,7 +191,7 @@ export function glbMeshKey(path, shapes, location, compactSkin = false) {
 // docs/formats.md lists what is read and what is dropped.
 // `decodeImage(bytes, maxSide)` fits the map to its requested profile. Without both callbacks, images are left out.
 // `unpack(document, binary, limit, fail)` undoes Draco compression (src/draco.mjs); without it such a file is refused.
-export function importGlb(bytes, location, decodeImage, toTexture, unpack, { shapes, report, compactSkin = false } = {}) {
+export function importGlb(bytes, location, decodeImage, toTexture, unpack, { unpackMeshopt, shapes, report, compactSkin = false } = {}) {
   checkCompactSkin(compactSkin, location);
   const aliases = selectedShapes(shapes, location);
   const fail = message => { throw new Diagnostic('RG443', message, location); };
@@ -203,6 +203,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack, { sha
   const { document, jsonLength } = glbDocument(bytes, fail);
   const supported = new Set(['KHR_lights_punctual', 'KHR_texture_transform', 'KHR_materials_anisotropy', 'KHR_materials_iridescence', 'KHR_materials_clearcoat', 'KHR_materials_emissive_strength',
     'KHR_materials_transmission', 'KHR_materials_ior', 'KHR_materials_volume', 'KHR_materials_dispersion']);
+  if (unpackMeshopt) supported.add('EXT_meshopt_compression').add('KHR_meshopt_compression');
   if (unpack) supported.add('KHR_draco_mesh_compression');
   supported.add('KHR_mesh_quantization');
   const instancing = 'EXT_mesh_gpu_instancing';
@@ -220,6 +221,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack, { sha
     }
     binary = bytes.subarray(chunk + 8, chunk + 8 + bytes.readUInt32LE(chunk));
   }
+  if (unpackMeshopt) binary = unpackMeshopt(document, binary, glbLimit, 3 * glbTriangleLimit, fail);
   if (unpack) binary = unpack(document, binary, 3 * glbTriangleLimit, fail);
   const [buffers, views, accessors, meshes, nodes, materials, scenes] =
     ['buffers', 'bufferViews', 'accessors', 'meshes', 'nodes', 'materials', 'scenes'].map(name => list(document[name]));
@@ -296,6 +298,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack, { sha
     const stride = view?.byteStride ?? width * size;
     const start = (view?.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
     if (!view || view.buffer !== 0 || !Number.isInteger(count) || count < 0 || count > 3 * glbTriangleLimit ||
+        (accessor.byteOffset !== undefined && (!Number.isSafeInteger(accessor.byteOffset) || accessor.byteOffset < 0)) ||
         !Number.isInteger(stride) || stride < width * size || stride > 252 || !Number.isInteger(start) || start < 0 ||
         !Number.isInteger(view.byteLength) || (view.byteOffset ?? 0) + view.byteLength > binary.length ||
         (count && start + (count - 1) * stride + width * size > (view.byteOffset ?? 0) + view.byteLength)) {

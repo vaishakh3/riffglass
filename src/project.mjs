@@ -13,6 +13,7 @@ import { Diagnostic } from './diagnostic.mjs';
 import { decodeMedia, mediaLimit, mediaPath } from './media-format.mjs';
 import { glbLimit, glbMeshKey, importGlb, importGlbLights, importGlbViews } from './gltf-import.mjs';
 import { unpackDraco } from './draco.mjs';
+import { unpackMeshopt } from './meshopt.mjs';
 const skyLimit = 4 * 1024 * 1024;
 import { decodeStill } from './ingest.mjs';
 import { largeTextureProfile, targetTextures } from './image-input.mjs';
@@ -38,7 +39,7 @@ export const core = createCore();
 const baked = new Map();
 export const maximumTake = 32 * 1024 * 1024;
 export const maxVideoFrames = 216_000;
-const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'collision3d.mjs', 'graphics.mjs', 'morph-stream.mjs', 'project.mjs', 'packages.mjs', 'texture-assets.mjs', 'ingest.mjs', 'image-input.mjs', 'png-input.mjs', 'gltf-import.mjs', 'lettering.mjs', 'draco.mjs', ...Object.keys(coreTools)];
+const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'collision3d.mjs', 'graphics.mjs', 'morph-stream.mjs', 'project.mjs', 'packages.mjs', 'texture-assets.mjs', 'ingest.mjs', 'image-input.mjs', 'png-input.mjs', 'gltf-import.mjs', 'lettering.mjs', 'draco.mjs', 'meshopt.mjs', ...Object.keys(coreTools)];
 const engineFiles = {
   Game: ['game-recording.mjs', 'stage-take.mjs', 'player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'game-title.mjs', 'game-title.css', 'game-title.html', 'game-input.mjs', 'game-controls.mjs', 'game-controls.html', 'game-controls.css', 'game-saves.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'web.mjs', 'web-package.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', ...stageFiles],
   Mesh: ['artifacts.mjs', 'glb.mjs', 'glb-parts.mjs', 'freeze-surface.mjs'],
@@ -884,7 +885,7 @@ export function loadProject(directory, sources = new Map(), {
           embedded.set(map.id, map);
           charge(width, height, location, true);
           return map;
-        }, unpackDraco, { shapes, compactSkin, report: summary => meshImports.push({ path, ...summary }) });
+        }, unpackDraco, { unpackMeshopt, shapes, compactSkin, report: summary => meshImports.push({ path, ...summary }) });
         meshes.set(key, mesh);
         return mesh;
       },

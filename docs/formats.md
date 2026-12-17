@@ -172,10 +172,22 @@ The CLI and standalone game builder use the same project setting. `budgets.textu
 | Up to 8 morph targets (position, normal and tangent offsets), [selected by name](#select-morph-targets) or taken in source order, as shapes for `.shaped(name)`, named from the mesh's `extras.targetNames`, else `shape-1`, `shape-2`, … Up to 16 animations of the morph weights as shape clips for `.playing(name)`. | Unselected targets and the mesh's starting weights. Without a selection, each primitive keeps its first 8 targets. If that leaves more than 8 distinct shapes across the file, import fails. Weights outside −1 to 2 are clamped. STEP holds the earlier weight. CUBICSPLINE keeps derivatives and nonuniform key times. Equivalent straight or smooth curves can be simplified within float precision. Tracks longer than 4,096 keys are sampled down to that many, including both endpoints. An imported shape clip normally plays once and holds its last weights. When an animation also drives joints, its shapes follow the same loop as the joints. Override playback with `.loopClip(name, enabled)`. Riffglass reads the animation’s optional `extras.riffglassLoop` boolean and accepts `extras.riffglassPeriod` only for a repeating clip when it rounds to the same final float32 key time. Other players choose their own repeat mode. |
 | Cameras via `viewFile` and directional, point and spot lights via `lightsFile` in the active scene ([lighting guide](scenes.md#importing-a-camera-and-lights)). | `meshFile` reads only the model. Camera and light inputs use the authored pose before animation. Lens shift, area lights and custom light profiles have no mapping. |
 | | Zero-area triangles are removed. |
+| [Meshopt compression](#read-a-meshopt-glb) via `meshFile` in Node | External buffers and unsupported stream formats are refused. |
 | Draco-compressed triangle primitives (`KHR_draco_mesh_compression`), unpacked by Google's decoder, the `draco3d` package installed with Riffglass: positions, normals, UVs, joints and weights, each as its accessor declares it. | A packed primitive that is not a triangle list, or holds more than an imported mesh can, is refused. Not available where the importer runs without that package. |
 | Sparse float32 `VEC3` morph offsets for position, normal and tangent. A sparse table replaces selected rows in a dense or all-zero base. Entries need strictly increasing unsigned indices. | The total expanded sparse data per import is limited to 16 MiB. Re-export writes dense offsets. Other sparse accessors, required extensions outside this table, external buffers and `.gltf` text files are refused. |
 
 The regular writer rounds coordinates to float32. Compact export and vertex colors use the precision described above. Supported images, layouts and stored normals survive a round trip. The importer restores the resulting normals. It cannot reconstruct the original crease-angle operation.
+
+#### Read a meshopt GLB
+
+Use `input tree: Mesh = meshFile("tree.glb")` in a Node project. Riffglass decodes compressed views with [meshoptimizer](https://github.com/zeux/meshoptimizer) before reading geometry, instance transforms or animation tracks. The browser player and exported GLBs use ordinary geometry. Loading the source GLB directly in the browser playground requires embedded fallback data.
+
+- [`EXT_meshopt_compression`](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Vendor/EXT_meshopt_compression) supports `ATTRIBUTES`, `TRIANGLES` and `INDICES`, including octahedral, quaternion and exponential attribute filters.
+- [`KHR_meshopt_compression`](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_meshopt_compression) also accepts version 1 attribute streams and the `COLOR` filter. The implementation targets the release candidate.
+
+Keep the compressed bytes in the GLB binary chunk. A required extension can reserve one URI-free placeholder buffer. For example, use `gltfpack -i tree.glb -o packed.glb -cc -ce ext` or substitute `khr`. Avoid `-cf` when it writes an external fallback file. Riffglass rejects external buffers and reports a damaged compressed stream with `RG443` even when fallback bytes are present.
+
+Each import supports 4,096 compressed views of up to 196,608 elements each. Compressed ranges and expanded views each share a separate 16 MiB allowance. Repeated compressed ranges count each time. Expanded sizes include four-byte alignment. The usual geometry and animation limits still apply.
 
 #### Read an instanced GLB
 
