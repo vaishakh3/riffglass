@@ -11,7 +11,7 @@ import { pathFiles } from './path-tracer.mjs';
 import { freezeSurfaces } from './freeze-surface.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { decodeMedia, mediaLimit, mediaPath } from './media-format.mjs';
-import { glbLimit, importGlb, importGlbLights, importGlbViews } from './gltf-import.mjs';
+import { glbLimit, glbMeshKey, importGlb, importGlbLights, importGlbViews } from './gltf-import.mjs';
 import { unpackDraco } from './draco.mjs';
 const skyLimit = 4 * 1024 * 1024;
 import { decodeStill } from './ingest.mjs';
@@ -770,7 +770,7 @@ export function loadProject(directory, sources = new Map(), {
     const inputs = new Map(requirements.map(packageItem => [packageItem.archive, packageItem.sha256]));
     const media = new Map();
     const textures = new Map();
-    const meshes = new Map();
+    const meshes = new Map(), meshImports = [];
     const fonts = new Map();
     const subtitleTracks = new Map();
     let mediaBytes = 0;
@@ -857,9 +857,10 @@ export function loadProject(directory, sources = new Map(), {
         meshes.set(key, mesh);
         return mesh;
       },
-      readMesh(path, location) {
+      readMesh(path, location, shapes) {
         if (!relativePath(path) || !/\.glb$/i.test(path)) throw new Diagnostic('RG443', 'Expected a project-relative .glb path.', location);
-        if (meshes.has(path)) return meshes.get(path);
+        const key = glbMeshKey(path, shapes, location);
+        if (meshes.has(key)) return meshes.get(key);
         const bytes = get(path, glbLimit, location);
         if (meshes.size === 32) throw new Diagnostic('RG443', 'A target supports up to 32 imported meshes.', location);
         const readImage = (image, side) => decodeStill(image, side, side === 512);
@@ -869,9 +870,11 @@ export function loadProject(directory, sources = new Map(), {
           embedded.set(map.id, map);
           charge(width, height, location, true);
           return map;
-        }, unpackDraco);
-        inputs.set(path, hash(bytes));
-        meshes.set(path, mesh);
+        }, unpackDraco, { shapes, report: summary => meshImports.push({ path, ...summary }) });
+        const digest = hash(bytes);
+        if (inputs.has(path) && inputs.get(path) !== digest) throw new Diagnostic('RG443', 'The GLB changed between imports. Retry the build.', location);
+        inputs.set(path, digest);
+        meshes.set(key, mesh);
         return mesh;
       },
       readTexture(path, location) {
@@ -978,7 +981,7 @@ export function loadProject(directory, sources = new Map(), {
     const used = [...inputs.keys()].filter(path => credits.files[path]).map(path => ({ path, ...credits.files[path] }));
     const legal = credits.license || credits.author || used.length
       ? { ...(credits.license && { license: credits.license }), ...(credits.author && { author: credits.author }), ...(used.length && { credits: used }) } : undefined;
-    return { item, value, ...(surfaceBake && { surfaceBake }), fps, evaluator, language, usedNames, player, sounds, soundRecipes, locales, localeDigest, ...(textureProfile && { textureProfile }), textures, meshes, collisionWorlds, fingerprint, inputs: Object.fromEntries(inputs), packages: requirements, parameters, legal };
+    return { item, value, ...(surfaceBake && { surfaceBake }), fps, evaluator, language, usedNames, player, sounds, soundRecipes, locales, localeDigest, ...(textureProfile && { textureProfile }), textures, meshes, ...(meshImports.length && { meshImports }), collisionWorlds, fingerprint, inputs: Object.fromEntries(inputs), packages: requirements, parameters, legal };
   }
 
   function game(name) {

@@ -546,6 +546,7 @@ try {
           const exports = name ? [name] : [...project.program.exports.keys()];
           const unused = warnings(project.root);
           report({ exports, ...(unused.length ? { warnings: unused } : {}), ...(plan ? { inputs: plan.inputs, fingerprint: plan.fingerprint } : {}),
+            ...(plan?.meshImports && { meshImports: plan.meshImports }),
             ...(item?.type === 'Mesh' ? { asset: describeAsset(plan.value), parameters: plan.parameters } : {}),
             ...(shots?.length ? { shots } : {}),
           }, [...(unused.length ? [warningText(unused)] : []), `Checked ${exports.join(', ')}`, ...(shots ?? []).map(({ name, start, end }) => `shot ${name}  ${start}s–${end}s`)].join('\n'));

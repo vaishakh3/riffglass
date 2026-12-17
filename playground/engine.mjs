@@ -14,7 +14,7 @@ import { createMist } from '../src/mist.mjs';
 import { traceScene } from '../src/path-tracer.mjs';
 import { freezeSurfaces } from '../src/freeze-surface.mjs';
 import { createGlb } from '../src/glb.mjs';
-import { importGlb, importGlbLights, importGlbViews } from '../src/gltf-import.mjs';
+import { glbMeshKey, importGlb, importGlbLights, importGlbViews } from '../src/gltf-import.mjs';
 import { rotationTracks, weights } from '../src/skeleton.mjs';
 import { createStageRenderer } from '../src/stage-gl.mjs';
 import { bakeGameSounds } from '../src/game-audio.mjs';
@@ -95,7 +95,8 @@ function evaluate(text, wanted, files = new Map(), textureProfile) {
     types: names.map(name => program.exports.get(name).type) };
   const baked = new Map();
   const { charge, remaining, textureSlots } = targetTextures(textureProfile, { browser: true });
-  const models = new Map();
+  const models = new Map(), embedded = new WeakMap();
+  let selected = false;
   const evaluator = core.createEvaluator(declarations, {
     readTake: nothing('a take'), readMedia: nothing('media'), readSubtitles: nothing('subtitles'), readFont: nothing('a font'),
     readLights(path, name, location) {
@@ -113,23 +114,29 @@ function evaluate(text, wanted, files = new Map(), textureProfile) {
       }
       return view;
     },
-    readMesh(path, location) {
+    readMesh(path, location, shapes) {
       const model = files.get(path);
       if (!model?.glb) missing(path, 'the model (.glb)', location);
-      if (!models.has(path)) {
+      const key = glbMeshKey(path, shapes, location);
+      if (!models.has(key)) {
+        selected ||= shapes !== undefined;
+        if (models.size >= 32 && selected) throw new Diagnostic('RG443', 'A target supports up to 32 imported meshes.', location);
         const bytes = Bytes.from(model.glb);
         // The page decoded the images inside the file when it was added; each is found again by where it sits in the file.
         const readImage = (image, side) => model.pictures.get(pictureKey(image.byteOffset - bytes.byteOffset, image.length, side));
-        models.set(path, importGlb(bytes, location, readImage, (width, height, pixels) => {
+        models.set(key, importGlb(bytes, location, readImage, (width, height, pixels) => {
+          if (embedded.has(pixels)) return embedded.get(pixels);
           charge(width, height, location, true);
           const solid = Uint8Array.from(pixels);
           for (let at = 3; at < solid.length; at += 4) solid[at] = 255;
           let rgba = '';
           for (let at = 0; at < solid.length; at += 0x8000) rgba += String.fromCharCode(...solid.subarray(at, at + 0x8000));
-          return { id: imageId(path, { width, height, pixels: solid }), width, height, rgba: btoa(rgba) };
-        }));
+          const map = { id: imageId(path, { width, height, pixels: solid }), width, height, rgba: btoa(rgba) };
+          embedded.set(pixels, map);
+          return map;
+        }, undefined, { shapes }));
       }
-      return models.get(path);
+      return models.get(key);
     },
     readTexture(path, location) {
       const image = files.get(path);

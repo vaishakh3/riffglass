@@ -2001,7 +2001,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         }
         case 'meshFile':
           if (!host.readMesh) fault('RG304', 'This mesh was not materialized for the target.', loc);
-          return host.readMesh(a, loc).map(({ polygons, ...part }) => solid(polygons, part));
+          return (b == null ? host.readMesh(a, loc) : host.readMesh(a, loc, b)).map(({ polygons, ...part }) => solid(polygons, part));
         case 'occlusion': {
           if (!host.bakeTexture) fault('RG304', 'This texture was not materialized for the target.', loc);
           if (![64, 128, 256, 512].includes(b)) fault('RG302', 'An occlusion image is 64, 128, 256 or 512 pixels square.', loc);

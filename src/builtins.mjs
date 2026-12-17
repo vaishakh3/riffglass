@@ -67,7 +67,7 @@ export const builtins = {
     parameter('text', 'String'), parameter('height', 'Length'), parameter('depth', 'Length', 0.02),
     parameter('tracking', 'Length', 0), parameter('steps', 'Int', 4), parameter('fonts', 'List<Font>', []),
   ], result: 'Mesh', effect: 'mesh-input' },
-  meshFile: { params: [parameter('path', 'String')], result: 'Mesh', effect: 'mesh-input' },
+  meshFile: { params: [parameter('path', 'String'), parameter('shapes', 'List<String>', null)], result: 'Mesh', effect: 'mesh-input' },
   lightsFile: { params: [parameter('path', 'String'), parameter('name', 'String', '')], result: 'LightRig', effect: 'lights-input' },
   viewFile: { params: [parameter('path', 'String'), parameter('name', 'String', '')], result: 'View3D', effect: 'view-input' },
   textureFile: { params: [parameter('path', 'String')], result: 'Texture', effect: 'texture-input' },

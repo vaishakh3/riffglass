@@ -158,12 +158,35 @@ export function importGlbLights(bytes, location, name = '') {
   return { ...sun, ...(lamps.length && { lamps }) };
 }
 
+// Validate the bounded request before serializing it as a cache key. Two
+// imports of one asset can keep different channels or put them in a different order.
+const shapeKey = name => name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^[^a-z]+/, '').slice(0, 56);
+function selectedShapes(shapes, location) {
+  if (shapes === undefined) return;
+  if (!Array.isArray(shapes) || !shapes.length || shapes.length > shapeLimit ||
+      shapes.some(name => typeof name !== 'string' || name.length > 128 || !name.trim() || /[\x00-\x1f\x7f]/.test(name))) {
+    throw new Diagnostic('RG443', 'Choose 1–8 distinct GLB morph target names of 1–128 printable characters.', location);
+  }
+  const names = shapes.map(shapeKey);
+  if (names.some(name => !name) || new Set(names).size !== names.length) {
+    throw new Diagnostic('RG443', 'Selected GLB morph targets need distinct shape names after normalization, each with an ASCII letter.', location);
+  }
+  return names;
+}
+
+export function glbMeshKey(path, shapes, location) {
+  if (shapes === undefined) return path;
+  selectedShapes(shapes, location);
+  return '@mesh/' + JSON.stringify([path, shapes]);
+}
+
 // Reads the static triangle geometry of a binary glTF 2.0 file as mesh parts. `decodeImage` turns embedded PNG or
 // JPEG bytes into { width, height, pixels }; without it base-color textures are left out.
 // docs/formats.md lists what is read and what is dropped.
 // `decodeImage(bytes, maxSide)` fits the map to its requested profile. Without both callbacks, images are left out.
 // `unpack(document, binary, limit, fail)` undoes Draco compression (src/draco.mjs); without it such a file is refused.
-export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
+export function importGlb(bytes, location, decodeImage, toTexture, unpack, { shapes, report } = {}) {
+  const aliases = selectedShapes(shapes, location);
   const fail = message => { throw new Diagnostic('RG443', message, location); };
   const list = value => value === undefined ? [] : Array.isArray(value) ? value : fail('The GLB document has an invalid table.');
   const index = (value, table, what) => Number.isInteger(value) && value >= 0 && value < table.length ? table[value] : fail(`The GLB refers to a missing ${what}.`);
@@ -533,13 +556,52 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
     const known = shapeNames.get(mesh);
     if (!known[slot]) {
       const given = list(mesh.extras?.targetNames)[slot];
-      let name = typeof given === 'string' ? given.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^[^a-z]+/, '').slice(0, 56) : '';
+      let name = typeof given === 'string' ? shapeKey(given) : '';
       const base = name || 'shape';
       let suffix = slot + 1;
       while (!name || known.includes(name)) name = `${base}-${suffix++}`;
       known[slot] = name;
     }
     return known[slot];
+  }
+
+  // Keep original slots through animation decoding. Source order may differ
+  // between meshes in one scene, even when they share the same controls.
+  const selections = new Map();
+  function shapeSlots(mesh, sourceCount) {
+    if (!shapes) return Array.from({ length: Math.min(sourceCount, shapeLimit) },
+      (_, slot) => ({ slot, name: shapeName(mesh, slot) }));
+    const cached = selections.get(mesh);
+    if (cached) {
+      if (cached.sourceCount !== sourceCount) fail('A GLB mesh must have the same number of morph targets on every primitive.');
+      return cached.slots;
+    }
+    const names = sourceCount ? list(mesh.extras?.targetNames) : [];
+    const slots = [];
+    for (const [i, requested] of shapes.entries()) {
+      const slot = names.indexOf(requested);
+      if (slot < 0 || slot >= sourceCount) continue;
+      const duplicate = names.indexOf(requested, slot + 1);
+      if (duplicate >= 0 && duplicate < sourceCount) fail('The GLB mesh repeats morph target ' + JSON.stringify(requested) + '.');
+      slots.push({ slot, name: aliases[i] });
+    }
+    selections.set(mesh, { sourceCount, slots });
+    return slots;
+  }
+
+  // Keep CLI diagnostics bounded even when a file has many meshes or long names.
+  const reported = new Set(), summaries = [];
+  let remainingNames = 64;
+  function describeShapes(mesh, index, sourceCount, slots) {
+    if (!report || !sourceCount || (!shapes && sourceCount === slots.length) || reported.has(index)) return;
+    reported.add(index);
+    if (summaries.length >= 8) return;
+    const labels = list(mesh.extras?.targetNames);
+    const label = i => typeof labels[i] === 'string' && labels[i].length <= 128 ? labels[i] : null;
+    const available = Array.from({ length: Math.min(remainingNames, sourceCount) }, (_, i) => label(i));
+    remainingNames -= available.length;
+    summaries.push({ mesh: index, sourceCount, available, dropped: sourceCount - slots.length,
+      kept: slots.map(({ slot, name }) => ({ slot, source: label(slot), name })) });
   }
 
   // The exporter keys every target at common times. Remove a redundant
@@ -588,8 +650,8 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
       const samplers = list(animation?.samplers);
       const tracks = [];
       for (const channel of list(animation?.channels)) {
-        const shapes = shaped.get(channel?.target?.node);
-        if (channel?.target?.path !== 'weights' || !shapes) continue;
+        const selected = shaped.get(channel?.target?.node);
+        if (channel?.target?.path !== 'weights' || !selected) continue;
         const sampler = index(channel.sampler, samplers, 'animation sampler');
         const mode = sampler?.interpolation ?? 'LINEAR';
         if (!['LINEAR', 'STEP', 'CUBICSPLINE'].includes(mode)) fail('A GLB animation uses an unknown interpolation.');
@@ -598,21 +660,25 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         const cubic = mode === 'CUBICSPLINE';
         const stride = values.length / times.length;
         const width = stride / (cubic ? 3 : 1);
-        if (times.length < (cubic ? 2 : 1) || !Number.isInteger(width) || width < shapes.length || !values.every(Number.isFinite) ||
+        if (times.length < (cubic ? 2 : 1) || !Number.isInteger(width) || (shapes ? width !== selected.sourceCount : width < selected.slots.length) ||
+            !values.every(Number.isFinite) ||
             !times.every((time, at) => Number.isFinite(time) && time >= 0 && (at === 0 ||
               (cubic ? time > times[at - 1] : time >= times[at - 1])))) fail('A GLB animation has keys that do not match its times.');
         // Keep the last value of a repeated time. Bound memory for dense
         // baked tracks while retaining the first and last samples.
         let kept = times.map((_, at) => at).filter(at => at === times.length - 1 || times[at + 1] > times[at]);
         if (kept.length > 4096) kept = Array.from({ length: 4096 }, (_, at) => kept[Math.round(at * (kept.length - 1) / 4095)]);
-        for (const [slot, shape] of shapes.entries()) {
-          if (tracks.some(track => track.shape === shape)) continue;
+        for (const { slot, name: shape } of selected.slots) {
+          const previous = tracks.find(track => track.shape === shape);
+          if (previous && !shapes) continue;
           const keys = kept.map(at => {
             const offset = at * stride + slot;
             return { time: times[at], amount: Math.min(Math.max(values[offset + (cubic ? width : 0)], -1), 2),
               ...(cubic && { incoming: values[offset], outgoing: values[offset + 2 * width] }) };
           });
-          tracks.push(cubic ? morphCurve(shape, keys) : { shape, easing: mode === 'STEP' ? 'step' : 'linear', keys });
+          const track = cubic ? morphCurve(shape, keys) : { shape, easing: mode === 'STEP' ? 'step' : 'linear', keys };
+          if (!previous) tracks.push(track);
+          else if (JSON.stringify(previous) !== JSON.stringify(track)) fail('A GLB animation has conflicting weights for shape ' + shape + '.');
         }
       }
       if (!tracks.length) continue;
@@ -778,7 +844,10 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         }
         // The offsets of a direction must use exactly the same divisor
         // as its base vector when the node transform changes its length.
-        const targets = list(primitive.targets).slice(0, shapeLimit).map((target, slot) => {
+        const source = list(primitive.targets);
+        const slots = shapeSlots(mesh, source.length);
+        const targets = slots.map(({ slot, name }) => {
+          const target = source[slot];
           function attribute(key, base, what) {
             if (target?.[key] === undefined) return;
             if (!base) fail(`A GLB morph target needs a base ${key} attribute.`);
@@ -793,7 +862,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
           const normals = attribute('NORMAL', stored, 'normals');
           const tangents = attribute('TANGENT', vectors, 'tangents');
           if (!moves && !normals && !tangents) fail('A GLB morph target needs position, normal or tangent offsets.');
-          return { name: shapeName(mesh, slot), moves, normals, tangents, faces: [],
+          return { name, moves, normals, tangents, faces: [],
             ...(normals && { normalDeltas: [] }), ...(tangents && { tangentDeltas: [] }) };
         });
         const bind = influence && [];
@@ -1048,7 +1117,8 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
               ...(tangentDeltas && { tangentDeltas: tangentDeltas.slice(at, at + partTriangles) }),
             })) }) });
         }
-        if (targets.length) shaped.set(nodeIndex, targets.map(target => target.name));
+        describeShapes(mesh, node.mesh, source.length, slots);
+        if (targets.length) shaped.set(nodeIndex, { sourceCount: source.length, slots });
         if (parts.length > 512) fail('An imported mesh can have up to 512 parts.');
       }
     }
@@ -1066,8 +1136,12 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
       if (problem) fail(`The GLB rig cannot be used: ${problem}`);
       for (const part of parts) part.skin = skin;
     }
+    const imported = new Set([...shaped.values()].flatMap(({ slots }) => slots.map(target => target.name)));
+    if (shapes) for (const [i, name] of aliases.entries()) {
+      if (!imported.has(name)) fail('No GLB morph target named ' + JSON.stringify(shapes[i]) + ' in the active scene. Check extras.targetNames and case.');
+    }
     if (shaped.size) {
-      if (new Set([...shaped.values()].flat()).size > shapeLimit) fail(`An imported mesh can have up to ${shapeLimit} shapes.`);
+      if (imported.size > shapeLimit) fail(`An imported mesh can have up to ${shapeLimit} shapes.`);
       const shapeClips = readShapeClips();
       if (shapeClips.length) for (const part of parts) part.shapeClips = shapeClips;
     }
@@ -1076,5 +1150,6 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
     fail('The GLB could not be read.');
   }
   if (!parts.length) fail('The GLB has no triangles to import.');
+  if (summaries.length) report({ requested: shapes ?? null, meshes: summaries, meshCount: reported.size });
   return parts;
 }
