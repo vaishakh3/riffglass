@@ -125,6 +125,30 @@ test('cumulative lighting and roll edits redraw only their own recorded cut whil
   assert.ok(shared.drawn.every(i => i >= 4));
 });
 
+test('a subframe focus pull, a grade and a new focus target redraw only their own stage shots', t => {
+  const { render } = setup(t);
+  // At 4 fps the two shutter samples are 62.5 and 187.5 ms after
+  // frame start. The rack returns to 6 m before the next frame.
+  const optics = film
+    .replace('.withShadows(0.4)', '.withLens(0.65m, samples = 4, blades = 6, sampling = "joint").focusedOn("boat").withShadows(0.4)')
+    .replace('.shot("arch")', '.withFocus([focusKey(0s, 6m), focusKey(62.5ms, 2m), focusKey(250ms, 6m)]).shot("arch")')
+    .replace('.shot("buoy")', '.graded(0.8, "aces").shot("buoy")');
+  // Moving the lens declaration in the source does not change any pixels.
+  const focus = optics.replace('fn track', '\nfn track').replace('62.5ms, 2m', '62.5ms, 5.15m');
+  const grade = focus.replace('0.8, "aces"', '1.25, "neutral"');
+  const subject = grade.replace('.shot("quay")', '.focusedOn("mark", 0.25m).shot("quay")');
+  const deliver = source => render(source, { temporal: 2, shutter: 360 });
+  let previous = deliver(optics);
+  for (const [source, first, changed] of [[focus, 8, [8]], [grade, 4, [4, 5, 6, 7]], [subject, 12, [12, 13, 14, 15]]]) {
+    const next = deliver(source);
+    assert.equal(next.reusedFromRevision, 12);
+    assert.deepEqual(next.drawn, [first, first + 1, first + 2, first + 3]);
+    assert.equal(next.sound, previous.sound);
+    assert.deepEqual(previous.png.flatMap((h, i) => h !== next.png[i] ? [i] : []), changed);
+    previous = next;
+  }
+});
+
 test('a changed take at the same path invalidates every cut, and donor damage stays local', t => {
   const { render, original, recording, record } = setup(t);
   const first = render(film);
@@ -166,6 +190,7 @@ test('an ambiguous read, replacement mesh, caption or unsupported rig disables t
     film.replace('close = run.', 'close = run.rebind(run.object("boat"), hull.paint("#0044cc"), rig).'),
     film.replace('.shot("wheel")', '.withCaption("Intro").shot("wheel")'),
     film.replace('.shot("wheel")', '.mountedOn("boat").shot("wheel")'),
+    film.replace('.shot("wheel")', '.withLens(0.1m, samples = 4).graded(0.8).withFog("#456789", 1m, 8m).shot("wheel")'),
   ]) {
     assert.equal(render(source).reusedFrames, 0);
     const edited = source.replace('#ff773a', '#24e4d2');

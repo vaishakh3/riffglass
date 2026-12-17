@@ -58,6 +58,24 @@ test('stage shots retain local shutter and aim after reordering at a fractional 
   assert.notDeepEqual(changed.frames[2], swapped.frames[2]);
 });
 
+test('a lens shot survives a whole-frame shift but misses after a fractional shift', t => {
+  const show = stage(t);
+  const cut = duration => show(`
+    let span = seconds(2, rate(9, 2))
+    let a = run.window(0s, 0.5s).fitDuration(${duration}).shot("first")
+    let b = run.window(0.5s, 1s).interpolated().fitDuration(span)
+        .withLens(0.6m, 2m, 4, smooth = false).shot("second")
+    sequence [a, b]
+  `, { temporal: 2, shutter: 360 });
+  const first = cut('span');
+  const moved = cut('seconds(1, rate(9, 2))');
+  assert.equal(moved.prior, 2);
+  assert.deepEqual(moved.frames.slice(1), first.frames.slice(2));
+  const shifted = cut('250ms');
+  assert.equal(shifted.reused, 0);
+  assert.notDeepEqual(shifted.frames[2], moved.frames[1]);
+});
+
 test('long exact shutter times skip the optional index and still permit ordinary resume', t => {
   const show = stage(t);
   const body = `

@@ -15,8 +15,9 @@ const signature = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
 // object, action and sampled light. The flattened clip supplies the local
 // clock and all overrides. Admit only known value types on that clip.
 const stageFields = new Set(['kind', 'start', 'end', 'speed', 'duration', 'interpolation', 'view', 'viewKeys',
-  'viewOrigin', 'viewCurved', 'travel', 'aim', 'shutter', 'shadowMaps', 'lighting', 'selection']);
-const stageLighting = new Set(['shadows', 'bloom', 'lamps']);
+  'viewOrigin', 'viewCurved', 'travel', 'aim', 'lens', 'shutter', 'shadowMaps', 'lighting', 'selection']);
+const stageLighting = new Set(['shadows', 'bloom', 'lamps', 'exposure', 'tone']);
+const stageLens = new Set(['aperture', 'focus', 'samples', 'blades', 'raw', 'joint', 'keys', 'origin', 'subject']);
 
 // A short program can reuse one exact time in 64 camera or shutter keys.
 // Bound each integer before decimal conversion, as for take event times.
@@ -60,12 +61,17 @@ function recordedShots(project, { plan, fps, timeline }) {
     const shot = timeline.shots[i];
     if (!smallTime(start) || !smallTime(end) ||
         core.compare(start, shot.start) || core.compare(end, shot.end)) return;
-    // lightingLoc reports faults only. Reject unsupported overrides, in
-    // particular replacement meshes and any future non-data dependencies.
+    // Source locations only report faults. Keep every lens setting and
+    // the entire focus track, including keys between frame starts.
     const { take: source, lightingLoc, ...state } = clip;
     if (source !== take || state.kind !== 'take' ||
         Object.keys(state).some(key => state[key] !== undefined && !stageFields.has(key)) ||
         Object.keys(state.lighting ?? {}).some(key => !stageLighting.has(key))) return;
+    if (state.lens) {
+      const { loc, ...lens } = state.lens;
+      if (Object.keys(lens).some(key => !stageLens.has(key))) return;
+      state.lens = lens;
+    }
     const first = Number(core.ceil(core.mul(start, fps)));
     const last = Number(core.ceil(core.mul(end, fps)));
     if (last <= first) return;
