@@ -23,6 +23,20 @@ class PairTests(unittest.TestCase):
         self.quiet.__enter__()
         self.addCleanup(self.quiet.__exit__, None, None, None)
 
+    def test_pair_checks_mixed_lining_against_both_captures(self):
+        def audit(*args, output):
+            self.assertEqual(
+                args, (*pair.PYTHON, pair.HERE / "validate_portrait.py", "--lining",
+                       Path("a/project"), Path("b/project"), "--identity", Path("actor"),
+                       "--capture", Path("a.bin"), "--other-capture", Path("b.bin")),
+            )
+            output.write_text('{"checked":true}')
+
+        with patch.object(pair, "run", side_effect=audit):
+            result = pair.validate(self.root, Path("actor"), [Path("a"), Path("b")],
+                                   [Path("a.bin"), Path("b.bin")])
+        self.assertEqual(result, {"checked": True})
+
     def test_examples_keep_the_typed_reading_and_replace_only_the_identity(self):
         from read import resolve
 

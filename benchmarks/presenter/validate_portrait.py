@@ -424,9 +424,29 @@ def seek(events, evaluate):
     )
 
 
+def check_lining_stream(sdk, faces, part, shot):
+    """Compare all displayed corners without repeatedly skinning the other actors."""
+    from copy import copy
+
+    face = copy(sdk)
+    face.actors = {"face": sdk.actors["face"]}
+    base, tri, delta = part
+    maximum = 0.0
+    for i in range(sdk.frames):
+        predicted = world(base, delta, "face", shot, i, "Mouth")[tri]
+        points = face.at(i).poses["face"].vertices[faces]
+        error = 1000 * abs(predicted - points).max()
+        require(error < 0.001, f"SDK position differs on Mouth, frame {i}")
+        maximum = max(maximum, error)
+    return dict(frames=sdk.frames, maxSdkAxisErrorMm=float(maximum))
+
+
 def poses(shot, events, parts, capture, take):
     if capture:
         sdk, sdk_parts, weight_error = check_capture(capture, take, shot, parts)
+        if "lining" in events:
+            key = "face", "Mouth"
+            events["lining"]["capture"] = check_lining_stream(sdk, sdk_parts[key], parts[key], shot)
     neutral = digest_arrays(v[0] for v in parts.values())
     errors = {}
 
@@ -489,9 +509,11 @@ def static_room(project, parts, record):
     require(record.get("triangles") == triangles, "Wrong room triangle count")
 
 
-def audit(project, capture=None, identity=None):
+def audit(project, capture=None, identity=None, *, lining=False):
     proof, perf, speech, _, pcm = sequence._project(project)
-    src = (project / "main.rg").read_text(encoding="utf-8")
+    code = (project / "main.rg").read_bytes()
+    require(sha256(code).hexdigest() == proof["sourceSha256"], "Source changed during audit")
+    src = code.decode("utf-8")
     paths = re.findall(r'input (\w+)Base: Mesh = meshFile\("(\w+)\.glb"\)', src)
     require(sorted(paths) == sorted((k, k) for k in sequence.mesh_bindings(perf)), "Wrong mesh inputs")
     guides = timing.digest(project / "guides.npz")
@@ -502,6 +524,12 @@ def audit(project, capture=None, identity=None):
     lids, gaze, xy, lips, *_ = timing.geometry(project, timing.HERE, shot, pivots=pivots)
     result = controls(shot, speech, perf, lids, gaze, xy, lips)
     timing.verify_lip(src, shot, speech, perf, project)
+    if lining:
+        import check_lining
+
+        require(proof.get("identitySha256"), "The mouth lining check requires a fitted portrait")
+        require(timing.digest(project / "face.glb") == proof["geometry"]["face"], "Face changed during audit")
+        result["lining"] = check_lining.check(src, shot, parts["face", "Mouth"], world)
     if shot.lip is not None:
         from labiodental import pitch
 
@@ -543,13 +571,14 @@ def main():
     parser.add_argument("--identity", type=Path, help="Check both takes against this cached identity")
     parser.add_argument("--capture", type=Path)
     parser.add_argument("--other-capture", type=Path)
+    parser.add_argument("--lining", action="store_true", help="check fitted oral lining between keys and at display times")
     args = parser.parse_args()
     if args.other_capture and not args.other:
         parser.error("--other-capture needs a second project")
-    a = audit(args.project, args.capture, args.identity)
+    a = audit(args.project, args.capture, args.identity, lining=args.lining)
     takes = [a]
     if args.other:
-        b = audit(args.other, args.other_capture, args.identity)
+        b = audit(args.other, args.other_capture, args.identity, lining=args.lining)
         compare(a, b)
         takes.append(b)
     keys = ("identity", "performer", "camera", "models", "guidesSha256", "geometry")

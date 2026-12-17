@@ -755,5 +755,30 @@ and compares every world-space triangle corner to the decoded SDK pose within 0.
 per axis. The checker repeats the probes in sorted, event, reverse and seeded shuffle order.
 Pose hashes verify equality within a run. They can vary across platforms.
 
+For a fitted actor add `--lining` to `validate_portrait.py`. This checks the
+actual speech track in the generated project. A set of safe individual
+poses can still fold when added together. The checker takes the union of
+the open, wide, round, seal and smile key times. On each adjacent interval it
+[checks projected area](#catch-folds-inside-the-mouth) across the full linear
+mixture, before joint motion. It rejects changes to the generated face
+bindings or the interpolation rules. At 120 display instants it also checks
+all 796 triangles after the lip joint, base and head blend and vertical lift.
+
+With `--capture` (and `--other-capture` for the second reading), that last
+step compares all three corners of every lining triangle with the motion
+stream at every displayed frame. The threshold is 0.001 mm per axis.
+The post-skin test covers display instants only. Read the interval count,
+extremes and largest position error in `takes[].performance.lining`.
+The ratio bounds are 0.25 to 3. They measure area along the corresponding
+donor normal, so a pass can still hide tangential stretching.
+
+For the [automatic Dev pair](PAIR.md#dress-and-voice-a-fourth-actor) with
+Flite RMS, the fitted identity began `bd601f24`. Both lines reused it.
+
+| Line | Before-skin intervals | Displayed ratio range | Frame of minimum | Largest coordinate error in mm |
+| --- | ---: | ---: | ---: | ---: |
+| Maybe Bob prefers blue. | 141 | 0.517–1.151 | 25 | 0.00002463 |
+| We were really early. | 91 | 0.635–1.133 | 28 | 0.00001915 |
+
 These checks cover the authored geometry and the decoded motion stream. They do not certify
 likeness, natural acting, rendered pixels, all possible intersections or visual realism.

@@ -241,6 +241,9 @@ codecs, choose a fresh output directory. The receipts are local checksums.
 
 Both takes undergo the [paired audit](PORTRAIT.md#what-the-paired-audit-covers) even
 on a warm run. The test rejects different geometry, repeated audio, identical mouth
-tracks, missing M/B/P seals and inconsistent sampled poses. It cannot decide
+tracks, missing M/B/P seals and inconsistent sampled poses. It checks the mouth
+lining between expression keys and compares each displayed lining triangle
+with its corresponding SDK capture. The per-take report is in
+`validation.json` under `takes[].performance.lining`. It cannot decide
 whether someone resembles the portrait or whether the acting feels human.
 Use the [offline comparison](panel/LIKENESS.md) for those questions.

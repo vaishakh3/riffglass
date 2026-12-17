@@ -357,6 +357,7 @@ def validate(root, path, takes, streams):
         run(
             *PYTHON,
             HERE / "validate_portrait.py",
+            "--lining",
             *(t / "project" for t in takes),
             "--identity",
             path,
