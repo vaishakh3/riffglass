@@ -29,6 +29,56 @@ stderr. All paths inside the receipt are relative to the private output director
 Each `reading` contains `line.rg`, a `project/` folder, the word editor and `timing.json`.
 Copy a reading **out** before editing it.
 
+## Start with an unmarked photo
+
+Install the optional [local detector](portrait/TRACE.md#install-once) first.
+For a controlled fictional adult, this command estimates a draft, fits that
+geometry and builds both WebGL readings. Use a lens prior for your own image.
+
+```sh
+p=benchmarks/presenter
+m=$p/portrait/fixtures/mara
+python3 -B "$p/pair.py" ../auto-pair --detect "$m/mara.png" \
+  --model ../face_landmarker.task --id mara --focal-pixels 3900 \
+  --groom loose-knot --native-room --native-shade --site ../auto-watch
+```
+
+To try the same geometry without installing MediaPipe, replace `--detect`
+through `--groom loose-knot` with `--portrait "$m/mara.png" "$m/points.json"`.
+The automatic draft has no manual collar, wardrobe, ear or hairline adjustments.
+Expect differences from `--fixture mara`.
+
+Drafts are cached by input bytes, the model digest, SDK version, detector code,
+ID, groom and focal length. Inspect the JSON path printed on stderr, even if
+the fit fails. The private pair index also records `draft` and `draftSha256`.
+[Correct points](portrait/TRACE.md) outside the cache and supply that file with
+`--portrait`. Rerun with `--identity` for new lines without the source photo or
+the optional detector installed.
+
+## Dress and voice a fourth actor
+
+[Dev](portrait/fixtures/dev/) uses the same automatic estimator. Author
+the green crew neck with `--sweater forest --crew`. The colour is a choice.
+The crew option sets the existing 6 mm neck spread. Both flags are specific
+to `--detect`. The original detector result stays untouched in `detectorDraft`
+and `draft` points to the styled copy. This reuses detection when only wardrobe
+changes. The actor is baked again because the collar meets the neck and both
+are part of its six models.
+
+```sh
+p=benchmarks/presenter
+python3 -B "$p/speech.py" ../dev-a --voice rms --line "Maybe Bob prefers blue."
+python3 -B "$p/speech.py" ../dev-b --voice rms --line "We were really early."
+python3 -B "$p/pair.py" ../dev-pair --detect "$p/portrait/fixtures/dev/dev.png" \
+  --model ../face_landmarker.task --id dev --focal-pixels 3900 \
+  --groom loose-knot --sweater forest --crew --native-room --native-shade \
+  --speech-a ../dev-a --speech-b ../dev-b --site ../dev-watch
+```
+
+Use fresh voice folders once. The subsequent command can reuse them.
+[Flite RMS](VOICE.md) is a stock synthetic voice. No voice or acting
+information comes from Dev’s picture.
+
 ## Review both takes
 
 Add `--site` with a **new directory outside the cache**. This copies only the files the
@@ -80,7 +130,7 @@ that pair and the product shots.
 
 - Pass `--portrait PHOTO LANDMARKS` for another [annotated portrait](PORTRAIT.md#prepare-another-portrait).
   Use an authorized, front-facing adult with a relaxed mouth and visible eyes.
-  PNG, WebP and JPEG stills work. A photo alone supplies no landmark correspondences.
+  PNG, WebP and JPEG stills work. [Draft correspondences](#start-with-an-unmarked-photo) locally.
 - Pass `--identity DIR` for a previously baked portrait. The builder checks the
   manifest, both eye calibrations, meshes and hair guides. In that case
   `identityFolder` is null. Keep the supplied directory if you plan to reuse it.

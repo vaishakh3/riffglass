@@ -112,8 +112,10 @@ capture and checks for accidental motion during seeks.
 Use a rights-cleared image of a fictional adult in neutral pose with both
 eyes and the mouth visible. Begin with closed lips, no glasses and diffuse
 lighting. The single-view prototype assumes a similar hair arrangement,
-exposed ears and a near-level camera. It does not automatically find landmarks
-or recover a person's hidden head or teeth.
+exposed ears and a near-level camera. The hidden head and teeth come from
+the rig. [Draft the points locally](portrait/TRACE.md#start-from-one-still) or
+[edit an existing trace](portrait/TRACE.md). For manual annotation, follow
+these steps.
 
 1. Supply one opaque PNG, JPEG or WebP, up to 8 MP, 6,000 pixels on either axis
    and 32 MiB. Images with an embedded RGB profile are converted to sRGB.
@@ -153,6 +155,56 @@ The geometry check compares signed projected triangle areas with each
 original pose and requires a stationary neck seam. It cannot detect every
 self-intersection. The skin maintains its original index correspondence and
 the eight face channels retain the existing shape budget.
+
+### Catch folds inside the mouth
+
+Each lining triangle has a corresponding triangle on the stock head. Take
+their edge cross products `F` (fitted) and `D` (donor) at the same pose.
+The signed area projected onto the donor normal, relative to that donor,
+is `dot(D,F) / dot(D,D)`. A negative ratio signals a reversal. An upper
+bound constrains the projection only. It cannot rule out all distortion
+or intersections.
+
+Along a straight blend from neutral to one shape, the two normals are
+quadratic in the weight. The lower and upper tests become polynomials
+of degree at most four after multiplying by the squared donor normal.
+The fitter bounds their Bernstein coefficients over the entire blend.
+It bisects unresolved intervals with de Casteljau subdivision. An
+unresolved, invalid or nonfinite result fails the check.
+
+For unsafe intermediate motion or compressed endpoints, restore a fraction
+of each affected triangle's neutral donor edge spacing around its fitted
+centre. Average the proposals at shared vertices. Cap the displacement at
+0.35 mm per vertex. Every absolute pose gets the same correction. Lip rings,
+landmarks, exposed skin, attachments and neck remain fixed. Each candidate
+must clear the stricter interval (0.30, 3) over all 796 lining triangles.
+The original whole-head gate still checks every endpoint against (0.25, 3)
+and rejects folds. The interval check covers the pose basis supplied to
+the fitter. Supplying only neutral geometry omits the expression checks.
+
+The four [automatic fits](portrait/TRACE.md#compare-the-four-portraits) and
+three manual fits exposed different failures. At 88% open, Nari's manual
+fit had a ratio of −0.297 even though every endpoint passed. Simone’s
+automatic fit reached 3.52 near that same weight. Dev’s widest vowel
+compressed four triangles, reaching 0.105 in one. Relaxing nose length
+helped Dev at full opening but left a partial vowel at 0.195, and missed
+Nari’s fold. The local edge correction handled all three without moving
+the outside of the face.
+
+| Fit | Moved interior vertices | Largest shift in mm | Least ratio at a full pose or neutral, whole head |
+| --- | ---: | ---: | ---: |
+| Mara, automatic | 0 | 0 | 0.640 |
+| Mara, manual | 0 | 0 | 0.611 |
+| Nari, automatic | 6 | 0.055 | 0.470 |
+| Nari, manual | 9 | 0.172 | 0.437 |
+| Simone, automatic | 3 | 0.038 | 0.622 |
+| Simone, manual | 3 | 0.033 | 0.647 |
+| Dev, automatic | 12 | 0.174 | 0.434 |
+
+Baking Nari or Simone with this change gives a new identity hash. Retain
+the original actor folder to replay older studies. Use the updated fitter
+to produce a new pair before comparing its two readings. Both original
+Mara fits retained identical head positions.
 
 ### Experimental nose fit
 

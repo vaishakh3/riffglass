@@ -133,10 +133,14 @@ def versions():
     # Separate the paths that influence baking, motion, SDK export and packaging.
     # External libraries and voice binaries belong to the fixed local environment.
     runtime = [p for p in HERE.glob("*.py") if not p.name.startswith(("test_", "check_"))]
-    utilities = "pair campaign sequence sequence_check assemble proof_pair validate_portrait filmcheck".split()
-    utilities.append("trace")
+    utilities = (
+        "pair campaign sequence sequence_check assemble proof_pair validate_portrait filmcheck".split()
+    )
+    utilities.extend(("trace", "detect_portrait"))
     runtime = [p for p in runtime if p.stem not in utilities]
-    motion = "read speech delivery narration phrasing cues build timing handheld fixation native_seat".split()
+    motion = (
+        "read speech delivery narration phrasing cues build timing handheld fixation native_seat".split()
+    )
     baking = [p for p in runtime if p.stem not in motion]
     portraits = [*(HERE / "portrait").glob("*.py"), HERE / "source/portrait.json.gz"]
     sdk = tools([*ROOT.joinpath("src").rglob("*.mjs"), ROOT / "package.json", ROOT / "package-lock.json"])
@@ -172,14 +176,86 @@ def versions():
     )
 
 
-def identity(args, revision):
+def detected(args):
+    """Draft once per oriented portrait, model and detector. Downstream stages consume plain JSON."""
+    from importlib.metadata import PackageNotFoundError, version
+    import detect_portrait as detector
+
+    settings = dict(identity=source.check_name(args.id), focal_pixels=args.focal_pixels, groom=args.groom)
+    photo, model = args.detect, args.model
+    photo_hash = sha256(source.read_bytes(photo, 32 << 20)).hexdigest()
+    if sha256(source.read_bytes(model, detector.MODEL_BYTES)).hexdigest() != detector.MODEL:
+        raise ValueError("Expected the pinned Face Landmarker float16 v1 model. See portrait/TRACE.md")
+    try:
+        sdk = version("mediapipe")
+    except PackageNotFoundError as exc:
+        raise ValueError("Install the optional MediaPipe dependencies in portrait/TRACE.md") from exc
+    key = dict(
+        photo=photo_hash,
+        model=detector.MODEL,
+        mediapipe=sdk,
+        settings=settings,
+        code=tools([HERE / "detect_portrait.py", HERE / "portrait/source.py"]),
+    )
+
+    def build(out):
+        folder(out)
+        try:
+            ann = detector.write_trace(photo, model, out / "points.json", **settings)
+        except RuntimeError as exc:
+            raise ValueError(f"Portrait detection failed. {exc}") from exc
+        if ann["image"]["sha256"] != photo_hash or ann["draft"]["version"] != sdk:
+            raise ValueError("Portrait or detector changed during annotation")
+
+    out = cached(args.output, "drafts", key, build)
+    marks = out / "points.json"
+    ann = object_json(marks, 131072)
+    if (
+        ann["identity"] != args.id
+        or ann["image"]["sha256"] != photo_hash
+        or ann["draft"]["modelSha256"] != detector.MODEL
+        or ann["draft"]["version"] != sdk
+        or ann["groom"] != args.groom
+        or ann["focalPixels"] != args.focal_pixels
+        or sha256(source.read_bytes(photo, 32 << 20)).hexdigest() != photo_hash
+    ):
+        raise ValueError("Stale automatically detected trace")
+    print(f"Review {marks} with trace.py before production.", file=sys.stderr)
+    print("\n".join(ann["draft"]["review"]), file=sys.stderr)
+    return photo, marks
+
+
+def wardrobe(args, draft):
+    """Author the outfit without resampling pixels or modifying a detector receipt."""
+    if not args.sweater and not args.crew:
+        return draft
+    photo, marks = draft
+    original = source.read_bytes(marks, 131072)
+    settings = {}
+    if args.sweater:
+        settings["sweater"] = args.sweater
+    if args.crew:
+        settings["crew"] = {"neckSpreadMm": 6}
+    key = dict(draft=sha256(original).hexdigest(), settings=settings)
+
+    def style(out):
+        folder(out)
+        asset.record(out / "points.json", {**source.decode(original), **settings})
+
+    path = cached(args.output, "wardrobe", key, style) / "points.json"
+    if object_json(path, 131072) != {**source.decode(original), **settings}:
+        raise ValueError("Wardrobe changed unrelated portrait observations")
+    return photo, path
+
+
+def identity(args, revision, draft=None):
     if args.identity:
         path = args.identity
         meta = object_json(path / "identity.json", 262144)
         name = source.check_name(meta.get("id"))
     else:
         ref = HERE / "portrait/fixtures" / args.fixture
-        photo, marks = args.portrait or (ref / (args.fixture + ".png"), ref / "landmarks.json")
+        photo, marks = draft or args.portrait or (ref / (args.fixture + ".png"), ref / "landmarks.json")
         data = source.read_bytes(marks, 131072)
         annotation = source.decode(data)
         if not isinstance(annotation, dict):
@@ -479,8 +555,15 @@ def prepare(args, model, info, revision):
             raise ValueError("Use two different lines")
         return [
             reading(
-                args.output, s, v, model, info, revision,
-                native_fill=args.native_fill, native_shade=args.native_shade, native_room=args.native_room,
+                args.output,
+                s,
+                v,
+                model,
+                info,
+                revision,
+                native_fill=args.native_fill,
+                native_shade=args.native_shade,
+                native_room=args.native_room,
             )
             for s, v in zip(paths, voices, strict=True)
         ]
@@ -495,7 +578,9 @@ def pair(args):
         screening.destination(root, args.site)
     initialize(root)
     revision = versions()
-    model, info = identity(args, revision)
+    raw = detected(args) if args.detect else None
+    draft = wardrobe(args, raw) if raw else None
+    model, info = identity(args, revision, draft)
     takes = prepare(args, model, info, revision)
     width = (1080 if args.campaign else 720) if args.render == "cycles" else 540
     streams = [capture(root, t, width, revision) for t in takes]
@@ -510,6 +595,16 @@ def pair(args):
         identityFolder=None if args.identity else str(model.relative_to(root)),
         takes=[],
     )
+    if draft:
+        # Only the private pair index refers to the annotation stage.
+        trace = draft[1]
+        if digest(trace) != info["source"]["landmarksSha256"]:
+            raise ValueError("Different landmarks used by the fitted identity")
+        locations["draft"] = str(trace.relative_to(root))
+        locations["draftSha256"] = info["source"]["landmarksSha256"]
+        if raw != draft:
+            locations["detectorDraft"] = str(raw[1].relative_to(root))
+            locations["detectorDraftSha256"] = digest(raw[1])
     if args.views:
         locations["views"] = review(args, takes[0] / "project", streams[0], model)
     for t, s, measured in zip(takes, streams, report["takes"], strict=True):
@@ -572,6 +667,15 @@ def options(argv=None):
     )
     origin = parser.add_mutually_exclusive_group()
     origin.add_argument("--fixture", choices=("mara", "nari", "simone"), default="mara")
+    origin.add_argument(
+        "--detect", type=Path, metavar="PHOTO", help="draft and fit one near-frontal portrait"
+    )
+    parser.add_argument("--model", type=Path, help="local Face Landmarker float16 v1 .task for --detect")
+    parser.add_argument("--id", help="identity to assign to --detect")
+    parser.add_argument("--focal-pixels", type=float, help="lens prior for --detect in oriented pixels")
+    parser.add_argument("--groom", choices=("knot", "coil", "textured", "ponytail", "loose-knot"))
+    parser.add_argument("--sweater", choices=source.YARNS, help="select the sweater yarn for --detect")
+    parser.add_argument("--crew", action="store_true", help="use the wider fitted crew neck with --detect")
     origin.add_argument("--portrait", type=Path, nargs=2, metavar=("PHOTO", "LANDMARKS"))
     origin.add_argument(
         "--identity", type=lambda p: Path(p).absolute(), help="checked pre-baked identity folder"
@@ -603,6 +707,14 @@ def options(argv=None):
     )
     parser.add_argument("--threads", type=int, default=1, help="CPU threads for one Cycles job")
     args = parser.parse_args(argv)
+    if args.detect:
+        if not args.model or not args.id or args.focal_pixels is None or not 0 < args.focal_pixels < 1e6:
+            parser.error("Use --detect with --model, --id and a positive --focal-pixels value")
+        args.groom = args.groom or "knot"
+    elif args.crew or any(
+        v is not None for v in (args.model, args.id, args.focal_pixels, args.groom, args.sweater)
+    ):
+        parser.error("Model, ID, focal length, groom, sweater and crew options only apply to --detect")
     if args.native_room and (args.render == "cycles" or args.views):
         parser.error("Cycles builds its own set. Use --native-room with live or native only")
     if args.campaign and (args.speech_a or args.speech_b):

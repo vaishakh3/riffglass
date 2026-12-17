@@ -111,6 +111,7 @@ class PairTests(unittest.TestCase):
         with patch.object(pair, "digest", file_hash):
             revision = pair.versions()
             changed.update(("proof_pair.py", "assemble.py", "export.mjs", "offline.mjs"))
+            changed.update(("trace.py", "detect_portrait.py", "check_detector.py"))
             self.assertEqual(pair.versions(), revision)
             changed.add("pack.mjs")
             packaged = pair.versions()
@@ -175,7 +176,9 @@ class PairTests(unittest.TestCase):
             changed = line(name="two")
             self.assertEqual(line(), original)
             script.write_bytes(b"line 2")
-            self.assertEqual(len({original, filled, shaded, apartment, first, second, third, changed, line()}), 9)
+            self.assertEqual(
+                len({original, filled, shaded, apartment, first, second, third, changed, line()}), 9
+            )
             self.assertEqual(build.call_count, 9)
 
     def test_frame_selection_does_not_change_the_render_recipe(self):
@@ -235,9 +238,85 @@ class PairTests(unittest.TestCase):
             ["--render", "cycles", "--frames", "-1"],
             ["--render", "cycles", "--frames", "7", "7"],
             ["--threads", "0"],
+            ["--detect", "portrait.png"],
+            ["--groom", "coil"],
+            ["--sweater", "forest"],
+            ["--identity", "baked", "--crew"],
+            ["--portrait", "a", "b", "--model", "local.task"],
+            ["--detect", "face", "--identity", "bake"],
+            ["--detect", "face", "--model", "task", "--id", "a", "--focal-pixels", "nan"],
         ]:
             with self.assertRaises(SystemExit):
                 pair.options(base + argv)
+
+    def test_detection_reuses_only_the_same_image_model_lens_and_detector(self):
+        import detect_portrait as detector
+
+        folder = pair.HERE / "portrait/fixtures/mara"
+        photo = folder / "mara.png"
+        model = self.root / "weights.task"
+        model.write_bytes(b"local test")
+        args = pair.options(
+            [
+                str(self.root / "private"),
+                "--detect",
+                str(photo),
+                "--model",
+                str(model),
+                "--id",
+                "mara",
+                "--focal-pixels",
+                "3900",
+                "--groom",
+                "loose-knot",
+            ]
+        )
+        pair.initialize(args.output)
+        with self.assertRaisesRegex(ValueError, "pinned"):
+            pair.detected(args)
+        prefix = pair.digest(model)
+
+        def create(image, weights, out, *, identity, focal_pixels, groom):
+            ann = pair.object_json(folder / "points.json", 131072)
+            ann.update(groom=groom, focalPixels=focal_pixels)
+            ann["draft"].update(modelSha256=prefix, version="test")
+            out.write_text(json.dumps(ann))
+            return ann
+
+        with patch.object(detector, "write_trace", side_effect=create) as write, patch.object(
+            detector, "MODEL", prefix
+        ), patch("importlib.metadata.version", return_value="test"):
+            pair1 = pair.detected(args)
+            args.campaign = True
+            self.assertEqual(pair.detected(args), pair1)
+            self.assertEqual(write.call_count, 1)
+            self.assertEqual(pair.wardrobe(args, pair1), pair1)
+            original = pair1[1].read_bytes()
+            args.sweater, args.crew = "forest", True
+            styled = pair.wardrobe(args, pair.detected(args))
+            self.assertEqual(write.call_count, 1)
+            self.assertEqual(pair1[1].read_bytes(), original)
+            self.assertEqual(styled[0], pair1[0])
+            self.assertNotEqual(styled[1], pair1[1])
+            ann = pair.object_json(styled[1], 131072)
+            self.assertEqual(ann.pop("sweater"), "forest")
+            self.assertEqual(ann.pop("crew"), dict(neckSpreadMm=6))
+            self.assertEqual(ann, json.loads(original))
+            self.assertEqual(styled, pair.wardrobe(args, pair1))
+            args.sweater = "slate"
+            self.assertNotEqual(pair.wardrobe(args, pair1), styled)
+            args.focal_pixels = 3950
+            self.assertNotEqual(pair.detected(args), pair1)
+            args.groom = "knot"
+            _, changed = pair.detected(args)
+            self.assertEqual(write.call_count, 3)
+            changed.write_bytes(b"broken")
+            with self.assertRaisesRegex(ValueError, "Changed drafts"):
+                pair.detected(args)
+            args.detect = folder.parent / "nari/nari.png"
+            with self.assertRaisesRegex(ValueError, "changed during annotation"):
+                pair.detected(args)
+            self.assertEqual(write.call_count, 4)
 
     def test_concurrent_identical_build_rechecks_the_published_stage(self):
         def write(out):
