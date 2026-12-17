@@ -114,22 +114,45 @@ export function controlSheet(project, sources, target, budget = Infinity) {
 // being applied as a part edit, even with the identical source and target.
 const partVersion = 'riffglass.part-sheet/1';
 
-export function partSheet(project, sources, target, budget = Infinity, { spatial = false } = {}) {
+// Keep the reviewed set in the host. Reordering the same names is harmless,
+// but a proposal must not quietly discard a lock or substitute another one.
+const lockRevision = (revision, names) => hash(JSON.stringify([revision, names.toSorted()]));
+
+export function partSheet(project, sources, target, budget = Infinity, options = {}) {
+  if (!plain(options, false, ['spatial', 'preserveTargets'])) {
+    throw new Diagnostic('RG429', 'Give part sheet options with spatial or preserveTargets.');
+  }
+  const { spatial, preserveTargets } = options;
+  const guarded = Object.hasOwn(options, 'preserveTargets');
+  if (guarded && (!plain(preserveTargets, true) || preserveTargets.length > 32 ||
+      preserveTargets.some(name => typeof name !== 'string' || !project.program.exports.has(name)) ||
+      new Set(preserveTargets).size !== preserveTargets.length)) {
+    throw new Diagnostic('RG429', 'Give up to 32 distinct export names from this project in preserveTargets.');
+  }
   const controls = new Map(targetControls(project, sources, target).map(c => [c.id, c]));
   const fields = partFields(project.program, target);
-  const others = otherTargets(project.program, target, fields, budget);
-  if (!others) return null;
+  // Spatial sheets also list the paths of other consumers. In the compact
+  // locked view, walk only the protected exports, including their settings.
+  if (guarded && fields.length * 12 > budget) return null;
+  const others = guarded && spatial !== true ? undefined : otherTargets(project.program, target, fields, budget);
+  if (others === null) return null;
+  const locked = guarded && reachable(project.program, ...preserveTargets.flatMap(name => {
+    const { id, settings } = project.program.exports.get(name);
+    return [id, settings];
+  }));
   const rows = fields.map(({ part, field, id }) => {
     const c = controls.get(id);
-    return [part, field, c.value, field === 'color' ? null : [c.min, c.max], others.get(id)];
+    return [part, field, c.value, field === 'color' ? null : [c.min, c.max], guarded ? locked.has(id) : others.get(id)];
   });
-  const sheet = { target, sheetRevision: sheetRevision(project, sources, target, partVersion),
-    unit: 'm', columns: ['part', 'field', 'value', 'range', 'also'], rows };
+  const revision = sheetRevision(project, sources, target, partVersion);
+  const sheet = { target, sheetRevision: guarded ? lockRevision(revision, preserveTargets) : revision,
+    unit: 'm', columns: ['part', 'field', 'value', 'range', guarded ? 'locked' : 'also'], rows };
+  if (guarded) sheet.preserveTargets = [...preserveTargets];
   if (spatial === true) {
     const { target: _, ...context } = partSpace(project, sources, target);
     sheet.spatial = context;
     const names = new Set([target]);
-    for (const row of rows) for (const name of row[4]) names.add(name);
+    for (const consumers of others.values()) for (const name of consumers) names.add(name);
     sheet.exports = Array.from(names, name => ({ name, path: project.program.exports.get(name).path }));
   }
   return sheet;
@@ -260,10 +283,11 @@ function checkSheet(project, sources, target, input, byPart, invalid) {
   const preserve = Object.hasOwn(input, 'preserveTargets') ? input.preserveTargets : [];
   if (typeof revision !== 'string' || !/^[0-9a-f]{64}$/.test(revision) || !plain(preserve, true) ||
       preserve.some(name => typeof name !== 'string')) invalid();
-  if (sheetRevision(project, sources, target, byPart ? partVersion : undefined) !== revision) {
-    throw new Diagnostic('RG411', 'The control sheet changed. Reopen the project and review the new sheet.');
-  }
-  return preserve;
+  const expected = sheetRevision(project, sources, target, byPart ? partVersion : undefined);
+  if (expected === revision) return preserve;
+  if (byPart && Object.hasOwn(input, 'preserveTargets') && preserve.length <= 32 &&
+      lockRevision(expected, preserve) === revision) return preserve;
+  throw new Diagnostic('RG411', 'The control sheet changed. Reopen the project and review the new sheet.');
 }
 
 function selectControl(project, sources, target, controls, input) {

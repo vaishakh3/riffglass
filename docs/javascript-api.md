@@ -205,6 +205,30 @@ Rows require a uniquely named primitive in this mesh export. The control must be
 
 Keep the part sheet revision in the host. It differs from the ID sheet revision. The same `preserveTargets`, preview and stale-input checks apply. Inspect the picture and actual patch before saving. A valid choice can still address the wrong part.
 
+### See which fields affect a protected export
+
+If the right grille is also sold separately, protect that export before choosing a field. In the [stereo example](#change-all-matching-parts-in-one-preview), the right grille shares its colour with `Orrin`. You can still repaint the left grille.
+
+```js
+import { openProject } from 'riffglass';
+
+const project = openProject('stereo');
+const { rows, sheetRevision, preserveTargets } =
+  project.partSheet('FieldStereo', { preserveTargets: ['Orrin'] });
+console.log(rows.filter(row => row[1] === 'color'));
+// ['calvo', 'color', '#19344c', null, true]    right, locked
+// ['zefin', 'color', '#19344c', null, false]   left, available
+const draft = project.previewControl('FieldStereo', {
+  sheetRevision, preserveTargets, part: ['zefin', 'color', '#ae365e']
+});
+```
+
+Use `riffglass check FieldStereo --sheet parts --preserve Orrin --json` in the project folder. Repeat `--preserve` for up to 32 distinct export names. This also works with `--sheet spatial`. Unknown names fail with `RG429`.
+
+The last column changes from `also` to `locked`. A true value means at least one protected export depends on the field, including through a dormant branch. A false value still requires the usual measurement, range and preview checks. For the full consumer lists, omit `preserveTargets`.
+
+Keep both `sheetRevision` and `preserveTargets` in the host. Send them together on a proposal or preview, including a set edit. Dropping or changing the protected names invalidates that review with `RG411`. Reordering them is fine. The protection is scoped to this request. It does not lock files on disk.
+
 ### Change all matching parts in one preview
 
 To repaint **both** grilles on the [published stereo](release/agent-proof/space/), use the `FieldStereo` model’s `source` from [bundle.json](release/agent-proof/space/bundle.json) as `main.rg` in a new asset project named `stereo`. Have the designer confirm the current shape, paint, count and intended change.

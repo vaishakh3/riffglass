@@ -113,6 +113,7 @@ Options:
   --layout               Return named proportions from draft when the plan fits the layout format
   --sheet <kind>         Print parts, spatial, controls or placements as JSON with check <target>
                          Preview placements with inspect <mesh> --input request.json
+  --preserve <export>    Show locked fields on a parts or spatial sheet. Repeat for up to 32 exports
   --control <id>         Exact orbit start control ID from check <video> --sheet controls
   --sheet-revision <hex> Use that sheet's SHA-256 revision with preview-orbit
   --limit <degrees>      Orbit offset bound (integer 0–180). Try bearings at 30° steps
@@ -211,7 +212,7 @@ try {
       frames: { type: 'string' }, views: { type: 'string' }, 'event-fraction': { type: 'string' }, first: { type: 'string' }, count: { type: 'string' }, rate: { type: 'string' },
       authoring: { type: 'boolean' }, 'control-sheet': { type: 'boolean' }, 'allow-write': { type: 'boolean' }, 'allow-jobs': { type: 'boolean' }, 'allow-gpu': { type: 'boolean' },
       control: { type: 'string' }, 'sheet-revision': { type: 'string' }, limit: { type: 'string' }, 'orbit-preview': { type: 'boolean' },
-      template: { type: 'string' }, sheet: { type: 'string' }, layout: { type: 'boolean' }, offset: { type: 'string' }, 'dry-run': { type: 'boolean' },
+      template: { type: 'string' }, sheet: { type: 'string' }, preserve: { type: 'string', multiple: true }, layout: { type: 'boolean' }, offset: { type: 'string' }, 'dry-run': { type: 'boolean' },
       subject: { type: 'string' }, part: { type: 'string' }, margin: { type: 'string' }, clearance: { type: 'string' }, stride: { type: 'string' },
       check: { type: 'boolean' }, compare: { type: 'boolean' }, budget: { type: 'string', multiple: true },
       input: { type: 'string' },
@@ -254,6 +255,9 @@ try {
     if (values.sheet !== undefined && (command !== 'check' || !name || !['parts', 'spatial', 'controls', 'placements'].includes(values.sheet) ||
         values['dry-run'] || tokens.filter(t => t.kind === 'option' && t.name === 'sheet').length !== 1)) {
       throw new Diagnostic('RG000', 'Use check <target> with one --sheet parts, --sheet spatial, --sheet controls or --sheet placements.');
+    }
+    if (values.preserve && !['parts', 'spatial'].includes(values.sheet)) {
+      throw new Diagnostic('RG000', 'Use --preserve with check <target> --sheet parts or --sheet spatial.');
     }
     if (values['control-sheet'] && (command !== 'mcp' || tokens.filter(t => t.kind === 'option' && t.name === 'control-sheet').length !== 1)) {
       throw new Diagnostic('RG000', 'Use --control-sheet once with mcp.');
@@ -529,10 +533,12 @@ try {
         case 'check': {
           if (values.sheet) {
             const { controlSheet, partSheet } = await import('../src/project-controls.mjs');
-            const sheetFor = values.sheet === 'placements' ? (await import('../src/part-placement.mjs')).placementSheet :
-              values.sheet === 'controls' ? controlSheet : partSheet;
-            const sheet = values.sheet === 'spatial' ? partSheet(project, sources, name, Infinity, { spatial: true }) :
-              sheetFor(project, sources, name);
+            const sheet = values.sheet === 'placements'
+              ? (await import('../src/part-placement.mjs')).placementSheet(project, sources, name)
+              : values.sheet === 'controls' ? controlSheet(project, sources, name)
+              : partSheet(project, sources, name, Infinity, {
+                spatial: values.sheet === 'spatial', ...(values.preserve && { preserveTargets: values.preserve }),
+              });
             report(sheet, JSON.stringify(sheet, null, 2));
             break;
           }

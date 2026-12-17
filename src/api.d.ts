@@ -561,6 +561,16 @@ export interface PartSheet {
   )[];
 }
 
+/** Each locked field affects at least one preserved export. Other validation still applies. */
+export interface ProtectedPartSheet extends Pick<PartSheet, 'target' | 'sheetRevision' | 'unit'> {
+  readonly preserveTargets: readonly string[];
+  readonly columns: readonly ['part', 'field', 'value', 'range', 'locked'];
+  readonly rows: readonly (
+    | readonly [part: string, field: PartLengthField, value: number, range: readonly [number, number], locked: boolean]
+    | readonly [part: string, field: 'color', value: string, range: null, locked: boolean]
+  )[];
+}
+
 type PartCriteria = {
   readonly shape: PartSpaceRow[1];
   /** Current #RRGGBB, or null for no explicit paint. */
@@ -750,8 +760,11 @@ export interface Project {
   /** Compact controls and a revision bound to this export and all loaded modules. */
   controlSheet(name: string): ControlSheet;
   /** Direct, unique fields of named mesh parts. Unsupported constructions return no rows. */
-  partSheet(name: string, options: { spatial: true }): SpatialPartSheet;
-  partSheet(name: string, options?: { spatial?: boolean }): PartSheet;
+  partSheet(name: string, options: { spatial: true; preserveTargets: readonly string[] }):
+    ProtectedPartSheet & Pick<SpatialPartSheet, 'spatial' | 'exports'>;
+  partSheet(name: string, options: { spatial?: boolean; preserveTargets: readonly string[] }): ProtectedPartSheet;
+  partSheet(name: string, options: { spatial: true; preserveTargets?: never }): SpatialPartSheet;
+  partSheet(name: string, options?: { spatial?: boolean; preserveTargets?: never }): PartSheet;
   /** List existing face attachments in a direct primitive assembly. */
   placementSheet(name: string): PlacementSheet;
   /** Search a blocked product detail shot for a better start. No file writes. */
