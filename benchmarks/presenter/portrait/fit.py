@@ -279,6 +279,123 @@ def _bow(mesh, index, cam, points, weight, use):
     return np.clip(trust * np.array([tilt, dip, taper]), -limits, limits)
 
 
+class UnsafeLining(ValueError):
+    """A lining triangle could not be certified between valid expression poses."""
+
+
+def _safe_blend(donor, fitted, minimum):
+    """Certify the area limits throughout each neutral-to-pose interpolation."""
+    return not _unsafe_triangles(donor, fitted, minimum).any()
+
+
+def _unsafe_triangles(donor, fitted, minimum):
+    """Flag any triangle whose projected area cannot be certified in every pose."""
+    # Vertices vary linearly with weight. The face normal is a quadratic,
+    # given here by its three Bernstein coefficients in increasing order.
+    def controls(corners):
+        def normal(c):
+            a, b, d = c.transpose(2, 0, 1, 3)
+            return np.cross(b - a, d - a)
+
+        end = normal(corners)
+        start = end[:1]
+        mid = normal((corners + corners[:1]) * 0.5)
+        return start, 2 * mid - (start + end) * 0.5, end
+
+    def dot(a, b):
+        return np.sum(a * b, axis=-1)
+
+    def product(aa, bb):
+        # Degree-four Bernstein coefficients for the dot product.
+        a, b, c = aa
+        x, y, z = bb
+        return np.stack(np.broadcast_arrays(
+            dot(a, x), (dot(a, y) + dot(b, x)) / 2,
+            (dot(a, z) + 4 * dot(b, y) + dot(c, x)) / 6,
+            (dot(b, z) + dot(c, y)) / 2, dot(c, z),
+        ), axis=-1)
+
+    base = controls(donor)
+    area = product(base, base)
+    projected = product(base, controls(fitted))
+    # Bound both sides without dividing by a possibly tiny donor area.
+    rows = np.vstack((projected - minimum * area, 3 * area - projected)).reshape(-1, 5)
+    bad = np.zeros(donor.shape[1], dtype=bool)
+    if not np.isfinite(rows).all():
+        return ~bad
+    owner = np.tile(np.arange(len(bad)), 2 * len(donor))
+    for _ in range(8):
+        # Positive control values certify the entire interval by convexity.
+        bad[owner[(rows[:, [0, 4]] <= 0).any(axis=1)]] = True
+        unresolved = (rows.min(axis=1) <= 0) & ~bad[owner]
+        if not unresolved.any():
+            return bad
+        rows, owner = rows[unresolved], owner[unresolved]
+        # Subdivide only unresolved intervals in half (de Casteljau).
+        left, right = [], []
+        for _ in range(5):
+            left.append(rows[:, 0])
+            right.append(rows[:, -1])
+            rows = 0.5 * (rows[:, :-1] + rows[:, 1:])
+        rows = np.vstack((np.column_stack(left), np.column_stack(right[::-1])))
+        owner = np.tile(owner, 2)
+    bad[owner] = True  # No certificate within the subdivision budget.
+    return bad
+
+
+def _guard_lining(meshes, donor, source, index):
+    """Restore local donor edge spacing inside a compressed oral recess."""
+    # Only interior lining vertices can move. Preserve the entire lip contour,
+    # attachment boundary, exposed skin and every measured landmark.
+    faces = set(source["regions"]["mouth"])
+    if not faces:
+        return
+    lining = {i for j in faces for i, _ in source["f"][j]}
+    lining.difference_update(i for j, face in enumerate(source["f"]) if j not in faces for i, _ in face)
+    lining.difference_update(i for row in source["rings"]["mouth"] for i in row)
+    lining.difference_update(i for row in ANCHORS.values() for i in row)
+    lining.difference_update(source["neck"])
+    inner = [index[i] for i in sorted(lining)]
+    quad = np.asarray([[index[i] for i, _ in source["f"][j]] for j in sorted(faces)])
+    tri = quad[:, [0, 1, 2, 0, 2, 3]].reshape(-1, 3)
+
+    def normal(corners):
+        a, b, c = corners.transpose(2, 0, 1, 3)
+        return np.cross(b - a, c - a)
+
+    stock = donor[:, tri]
+    fitted = meshes[:, tri]
+    base = normal(stock)
+    current = (normal(fitted) * base).sum(-1) / (base * base).sum(-1)
+    if not (current.min() > 0 and current.max() <= 3):
+        return  # Leave endpoint folds and excessive stretching to the final gate.
+    endpoints_pass = current.min() >= 0.25
+    if endpoints_pass and _safe_blend(stock, fitted, 0.25):
+        return
+
+    # Match the neutral donor's edge vectors around each affected triangle's
+    # fitted centre. Average competing proposals at shared vertices. A single
+    # offset across all poses leaves the original speech displacements intact.
+    affected = tri[_unsafe_triangles(stock, fitted, 0.30)]
+    delta = donor[0, affected] - meshes[0, affected]
+    offset = np.zeros_like(meshes[0])
+    np.add.at(offset, affected, delta - delta.mean(axis=1, keepdims=True))
+    count = np.bincount(affected.ravel(), minlength=len(index))
+    active = [i for i in inner if count[i]]
+    proposal = np.zeros_like(offset)
+    proposal[active] = offset[active] / count[active, None]
+    for fraction in (0.25, 0.375, 0.5, 0.625, 0.75, 1.0):
+        step = fraction * proposal
+        if np.linalg.norm(step, axis=1).max() > 0.35:  # millimetres
+            break
+        if _safe_blend(stock, fitted + step[tri], 0.30):
+            meshes[:, active] += step[active]
+            return
+    # The final geometry gate cannot see an interior-only failure.
+    if endpoints_pass:
+        raise UnsafeLining("Unsafe mouth lining between expression poses. Check the portrait landmarks.")
+
+
 def fit(
     head, poses, source, annotation, *, stock_lids=False, orbital_pixels=None, alar_report=None,
     seam_pixels=None, seam_report=None,
@@ -407,12 +524,13 @@ def fit(
 
     p2[7 + outline : -len(BOW_LIMITS)] = solve(np.zeros(contour.shape[-1]), -1, 1, envelope)
 
-    def move(shape):
-        pos = 100 * np.array([shape[i] for i in keys])
+    def move(pos):
         _, matrix = _basis(q, weights, seam, posed=pos)
         return pos + matrix @ p2[7:]
 
-    meshes = np.stack([move(head), *(move(v) for v in poses.values())])
+    donor = np.stack([q, *(100 * np.array([v[i] for i in keys]) for v in poses.values())])
+    meshes = np.stack([move(pos) for pos in donor])
+    _guard_lining(meshes, donor, source, index)
     if not stock_lids:
         from .eyelid import refine_lids
 
