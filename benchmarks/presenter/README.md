@@ -6,7 +6,7 @@ Choose a performer, write one sentence and change the performance in Riffglass. 
 
 [Import facial motion](EXPRESSIONS.md) from a timestamped coefficient track, calibrate it to a fitted head and keep the native blinks, gaze and speech contacts.
 
-**[Cut from a presenter to a product](SEQUENCE.md)** with the [Solstice insert](insert/). Make a captioned 15-second film with two readings and a word-timed cut.
+**[Cut from a presenter to a product](SEQUENCE.md)** with the [Solstice insert](insert/). Make a captioned 15-second film with two readings and [word-timed cuts from a cached pair](CAMPAIGN.md).
 
 **Current limit** — The results still look synthetic. [How to judge realism](REALISM.md) separates geometry checks from a blinded comparison with consenting filmed controls. The [local comparison kit](panel/) has passed a rehearsal with synthetic inputs. We have no independent human-equivalence result.
 

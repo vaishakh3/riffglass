@@ -75,8 +75,8 @@ python3 -B "$p/pair.py" "$out" --campaign
 
 The first command keeps the A performance and replaces B with the closing line.
 The second fits Nari and directs the same two default lines. The last returns
-to Mara with the two paced [Solstice readings](SEQUENCE.md). The product insert
-and assembly are separate steps.
+to Mara with the two paced [Solstice readings](SEQUENCE.md). [Plan and assemble the ad](CAMPAIGN.md) from
+that pair and the product shots.
 
 - Pass `--portrait PHOTO LANDMARKS` for another [annotated portrait](PORTRAIT.md#prepare-another-portrait).
   Use an authorized, front-facing adult with a relaxed mouth and visible eyes.
@@ -118,6 +118,10 @@ and dental arches. The [material adjustment](PORTRAIT.md#two-speaking-takes)
 is fixed across the take. Check the enamel in a smile and the glints in motion.
 Cycles sets up its own lights. Its cache still checks the editable scene, so
 keep the option consistent when resuming renders.
+
+Add `--native-room` to a live or native pair for the [window seat](PORTRAIT.md#apartment-preview).
+Use `--native-shade --native-room` to combine it with softer light and local
+eye and dental shading. Cycles and `--views` build their own room.
 
 Movies require FFmpeg with libx264 and AAC, plus FFprobe. Each contains 120 displayed
 frames at 24 fps and 240,000 stereo sample frames at 48 kHz. Both paths run
