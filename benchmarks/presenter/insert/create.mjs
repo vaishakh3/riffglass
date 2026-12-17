@@ -4,8 +4,10 @@ import { resolve, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const { readSection } = await import(pathToFileURL(resolve('src/mcp/source-edit.mjs')));
-const [out, ...extra] = process.argv.slice(2);
-if (!out || extra.length) throw Error('Supply one new project directory.');
+const [out, mode, ...extra] = process.argv.slice(2);
+if (!out || extra.length || (mode !== undefined && mode !== '--end-card')) {
+  throw Error('Supply one new project directory and optionally --end-card.');
+}
 
 const read = path => readFileSync(path, 'utf8');
 const source = { path: 'solstice.rg', text: read('docs/examples/solstice.rg') };
@@ -18,7 +20,7 @@ const files = {
   'solstice.rg': '// From docs/examples/solstice.rg\n' + recipes.join('\n\n') + '\n',
   'bottle.rg': read('docs/examples/solstice-campaign/bottle.rg'),
   'brief.rg': read(new URL('brief.rg', import.meta.url)),
-  'main.rg': read(new URL('main.rg', import.meta.url)),
+  'main.rg': read(new URL(mode === '--end-card' ? 'end-card.rg' : 'main.rg', import.meta.url)),
 };
 
 mkdirSync(out);
