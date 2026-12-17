@@ -19,7 +19,7 @@ async function riffglassPlayer(canvas) {
     const { stageWGSL } = await import('/src/stage-wgsl.mjs');
     renderer = await createGPUStage(canvas, graphics, stageWGSL, options);
     if (!renderer) throw new Error('No WebGPU adapter.');
-  } else renderer = createStageRenderer(canvas, graphics, options);
+  } else renderer = createStageRenderer(canvas, graphics, { ...options, exclusiveContext: true });
   const begin = performance.now();
   const { program, assets, textures, id } = JSON.parse(asset);
   const decodedAssets = assets && await openGameAssets(assets, core.mapNames);

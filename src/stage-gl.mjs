@@ -1,5 +1,5 @@
 // This factory is serialized into web and offline players.
-export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = false, antialias = true } = {}) {
+export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = false, antialias = true, exclusiveContext = false } = {}) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias, preserveDrawingBuffer });
   if (!gl) return undefined;
 
@@ -1112,6 +1112,15 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     return shader;
   }
 
+  // Only players that own their GL state can retain it across renders.
+  // Track direct passes to the default target. Effects that use other
+  // targets, programs or unit-zero textures invalidate the whole record.
+  let direct;
+  function bindArray(vao) {
+    if (direct && direct.vao === vao) return;
+    gl.bindVertexArray(vao);
+    if (direct) direct.vao = vao;
+  }
   const programs = new Set();
   function link(vertexSource, fragmentSource, names, skinned = false, morphed = false) {
     if (morphed) vertexSource = vertexSource.replace('#version 300 es', '#version 300 es\n#define MORPH');
@@ -1361,6 +1370,7 @@ ${graphics.thinFilm.shader('glsl')}`);
             result = scatterAir(result, perspective ? eye : worldPoint - forward * airLength, -toEye, airLength,
               vec2(gl_FragCoord.x, mistDisplay.y - gl_FragCoord.y));`);
       }
+      if (direct) direct.program = undefined;
       variant = link(fixed(corners), fixed(shade), used.water ? [...slots, 'sea', 'swell', 'shaft', 'waterFrame', 'waterPixel'] : slots, used.skinned, used.morphed);
       gl.useProgram(variant[0]);
       if (panels) {
@@ -1403,7 +1413,8 @@ ${graphics.thinFilm.shader('glsl')}`);
     } else variants.delete(key);
     variants.set(key, variant);
     [program, uniforms] = variant;
-    gl.useProgram(program);
+    if (!direct || direct.program !== program) gl.useProgram(program);
+    if (direct) direct.program = program;
   }
   // Programs only some scenes use are linked when a frame first needs them, so a page opens without waiting on them.
   const later = make => {
@@ -1677,6 +1688,7 @@ ${graphics.thinFilm.shader('glsl')}`);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, Uint8Array.of(255, 255, 255, 255));
 
   function discard({ vao, vertices, index, instances }) {
+    if (direct && direct.vao === vao) direct.vao = undefined;
     gl.deleteVertexArray(vao);
     gl.deleteBuffer(vertices);
     gl.deleteBuffer(index);
@@ -1686,16 +1698,17 @@ ${graphics.thinFilm.shader('glsl')}`);
   // `color` says the image holds color, whose half-size copies are averaged as light.
   // One GPU texture per image, filter and wrap: a part with repeatTextures() reads past the edge into the image again.
   let wraps = false;
-  function bindMap(map, soft, color = false, linear = false) {
+  function bindMap(map, soft, color = false, linear = false, base = false) {
     const decode = color && linear;
     const id = (soft ? `${map.id}:soft${color ? ':color' : ''}` : map.id) + (wraps ? ':wrap' : '') + (decode ? ':linear' : '');
     let texture = maps.get(id);
     if (texture) {
       maps.delete(id);
-      gl.bindTexture(gl.TEXTURE_2D, texture);
+      if (!base || direct?.texture !== texture) gl.bindTexture(gl.TEXTURE_2D, texture);
     } else {
       if (maps.size >= 32) {
         const oldest = maps.keys().next().value;
+        if (direct && direct.texture === maps.get(oldest)) direct.texture = undefined;
         gl.deleteTexture(maps.get(oldest));
         maps.delete(oldest);
       }
@@ -1714,6 +1727,7 @@ ${graphics.thinFilm.shader('glsl')}`);
         gl.texSubImage2D(gl.TEXTURE_2D, level, 0, 0, part.width, part.height, gl.RGBA, gl.UNSIGNED_BYTE, part.pixels);
       }
     }
+    if (base && direct) direct.texture = texture;
     maps.set(id, texture);
   }
 
@@ -1786,7 +1800,7 @@ ${graphics.thinFilm.shader('glsl')}`);
     const vertices = gl.createBuffer();
     const index = gl.createBuffer();
     const instances = gl.createBuffer();
-    gl.bindVertexArray(vao);
+    bindArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, vertices);
     gl.bufferData(gl.ARRAY_BUFFER, packed, gl.STATIC_DRAW);
     for (let attribute = 0; attribute < (paint ? 2 : 3); attribute++) {
@@ -1845,7 +1859,7 @@ ${graphics.thinFilm.shader('glsl')}`);
       gl.bindTexture(gl.TEXTURE_2D, palette);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    } else gl.bindTexture(gl.TEXTURE_2D, palette);
+    } else if (!exclusiveContext) gl.bindTexture(gl.TEXTURE_2D, palette); // Only the palette uses unit 16.
     if (grow) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 768, data.length / 3072, 0, gl.RGBA, gl.FLOAT, null);
     for (let i = first; i < last;) {
       // Consecutive complete rows share a single upload. Handle a
@@ -1903,6 +1917,8 @@ ${graphics.thinFilm.shader('glsl')}`);
   function draw(scene, mirrorLevel, mirrored, clear, lens, reflection) {
     const { objects, background, light } = scene;
     const capture = mirrorLevel !== undefined;
+    const previous = direct;
+    direct = undefined;
     const below = capture && clear > 0;
     const left = below ? canvas.width : 0;
     const { forward, right, up } = capture && !below ? reflection : graphics.cameraBasis(scene.view);
@@ -1950,7 +1966,11 @@ ${graphics.thinFilm.shader('glsl')}`);
     const lampKey = frames.length && JSON.stringify(frames);
     const updateLamps = frames.length && lampKey !== state.lamps;
     const needsShadows = updateSun || updateLamps;
-    const inView = graphics.frustum(view, canvas.width / canvas.height, { forward, right, up });
+    if (exclusiveContext && !capture && !mirrored && !glow && !sunFrame && !casters.length && !light?.mist && !light?.image) {
+      direct = previous ?? {};
+    }
+    const { width, height } = canvas;
+    const inView = graphics.frustum(view, width / height, { forward, right, up });
     const visible = objects.filter(inView);
     const batches = [];
     const batchOf = new Map();
@@ -1961,7 +1981,7 @@ ${graphics.thinFilm.shader('glsl')}`);
         // Promote only the meshes that need full rotation. Keep their vertex and index buffers.
         batch.spinning = true;
         batch.transforms = new Float32Array(0);
-        gl.bindVertexArray(batch.vao);
+        bindArray(batch.vao);
         pointInstances(batch, 0, true);
       }
       const components = poses.length * ((batch.spinning ? 10 : 6) + +batch.skinned);
@@ -2037,9 +2057,18 @@ ${graphics.thinFilm.shader('glsl')}`);
       gl.uniform4fv(uniforms.swell, values.slice(4, 8));
       gl.uniform4fv(uniforms.shaft, values.slice(8));
     }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFrame);
-    gl.viewport(left, 0, canvas.width, canvas.height);
-    gl.clearColor(...(glow || capture ? [0, 0, 0, 0] : [...rgb(background), 1]));
+    if (!direct || direct.frame !== sceneFrame) gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFrame);
+    if (!direct || direct.width !== width || direct.height !== height) gl.viewport(left, 0, width, height);
+    if (!direct || direct.background !== background) {
+      if (glow || capture) gl.clearColor(0, 0, 0, 0);
+      else gl.clearColor(...rgb(background), 1);
+    }
+    if (direct) {
+      direct.frame = sceneFrame;
+      direct.width = width;
+      direct.height = height;
+      direct.background = background;
+    }
     if (capture) {
       gl.enable(gl.SCISSOR_TEST);
       gl.scissor(left, 0, canvas.width, canvas.height);
@@ -2050,7 +2079,7 @@ ${graphics.thinFilm.shader('glsl')}`);
     set3fv(uniforms.forward, forward);
     set3fv(uniforms.right, right);
     set3fv(uniforms.up, up);
-    set2f(uniforms.projection, focal * canvas.height / canvas.width, focal);
+    set2f(uniforms.projection, focal * height / width, focal);
     set2f(uniforms.lensShift, view.shift?.[0] ?? 0, view.shift?.[1] ?? 0);
     if (light) {
       set3fv(uniforms.toSun, light.toSun);
@@ -2102,7 +2131,7 @@ ${graphics.thinFilm.shader('glsl')}`);
       for (const [batch, poses, from = 0, count = poses.length] of batches) {
         if (!batch.solid) continue;
         upload(batch, poses);
-        gl.bindVertexArray(batch.vao);
+        bindArray(batch.vao);
         if (from) pointInstances(batch, from);
         gl.drawElementsInstanced(gl.TRIANGLES, batch.solid, batch.indexType, 0, count);
         if (from) pointInstances(batch, 0);
@@ -2118,7 +2147,7 @@ ${graphics.thinFilm.shader('glsl')}`);
           if (!range.opacity || range.noShadow) continue;
           if (!bound) {
             upload(batch, poses);
-            gl.bindVertexArray(batch.vao);
+            bindArray(batch.vao);
             if (from) pointInstances(batch, from);
             bound = true;
           }
@@ -2349,7 +2378,7 @@ ${graphics.thinFilm.shader('glsl')}`);
       set1f(uniforms.anisotropy, soft ? range.filter?.taps ?? 8 : 1);
       set1i(uniforms.linearMaps, +Boolean(range.filter?.linear));
       wraps = wrapsMap('texture');
-      if (texture) bindMap(texture, soft, true, range.filter?.linear);
+      if (texture) bindMap(texture, soft, true, range.filter?.linear, true);
       set1f(uniforms.normalScale, light && normalMap ? normalScale : 0);
       if (light && normalMap && normalScale > 0) {
         set1f(uniforms.normalTiling, normalRepeat ?? 1);
@@ -2397,7 +2426,7 @@ ${graphics.thinFilm.shader('glsl')}`);
       openFaces = both;
     }
     for (const [{ vao, ranges, indexType, indexBytes }, count] of batches) {
-      gl.bindVertexArray(vao);
+      bindArray(vao);
       for (const range of ranges) {
         if (range.opacity) continue;
         if (used.doubleSided) drawSides(range);
@@ -2425,7 +2454,6 @@ ${graphics.thinFilm.shader('glsl')}`);
       gl.useProgram(program);
     }
     if (used.transmission) {
-      const { width, height } = canvas;
       gl.uniform3fv(uniforms.glassBackdrop, rgb(background).map(toLinear));
       gl.uniform2f(uniforms.glassSky, light.image?.blur ?? 0, light.image?.shown ? (light.image.shownAt ?? light.image.strength) / light.image.strength : -1);
       if (glow) {
@@ -2465,7 +2493,7 @@ ${graphics.thinFilm.shader('glsl')}`);
         const [{ vao, ranges, indexType, indexBytes }, , poses] = batch;
         if (batch !== current) {
           if (current) pointInstances(current[0], 0);
-          gl.bindVertexArray(vao);
+          bindArray(vao);
           current = batch;
           current.seen ??= ranges.filter(range => range.opacity);
           current.depthSpans ??= graphics.paneSpans(current.seen);
@@ -2501,7 +2529,6 @@ ${graphics.thinFilm.shader('glsl')}`);
       gl.activeTexture(gl.TEXTURE0);
     }
     if (glow) {
-      const { width, height } = canvas;
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, glow.frame);
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, glow.resolved.frame);
       gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
@@ -2555,6 +2582,7 @@ ${graphics.thinFilm.shader('glsl')}`);
   }
 
   function dispose() {
+    direct = undefined;
     casting = undefined;
     for (const value of cache.values()) discard(value);
     cache.clear();

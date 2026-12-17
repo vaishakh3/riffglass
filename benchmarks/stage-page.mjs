@@ -34,7 +34,7 @@ export function stageFixture(graphics, canvas, meshes, samples) {
 
   function createRenderer(name, options) {
     const surface = canvas();
-    if (name === 'riffglass') return createStageRenderer(surface, graphics, options);
+    if (name === 'riffglass') return createStageRenderer(surface, graphics, { ...options, exclusiveContext: true });
     const gl = surface.getContext('webgl2', { alpha: false, antialias: true, ...options });
     if (!gl) throw new Error('The Three.js stage benchmark needs WebGL2.');
     const renderer = new THREE.WebGLRenderer({ context: gl, canvas: surface, antialias: true, ...options });

@@ -68,7 +68,7 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
   }
 
   if (stage) {
-    try { renderer = createStageRenderer(canvas, graphics); } catch { /* A software canvas is available below. */ }
+    try { renderer = createStageRenderer(canvas, graphics, { exclusiveContext: true }); } catch { /* A software canvas is available below. */ }
     if (renderer) {
       canvas.dataset.renderer = 'webgl2';
       canvas.addEventListener('webglcontextlost', event => {

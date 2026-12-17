@@ -166,7 +166,7 @@ async function webGPUStage() {
       uploadedBytes: poseBytes + geometryBytes + imageBytes, shadowCalls };
   } };
 }
-const paths = { riffglass: gpu ? await webGPUStage() : createStageRenderer(canvas(), graphics, options), three: await threePlayer() };
+const paths = { riffglass: gpu ? await webGPUStage() : createStageRenderer(canvas(), graphics, { ...options, exclusiveContext: true }), three: await threePlayer() };
 function profile({ gl, profile }) {
   if (gpu) return profile;
   const ext = gl.getExtension('WEBGL_debug_renderer_info');

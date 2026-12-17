@@ -189,7 +189,7 @@ async function startOfflinePage(width, height, spatial, temporal, antialias, gra
     for (const texture of textures) stageTextures.set(texture.id, texture);
     for (const [, mesh] of definitions) for (const part of mesh) for (const field of imageFields) if (part[field]) part[field] = stageTextures.get(part[field].ref);
     for (const { light } of frames) if (light?.image) light.image.texture = stageTextures.get(light.image.texture.ref);
-    stage ??= createStageRenderer(makeCanvas(), graphics, { preserveDrawingBuffer: true, antialias });
+    stage ??= createStageRenderer(makeCanvas(), graphics, { preserveDrawingBuffer: true, antialias, exclusiveContext: true });
     if (!stage || stage.gl?.isContextLost()) throw new Error('Chrome could not start or lost the scene renderer.');
     // A mesh arrives once and is kept while it is among the 256 last used; heldMeshes() below keeps the same list.
     for (const [id, mesh] of definitions) if (!stageMeshes.has(id)) stageMeshes.set(id, mesh);
