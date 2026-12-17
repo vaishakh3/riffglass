@@ -214,7 +214,7 @@ export function openProject(directory) {
         },
         deliverWith: options => deliverWith(project, target, plan, options),
         estimate(options = {}) {
-          return estimateRender(prepareRender(project, target, deliverySettings(options, 'estimate')));
+          return estimateRender(prepareRender(project, target, deliverySettings(options, 'estimate'), plan));
         },
         deliver(options = {}) {
           return render(project, target, deliverySettings(options, 'software'));

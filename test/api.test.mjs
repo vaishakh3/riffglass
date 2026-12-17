@@ -118,6 +118,45 @@ test('the example OBJ exporter writes a model another tool can read back face fo
   assert.ok(obj.includes('g west/posts'));
 });
 
+test('film estimates reuse the frame inputs but isolate each request, even after an asset edit', t => {
+  const root = project(t);
+  const source = join(root, 'main.rg');
+  const asset = join(root, 'prop.glb');
+  writeFileSync(source, `
+const Red = box(1m, 1m, 1m).paint("#ff0000")
+const Blue = box(1m, 1m, 1m).paint("#0000ff")
+export Red to "red.glb"
+export Blue to "blue.glb"
+`);
+  const colors = api.openProject(root);
+  writeFileSync(asset, colors.modelGlb('Red'));
+  writeFileSync(source, `
+input prop: Mesh = meshFile("prop.glb")
+const optics = perspective(point3(0m, 0m, 4m), point3(0m, 0m, 0m), fov = 50deg)
+const stage = scene3d([object3d("prop", prop, point3(0m, 0m, 0m))], optics, "#060406")
+video Take { sequence [sceneShot(stage, 1s)] }
+export Take to "take.mp4" at 24fps
+`);
+  const opened = api.openProject(root);
+  const film = opened.film('Take');
+  const options = { size: '64x64', frame: 1, spatial: 2 };
+  const expected = structuredClone(film.estimate(options));
+  const png = film.framePng(1, 64, 64);
+  const edited = film.estimate(options);
+  edited.quality.rasterSize[0] = 0;
+  edited.range[0] = 0;
+  edited.usage.samplePixels = 0;
+  assert.throws(() => film.estimate({ ...options, budget: { samplePixels: 1 } }), { code: 'RG442' });
+  assert.throws(() => film.estimate({ ...options, frame: 24 }), { code: 'RG405' });
+  assert.equal(film.estimate().usage.frames, 24);
+  writeFileSync(asset, colors.modelGlb('Blue'));
+  assert.deepEqual(film.estimate(options), expected);
+  assert.deepEqual(film.framePng(1, 64, 64), png);
+  const fresh = opened.film('Take');
+  assert.notEqual(fresh.estimate(options).fingerprint, expected.fingerprint);
+  assert.notDeepEqual(fresh.framePng(1, 64, 64), png);
+});
+
 test('hands over a film\'s timing and the frames the MCP preview draws', t => {
   const root = mkdtempSync(join(tmpdir(), 'riffglass-api-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
