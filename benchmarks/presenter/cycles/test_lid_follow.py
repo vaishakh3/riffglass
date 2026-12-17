@@ -76,6 +76,34 @@ class LidTest(unittest.TestCase):
         np.testing.assert_array_equal(moved, self.portrait(rest).poses["face"].vertices)
         np.testing.assert_array_equal(moved[seams[:, :, [0, -1]]], raw[seams[:, :, [0, -1]]])
 
+    def test_rounded_margin_retains_contact_anchors_and_clearance(self):
+        source, rims, detail, frame = _fixture()
+        with self.assertRaises(ValueError):
+            LidFollow(source, rims, detail, fit="mira", round_rim=True)
+        fitted = LidFollow(source, rims, detail, fit="portrait")
+        smooth = LidFollow(source, rims, detail, fit="portrait", round_rim=True)
+        full = frame(blink=1)
+        self.assertIs(smooth(full), full)
+        original = frame(cheek=0.62, look=-0.5)
+        face = original.poses["face"].vertices
+        face[rims.seams[:, 1, 6], 1] -= 0.00045
+        before = fitted(original).poses["face"].vertices
+        after = smooth(original).poses["face"].vertices
+        self.assertLessEqual(np.max(abs(after[:, 1] - before[:, 1])), 0.000180001)
+        for rim, indices in zip(rims.seams, rims.grids):
+            fixed = np.r_[rim[0], rim[1, :2], rim[1, 10:]]
+            np.testing.assert_array_equal(after[fixed], before[fixed])
+            grid = original.poses["eyes"].vertices[indices]
+
+            def clearance(p):
+                return p[:, 2] - _front(grid, p[:, 0], p[:, 1])
+
+            a, b = before[rim[1]], after[rim[1]]
+            np.testing.assert_allclose(clearance(a), clearance(b), atol=1e-12)
+            self.assertLess(abs(np.diff(b[:, 1], n=2)[5]), abs(np.diff(a[:, 1], n=2)[5]))
+        smooth(frame(cheek=0.2, look=0.4, blink=0.4))
+        np.testing.assert_array_equal(smooth(original).poses["face"].vertices, after)
+
     def test_lateral_shape_and_muscle_control(self):
         resting = self.delta(self.fit)
         self.assertTrue(np.all(resting[:, 0, 5] > 0.45))

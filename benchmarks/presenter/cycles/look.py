@@ -363,6 +363,7 @@ def shoot(cfg, *, filter_lock=None):
         orbital = Orbit(
             rig, lash, down, take["performer"], folds=creases,
             portrait=cfg.portrait_surface and cfg.lid_fit,
+            waterline=eyes.parts[0].data.materials[0] if cfg.waterline_tint else None,
             trough=lower_crease(take["identity"]) if cfg.portrait_surface and cfg.lid_fit else None,
         )
     fibre = build_hair(cfg.project / "guides.npz", density=cfg.density, rig=rig) if cfg.density else None
@@ -395,7 +396,8 @@ def shoot(cfg, *, filter_lock=None):
         profile = "portrait" if "identity" in take else take["performer"]
         fit = profile if cfg.lid_fit else None
         adjust = LidFollow(
-            src, eyes, rig.face_subdivision, fit=fit, source_fixate=cfg.source_fixate
+            src, eyes, rig.face_subdivision, fit=fit, source_fixate=cfg.source_fixate,
+            round_rim=cfg.round_rim,
         )
 
     if cfg.specialize_skin:
@@ -522,6 +524,11 @@ if __name__ == "__main__":
         help="vary reflected sky light and integrate reflections on the lower tear rim",
     )
     parser.add_argument(
+        "--waterline-tint",
+        action="store_true",
+        help="limit the lower wet margin pigment using the fitted orbital skin",
+    )
+    parser.add_argument(
         "--weathering",
         action="store_true",
         help="include hair breakup and soften the gloss of weathered free tips on long waves",
@@ -565,6 +572,11 @@ if __name__ == "__main__":
         "--lid-fit",
         action="store_true",
         help="include lid follow and fit the upper arch and lower rim to the actor, glance and smile",
+    )
+    parser.add_argument(
+        "--round-rim",
+        action="store_true",
+        help="soften the polygonal lower waterline on fitted portraits",
     )
     parser.add_argument(
         "--lid-follow",
@@ -661,10 +673,14 @@ if __name__ == "__main__":
         cfg.detail = cfg.lip_film = cfg.eye_glint = True
     if cfg.skin_balance:
         cfg.skin_finish = True
+    if cfg.round_rim and not (cfg.portrait_surface and cfg.lid_fit):
+        parser.error("--round-rim requires --portrait-surface and --lid-fit")
     if cfg.specialize_skin and not (cfg.portrait_surface and cfg.lid_fit and cfg.skin_finish):
         parser.error("--specialize-skin needs --portrait-surface, --lid-fit and --skin-finish")
     if cfg.skin_finish or cfg.iris_light or cfg.pane_glint:
         cfg.detail = True
+    if cfg.waterline_tint and not (cfg.portrait_surface and cfg.lid_fit):
+        parser.error("--waterline-tint requires --portrait-surface and --lid-fit")
     if cfg.settle_crown:
         cfg.portrait_hair = True
     if cfg.portrait_hair:

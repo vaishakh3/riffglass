@@ -24,6 +24,51 @@ class OrbitTest(unittest.TestCase):
         self.actor.deltas = [(delta, None)]
         self.folds = dict(heightMm=[[2.0] * 3, [3.0] * 3], confidence=[0.65, 0.9])
 
+    def test_waterline_uses_lower_roll_outside_both_lash_margins(self):
+        d, a = self.detail, self.actor
+        before = a.vertices.copy()
+        lower = orbit._lower_skin(d, a)
+        p = d.evaluate(a.vertices) * 1000
+        depth = orbit._margins(d, p)[1] - p[:, 1]
+        for name in ("l-eye", "r-eye"):
+            self.assertTrue(np.isin(lower, d.rings[name][6:8]).any())
+            self.assertFalse(np.isin(lower, d.rings[name][:6]).any())
+        self.assertTrue(np.all((2.5 < depth[lower]) & (depth[lower] < 7.5)))
+        np.testing.assert_array_equal(before, a.vertices)
+
+    def test_waterline_is_bounded_and_retains_a_fluid_edge(self):
+        levels = np.linspace(0.0, 1.0, 100)[:, None]
+        root, crest = orbit._waterline_gain(levels * [0.48, 0.20, 0.09])
+        self.assertTrue(np.all((0.24 <= root) & (root <= crest) & (crest <= 1)))
+        self.assertTrue(np.all(np.diff(root, axis=0) >= 0))
+        np.testing.assert_array_equal(root[-1], 1)
+        self.assertTrue(np.all(root[25] < crest[25]))
+
+    def test_waterline_keeps_reflection_and_fluid(self):
+        try:
+            import bpy
+        except ImportError:
+            self.skipTest("requires Blender")
+        import eye_glint
+        import tearfilm_soft
+
+        mat = tearfilm_soft._material(portrait=True)
+        try:
+            tree = mat.node_tree
+            eye_glint._water_shader(tree, portrait=True)
+            bs = tree.nodes["Principled BSDF"]
+            tint = bs.inputs["Base Color"].links[0].from_node
+            old = np.array([tuple(tint.inputs[i].default_value) for i in (1, 2)])
+            links = [(link.from_socket, link.to_socket) for link in tree.links]
+            orbit._tint_waterline(mat, np.array([0.11, 0.047, 0.024]))
+            self.assertEqual(links, [(link.from_socket, link.to_socket) for link in tree.links])
+            for i, gain in enumerate((0.5, 0.59), 1):
+                now = tint.inputs[i].default_value
+                np.testing.assert_allclose(now[:3], old[i - 1, :3] * gain, rtol=1e-6)
+                self.assertEqual(now[3], 1)
+        finally:
+            bpy.data.materials.remove(mat)
+
     def test_registration_and_closed_layout(self):
         d, a = self.detail, self.actor
         before = a.vertices.copy()

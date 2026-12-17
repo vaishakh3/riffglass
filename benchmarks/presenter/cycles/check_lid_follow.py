@@ -31,7 +31,16 @@ def _cross(p, faces):
     return np.cross(b - a, c - a)
 
 
-def check(path, quick=False, *, fit=None):
+def _turns(vertices, seams, camera):
+    """Peak projected change of tangent at each lower rim's mobile knots."""
+    points = (vertices[seams[:, 1]] - camera[:3, 3]) @ camera[:3, :3]
+    xy = points[..., :2] / -points[..., 2:]
+    x, y = np.diff(xy, axis=1).transpose(2, 0, 1)
+    angle = np.unwrap(np.arctan2(y, x), axis=1)
+    return np.degrees(np.abs(np.diff(angle, axis=1)[:, 2:9]).max(axis=1))
+
+
+def check(path, quick=False, *, fit=None, round_rim=False):
     src = Source(path.read_bytes())
     model, eyes = src.actors["face"], src.actors["eyes"]
     detail = FaceSubdivision(model, HERE.parent / "source/portrait.json.gz", brows=src.actors["brows"])
@@ -40,7 +49,10 @@ def check(path, quick=False, *, fit=None):
     grids = [
         film._grid(eyes, next(p.faces for p in eyes.parts if p.name == name)) for name in ("EyeR", "EyeL")
     ]
-    follow = LidFollow(src, SimpleNamespace(seams=seams, grids=grids), detail, fit=fit)
+    lids = SimpleNamespace(seams=seams, grids=grids)
+    follow = LidFollow(src, lids, detail, fit=fit, round_rim=round_rim)
+    control = LidFollow(src, lids, detail, fit=fit) if round_rim else None
+    bends = []
     active = np.concatenate([side[0] for side in follow.sides])
     changed = detail.canonical[active]
     pinned = np.r_[detail.neck, detail.quads[detail.brow_quads].ravel(), detail.rings["mouth"].ravel()]
@@ -70,6 +82,13 @@ def check(path, quick=False, *, fit=None):
             raise ValueError("Modified canthus")
         if not np.array_equal(after[detail.to_glb[detail.canonical]], after):
             raise ValueError("Split skin seam")
+        if control is not None:
+            baseline = control(raw).poses["face"].vertices
+            fixed = np.r_[seams[:, 0].ravel(), seams[:, 1, :2].ravel(), seams[:, 1, 10:].ravel()]
+            if not np.array_equal(after[fixed], baseline[fixed]):
+                raise ValueError("Rounded margin moved an upper lid or a fixed endpoint")
+            if not blink:
+                bends.extend(zip(_turns(baseline, seams, raw.camera), _turns(after, seams, raw.camera)))
         a = _cross(detail.evaluate(before), triangles)
         b = _cross(detail.evaluate(after), triangles)
         if not np.all(np.sum(a * b, axis=1) > 0):
@@ -89,6 +108,8 @@ def check(path, quick=False, *, fit=None):
                 openings.append((gap, moved))
     if not openings or not closed or max_error > 1e-5:
         raise ValueError(f"Missing open or closed eyes, or altered landmark clearance {max_error} mm")
+    if control is not None:
+        print("Mean peak open rim turn before and after rounding (degrees)", np.mean(bends, axis=0))
     print("Mean open gaps before and after (mm)", np.mean(openings, axis=0))
     print("Full blinks", closed, "worst triangle cosine", min_cosine)
     print("Maximum change of free-margin landmark clearance (mm)", max_error)
@@ -99,5 +120,8 @@ if __name__ == "__main__":
     parser.add_argument("capture", type=Path)
     parser.add_argument("--quick", action="store_true", help="sample all blinks and every fifteenth frame")
     parser.add_argument("--fit", choices=("mira", "ines", "portrait"), help="test --lid-fit for this presenter")
+    parser.add_argument("--round-rim", action="store_true", help="test --round-rim with --fit portrait")
     args = parser.parse_args()
-    check(args.capture, args.quick, fit=args.fit)
+    if args.round_rim and args.fit != "portrait":
+        parser.error("--round-rim requires --fit portrait")
+    check(args.capture, args.quick, fit=args.fit, round_rim=args.round_rim)

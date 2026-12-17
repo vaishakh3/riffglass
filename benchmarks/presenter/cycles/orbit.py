@@ -200,8 +200,37 @@ def _plate(detail, actor, slot, folds):
     return fields, coords.astype("f")
 
 
-def _pigment(rig, slot, mask):
-    """Return the median of the upper skin rings in this portrait's albedo."""
+def _waterline_gain(pigment):
+    """Limit the diffuse base of a wet margin relative to the nearby lower lid."""
+    # Front-light reference swatch in linear RGB. Cap the root at the
+    # existing material and retain a warmer residual at the fluid edge.
+    # This estimates the tissue under the fluid. Reflections stay separate.
+    root = np.clip(pigment / np.array([0.22, 0.094, 0.048]), 0.24, 1.0)
+    return root, 0.18 + 0.82 * root
+
+
+def _lower_skin(detail, actor):
+    """Use the two lower rolls beyond the protected procedural lining."""
+    p = detail.evaluate(actor.vertices) * 1000.0
+    depth = _margins(detail, p)[1] - p[:, 1]
+    ids = np.concatenate([detail.rings[eye][6:8] for eye in ("r-eye", "l-eye")]).ravel()
+    return ids[(depth[ids] > 2.5) & (depth[ids] < 7.5)]
+
+
+def _tint_waterline(material, pigment):
+    # Both sides share this material. Leave tear_fluid, the camera
+    # reflection, transparency and the inner corner untouched.
+    bs = material.node_tree.nodes["Principled BSDF"]
+    tint = bs.inputs["Base Color"].links[0].from_node
+    if tint.type != "MIX_RGB" or tint.inputs[0].links[0].from_node.attribute_name != "tear_fluid":
+        raise ValueError("Expected the fitted tear fluid shader")
+    for i, gain in enumerate(_waterline_gain(pigment), 1):
+        color = tint.inputs[i].default_value
+        tint.inputs[i].default_value = (*(color[:3] * gain), color[3])
+
+
+def _pigment(rig, slot, mask, waterline=None):
+    """Read both eyelids from the same packed atlas in the neutral pose."""
     actor = rig.source.actors["face"]
     ref = actor.parts[slot].info["pbrMetallicRoughness"]
     index = rig.source.gltf["textures"][ref["baseColorTexture"]["index"]]["source"]
@@ -210,16 +239,22 @@ def _pigment(rig, slot, mask):
     image.pixels.foreach_get(pixels)
     w, h = image.size
     detail = rig.face_subdivision
+
+    def median(ids):
+        uv = actor.uvs[detail.to_glb[ids]]
+        if not len(uv):
+            raise ValueError("Expected visible fitted eyelid skin")
+        x, y = np.clip((uv * [w, h]).astype(int), 0, [w - 1, h - 1]).T
+        color = np.median(pixels.reshape(h, w, -1)[-y - 1, x, :3], axis=0)
+        # Blender exposes packed 8-bit PNG pixels in sRGB. Use linear RGB
+        # for the material, just like the glTF texture node.
+        return np.where(color <= 0.04045, color / 12.92, ((color + 0.055) / 1.055) ** 2.4)
+
     ids = np.concatenate([detail.rings[eye][4:6] for eye in ("r-eye", "l-eye")]).ravel()
-    uv = actor.uvs[detail.to_glb[ids[mask[ids] > 0.55]]]
-    if not len(uv):
-        raise ValueError("Expected visible fitted eyelid skin")
-    x, y = np.clip((uv * [w, h]).astype(int), 0, [w - 1, h - 1]).T
-    color = np.median(pixels.reshape(h, w, -1)[-y - 1, x, :3], axis=0)
-    # Blender exposes packed 8-bit PNG pixels in sRGB. Use linear RGB
-    # for the material, just like the glTF texture node.
-    linear = np.where(color <= 0.04045, color / 12.92, ((color + 0.055) / 1.055) ** 2.4)
-    return (*linear, 1.0)
+    upper = median(ids[mask[ids] > 0.55])
+    if waterline is not None:
+        _tint_waterline(waterline, median(_lower_skin(detail, actor)))
+    return (*upper, 1.0)
 
 
 def _adjust(mesh, slot, pigment, plate=None, pigment_mean=None):
@@ -314,7 +349,9 @@ def _adjust(mesh, slot, pigment, plate=None, pigment_mean=None):
 
 
 class Orbit:
-    def __init__(self, rig, lash, down, performer, *, folds=None, portrait=False, trough=None):
+    def __init__(
+        self, rig, lash, down, performer, *, folds=None, portrait=False, trough=None, waterline=None
+    ):
         self.mesh = rig.objects["face"].data
         self.tissue = Tissue(
             rig.face_subdivision, rig.source.actors["face"], lash.groom, down.groom, performer,
@@ -324,7 +361,7 @@ class Orbit:
         plate = mean = None
         if portrait:
             plate = _plate(rig.face_subdivision, rig.source.actors["face"], slot, folds)
-            mean = _pigment(rig, slot, plate[0][:, 0])
+            mean = _pigment(rig, slot, plate[0][:, 0], waterline)
         self._opening = _adjust(self.mesh, slot, self.tissue.pigment, plate, mean)
         self._trough = None
         if trough is not None:

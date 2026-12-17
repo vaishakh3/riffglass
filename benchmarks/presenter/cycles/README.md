@@ -137,11 +137,13 @@ The command requires the same capture, camera bridge, topology, subdivision, ren
 | `--lash-fan` | Spread the upper lashes to reduce the dark dots formed by tight groups on the lid. This leaves each root, length, pigment and lower lash in place. |
 | `--lid-follow` | Move the upper and lower eyelids over each eye as fixation changes. Full blinks keep their original vertices. The animated GLB is untouched. |
 | `--lid-fit` | Include `--lid-follow` and shape each arch for the performer. A lateral glance carries the arch partway across. A smile draws the outer rims together. With `--portrait-surface`, the upper lid takes its relaxed skin colour from the fitted texture. A measured pair of folds adds fine relief that fades as the eyes close. Without a reliable pair, this pass skips the crease. |
+| `--round-rim` | With `--portrait-surface --lid-fit`, soften abrupt turns along the lower wet margin in head space. The correction is bounded to 0.18 mm vertically and fades to zero at full blink. Check a portrait capture with `check_lid_follow.py CAPTURE.bin --fit portrait --round-rim` and `check_lashes.py CAPTURE.bin TAKE/project --radius --round-rim`. |
 | `--fabric` | Ease the neckline and shoulder folds with each breath. Use a paler reverse weave on the denim collar. This changes the display geometry, leaving the captured rig and its timing intact. |
 | `--neck-drape` | Fit the [ribbed crew](#compare-a-crew-neck-in-a-fitted-portrait) and the exposed throat together. Works alone or after `--fabric`. |
 | `--perfusion` | Anchor a fine branching vascular pattern to each face. Compression gently lightens skin and reduces the contrast of the surface vessels. This is a shading approximation. Check the nose, temples and cheeks for conspicuous lines or flashing color during speech. |
 | `--lip-film` | Let the wet band move as the lips part. Lip creases respond to local stretch. Keep checking the lower lip for flashes in oblique views. |
 | `--soft-limbus` | Soften the dark iris border with four extra taps on each globe texture. The pupil, transparent opening and recessed pigment remain fixed. Check for a pale halo on an open eye. |
+| `--waterline-tint` | With `--portrait-surface --lid-fit`, limit the base colour under the tear film using the median of both lower lids in the fitted atlas. This changes only the thin strip at the lower margin. The moving reflections and inner corners keep their own materials. |
 | `--eye-glint` | Vary the reflected window with viewing angle, soften the sclera and integrate the reflected light over the wet lower lid. This affects camera rays at the rim. Check a blink and a change of gaze for flashes. |
 | `--iris-light` | Include `--detail` and estimate the refracted light on the iris from area lights, cap normals and moving lids. The correction acts on the iris pigment and fades at the pupil and rim. It cannot recover fully blocked light. |
 | `--pane-glint` | Limit the frosted reflection to the window opening and keep the indoor bounce separate from the sky. Includes `--window-light`, `--eye-glint` and `--detail`. The iris transmission estimate is a separate option. |
@@ -217,6 +219,60 @@ Frame 104 holds a small smile. Frame 59 is the full blink of this specific readi
 Run a separate test of the simulated camera using `--phone-sensor`. The sample seed depends on the frame index, image size and row. Shutter taps share a single exposure. A filter comparison uses the same noise draws on both versions. Inspect playback as well as individual frames.
 
 Choose a fresh directory for **every** new recipe. When changing the renderer code, keep the original revision to resume an old film, even if you leave all options off.
+
+### Compare the lower eyelids
+
+Use a [fitted camera capture](../PORTRAIT.md#inspect-the-fitted-camera).
+Set `actor` to the fixture name, `m` to its take pair and `oidn` to the
+denoiser executable. Give each view a fresh folder.
+
+```sh
+ref="$p/portrait/fixtures/$actor"
+lower_lid_view() {
+  folder=$1
+  shift
+  blender --factory-startup -b -t 1 --python-exit-code 1 --python "$c/look.py" -- \
+    "$m/a540.bin" "$m/a/project" "$m/$folder" --source-view "$m/identity" \
+    --source-height 701 --source-fixate --source-smooth --portrait-light front \
+    --samples 14 --filter .82 --oidn "$oidn" --fstop 7.1 --density .65 --dentine \
+    --skin-signal --specialize-skin --skin-balance --perfusion --soft-limbus \
+    --iris-light --lid-fit --lid-follow --lash-fan --fabric --neck-drape \
+    --parting --fine-locks --weathering --settle-crown "$@"
+}
+lower_lid_view control
+lower_lid_view rim --round-rim
+python3 -B "$p/panel/margins.py" "$ref/$actor.png" "$ref/landmarks.json" \
+  "$m/identity" "$m/control" "$m/rim"
+```
+
+The [comparison](../panel/margins.py) checks source and neutral frame digests.
+Use the original annotation file. The identity copy changes its formatting.
+This test samples 69 columns per eye, from 7.5% to 92.5%
+of the span. The band runs from 1.25 mm above to 0.875 mm below the marked
+lower lid, at the fitted camera scale. Both images use the same points.
+The reference averages each 2 × 2 block of the 1122 × 1402 source.
+
+| Head | Lower contour error (px) | Display luma MAE (0–255) | Mean ΔE76 (D65) |
+| --- | ---: | ---: | ---: |
+| Mara | 0.439 → 0.380 | 16.81 → 16.75 | 11.56 → 11.47 |
+| Nari | 0.842 → 0.765 | 15.70 → 15.81 | 9.26 → 9.27 |
+| Simone | 0.653 → 0.569 | 28.28 → 28.35 | 15.52 → 15.45 |
+
+The contour column measures the projected mesh against the marks.
+Rounding reduced the mean peak turn of the projected lower edge from
+20.12° to 11.66° across 660 fully open phone frames. All 12 closed frames
+kept their geometry. The luma and colour results at 561 × 701 were mixed.
+The band includes lashes, sclera and skin. Inspect motion and highlights
+at delivery size.
+
+To test the material separately, run
+`lower_lid_view wet --round-rim --waterline-tint` and compare `rim`
+with `wet`. Simone's luma MAE changed from 28.35 to 25.99 and mean ΔE76 from
+15.45 to 15.01. Nari measured 15.81 → 15.80 and 9.27 → 9.23 respectively.
+Mara's sampled gains were all 1, so that rerender was skipped.
+
+For a new pair, use one renderer build. For archived pairs, review the
+script hashes and name each change with `--allow-script FILE`.
 
 ### Compare a crew neck in a fitted portrait
 

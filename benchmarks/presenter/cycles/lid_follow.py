@@ -65,6 +65,40 @@ def _form(t, side, actor, cheek, look):
     return np.column_stack((upper, lower))
 
 
+def _round_lower(vertices, ids, rim, grid, rotation, shift, blink):
+    """Fair the polygonal wet edge in head axes, retaining clearance over the moving globe."""
+    rows = (vertices[rim] - shift) @ rotation
+    lower = rows[1]
+    # Work in head-local millimetres. Spacing varies substantially close
+    # to the canthi, so take the chord directly above each interior knot.
+    x, y = lower[:, :2].T
+    x = abs(x)
+    t = (x - x[0]) / (x[-1] - x[0])
+    span = x[2:] - x[:-2]
+    u = np.divide(x[1:-1] - x[:-2], span, out=np.zeros_like(span), where=span > 0)
+    delta = np.zeros_like(y)
+    delta[1:-1] = (y[:-2] + u * (y[2:] - y[:-2]) - y[1:-1]) * 1000
+    taper = _fade((t - 0.115) / 0.16) * _fade((0.965 - t) / 0.071)
+
+    # A full smoothing pass flattens the central dip. Restore a gentle
+    # arch and lift towards the ends without moving the duct or corners.
+    lift = 0.13 * np.exp(-((t - 0.165) / 0.11) ** 2)
+    lift += 0.15 * np.exp(-((t - 0.914) / 0.11) ** 2)
+    lift -= 0.06 * np.exp(-((t - 0.54) / 0.23) ** 4)
+    dy = np.clip(0.25 * taper * delta + lift, -0.18, 0.18)
+    dy[:2] = dy[10:] = 0
+
+    # Carry skin, lashes and tear film together. Turn off in narrow
+    # openings before the upper lid makes contact.
+    x, y, z = ((vertices[ids] - shift) @ rotation).T
+    high, low = [_curve(edge, x) for edge in rows]
+    weight = _fade((high - y) / np.maximum(high - low, 0.0015)) * _fade((y - low + 0.0055) / 0.0043)
+    weight *= _fade((z - 0.113) / 0.007) * _fade((high - low - 0.0002) / 0.0017)
+    dy = _curve(np.column_stack((lower[:, 0], dy)), x) * weight * 0.001 * (1 - blink) ** 2
+    dz = _front(grid, x, low + dy) - _front(grid, x, low)
+    vertices[ids] += dy[:, None] * rotation[:, 1] + dz[:, None] * rotation[:, 2]
+
+
 def _socket_relief(eye, bind, sides, rotation, shift, strength):
     """Limit the outward bulge from extrapolating the upward gaze key."""
     points, normals = eye.vertices.copy(), eye.normals.copy()
@@ -98,7 +132,7 @@ def _socket_relief(eye, bind, sides, rotation, shift, strength):
 class LidFollow:
     """Build a rest-space falloff for each bank. Re-evaluate on any SDK sample."""
 
-    def __init__(self, source, eyes, detail, *, fit=None, source_fixate=False):
+    def __init__(self, source, eyes, detail, *, fit=None, source_fixate=False, round_rim=False):
         actor = source.actors["face"]
         pupil = source.actors["eyes"].vertices
         self.inverse = actor.inverse[list(actor.joints).index("head")]
@@ -106,6 +140,9 @@ class LidFollow:
         self.sides = []
         if fit not in (None, "mira", "ines", "portrait"):
             raise ValueError("Expected a presenter identity")
+        if round_rim and fit != "portrait":
+            raise ValueError("A rounded lower rim requires a portrait fit")
+        self.round_rim = round_rim
         self.fit = fit
         self.bind_globe = pupil if source_fixate and fit == "portrait" else None
         self.banks = {}
@@ -179,6 +216,8 @@ class LidFollow:
                 y = _curve(edge, x)
                 dz += _front(grid, x, y + dy) - _front(grid, x, y)
             result[ids] += change.sum(1)[:, None] * rotation[:, 1] + dz[:, None] * rotation[:, 2]
+            if self.round_rim:
+                _round_lower(result, ids, row, grid, rotation, shift, blink)
         changed = face._replace(vertices=result)
         # The original upward target is extrapolated at negative weights.
         # Correct the sclera after following the unmodified globe, so the

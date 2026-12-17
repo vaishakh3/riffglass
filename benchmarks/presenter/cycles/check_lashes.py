@@ -165,7 +165,9 @@ def _inspection(src, take, project, folder, fixate):
     ))
 
 
-def check(capture, project, *, keys=False, taps=1, radius=False, source_view=None, source_fixate=False):
+def check(
+    capture, project, *, keys=False, taps=1, radius=False, source_view=None, source_fixate=False, round_rim=False
+):
     if source_view is not None and (keys or taps != 1):
         raise ValueError("Independent portrait poses cannot use SDK keys or shutter taps")
     if source_fixate and source_view is None:
@@ -194,7 +196,9 @@ def check(capture, project, *, keys=False, taps=1, radius=False, source_view=Non
         bind=eyes.inverse[list(eyes.joints).index("head")],
         portrait=True,
     )
-    follow = LidFollow(src, lids, detail, fit="portrait", source_fixate=source_fixate)
+    follow = LidFollow(
+        src, lids, detail, fit="portrait", source_fixate=source_fixate, round_rim=round_rim
+    )
     rig = SimpleNamespace(source=src, face_subdivision=detail)
     groom = _Groom(rig, lids, sockets=True, lash_fan=True)
     skin = Tissue(detail, face, groom, Down(rig), take["performer"], folds=lid_folds(take["identity"]))
@@ -225,6 +229,8 @@ def check(capture, project, *, keys=False, taps=1, radius=False, source_view=Non
         lashes=len(lines),
         checks=len(lines) * len(frames),
     )
+    if round_rim:
+        result.update(roundRim=True)
     if source_view is not None:
         result.update(inspection=src.info)
     if radius:
@@ -248,6 +254,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--radius", action="store_true", help="also check shaft thickness from the first free control"
     )
+    parser.add_argument("--round-rim", action="store_true", help="test the rounded portrait waterline")
     parser.add_argument("--source-view", type=Path, metavar="IDENTITY", help="check all smoothed still poses")
     parser.add_argument("--source-fixate", action="store_true", help="aim inspection eyes at the fitted lens")
     print(json.dumps(check(**vars(parser.parse_args()))))
