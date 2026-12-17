@@ -101,6 +101,25 @@ class PairTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "local directory"):
             pair.cached(self.root, "players", {}, Mock(side_effect=AssertionError))
 
+    def test_delivery_tools_do_not_change_the_pair(self):
+        changed = set()
+        original = pair.digest
+
+        def file_hash(path):
+            return "0" * 64 if path.name in changed else original(path)
+
+        with patch.object(pair, "digest", file_hash):
+            revision = pair.versions()
+            changed.update(("proof_pair.py", "assemble.py", "export.mjs", "offline.mjs"))
+            self.assertEqual(pair.versions(), revision)
+            changed.add("pack.mjs")
+            packaged = pair.versions()
+            self.assertNotEqual(packaged["player"], revision["player"])
+            self.assertEqual(packaged, dict(revision, player=packaged["player"]))
+            changed.add("native_seat.py")
+            self.assertNotEqual(pair.versions()["read"], revision["read"])
+            self.assertEqual(pair.versions()["bake"], revision["bake"])
+
     def test_cache_keys_are_local_to_each_line_and_voice(self):
         model = self.root / "m"
         voice = self.root / "voice"

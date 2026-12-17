@@ -133,7 +133,7 @@ def versions():
     # Separate the paths that influence baking, motion, SDK export and packaging.
     # External libraries and voice binaries belong to the fixed local environment.
     runtime = [p for p in HERE.glob("*.py") if not p.name.startswith(("test_", "check_"))]
-    utilities = "pair campaign sequence sequence_check assemble validate_portrait filmcheck".split()
+    utilities = "pair campaign sequence sequence_check assemble proof_pair validate_portrait filmcheck".split()
     runtime = [p for p in runtime if p.stem not in utilities]
     motion = "read speech delivery narration phrasing cues build timing handheld fixation native_seat".split()
     baking = [p for p in runtime if p.stem not in motion]
@@ -159,8 +159,14 @@ def versions():
         ),
         sdk=sdk,
         sample=tools([CYCLES / "sample.mjs", CYCLES / "take.mjs"]),
+        # Standalone delivery commands consume a player after packaging.
+        # Changes to those tools must not force either actor to be rebuilt.
         player=tools(
-            p for p in WEB.iterdir() if p.suffix in (".mjs", ".html", ".css") and ".test." not in p.name
+            p
+            for p in WEB.iterdir()
+            if p.suffix in (".mjs", ".html", ".css")
+            and ".test." not in p.name
+            and p.name not in ("offline.mjs", "export.mjs")
         ),
     )
 

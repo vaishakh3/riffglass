@@ -183,6 +183,7 @@ codecs, choose a fresh output directory. The receipts are local checksums.
 | Capture dimensions or sampling code | Capture and dependent renders |
 | Cycles settings, executable, denoiser or renderer code | A new frame directory |
 | Player code | Player packaging |
+| WebGL [exporter](web/EXPORT.md), campaign assembly or short sample tools | Only the requested export |
 | Order of requested frames | The receipt records the request. Existing verified frames remain usable. |
 
 Both takes undergo the [paired audit](PORTRAIT.md#what-the-paired-audit-covers) even

@@ -1,5 +1,8 @@
 # Draw specific presenter frames offline
 
+For a command that saves PNGs or an MP4 and checks them on disk, use
+[the WebGL2 exporter](EXPORT.md).
+
 Use a trusted [packed take](README.md) and the current checkout's WebGL2
 renderer. Each call to `frame(index)` draws the six-mesh portrait, any
 [apartment set](../PORTRAIT.md#apartment-preview), the authored pose,
