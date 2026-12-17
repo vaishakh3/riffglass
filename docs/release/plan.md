@@ -6,15 +6,27 @@ Riffglass 0.1.0 is a prototype. All six [release gates](evidence.md) remain open
 
 ## Current priorities
 
-**Catch edits to the wrong part.** Replacing source with [spatial rows](agent-proof/space/) cut input by 28.7% but also cut verified edits from 5/8 to 2/8 on 1.5B and from 6/8 to 2/8 on 7B. Keep the source. The [part check](../../benchmarks/authoring/SPACE-GUARD.md) stopped 36 more wrong proposals in 80 synthetic probes while keeping all eight intended changes. An independent [field and value check](../../test/space-change.test.mjs) rejected the remaining 24 substitutions. It needs a trusted measurement from outside the model. In [72 fresh attempts](agent-proof/selection/), guidance saved 15.69% of input tokens but lost three verified edits on 1.5B and one on 7B versus full source. Test per-field lock eligibility and detection of two-control edits separately. In a [paired layout study](agent-proof/layout-repair/), both models declined every retry. Only one of 24 pairs had a draft the SDK could inspect. With a reviewed inventory, [full JSON and short attachment lines](agent-proof/links/) both yielded 0/6 builds on each model. Both declined every request. Test whether the models can distinguish feasible designs from contradictions before asking for any layout.
+The next release should make it easier to ship a browser game and direct a film from the same project than to maintain two pipelines. Compare the entire workflow with a capable Three.js implementation. Also measure the renderer in isolation so an advantage in the editor cannot hide a slow frame.
 
-**Test speaking characters in motion.** [Ten builds](../benchmarks/mira/cast.md) paired two readings with two performers and two lenses. A script edit kept six model files intact. Moving the camera refit only the eyes. [Authored key times](../benchmarks/mira/weight-timing.md) previously preserved 13/13 contact boundaries in Three.js. [Three portrait fits](../benchmarks/portrait/) now have paired articulation and seek checks. Mara has two verified native films. Compare their motion against continuous offline renders, inspect the [planned glance](../../benchmarks/presenter/CUES.md#a-glance-between-phrases), then try the [aligned WAV importer](../../benchmarks/presenter/NARRATION.md) with a permissioned recording. The [blind comparison kit](../../benchmarks/presenter/panel/) passed a synthetic rehearsal. [Human realism](../../benchmarks/presenter/REALISM.md) remains unproven and still needs consenting filmed controls and independent viewers.
+### What to build next
+
+| Order | Deliverable | Pass condition |
+| --- | --- | --- |
+| 1 | Make repeated scenery and a moving cast cheap to draw. [Sunthread](../examples/sunthread/) already flies through 1,037 named props. [Compare](../benchmarks/stages.md) WebGL2 moth submission, culling, buffers and shader work first. | Keep the image, visible population, shadow passes and animation. Beat Three.js by ≥10% on median **and** p95 completed time per profile. Report CPU submission and frame pacing separately. |
+| 2 | Ship the game from a cold browser. Test a lit level with real controls, then a 4,096-object level. Measure the [entire offline download](../benchmarks/web-transfer.md), startup, HUD, input delay, memory and a lost context. | Match the recorded route and final state. Reach ≥59 displayed fps, p95 ≤20 ms on a 60 Hz device for five minutes. Include desktop and mobile adapters. A software run checks correctness. |
+| 3 | Keep common assets editable. Import [instanced](../formats.md#read-an-instanced-glb) and [meshopt](../formats.md#read-a-meshopt-glb) GLBs. Export [pickable GPU instances](../formats.md#gpu-instances-in-a-frozen-scene). Exercise quantized skinning, morphs, color maps and motion through independent tools. | Zero validator errors. Recover instance IDs and keep animated corners within 1 mm. Publish losses, file size and build cost. |
+| 4 | Turn a finished run into multiple edits. Change one shot, a focus cue or a sound. Compare cold, cached, interrupted and shuffled exports with the same encoder. | Match every unchanged frame and PCM sample. Verify cut frames and decoded sync. Target ≤0.90× Three.js delivery time and a 30 s 1080p preview in ≤60 s on reference hardware. |
+| 5 | Help humans and code agents make safe changes. Keep source, [lock unrelated parts](../../test/protected-part-sheet.test.mjs), then show the changed camera or object. Measure independent creators and [model trials](../../benchmarks/authoring/lock-trials/PROTOCOL.md) separately. | Zero accepted changes to protected outputs. Count misses and retries. Target half the edit-to-delivery time and ≥80% independent first deliveries within 45 minutes. |
+
+Start with the first failing condition. Work on independent assets, tests and authoring features in parallel when they do not interfere with measurements. [Box movement](../benchmarks/box-motion/) and [replay sampling](../../test/stage-wide-storage.test.mjs) have deterministic checks. Hardware performance, blind film reviews and creator outcomes remain open.
+
+**Deferred** · [Digital humans](../benchmarks/portrait/) remain an optional example. Resume dedicated research after the core game and film targets are met.
 
 ## Scorecard
 
-Work in this order. P0–P12 label the [earlier work and evidence](#evidence-since-the-audit).
+Track these dimensions across the work above. P0–P12 label the [earlier work and evidence](#evidence-since-the-audit).
 
-| Priority | What the evidence shows | Next test |
+| Dimension | What the evidence shows | Next test |
 | --- | --- | --- |
 | 1 · AI generation reliability | [Spatial edits](agent-proof/space/) produced 3 and 5 newly accepted errors. Both models missed all refusals. [Constrained generation](agent-proof/typed-layout/) reached 3/6 and 5/6 builds. | Test fresh briefs with all drafts, retries, refusals, accepted mistakes and token costs retained. Require improvements on both profiles. |
 | 2 · Token and context efficiency | Focused MCP used 85.7% fewer text tokens than the full server in a [scripted replay](agent-proof/README.md#focused-authoring-replay). | Target ≥80% fewer total input and output tokens through verified delivery in live trials. Include repeated context and repairs. |
@@ -25,14 +37,20 @@ Work in this order. P0–P12 label the [earlier work and evidence](#evidence-sin
 | 7 · User accessibility | [SwiftShader](../playground/README.md) showed 12/16 control edits in under a second. [Creator trials](evidence.md#release-metrics) remain open. | Target loaded edit-to-preview p95 ≤1 s. Test keyboard and screen reader access. Aim for ≥80% of 8–12 creators to deliver independently within 45 minutes. |
 | 8 · Production readiness | [Thirty clean builds](clean-builds/linux-x64.json) matched on Linux x64. | Repeat 30 builds per supported platform. Check recovery after cancellation, identical software frame and audio hashes, and decoded sync within one frame. |
 
+<details>
+<summary>Earlier results on editing the right part</summary>
+
+**Catch edits to the wrong part.** Replacing source with [spatial rows](agent-proof/space/) cut input by 28.7% but also cut verified edits from 5/8 to 2/8 on 1.5B and from 6/8 to 2/8 on 7B. Keep the source. The [part check](../../benchmarks/authoring/SPACE-GUARD.md) stopped 36 more wrong proposals in 80 synthetic probes while keeping all eight intended changes. An independent [field and value check](../../test/space-change.test.mjs) rejected the remaining 24 substitutions. It needs a trusted measurement from outside the model. In [72 fresh attempts](agent-proof/selection/), guidance saved 15.69% of input tokens but lost three verified edits on 1.5B and one on 7B versus full source. Test per-field lock eligibility and detection of two-control edits separately. In a [paired layout study](agent-proof/layout-repair/), both models declined every retry. Only one of 24 pairs had a draft the SDK could inspect. With a reviewed inventory, [full JSON and short attachment lines](agent-proof/links/) both yielded 0/6 builds on each model. Both declined every request. Test whether the models can distinguish feasible designs from contradictions before asking for any layout.
+
+</details>
+
 ### How to judge an improvement
 
 Freeze briefs, checks, tools and model settings before comparing runs. Report first attempts and repairs separately. Count interruptions and abandoned runs, and record human help. For each model report confidence intervals, cached input, time to first valid scene and time to verified delivery. Target ≥90% end-to-end success for capable models on a preregistered set of simple tasks.
 
 Compare a local edit with resubmitting the whole file from the same revision. Count bytes, tokens, invalidated work and elapsed time. Preserve revision checks and final quality. Keep inference opt-in. Run other checks in CI without model credentials.
 
-<details>
-<summary>Full targets for games, films, assets and creator studies</summary>
+### Full targets for games, films, assets and creator studies
 
 Measure correctness first. A faster run with missing shadows, different texture resolution, a shorter draw distance or an altered camera fails comparison. Use native idioms on both sides, including Three.js instancing, culling, static shadow updates and suitable add-ons. Keep the cost of shared fixture preparation separate. Give each engine the same opportunity to cache resources. Keep a shared-shader control alongside independently authored scenes.
 
@@ -47,8 +65,6 @@ Measure correctness first. A faster run with missing shadows, different texture 
 | Authoring and creativity | Loaded edit-to-preview p95 ≤1 s. Median cross-output change time ≤0.5× paired Three.js workflow. ≥80% independent first deliveries within 45 min | Counterbalance tools for 8–12 creators with the same briefs and assets. Score task success, revisions, failures and tool switches. Show anonymous films in random order and grade composition, material realism, motion, temporal stability and originality separately |
 
 For comparative timings use the same browser, adapter, DPR, resolution, precision, antialiasing, sample count, poses and lighting. Prewarm each path, alternate order ABBA and repeat at least five independent blocks. Retain raw samples, versions, hashes and failure counts. Report run-level ratios and a paired 95% bootstrap interval. Only call a target beaten when the interval clears the target and correctness passes. Cap frame cadence results at refresh rate and measure throughput independently with a GPU fence or readback. Label software WebGL, hardware and CPU-only results separately. A smoke run checks correctness only. Retain losses and unmeasured rows in reports.
-
-</details>
 
 <details>
 <summary>Run the local and integrated checks</summary>

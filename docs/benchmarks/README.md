@@ -4,6 +4,8 @@ Use the [revision map](../release/revision-map.tsv) to match a commit in a raw r
 
 [**Matched frames against Three.js r187**](stages.md) · Courtyard, 72 mantas and 72 moths on WebGL2 and WebGPU. The comparison includes the paired timing samples, pictures, geometric errors, asset sizes and reproduction commands.
 
+[**Fly Sunthread**](../examples/sunthread/) · A 240 m race, a three-shot replay and a [test of both routes](../../test/sunthread.test.mjs). [Box collisions](box-motion/) kept every step unchanged in four games and a 64-body pile.
+
 [**Standalone game download size**](web-transfer.md) · Seven published games and three controls. Compare complete pages, gzip sizes and decoded assets side by side.
 
 [**Simulation across nine routes**](game-steps-4/README.md) · The proposed runtime change reduced CPU time on three primary routes but missed two latency checks. Read the decision and replay it from 108 raw records.
