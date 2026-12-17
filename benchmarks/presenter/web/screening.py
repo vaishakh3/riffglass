@@ -1,8 +1,10 @@
 """Build a two-take static player from a checked pair, outside the private cache."""
 
 from html import escape
+import json
 from pathlib import Path
 import shutil
+import subprocess
 from tempfile import TemporaryDirectory
 
 from cycles.render_log import digest
@@ -78,6 +80,7 @@ def export(cache, folder, rows):
     if len(lines) != 2 or lines[0] == lines[1]:
         raise ValueError("Expected two different lines")
     identity = None
+    configs, tracks = [], []
     with TemporaryDirectory(dir=folder.parent) as temp:
         root = Path(temp) / "player"
         for i, row in enumerate(rows):
@@ -92,8 +95,13 @@ def export(cache, folder, rows):
                 identity = cfg.get("portraitId")
             if not identity or identity != cfg.get("portraitId"):
                 raise ValueError("Both players must use the same portrait")
-            if cfg.get("line") != row["line"] or cfg.get("takeSha256") != digest(player / "take.bin"):
+            track = player / "take.bin"
+            if track.is_symlink() or not track.is_file():
+                raise ValueError("Expected a regular player take")
+            if cfg.get("line") != row["line"] or cfg.get("takeSha256") != digest(track):
                 raise ValueError("The live player differs from the reading")
+            configs.append(cfg)
+            tracks.append(track)
             if ("movie" in row) != ("studio" in cfg or "proxy" in cfg):
                 raise ValueError("Expected a matching movie for the player")
             if "movie" in row:
@@ -115,7 +123,12 @@ def export(cache, folder, rows):
                 asset = player / filename
                 if asset.is_symlink() or not asset.resolve().is_relative_to(player.resolve()):
                     raise ValueError("Use player assets without links")
-                shutil.copyfile(asset, site / filename)
+                if filename not in ("take.bin", "config.json"):
+                    # The loader and split files share a protocol. Use the current
+                    # loader even when exporting a verified older single-take site.
+                    shutil.copyfile(HERE / "live.mjs" if filename == "live.mjs" else asset, site / filename)
+            (site / "pair").mkdir()
+            shutil.copyfile(HERE / "pair/shared.mjs", site / "pair/shared.mjs")
             shutil.copyfile(HERE / "pair/takes.css", site / "takes.css")
             template = player / "index.html"
             if template.is_symlink():
@@ -130,5 +143,13 @@ def export(cache, folder, rows):
                 row["performance"],
             )
             (site / "index.html").write_text(html, encoding="utf-8")
+        # The JS transport owns typed-array alignment and the stage layout.
+        # Publish only after verifying both original hashes and both joins.
+        result = subprocess.run(
+            ["node", HERE / "pair/share.mjs", root, *tracks],
+            input=json.dumps(configs).encode(), stderr=subprocess.PIPE,
+        )
+        if result.returncode:
+            raise ValueError(result.stderr.decode(errors="replace").strip() or "Cannot share portrait")
         destination(cache, folder)
         root.rename(folder)

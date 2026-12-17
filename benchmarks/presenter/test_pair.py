@@ -2,7 +2,9 @@
 
 import contextlib
 from io import StringIO
+import json
 from pathlib import Path
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
@@ -255,6 +257,19 @@ class PairTests(unittest.TestCase):
             (site / "runtime").mkdir(parents=True)
             for filename in screening.PLAYER:
                 (site / filename).write_bytes(letter.encode())
+            # Exercise the real stream encoder without compiling a scene.
+            script = """
+                import { serialize } from './stream.mjs';
+                import { gzipSync } from 'node:zlib';
+                const take = { format: 'mira.web/1', actors: [{ id: 'hair' }], images: [],
+                  frames: Array(120).fill([]), voice: new Int16Array(480000),
+                  fps: 24, sampleRate: 48000, line: JSON.parse(process.argv[1]) };
+                process.stdout.write(gzipSync(serialize(take)));
+            """
+            packed = subprocess.check_output(
+                ["node", "--input-type=module", "-e", script, json.dumps(line)], cwd=pair.WEB
+            )
+            (site / "take.bin").write_bytes(packed)
             (site / "index.html").write_bytes((pair.WEB / "index.html").read_bytes())
             (site / "unused.wav").write_bytes(b"private voice take")
             cfg = dict(
@@ -284,11 +299,22 @@ class PairTests(unittest.TestCase):
         from web import screening
 
         cache, out, rows = self.two_takes()
+        original = pair.inventory(cache)
         screening.export(cache, out, rows)
+        self.assertEqual(original, pair.inventory(cache))
         for i, page in enumerate((out, out / "b")):
             inventory = {p for p in pair.inventory(page) if not p.startswith("b/")}
-            self.assertEqual(inventory, {*screening.PLAYER, "index.html", "takes.css"})
-            self.assertEqual((page / "take.bin").read_text(), "ab"[i])
+            expected = {*screening.PLAYER, "index.html", "takes.css", "pair/shared.mjs"}
+            if not i:
+                expected.add("identity.bin")
+            self.assertEqual(inventory, expected)
+            cfg = pair.object_json(page / "config.json", 4096)
+            self.assertEqual((page / "live.mjs").read_bytes(), (pair.WEB / "live.mjs").read_bytes())
+            shared = cfg["shared"]
+            self.assertEqual(cfg["takeSha256"], pair.digest(page / "take.bin"))
+            self.assertEqual(shared["src"], "../identity.bin" if i else "./identity.bin")
+            self.assertEqual(shared["sha256"], pair.digest(out / "identity.bin"))
+            self.assertEqual(shared["sourceSha256"], original["ab"[i] + "/take.bin"])
             html = (page / "index.html").read_text()
             self.assertEqual(html.count('aria-current="page"'), 1)
             self.assertIn("../index.html" if i else "./b/index.html", html)
@@ -341,6 +367,17 @@ class PairTests(unittest.TestCase):
         pair.asset.record(cfg, dict(obj, portraitId="nari"))
         with self.assertRaisesRegex(ValueError, "same portrait"):
             screening.export(cache, out, rows)
+        pair.asset.record(cfg, obj)
+        track = cache / "b/take.bin"
+        data = track.read_bytes()
+        track.write_bytes((cache / "a/take.bin").read_bytes())
+        with self.assertRaisesRegex(ValueError, "live player differs"):
+            screening.export(cache, out, rows)
+        pair.asset.record(cfg, dict(obj, takeSha256=pair.digest(track)))
+        with self.assertRaisesRegex(ValueError, "serialized take"):
+            screening.export(cache, out, rows)
+        self.assertFalse(out.exists())
+        track.write_bytes(data)
         pair.asset.record(cfg, obj)
         script = cache / "b/live.mjs"
         script.rename(self.root / "script")

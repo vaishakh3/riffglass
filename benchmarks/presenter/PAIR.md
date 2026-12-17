@@ -47,6 +47,17 @@ depend on the sounds in the line. A tongue movement may be hidden behind the tee
 **CC** toggles the captions. On a rendered take, **Open live 3D** keeps your position
 so you can edit the smile. No edits affect the recorded movie.
 
+The joined live player stores the mesh, textures and morph tables once in
+`identity.bin`. Each `take.bin` holds its own poses, camera, audio and speech-dependent
+lip and tongue joint weights. Export checks both original files, compares the shared
+geometry and textures byte for byte, then rebuilds each full serialized take and
+compares it to its source. The private standalone players keep their complete files.
+
+Serve the site over HTTPS or localhost with `.bin` as `application/octet-stream`.
+The player checks both file hashes before decompressing. Keep the two pages and the
+shared file together. The browser can reuse the identity on the second page, depending
+on HTTP cache policy. Movie playback loads these files only when you open live 3D.
+
 To rehearse this site in local Chromium, install the repository's Playwright browser
 or set `RIFFGLASS_CHROME` to its executable. Run
 `node "$p/web/pair/smoke.mjs" ../mara-watch ../mara-check` with a fresh report directory.

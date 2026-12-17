@@ -23,8 +23,8 @@ try {
     const req = route.request(), url = new URL(req.url());
     if (url.origin === origin && url.pathname === '/favicon.ico') return route.fulfill({ status: 204 });
     const file = url.pathname.slice(1) || 'index.html';
-    if (url.origin !== origin || req.method() !== 'GET' ||
-        !/^(b\/)?(index\.html|(?:screen|takes)\.css|config\.json|take\.bin|(?:studio|native)\.mp4|(?:runtime\/)?[a-z-]+\.mjs)$/.test(file)) {
+    if (url.origin !== origin || req.method() !== 'GET' || file !== 'identity.bin' &&
+        !/^(b\/)?(index\.html|(?:screen|takes)\.css|config\.json|take\.bin|pair\/shared\.mjs|(?:studio|native)\.mp4|(?:runtime\/)?[a-z-]+\.mjs)$/.test(file)) {
       problems.push('Unexpected request ' + file);
       return route.abort();
     }
@@ -102,12 +102,17 @@ try {
     assert.equal(await moments.first().getAttribute('aria-pressed'), 'true');
     if (video) {
       assert.ok(!loaded.includes(prefix + 'take.bin'));
+      if (side === 'A') assert.ok(!loaded.includes('identity.bin'));
       await at('mode').tap();
       await page.waitForFunction(() => !document.querySelector('#transport').disabled && !document.querySelector('#stage').hidden);
       await moments.nth(1).tap();
       await settle();
       assert.equal(await at('frame').inputValue(), await moments.nth(1).getAttribute('data-cue'));
       assert.ok(loaded.includes(prefix + 'take.bin'));
+    }
+    if (cfg.shared) {
+      assert.equal(cfg.shared.src, prefix ? '../identity.bin' : './identity.bin');
+      assert.ok(loaded.includes('identity.bin') && loaded.includes(prefix + 'take.bin'));
     }
     await page.screenshot({ path: join(output, side + '-live.png') });
   }

@@ -3,11 +3,16 @@ import { panelTools } from './runtime/panels.mjs';
 import { createStageRenderer } from './runtime/stage-gl.mjs';
 import { deserialize, openTake } from './stream.mjs';
 
-export async function openLive(canvas, config) {
+async function standalone() {
   const response = await fetch('./take.bin');
   if (!response.ok) throw Error('Missing performance data.');
   const raw = response.body.pipeThrough(new DecompressionStream('gzip'));
-  const take = deserialize(await new Response(raw).arrayBuffer());
+  return deserialize(await new Response(raw).arrayBuffer());
+}
+
+export async function openLive(canvas, config) {
+  const take = config.shared === undefined ? await standalone()
+    : await (await import('./pair/shared.mjs')).loadShared(config);
   if (take.fps !== config.fps || take.frames.length !== config.count || take.line !== config.line) {
     throw Error('The live performance differs from the site configuration.');
   }
