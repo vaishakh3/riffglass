@@ -91,7 +91,7 @@ Keep logs and output outside the generated project. The recipe binds the whole p
 
 ## Assemble and verify
 
-Supply separate directories of zero-based consecutive numeric PNG files, such as `0000.png`. Use exactly 120 pictures per presenter and enough product pictures for the resolved edit. All images must share one size. Supply 8-bit RGB or opaque RGBA. Pillow checks selected pictures for transparency and repeated RGB pixels before encoding. Delivery requires 1080×1920. Use `--review` for smaller even 9:16 sizes such as 162×288, 216×384 or 540×960.
+Supply separate directories of zero-based consecutive numeric PNG files, such as `0000.png`. By default, use exactly 120 pictures per presenter and enough product pictures for the resolved edit. All images must share one size. Supply 8-bit RGB or opaque RGBA. Pillow checks selected pictures for transparency and repeated RGB pixels before encoding. Delivery requires 1080×1920. Use `--review` for smaller even 9:16 sizes such as 162×288, 216×384 or 540×960.
 
 ```sh
 python3 -B "$p/assemble.py" hook close png/hook png/detail png/close film \
@@ -100,6 +100,18 @@ python3 -B "$p/sequence_check.py" film hook close
 ```
 
 Pass the same edit options to the assembler that you used for planning. It resolves again from actual media coverage, binds the insert hash and publishes a new directory only after its checks pass. If a presenter directory contains Cycles receipts, the take, recipe and every PNG must agree. For native directories the assembler checks the recipe and each supplied picture receipt. It also matches native presenter projects and take seals. The product recipe records the originating project digest. Run `--verify` with that project to check it independently. Use `--detail-frames 120` to assemble only the fixed-cut prefix of a longer insert while later frames are pending. A plain PNG directory has no independent binding to a presenter. Confirm its origin before assembly.
+
+### Render only the part before the cut
+
+For an early cut, add `--trim-hook` together with `--glass` or `--edit`. The assembler resolves the word against the final hook alignment and requires every picture from zero up to the cut, exclusive. At frame 70 this means hook pictures 0–69, 170 product pictures and all 120 closing pictures. It ignores any hook pictures after that interval, including frames produced out of order. A missing picture inside the interval still fails. The original hook project, 120-frame clock, full audio and captions stay intact.
+
+```sh
+python3 -B "$p/assemble.py" hook close png/hook png/detail png/close early \
+  --glass --trim-hook --renderer 'cycles-4.3.2' --burn
+python3 -B "$p/sequence_check.py" early hook close
+```
+
+`presenter.delivery/2` records this choice in `trimHook`. When a Cycles ledger is present, the assembler saves the exact render recipe beside the movie. The verifier rechecks it against the project, re-resolves the cut and checks the number of hook images. It can still check complete `presenter.delivery/1` films using the recorded digest alone.
 
 The output includes `sequence.mp4`, `narration.wav`, `captions.vtt`, `sequence.json`, `delivery.json`, `input.sha256` and `check.json`. With `--burn`, it also includes `captions.ass` and requires FFmpeg with libass and DejaVu Sans. The movie uses H.264 BT.709 and AAC-LC stereo. The verifier checks every video timestamp, frame count, selected input hashes, duplicate decoded pictures, sustained freezes, the exact PCM master, AAC priming, decoded padding, both waveform offsets and the silent interval. These checks do not grade performance, product legibility or lighting.
 

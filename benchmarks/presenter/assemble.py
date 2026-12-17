@@ -16,10 +16,10 @@ def _write(path, obj):
     path.write_text(json.dumps(obj, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
 
 
-def pictures(folder, limit=None):
+def pictures(folder, limit=None, *, subject="product"):
     """No sorting by spelling or implicit hold when a numbered file is absent."""
     if limit is not None and (not seq._int(limit) or limit <= 0):
-        raise ValueError("Expected a positive product frame count")
+        raise ValueError(f"Expected a positive {subject} frame count")
     files = {}
     for path in Path(folder).iterdir():
         match = re.fullmatch(r"([0-9]{1,8})\.png", path.name, re.I)
@@ -33,7 +33,7 @@ def pictures(folder, limit=None):
     if not files or sorted(files) != list(range(len(files))):
         raise ValueError(f"Expected consecutive zero-based PNGs in {folder}")
     if limit is not None and len(files) != limit:
-        raise ValueError(f"Requested {limit} product frames but found {len(files)}")
+        raise ValueError(f"Requested {limit} {subject} frames but found {len(files)}")
     return [files[i] for i in range(len(files))]
 
 
@@ -76,25 +76,32 @@ def _distinct_frames(files, rows, dims):
 
 def _cycles(files, hashes, take, dims):
     """If a Cycles recipe is present, bind every frame to its source project."""
+    from sequence_check import cycles_recipe
+
     root = files[0].parent
-    if not (root / "render.json").exists() and not (root / ".frames").exists():
+    manifest, records = root / "render.json", root / ".frames"
+    if not any(p.exists() or p.is_symlink() for p in (manifest, records)):
         return None
-    recipe, digest = seq._json(root / "render.json")
-    shot = recipe.get("shot", {})
-    if not (
-        take is not None and recipe.get("version") == 1 and seq._sha(recipe.get("capture"))
-        and shot.get("name") == "Mira" and shot.get("take") == take
-        and shot.get("frames") == seq.TAKE and shot.get("fps") == seq.FPS
-        and shot.get("seconds") == 5 and (shot.get("width"), shot.get("height")) == dims
-    ):
-        raise ValueError("Stale Cycles project or render recipe")
-    for i, (file, frame) in enumerate(zip(files, hashes)):
-        if file.name != f"{i:04}.png":
-            raise ValueError(f"Unexpected Cycles frame name: {file.name}")
-        stamp = seq._json(root / ".frames" / (file.stem + ".json"))[0]
-        if stamp.get("render") != digest or stamp.get("files", {}).get(file.name) != frame:
+    if manifest.is_symlink() or records.is_symlink() or not manifest.is_file() or not records.is_dir():
+        raise ValueError("Missing Cycles render recipe or ledger")
+    recipe, digest = seq._json(manifest)
+    cycles_recipe(recipe, dims, take)
+    for i, (file, frame) in enumerate(zip(files, hashes, strict=True)):
+        receipt = records / f"{i:04}.json"
+        if file.name != f"{i:04}.png" or receipt.is_symlink() or not receipt.is_file():
+            raise ValueError(f"Missing Cycles receipt: {file.name}")
+        stamp = seq._json(receipt)[0]
+        checked = stamp.get("files")
+        if stamp.get("render") != digest or not isinstance(checked, dict) or checked.get(file.name) != frame:
             raise ValueError(f"Stale Cycles picture: {file.name}")
     return digest
+
+
+def _archive(manifest, destination, expected):
+    data = seq._bytes(manifest, 1 << 20)
+    if seq._digest(data) != expected:
+        raise ValueError("Changed render recipe during assembly")
+    destination.write_bytes(data)
 
 
 def _native(folder, name, files, hashes, dims, project, take):
@@ -116,10 +123,7 @@ def _native(folder, name, files, hashes, dims, project, take):
         if seq._json(stamp)[0] != dict(render=digest, files={file.name: frame}):
             raise ValueError(f"Stale native picture: {file.name}")
     output = f"native-{name}.json"
-    data = seq._bytes(manifest, 1 << 20)
-    if seq._digest(data) != digest:
-        raise ValueError("Changed native recipe during assembly")
-    (folder / output).write_bytes(data)
+    _archive(manifest, folder / output, digest)
     return output
 
 
@@ -155,13 +159,19 @@ def _encode(folder, files, plan, burn):
             raise ValueError("FFmpeg could not encode the sequence")
 
 
-def _stage(folder, plan, files, hashes, dims, hook, close, review, burn):
+def _stage(folder, plan, files, hashes, dims, hook, close, review, burn, trim_hook):
     from sequence_check import check, sidecar, subtitles
 
     recipes = {
         name: _cycles(files[name], hashes[name], plan["sources"][name]["take"], dims)
         for name in ("hook", "close")
     }
+    archived = []
+    for name, digest in recipes.items():
+        if digest:
+            output = f"cycles-{name}.json"
+            _archive(files[name][0].parent / "render.json", folder / output, digest)
+            archived.append(output)
     native = {}
     for name, project in (("hook", hook), ("close", close), ("detail", None)):
         take = plan["sources"][name]["take"] if project is not None else None
@@ -179,12 +189,13 @@ def _stage(folder, plan, files, hashes, dims, hook, close, review, burn):
     if burn:
         (folder / "captions.ass").write_text(subtitles(plan), encoding="utf-8")
     _encode(folder, files, plan, burn)
-    names = ["sequence.json", "sequence.mp4", "narration.wav", "captions.vtt", "input.sha256", *native.values()]
+    names = ["sequence.json", "sequence.mp4", "narration.wav", "captions.vtt", "input.sha256",
+             *native.values(), *archived]
     if burn:
         names.append("captions.ass")
     ffmpeg = subprocess.check_output(["ffmpeg", "-version"], text=True).splitlines()[0]
     delivery = dict(
-        schema="presenter.delivery/1", review=review, width=dims[0], height=dims[1], burn=burn,
+        schema="presenter.delivery/2", trimHook=trim_hook, review=review, width=dims[0], height=dims[1], burn=burn,
         encoder=ffmpeg, renderer=plan["renderer"], png=hashes, cycles=recipes, pcmSha256=seq._digest(pcm),
         native=native, files={name: seq._file(folder / name) for name in names},
     )
@@ -196,24 +207,31 @@ def _stage(folder, plan, files, hashes, dims, hook, close, review, burn):
 
 def assemble(
     hook, close, hook_png, detail_png, close_png, destination, *,
-    review=False, edit=None, captions=None, burn=False, renderer="unbound", detail_frames=None,
+    review=False, edit=None, captions=None, burn=False, renderer="unbound", detail_frames=None, trim_hook=False,
 ):
-    from sequence_check import dimensions
+    from sequence_check import dimensions, hook_coverage
 
     dest = Path(destination).absolute()
     if dest.exists() or dest.is_symlink():
         raise FileExistsError(f"Use a new directory: {dest}")
-    files = {"hook": pictures(hook_png), "detail": pictures(detail_png, detail_frames), "close": pictures(close_png)}
-    if len(files["hook"]) != seq.TAKE or len(files["close"]) != seq.TAKE:
+    if type(trim_hook) is not bool or (trim_hook and edit is None):
+        raise ValueError("Trimming the hook requires a word-relative cut")
+    files = {"detail": pictures(detail_png, detail_frames), "close": pictures(close_png)}
+    if not trim_hook:
+        files["hook"] = pictures(hook_png)
+    if any(len(files[k]) != seq.TAKE for k in files if k != "detail"):
         raise ValueError("Expected exactly 120 frames in each presenter take")
     dims, hashes = None, {}
-    for name, paths in files.items():
-        dims, hashes[name] = _inspect(paths, dims)
-        dimensions(*dims, review)
+    dims, hashes["detail"] = _inspect(files["detail"], dims)
+    dimensions(*dims, review)
     plan = seq.resolve(
         hook, close, detail_frames=len(files["detail"]), edit=edit, captions=captions,
         renderer=renderer, detail_hash=seq._hash(hashes["detail"]),
     )
+    if trim_hook:
+        files["hook"] = pictures(hook_png, hook_coverage(plan, True), subject="hook")
+    for name in ("hook", "close"):
+        _, hashes[name] = _inspect(files[name], dims)
     selected = [hashes[r["shot"]][r["localFrame"]] for r in plan["frames"]]
     if len(set(selected)) != seq.FRAMES:
         raise ValueError("Repeated source PNG in the selected edit")
@@ -222,7 +240,7 @@ def assemble(
     with tempfile.TemporaryDirectory(prefix=".sequence-", dir=dest.parent) as tmp:
         stage = Path(tmp) / "export"
         stage.mkdir()
-        report = _stage(stage, plan, files, hashes, dims, hook, close, review, burn)
+        report = _stage(stage, plan, files, hashes, dims, hook, close, review, burn, trim_hook)
         if dest.exists() or dest.is_symlink():
             raise FileExistsError(f"Output appeared during encoding: {dest}")
         stage.rename(dest)
@@ -234,6 +252,7 @@ def main():
     for name in ("hook", "close", "hook_png", "detail_png", "close_png", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--detail-frames", type=int, help="use only the first N product frames")
+    parser.add_argument("--trim-hook", action="store_true", help="require only hook pictures before the edit")
     parser.add_argument("--review", action="store_true", help="allow smaller exact 9:16 frames")
     parser.add_argument("--burn", action="store_true", help="also burn captions at displayed frame starts")
     parser.add_argument("--renderer", default="unbound", help="renderer version and settings label")
@@ -248,7 +267,8 @@ def main():
     report = assemble(
         args.hook, args.close, args.hook_png, args.detail_png, args.close_png, args.output,
         review=args.review, burn=args.burn, renderer=args.renderer, edit=edit,
-        detail_frames=args.detail_frames, captions=seq._json(args.captions)[0] if args.captions else None,
+        trim_hook=args.trim_hook, detail_frames=args.detail_frames,
+        captions=seq._json(args.captions)[0] if args.captions else None,
     )
     print(json.dumps(report, indent=2))
 

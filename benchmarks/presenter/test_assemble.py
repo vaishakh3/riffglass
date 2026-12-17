@@ -168,6 +168,84 @@ class AssemblyTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "differs from presenter"):
             _native(self.root, "hook", files, hashes, dims, project, "3" * 64)
 
+    def trimmed(self):
+        hook, close = self.root / "hook", self.root / "close"
+        fixture(hook, "Watch the light move across the glass.", 14, pcm=_voice(14))
+        fixture(close, "That little detail makes all the difference.", 22, pcm=_voice(22))
+        (hook / "guides.npz").write_bytes(b"guide fixture")
+        take = seq.resolve(hook, close)["sources"]["hook"]["take"]
+        intro, detail, end = (self.root / name for name in ("intro", "product", "end"))
+        for shot, (folder, count) in enumerate(((intro, 70), (detail, 170), (end, 120))):
+            folder.mkdir()
+            for i in range(count):
+                (folder / f"{i:04}.png").write_bytes(_png(i, shot))
+        shot = dict(name="Mira", take=take, frames=120, fps=24, seconds=5, width=162, height=288)
+        save(intro / "render.json", dict(version=1, capture="a" * 64, shot=shot))
+        (intro / ".frames").mkdir()
+        stamp = seq._file(intro / "render.json")
+        for file in intro.glob("*.png"):
+            save(intro / ".frames" / (file.stem + ".json"),
+                 dict(render=stamp, files={file.name: seq._file(file)}))
+        return hook, close, intro, detail, end, self.root / "output"
+
+    def test_trimming_requires_a_real_cut_and_complete_displayed_pictures(self):
+        args = self.trimmed()
+        with self.assertRaisesRegex(ValueError, "exactly 120"):
+            assemble(*args, review=True, edit=glass())
+        with self.assertRaisesRegex(ValueError, "word-relative"):
+            assemble(*args, trim_hook=True, review=True)
+        with self.assertRaisesRegex(ValueError, "end of the hook"):
+            assemble(*args, trim_hook=True, review=True, edit=dict(glass(), offsetSamples=96000))
+        with self.assertRaisesRegex(ValueError, "short by 1"):
+            assemble(*args, trim_hook=True, review=True, edit=glass(), detail_frames=169)
+        with self.assertRaisesRegex(ValueError, "Unknown word"):
+            assemble(*args, trim_hook=True, review=True, edit=dict(glass(), anchor=dict(
+                glass()["anchor"], occurrence=2)))
+        (args[2] / "0069.png").unlink()
+        with self.assertRaisesRegex(ValueError, "Requested 70 hook frames"):
+            assemble(*args, trim_hook=True, review=True, edit=glass())
+        self.assertFalse(args[-1].exists())
+
+    @unittest.skipUnless(os.environ.get("RIFFGLASS_MEDIA_TEST") == "1", "opt-in media test")
+    def test_trimmed_cycles_hook_rechecks_full_narration_and_archived_recipe(self):
+        args = self.trimmed()
+        hook, close, intro, _, _, out = args
+        # The same render folder may already have out-of-order samples past the cut.
+        (intro / "0119.png").write_bytes(b"unselected")
+        result = assemble(*args, review=True, burn=True, edit=glass(), trim_hook=True)
+        self.assertEqual(result["aac"]["presentedSamples"], 720000)
+        self.assertEqual(result["cuts"][0]["frame"], 70)
+        self.assertEqual(result, qa.check(out, hook, close))
+        delivery = out / "delivery.json"
+        info = json.loads(delivery.read_bytes())
+        self.assertEqual(info["schema"], "presenter.delivery/2")
+        self.assertEqual(len(info["png"]["hook"]), 70)
+        archive = out / "cycles-hook.json"
+        self.assertEqual(archive.read_bytes(), (intro / "render.json").read_bytes())
+        for flag in (False, 1, "yes"):
+            save(delivery, dict(info, trimHook=flag))
+            with self.assertRaisesRegex(ValueError, "hook"):
+                qa.check(out, hook, close)
+        rows = info["png"]["hook"]
+        for wrong in (rows[:-1], rows + ["f" * 64]):
+            save(delivery, dict(info, png=dict(info["png"], hook=wrong)))
+            with self.assertRaisesRegex(ValueError, "hook frame coverage"):
+                qa.check(out, hook, close)
+        save(delivery, info)
+        stale = json.loads(archive.read_bytes())
+        stale["shot"]["take"] = "0" * 64
+        save(archive, stale)
+        with self.assertRaisesRegex(ValueError, "cycles-hook"):
+            qa.check(out, hook, close)
+        info["files"]["cycles-hook.json"] = seq._file(archive)
+        save(delivery, info)
+        with self.assertRaisesRegex(ValueError, "Changed Cycles recipe"):
+            qa.check(out, hook, close)
+        info["cycles"]["hook"] = seq._file(archive)
+        save(delivery, info)
+        with self.assertRaisesRegex(ValueError, "Stale Cycles"):
+            qa.check(out, hook, close)
+
     def test_caption_boundaries_and_plain_text(self):
         cue = dict(id="hook.caption.1", text="&<Hello>", startSample=2001, endSample=5999)
         plan = dict(captions=[cue])
@@ -247,6 +325,14 @@ class AssemblyTests(unittest.TestCase):
         self.assertEqual(result["captions"], 4)
         self.assertEqual(result["cuts"][0]["frame"], 70)
         self.assertEqual(json.loads((out / "check.json").read_bytes()), qa.check(out, hook, close))
+        # The original complete, digest-only delivery format remains readable.
+        path = out / "delivery.json"
+        current = json.loads(path.read_bytes())
+        legacy = dict(current, schema="presenter.delivery/1")
+        legacy.pop("trimHook")
+        save(path, legacy)
+        self.assertEqual(qa.check(out, hook, close), result)
+        save(path, current)
         (out / "native-detail.json").write_text("changed")
         with self.assertRaisesRegex(ValueError, "native-detail"):
             qa.check(out, hook, close)

@@ -186,6 +186,30 @@ def _native_project(directory):
     return seal.hexdigest()
 
 
+def cycles_recipe(recipe, dims, take):
+    """Bind a Cycles render to a five-second capture, even for trimmed pictures."""
+    shot = recipe.get("shot")
+    require(
+        seq._sha(take) and seq._int(recipe.get("version")) and recipe["version"] == 1
+        and seq._sha(recipe.get("capture")) and isinstance(shot, dict)
+        and shot.get("name") == "Mira" and shot.get("take") == take
+        and shot.get("frames") == seq.TAKE and shot.get("fps") == seq.FPS
+        and shot.get("seconds") == 5 and (shot.get("width"), shot.get("height")) == dims,
+        "Stale Cycles project or render recipe",
+    )
+
+
+def hook_coverage(plan, trim_hook):
+    """The acting clip keeps its native duration even when its picture ends early."""
+    require(type(trim_hook) is bool, "Invalid hook trim")
+    if not trim_hook:
+        return seq.TAKE
+    require(plan["edit"] is not None, "Trimming the hook requires a word-relative cut")
+    end = plan["picture"][0]["endFrame"]
+    require(0 < end < seq.TAKE, "Expected a cut before the end of the hook")
+    return end
+
+
 def native_recipe(recipe, dims, count, project=None, take=None):
     shot, settings, runtime = recipe.get("shot"), recipe.get("settings"), recipe.get("runtime")
     require(
@@ -222,10 +246,16 @@ def _picture_inputs(info, selected):
 def check(directory, hook, close):
     root = Path(directory).resolve()
     info = seq._json(root / "delivery.json")[0]
-    require(info.get("schema") == "presenter.delivery/1", "Unexpected delivery schema")
+    require(info.get("schema") in ("presenter.delivery/1", "presenter.delivery/2"), "Unexpected delivery schema")
+    archived = info["schema"] == "presenter.delivery/2"
+    require(("trimHook" in info) == archived, "Invalid hook trim declaration")
     w, h = info["width"], info["height"]
     dimensions(w, h, info["review"])
     names = {"sequence.mp4", "sequence.json", "narration.wav", "captions.vtt", "input.sha256"}
+    cycles = info.get("cycles")
+    require(isinstance(cycles, dict) and set(cycles) == {"hook", "close"}, "Invalid Cycles shots")
+    if archived:
+        names.update(f"cycles-{name}.json" for name, digest in cycles.items() if digest is not None)
     native = info.get("native", {})
     require(isinstance(native, dict) and native.keys() <= {"hook", "detail", "close"}, "Invalid native shots")
     for name, receipt in native.items():
@@ -235,24 +265,32 @@ def check(directory, hook, close):
         names.add("captions.ass")
     require(set(info["files"]) == names, "Unexpected set of delivery files")
     for name in names:
-        require(seq._file(root / name) == info["files"][name], f"Changed {name}")
+        path = root / name
+        require(not path.is_symlink() and path.is_file() and seq._file(path) == info["files"][name],
+                f"Changed {name}")
     plan = seq._json(root / "sequence.json")[0]
     hashes = info["png"]
     require(set(hashes) == {"hook", "detail", "close"}, "Unexpected RGB sources")
     for name, frames in hashes.items():
         require(
-            isinstance(frames, list) and (name == "detail" or len(frames) == seq.TAKE)
-            and all(seq._sha(digest) for digest in frames),
+            isinstance(frames, list) and all(seq._sha(digest) for digest in frames),
             "Invalid RGB source hashes",
         )
     seq.verify(
         plan, hook, close, renderer=info["renderer"],
         detail_hash=seq._hash(hashes["detail"]), detail_frames=len(hashes["detail"]),
     )
-    for name in ("hook", "close"):
-        recipe = info["cycles"][name]
-        if recipe is not None:
-            require(seq._sha(recipe) and plan["sources"][name]["take"] is not None, "Missing Cycles source")
+    require(len(hashes["close"]) == seq.TAKE, "Invalid closing frame coverage")
+    required = hook_coverage(plan, info.get("trimHook", False))
+    require(len(hashes["hook"]) == required, "Invalid hook frame coverage")
+    for name, digest in cycles.items():
+        if digest is not None:
+            take = plan["sources"][name]["take"]
+            require(seq._sha(digest) and take is not None, "Missing Cycles source")
+            if archived:
+                recipe, actual = seq._json(root / f"cycles-{name}.json")
+                require(actual == digest, "Changed Cycles recipe")
+                cycles_recipe(recipe, (w, h), take)
     for name, receipt in native.items():
         require(not info["cycles"].get(name), "Ambiguous native and Cycles frame receipts")
         take = plan["sources"][name]["take"] if name != "detail" else None
