@@ -221,8 +221,12 @@ def voice_key(voice):
     }
 
 
-def reading(root, script, voice, model, info, revision, *, native_fill=False):
-    flags = (*READ, "--native-fill") if native_fill else READ
+def reading(root, script, voice, model, info, revision, *, native_fill=False, native_shade=False):
+    flags = READ
+    if native_shade:
+        flags = (*flags, "--native-shade")
+    elif native_fill:
+        flags = (*flags, "--native-fill")
     inputs = dict(
         code=revision["read"],
         sdk=revision["sdk"],
@@ -463,7 +467,10 @@ def prepare(args, model, info, revision):
         if len(lines) != 2:
             raise ValueError("Use two different lines")
         return [
-            reading(args.output, s, v, model, info, revision, native_fill=args.native_fill)
+            reading(
+                args.output, s, v, model, info, revision,
+                native_fill=args.native_fill, native_shade=args.native_shade,
+            )
             for s, v in zip(paths, voices, strict=True)
         ]
 
@@ -571,6 +578,9 @@ def options(argv=None):
     )
     parser.add_argument(
         "--native-fill", action="store_true", help="soften shadows in the live players and native movies"
+    )
+    parser.add_argument(
+        "--native-shade", action="store_true", help="shade eye and dental surfaces with --native-fill"
     )
     parser.add_argument("--frames", type=int, nargs="+", help="Cycles previews only, e.g. 5 10 21")
     parser.add_argument("--views", action="store_true", help="also render 21 controlled stills with Cycles")

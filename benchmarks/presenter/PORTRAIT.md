@@ -55,6 +55,16 @@ panels in `main.rg`. This changes the frame cache key and records
 `nativeFill` in `performance.json`. Reuse the same identity. Cycles has its
 own lighting controls.
 
+Use `--native-shade` to test that fill with local shading. The broad
+reflector brightens the teeth and the whites of the eyes because the native
+preview misses part of the shadow from the lips and lids. The shot applies
+a fixed tint to each globe and each dental arch, including the gums. It also
+softens reflections across the eye rig, including the lash and glint geometry.
+The tongue, speech, motion and six cached GLBs stay unchanged. Look for
+`nativeFillShade` and `nativeFill` in `performance.json`. This approximation
+does not track the lid or lip aperture. Exported scene materials inherit it.
+Cycles uses its own cornea and enamel shaders.
+
 To render each native 432 × 768 movie at 24 fps and check the decoded delivery
 against its own speech and pose timing, continue at the checkout root.
 

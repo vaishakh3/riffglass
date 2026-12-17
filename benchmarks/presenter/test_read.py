@@ -171,22 +171,24 @@ class ReadingTests(unittest.TestCase):
             pass
 
         _, take = read.resolve(self.script)
-        for portrait, fill in ((False, False), (True, False), (False, True), (True, True)):
-            with self.subTest(portrait=portrait, fill=fill), mock.patch.object(
-                read, "resolve", return_value=(b"", take)
-            ):
-                with mock.patch.object(read.subprocess, "run", side_effect=StopAfterBuild) as call:
-                    with self.assertRaises(StopAfterBuild):
-                        read.render(
-                            self.script, self.root / "out", supplied=self.root, portrait=portrait, native_fill=fill
-                        )
-                (command,) = call.call_args.args
-                self.assertEqual(command.count("--native-fill"), int(fill))
-                for option in read.portrait_options(take):
-                    self.assertEqual(command.count(option), int(portrait))
-                self.assertIn("--handheld", command)
-                self.assertEqual(command[command.index("--attitude") + 1], take["attitude"])
-                self.assertFalse((self.root / "out").exists())
+        for portrait in (False, True):
+            for lighting in ({}, {"native_fill": True}, {"native_shade": True}):
+                with self.subTest(portrait=portrait, **lighting), mock.patch.object(
+                    read, "resolve", return_value=(b"", take)
+                ):
+                    with mock.patch.object(read.subprocess, "run", side_effect=StopAfterBuild) as call:
+                        with self.assertRaises(StopAfterBuild):
+                            read.render(
+                                self.script, self.root / "out", supplied=self.root, portrait=portrait, **lighting
+                            )
+                    (command,) = call.call_args.args
+                    self.assertEqual(command.count("--native-fill"), int("native_fill" in lighting))
+                    self.assertEqual(command.count("--native-shade"), int("native_shade" in lighting))
+                    for option in read.portrait_options(take):
+                        self.assertEqual(command.count(option), int(portrait))
+                    self.assertIn("--handheld", command)
+                    self.assertEqual(command[command.index("--attitude") + 1], take["attitude"])
+                    self.assertFalse((self.root / "out").exists())
 
     def test_lip_leads_reach_check_and_build(self):
         from contextlib import redirect_stdout, redirect_stderr

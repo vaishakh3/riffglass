@@ -113,6 +113,9 @@ python3 -B "$p/pair.py" "$out" --views
 Add `--native-fill` to widen the window and lower the reflector in the native
 scene. Both live players and both native movies use this lighting. You can
 reuse the baked identity and change the light without changing the scripts.
+Use `--native-shade` to include the fill and reduce glare in the eye sockets
+and dental arches. The [material adjustment](PORTRAIT.md#two-speaking-takes)
+is fixed across the take. Check the enamel in a smile and the glints in motion.
 Cycles sets up its own lights. Its cache still checks the editable scene, so
 keep the option consistent when resuming renders.
 

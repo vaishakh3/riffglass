@@ -139,7 +139,7 @@ def expression_inputs(take, fingerprint, supplied, expressions, expression_map):
 def render(
     script, destination, *, supplied=None, player=True, portrait=False, identity=None,
     lip_timing=None, labiodental=False, short_vowels=False, tongue_lift=False,
-    expressions=None, expression_map=None, native_fill=False,
+    expressions=None, expression_map=None, native_fill=False, native_shade=False,
 ):
     if tongue_lift and identity is None:
         raise ValueError("Use --tongue-lift with --identity")
@@ -191,7 +191,9 @@ def render(
                 build.append("--fixation")
         elif portrait:
             build.extend(portrait_options(take))
-        if native_fill:
+        if native_shade:
+            build.append("--native-shade")
+        elif native_fill:
             build.append("--native-fill")
         if labiodental:
             build.append("--labiodental")
@@ -263,6 +265,9 @@ def main():
     cli.add_argument(
         "--native-fill", action="store_true", help="use a broad window and reflector in the native shot"
     )
+    cli.add_argument(
+        "--native-shade", action="store_true", help="shade eyes and dental arches (implies --native-fill)"
+    )
     cli.add_argument("--no-player", action="store_true", help="skip the browser player")
     cli.add_argument(
         "--portrait",
@@ -300,8 +305,10 @@ def main():
                 take["expressions"] = motion
             if fingerprint:
                 take["identitySha256"] = fingerprint
-            if args.native_fill:
+            if args.native_fill or args.native_shade:
                 take["nativeFill"] = True
+            if args.native_shade:
+                take["nativeFillShade"] = True
             if args.short_vowels:
                 take["shortVowels"] = True
             if args.labiodental:
@@ -324,6 +331,7 @@ def main():
                 lip_timing=offsets,
                 short_vowels=args.short_vowels,
                 native_fill=args.native_fill,
+                native_shade=args.native_shade,
                 labiodental=args.labiodental,
                 tongue_lift=args.tongue_lift,
                 expressions=args.expressions,

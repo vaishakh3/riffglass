@@ -75,7 +75,7 @@ def _shape(name, cues):
     return f"const mira{name.title()}Keys = " + _list(entries)
 
 
-def direct(cues, *, inhale=False, lip=None, blade=None):
+def direct(cues, *, inhale=False, lip=None, blade=None, native_shade=False):
     """Return declarations for six shared-origin GLBs, ready to use in a scene."""
     channels = (*MOUTH, "brow", "blink", "look", "up")
     face_cheek = ""
@@ -126,6 +126,17 @@ def direct(cues, *, inhale=False, lip=None, blade=None):
         if lip is None:
             motion = f"const miraTurns = {turns}\nconst miraMotion = jointMotion(5s, miraTurns, loop = false)"
         oral = tongue.declaration(blade)
+    # The broad panel reaches too far into the sockets and the mouth.
+    # Keep the fill correction in the shot, after binding the original rigs.
+    shade, eyes_mesh, oral_mesh = "", "eyesRig", "oralRig"
+    if native_shade:
+        eyes_mesh, oral_mesh = "shadedEyes", "shadedOral"
+        shade = """
+const shadedEyes = eyesRig
+    .paintPart("EyeR", "#c8bfbb").paintPart("EyeL", "#c8bfbb")
+    .vertexColors().material(roughness = 0.87)
+const shadedOral = oralRig
+    .paintPart("OralUpper", "#c3c3c3").paintPart("OralLower", "#dbdbdb")"""
     shapes = "\n\n".join(_shape(name, cues) for name in channels)
     return f"""// Mira's performance. The six meshes share one origin in metres.
 input faceBase: Mesh = meshFile("face.glb")
@@ -201,12 +212,12 @@ const eyesRig = miraHeadPart(eyesBase)
     .withShapeClip("line", "{eye_lift}", mira{eye_lift.title()}Keys)
     .withShapeClip("line", "blink", miraBlinkKeys)
 const hairRig = miraHeadPart(hairBase)
-{oral}
+{oral}{shade}
 
 const presenterFace = object3d("face", faceRig, miraOrigin, parent = "body").playing("line")
 const presenterBrows = object3d("brows", browsRig, miraOrigin, parent = "body").playing("line")
-const presenterEyes = object3d("eyes", eyesRig, miraOrigin, parent = "body").playing("line")
+const presenterEyes = object3d("eyes", {eyes_mesh}, miraOrigin, parent = "body").playing("line")
 const presenterHair = object3d("hair", hairRig, miraOrigin, parent = "body").playing("line")
-const presenterOral = object3d("oral", oralRig, miraOrigin, parent = "body").playing("line")
+const presenterOral = object3d("oral", {oral_mesh}, miraOrigin, parent = "body").playing("line")
 const presenterOutfit = object3d("outfit", outfitBase, miraOrigin, parent = "body"){chest}
 """

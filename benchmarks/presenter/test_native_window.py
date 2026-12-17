@@ -6,6 +6,7 @@ import subprocess
 import unittest
 
 from cast import PHONE, STUDIO
+from direct import HEAD, MOUTH, direct
 import handheld
 import native_window
 
@@ -33,6 +34,80 @@ class NativeWindow(unittest.TestCase):
                 native_window.stage(bad, "mira")
         with self.assertRaises(ValueError):
             native_window.stage(SOURCE, "unknown")
+
+    def test_native_fill_materials_preserve_rig_and_other_parts(self):
+        keys = {k: [(0, 0), (5, 1)] for k in (*MOUTH, *HEAD, "brow", "blink", "look", "up", "breath")}
+        original = direct(keys)
+        shaded = direct(keys, native_shade=True)
+        lead, tail = original.split("\nconst presenterFace")
+        self.assertTrue(shaded.startswith(lead))
+        self.assertEqual(
+            shaded.split("\nconst presenterFace")[1],
+            tail.replace(", eyesRig,", ", shadedEyes,").replace(", oralRig,", ", shadedOral,"),
+        )
+        # Apply the actual generated material declarations to tiny moving rigs.
+        source = """
+            const origin = point3(0m, 0m, 0m)
+            const neck = skeleton([joint("head", origin)])
+            fn piece(id: String) -> Mesh {
+                return box(0.01m, 0.01m, 0.01m).namedPart(id).paint("#808080").vertexColors()
+            }
+            fn rig(mesh: Mesh) -> Mesh {
+                return mesh.withShape("pose", mesh.at(0m, 0.002m, 0m)).skinned(neck)
+                    .withShapeClip("line", "pose", [shapeKey(0s, 0), shapeKey(5s, 1)])
+            }
+            fn accent(id: String, tint: String) -> Mesh {
+                return box(0.01m, 0.01m, 0.01m).namedPart(id).paint(tint).material(roughness = 0.56)
+            }
+            const eyesRig = rig(merge([
+                piece("EyeR"), piece("EyeL"),
+                accent("EyeCatchR", "#fff4dc"), accent("EyeCatchL", "#fff4dc"),
+                accent("EyeUpperR", "#2e1a17"), accent("EyeUpperL", "#2e1a17"),
+                accent("EyeLowerR", "#44261e"), accent("EyeLowerL", "#44261e")
+            ]))
+            const oralRig = rig(merge([
+                piece("OralUpper"), piece("OralLower"), piece("OralTongue")
+            ]))
+        """ + shaded[len(lead):].split("\nconst presenterFace")[0]
+        script = """
+            import assert from 'node:assert/strict';
+            import { readFileSync } from 'node:fs';
+            import { compile } from './src/compiler.mjs';
+            import { core } from './src/project.mjs';
+            import { createGraphics } from './src/graphics.mjs';
+            const { stageGeometry } = createGraphics();
+            const { declarations } = compile('main.rg', () => readFileSync(0, 'utf8'));
+            const evaluator = core.createEvaluator([...declarations]);
+            const get = name => evaluator.evaluate('main.rg#' + name);
+            const [right, left, ...accents] = get('shadedEyes');
+            const [upper, lower, tongue] = get('shadedOral');
+            for (const [part, base] of [[right, get('eyesRig')[0]], [left, get('eyesRig')[1]]]) {
+              assert.equal(part.color, '#ffffff');
+              assert.equal(part.material.roughness, 0.87);
+              const ratio = part.colors[0][0].map((v, i) => v / base.colors[0][0][i]);
+              assert(ratio.every(v => v > 0.48 && v < 0.60));
+              assert(ratio[0] > ratio[1] && ratio[1] > ratio[2]);
+              assert.deepEqual(part.skin, base.skin);
+              assert.deepEqual(part.shapes, base.shapes);
+              assert.deepEqual(part.shapeClips, base.shapeClips);
+            }
+            // Non-white catchlights and lashes move from base tint into vertex paint.
+            for (const [i, accent] of accents.entries()) {
+              const before = stageGeometry([get('eyesRig')[i + 2]]);
+              const after = stageGeometry([accent]);
+              assert.equal(after.stride, before.stride);
+              assert.equal(after.vertices.length, before.vertices.length);
+              for (let j = 6; j < before.vertices.length; j += before.stride) {
+                assert.deepEqual(after.vertices.slice(j, j + 3), before.vertices.slice(j, j + 3));
+              }
+            }
+            assert.equal(upper.color, '#c3c3c3');
+            assert.equal(lower.color, '#dbdbdb');
+            const reset = [upper, lower, tongue].map(part => ({ ...part, color: '#ffffff' }));
+            assert.deepEqual(reset, get('oralRig'));
+            assert.deepEqual(tongue, get('oralRig')[2]);
+        """
+        subprocess.run(["node", "--input-type=module", "-e", script], cwd=REPO, input=source, text=True, check=True)
 
     def test_native_lighting(self):
         # Replace only the cast and voice. Evaluate real Riffglass source,

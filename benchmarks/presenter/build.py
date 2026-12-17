@@ -75,6 +75,7 @@ def construct(
     native_hair=False,
     native_window=False,
     native_fill=False,
+    native_shade=False,
     independent_cheeks=False,
     jaw_inertia=False,
     lip_timing=None,
@@ -258,6 +259,9 @@ def construct(
                     pivots=eye_lifts(performance.get("identity", {})),
                 )
             )
+        if native_shade:
+            native_fill = True
+            performance["nativeFillShade"] = True
         if native_fill:
             native_window = True
             performance["nativeFill"] = True
@@ -297,7 +301,7 @@ def construct(
             studio = phone.stage(studio, movement)
         studio = studio.replace("// CAMERA", lens.source())
         scene = studio.replace("// VOICE", declaration.replace("input source:", "input voice:"))
-        program = direct(tracks, inhale=True, lip=lip, blade=blade) + scene
+        program = direct(tracks, inhale=True, lip=lip, blade=blade, native_shade=native_shade) + scene
         if motion:
             program = facial.bind(program, receipt, performance, files)
         record("performance.json", dict(models=files, **performance))
@@ -420,6 +424,9 @@ if __name__ == "__main__":
     parser.add_argument(
         "--native-fill", action="store_true", help="broaden the window and reflector (implies --native-window)"
     )
+    parser.add_argument(
+        "--native-shade", action="store_true", help="shade eyes and dental arches (implies --native-fill)"
+    )
     parser.add_argument("--identity", type=Path, help="reusable portrait cache from reconstruct.py")
     parser.add_argument("--identity-id", help="expected identity ID")
     parser.add_argument(
@@ -465,6 +472,7 @@ if __name__ == "__main__":
         native_hair=args.native_hair,
         native_window=args.native_window,
         native_fill=args.native_fill,
+        native_shade=args.native_shade,
         independent_cheeks=args.independent_cheeks,
         jaw_inertia=args.jaw_inertia,
         lip_timing=offsets,
