@@ -205,6 +205,9 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack, { sha
     'KHR_materials_transmission', 'KHR_materials_ior', 'KHR_materials_volume', 'KHR_materials_dispersion']);
   if (unpack) supported.add('KHR_draco_mesh_compression');
   supported.add('KHR_mesh_quantization');
+  const instancing = 'EXT_mesh_gpu_instancing';
+  supported.add(instancing);
+  if (document.extensions?.[instancing] !== undefined) fail('GLB instancing belongs on a mesh node.');
   const quantized = list(document.extensionsRequired).includes('KHR_mesh_quantization') ||
     list(document.extensionsUsed).includes('KHR_mesh_quantization');
   const required = list(document.extensionsRequired).filter(name => !supported.has(name));
@@ -791,6 +794,87 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack, { sha
     return clips;
   }
 
+  // EXT_mesh_gpu_instancing applies to the mesh alone. Children still use
+  // the ordinary node transform. Expand into editable meshFile corners,
+  // reusing the same material, winding and normal path as ordinary nodes.
+  let animated, instanceVertices = 0, instanceTriangles = 0;
+  function readInstances(node, path, nodeIndex, placed) {
+    const extension = node.extensions?.[instancing];
+    if (extension === undefined) return;
+    const attributes = extension?.attributes;
+    const keys = attributes && typeof attributes === 'object' && !Array.isArray(attributes) ? Object.keys(attributes) : [];
+    if (!keys.length || node.mesh === undefined) fail('GLB instancing needs a mesh node and at least one instance attribute.');
+    if (node.skin !== undefined || node.weights !== undefined) fail('GLB instancing supports static meshes without skins or morph weights.');
+    const mesh = index(node.mesh, meshes, 'mesh');
+    const primitives = list(mesh?.primitives);
+    if (!primitives.length || mesh.weights !== undefined) fail('An instanced GLB mesh needs static triangle primitives.');
+    if (!animated) {
+      animated = new Set();
+      for (const animation of list(document.animations)) for (const channel of list(animation?.channels)) animated.add(channel?.target?.node);
+    }
+    for (const at of [...path, nodeIndex]) {
+      const parent = nodes[at];
+      if (animated.has(at)) fail('An instanced GLB mesh and its ancestors must be static.');
+      const m = parent.matrix;
+      if (m && (parent.translation || parent.rotation || parent.scale || m[3] !== 0 || m[7] !== 0 || m[11] !== 0 || m[15] !== 1) ||
+          parent.rotation && Math.abs(Math.hypot(...parent.rotation) - 1) > 1e-4) fail('Invalid GLB instance node transform.');
+    }
+    if (keys.some(key => !['TRANSLATION', 'ROTATION', 'SCALE'].includes(key))) {
+      fail('Unsupported GLB instance attribute. Only TRANSLATION, ROTATION and SCALE are supported.');
+    }
+    const count = index(attributes[keys[0]], accessors, 'instance accessor')?.count;
+    if (!Number.isInteger(count) || count < 1 || count > glbTriangleLimit) fail('Invalid GLB instance count.');
+    // Preflight all primitives before decoding, including unused vertices,
+    // degenerate faces and repeated references to the same source geometry.
+    for (const primitive of primitives) {
+      const vertices = index(primitive?.attributes?.POSITION, accessors, 'position accessor')?.count;
+      const corners = primitive.indices === undefined ? vertices : index(primitive.indices, accessors, 'index accessor')?.count;
+      if (!Number.isInteger(vertices) || vertices < 3 || !Number.isInteger(corners) || corners < 3 || corners % 3 ||
+          (instanceVertices += vertices * count) > glbTriangleLimit * 3 ||
+          (instanceTriangles += corners / 3 * count) > glbTriangleLimit) {
+        fail('GLB instance expansion exceeds the vertex or triangle limit, or has invalid counts.');
+      }
+      if (list(primitive.targets).length) fail('Instanced GLB morph targets are not supported.');
+    }
+    const data = {};
+    for (const key of keys) {
+      const id = attributes[key], accessor = index(id, accessors, 'instance accessor');
+      if (accessor?.count !== count) fail('GLB instance attributes need equal counts.');
+      const rotation = key === 'ROTATION', size = componentSize[accessor.componentType];
+      if (accessor.sparse !== undefined) fail('Sparse GLB instance attributes are not supported.');
+      const view = index(accessor.bufferView, views, 'instance buffer view');
+      const offset = (n, alignment) => n === undefined || Number.isSafeInteger(n) && n >= 0 && n % alignment === 0;
+      if (!view || !offset(view.byteOffset, size) || !offset(accessor.byteOffset, 4) ||
+          view.target !== undefined && view.target !== 34962 ||
+          view.byteStride !== undefined && (!Number.isInteger(view.byteStride) || view.byteStride < 4 || view.byteStride % 4) ||
+          !Number.isInteger(buffers[0]?.byteLength) || buffers[0].byteLength > binary.length ||
+          (view.byteOffset ?? 0) + view.byteLength > buffers[0].byteLength ||
+          accessor.componentType === 5126 && accessor.normalized !== undefined && accessor.normalized !== false) {
+        fail('Invalid GLB instance accessor layout.');
+      }
+      const values = read(id, rotation ? 'VEC4' : 'VEC3', rotation ? [5120, 5122, 5126] : [5126], 'instance ' + key, rotation);
+      if (!values.every(Number.isFinite)) fail('GLB instance transforms must be finite.');
+      if (rotation) {
+        // Quantization can perturb the norm by one integer step across
+        // four components. Normalize rounding errors, reject invalid poses.
+        const tolerance = size === 1 ? 1 / 127 : size === 2 ? 1 / 32767 : 1e-4;
+        for (let i = 0; i < values.length; i += 4) {
+          const length = Math.hypot(values[i], values[i + 1], values[i + 2], values[i + 3]);
+          if (Math.abs(length - 1) > tolerance) fail('A GLB instance rotation needs a unit quaternion.');
+          for (let j = i; j < i + 4; j++) values[j] /= length;
+        }
+      }
+      data[key] = values;
+    }
+    return { count, matrix(i) {
+      return multiply(placed, local({
+        translation: data.TRANSLATION?.slice(i * 3, i * 3 + 3),
+        rotation: data.ROTATION?.slice(i * 4, i * 4 + 4),
+        scale: data.SCALE?.slice(i * 3, i * 3 + 3),
+      }));
+    } };
+  }
+
   const shaped = new Map();
   const parts = [];
   const names = new Map();
@@ -809,9 +893,10 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack, { sha
     // Skinned geometry stays where its bind pose puts it; its node transform does not apply.
     const skinned = rig && node.skin !== undefined && node.mesh !== undefined;
     if (skinned && node.skin !== rig.skin) fail('A GLB with more than one skin in use is not supported.');
-    const matrix = skinned ? identity : placed;
+    const batch = readInstances(node, path, nodeIndex, placed);
     if (node.mesh !== undefined) {
       const mesh = index(node.mesh, meshes, 'mesh');
+      if (mesh?.extensions?.[instancing] !== undefined) fail('GLB instancing belongs on a mesh node.');
       // A part node can own several distinct materials. Only its own
       // primitives can share its ID, even when reading an edited file.
       const embedded = mesh?.extras?.riffglassMeshPart;
@@ -824,6 +909,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack, { sha
       for (const primitive of list(mesh?.primitives)) {
         if (!primitive || typeof primitive !== 'object' || !primitive.attributes) fail('The GLB has an invalid primitive.');
         if ((primitive.mode ?? 4) !== 4) fail('Only triangle lists are supported; points, lines, strips and fans are not.');
+        if (primitive.extensions?.[instancing] !== undefined) fail('GLB instancing belongs on a mesh node.');
         const positions = read(primitive.attributes.POSITION, 'VEC3', quantized ? [5120, 5121, 5122, 5123, 5126] : [5126], 'positions');
         const count = positions.length / 3;
         const paint = primitive.attributes.COLOR_0 === undefined ? undefined : readColors(primitive.attributes.COLOR_0, count);
@@ -964,107 +1050,117 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack, { sha
             ...(normals && { normalDeltas: [] }), ...(tangents && { tangentDeltas: [] }) };
         });
         const bind = influence && [];
-        const world = [];
-        for (let at = 0; at < count; at++) {
-          const [x, y, z] = positions.slice(at * 3, at * 3 + 3);
-          const point = [0, 1, 2].map(row => matrix[row] * x + matrix[4 + row] * y + matrix[8 + row] * z + matrix[12 + row]);
-          if (!point.every(value => Number.isFinite(value) && Math.abs(value) <= 500)) fail('Imported geometry must lie within 500 m of the origin.');
-          world.push(point);
-        }
-        // A mirrored node flips triangle winding; flip it back so faces point outward.
-        const determinant = matrix[0] * (matrix[5] * matrix[10] - matrix[6] * matrix[9]) -
-          matrix[4] * (matrix[1] * matrix[10] - matrix[2] * matrix[9]) + matrix[8] * (matrix[1] * matrix[6] - matrix[2] * matrix[5]);
-        const axes = [0, 1, 2].map(column => [matrix[column * 4], matrix[column * 4 + 1], matrix[column * 4 + 2]]);
-        const product = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-        const cofactors = [product(axes[1], axes[2]), product(axes[2], axes[0]), product(axes[0], axes[1])];
-        const turnRows = [0, 1, 2].map(row => cofactors.map(column => column[row] * Math.sign(determinant || 1)));
-        const vector = (values, item, stride, rows) => {
-          const i = item * stride;
-          return rows.map(row => row[0] * values[i] + row[1] * values[i + 1] + row[2] * values[i + 2]);
-        };
-        const linear = [0, 1, 2].map(row => axes.map(column => column[row]));
-        const direction = (values, base, item, rows, stride) => {
-          const length = Math.hypot(...vector(base, item, stride, rows));
-          if (!(length > 1e-12)) return [0, 0, 0];
-          const delta = vector(values, item, 3, rows).map(x => x / length);
-          if (delta.some(x => !Number.isFinite(Math.fround(x)))) fail('A GLB morph direction exceeds the float32 range.');
-          return delta;
-        };
-        // Deltas use only the vertex and node transform, unlike base
-        // normals which can fall back to a particular face. Share each
-        // immutable vector within this primitive, preserving corner order
-        // and never touching directions on unused or degenerate rows.
-        function byVertex(convert) {
-          if (primitive.indices === undefined) return convert;
-          const cache = [];
-          return item => cache[item] ??= convert(item);
-        }
-        for (const target of targets) {
-          target.moveAt = byVertex(item => target.moves ? vector(target.moves, item, 3, linear) : [0, 0, 0]);
-          if (target.normals) target.normalAt = byVertex(item => direction(target.normals, stored, item, turnRows, 3));
-          if (target.tangents) target.tangentAt = byVertex(item => direction(target.tangents, vectors, item, linear, 4));
-        }
-        let curved = Boolean(stored && (rig || targets.length));
+        let curved = Boolean(stored && (rig || targets.length || batch));
         const polygons = [];
-        for (let at = 0; at < indices.length; at += 3) {
-          const picked = indices.slice(at, at + 3);
-          if (determinant < 0) [picked[1], picked[2]] = [picked[2], picked[1]];
-          const [a, b, c] = picked.map(item => item < count ? world[item] : fail('A GLB index points past its vertices.'));
-          const u = b.map((value, axis) => value - a[axis]);
-          const v = c.map((value, axis) => value - a[axis]);
-          const area = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]);
-          if (area > 1e-12) {
-            polygons.push([a, b, c]);
-            colors?.push(picked.map(item => {
-              const at = paint.size * item;
-              if (paint.size === 4) {
-                alpha ??= paint.values[at + 3];
-                variedAlpha ||= alpha !== paint.values[at + 3];
-              }
-              return paint.values.slice(at, at + 3);
-            }));
-            const corners = values => picked.map(item => [values[item * 2], values[item * 2 + 1]].map(value => Math.min(Math.max(value, -64), 65)));
-            uvs?.push(corners(coordinates));
-            uvs1?.push(corners(extra));
-            if (leans) {
-              const cross = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]].map(value => value / area);
-              leans.push(picked.map(item => {
-                // A normal turns with the node by the transpose of its inverse: the cross products of its other two axes.
-                const [x, y, z] = [stored[item * 3], stored[item * 3 + 1], stored[item * 3 + 2]];
-                const turned = [0, 1, 2].map(row => turnRows[row][0] * x + turnRows[row][1] * y + turnRows[row][2] * z);
-                const length = Math.hypot(...turned);
-                // A missing or backward normal gives way to the face's own.
-                if (!(length > 1e-12) || turned[0] * cross[0] + turned[1] * cross[1] + turned[2] * cross[2] <= 0) return cross.map(value => Math.round(value * 1e5) / 1e5);
-                return turned.map(value => Math.round(value / length * 1e5) / 1e5);
-              }));
-              if (tangents) tangents.push(picked.map((item, corner) => {
-                // Tangents follow the forward map. A held normal edit can
-                // leave a component along the new normal. Projecting the
-                // base alone would change the meaning of every later offset.
-                const [x, y, z, hand] = vectors.slice(item * 4, item * 4 + 4);
-                const along = [0, 1, 2].map(row => matrix[row] * x + matrix[4 + row] * y + matrix[8 + row] * z);
-                const n = leans.at(-1)[corner];
-                const projected = along.reduce((sum, value, axis) => sum + value * n[axis], 0) / (n[0] ** 2 + n[1] ** 2 + n[2] ** 2);
-                const across = along.map((value, axis) => value - projected * n[axis]);
-                const t = targets.length ? along : across;
-                const length = Math.hypot(...t);
-                // A textureless morph can carry a parallel placeholder
-                // (AnimatedMorphCube). A mapped base still needs a direction.
-                if (!(length > 1e-12 && Number.isFinite(length)) || normal && targets.length && !(Math.hypot(...across) > 1e-12)) {
-                  fail('A GLB tangent has no direction across its surface.');
+        function append(matrix) {
+          const world = [];
+          for (let at = 0; at < count; at++) {
+            const [x, y, z] = positions.slice(at * 3, at * 3 + 3);
+            const point = [0, 1, 2].map(row => matrix[row] * x + matrix[4 + row] * y + matrix[8 + row] * z + matrix[12 + row]);
+            if (!point.every(value => Number.isFinite(value) && Math.abs(value) <= 500)) fail('Imported geometry must lie within 500 m of the origin.');
+            world.push(point);
+          }
+          // A mirrored node flips triangle winding; flip it back so faces point outward.
+          const determinant = matrix[0] * (matrix[5] * matrix[10] - matrix[6] * matrix[9]) -
+            matrix[4] * (matrix[1] * matrix[10] - matrix[2] * matrix[9]) + matrix[8] * (matrix[1] * matrix[6] - matrix[2] * matrix[5]);
+          if (batch && (!Number.isFinite(determinant) || determinant === 0)) fail('A GLB instance has a singular transform.');
+          const axes = [0, 1, 2].map(column => [matrix[column * 4], matrix[column * 4 + 1], matrix[column * 4 + 2]]);
+          const product = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+          const cofactors = [product(axes[1], axes[2]), product(axes[2], axes[0]), product(axes[0], axes[1])];
+          const turnRows = [0, 1, 2].map(row => cofactors.map(column => column[row] * Math.sign(determinant || 1)));
+          const vector = (values, item, stride, rows) => {
+            const i = item * stride;
+            return rows.map(row => row[0] * values[i] + row[1] * values[i + 1] + row[2] * values[i + 2]);
+          };
+          const linear = [0, 1, 2].map(row => axes.map(column => column[row]));
+          const direction = (values, base, item, rows, stride) => {
+            const length = Math.hypot(...vector(base, item, stride, rows));
+            if (!(length > 1e-12)) return [0, 0, 0];
+            const delta = vector(values, item, 3, rows).map(x => x / length);
+            if (delta.some(x => !Number.isFinite(Math.fround(x)))) fail('A GLB morph direction exceeds the float32 range.');
+            return delta;
+          };
+          // Deltas use only the vertex and node transform, unlike base
+          // normals which can fall back to a particular face. Share each
+          // immutable vector within this primitive, preserving corner order
+          // and never touching directions on unused or degenerate rows.
+          function byVertex(convert) {
+            if (primitive.indices === undefined) return convert;
+            const cache = [];
+            return item => cache[item] ??= convert(item);
+          }
+          for (const target of targets) {
+            target.moveAt = byVertex(item => target.moves ? vector(target.moves, item, 3, linear) : [0, 0, 0]);
+            if (target.normals) target.normalAt = byVertex(item => direction(target.normals, stored, item, turnRows, 3));
+            if (target.tangents) target.tangentAt = byVertex(item => direction(target.tangents, vectors, item, linear, 4));
+          }
+          for (let at = 0; at < indices.length; at += 3) {
+            const picked = indices.slice(at, at + 3);
+            if (determinant < 0) [picked[1], picked[2]] = [picked[2], picked[1]];
+            const [a, b, c] = picked.map(item => item < count ? world[item] : fail('A GLB index points past its vertices.'));
+            const u = b.map((value, axis) => value - a[axis]);
+            const v = c.map((value, axis) => value - a[axis]);
+            const area = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]);
+            if (area > 1e-12) {
+              polygons.push([a, b, c]);
+              colors?.push(picked.map(item => {
+                const at = paint.size * item;
+                if (paint.size === 4) {
+                  alpha ??= paint.values[at + 3];
+                  variedAlpha ||= alpha !== paint.values[at + 3];
                 }
-                return [...t.map(value => value / length), determinant < 0 ? -hand : hand];
+                return paint.values.slice(at, at + 3);
               }));
-              if (leans.at(-1).some(lean => Math.hypot(lean[0] - cross[0], lean[1] - cross[1], lean[2] - cross[2]) > 1e-3)) curved = true;
-            }
-            bind?.push(picked.map(item => influence[item]));
-            for (const target of targets) {
-              target.faces.push(picked.map(target.moveAt));
-              target.normalDeltas?.push(picked.map(target.normalAt));
-              target.tangentDeltas?.push(picked.map(target.tangentAt));
+              const corners = values => picked.map(item => [values[item * 2], values[item * 2 + 1]].map(value => Math.min(Math.max(value, -64), 65)));
+              uvs?.push(corners(coordinates));
+              uvs1?.push(corners(extra));
+              if (leans) {
+                const cross = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]].map(value => value / area);
+                leans.push(picked.map(item => {
+                  // A normal turns with the node by the transpose of its inverse: the cross products of its other two axes.
+                  const [x, y, z] = [stored[item * 3], stored[item * 3 + 1], stored[item * 3 + 2]];
+                  const turned = [0, 1, 2].map(row => turnRows[row][0] * x + turnRows[row][1] * y + turnRows[row][2] * z);
+                  const length = Math.hypot(...turned);
+                  // A missing or backward normal gives way to the face's own.
+                  if (!(length > 1e-12) || turned[0] * cross[0] + turned[1] * cross[1] + turned[2] * cross[2] <= 0) return cross.map(value => Math.round(value * 1e5) / 1e5);
+                  return turned.map(value => Math.round(value / length * 1e5) / 1e5);
+                }));
+                if (tangents) tangents.push(picked.map((item, corner) => {
+                  // Tangents follow the forward map. A held normal edit can
+                  // leave a component along the new normal. Projecting the
+                  // base alone would change the meaning of every later offset.
+                  const [x, y, z, hand] = vectors.slice(item * 4, item * 4 + 4);
+                  const along = [0, 1, 2].map(row => matrix[row] * x + matrix[4 + row] * y + matrix[8 + row] * z);
+                  const n = leans.at(-1)[corner];
+                  const projected = along.reduce((sum, value, axis) => sum + value * n[axis], 0) / (n[0] ** 2 + n[1] ** 2 + n[2] ** 2);
+                  const across = along.map((value, axis) => value - projected * n[axis]);
+                  const t = targets.length ? along : across;
+                  const length = Math.hypot(...t);
+                  // A textureless morph can carry a parallel placeholder
+                  // (AnimatedMorphCube). A mapped base still needs a direction.
+                  if (!(length > 1e-12 && Number.isFinite(length)) || normal && targets.length && !(Math.hypot(...across) > 1e-12)) {
+                    fail('A GLB tangent has no direction across its surface.');
+                  }
+                  return [...t.map(value => value / length), determinant < 0 ? -hand : hand];
+                }));
+                if (leans.at(-1).some(lean => Math.hypot(lean[0] - cross[0], lean[1] - cross[1], lean[2] - cross[2]) > 1e-3)) curved = true;
+              }
+              bind?.push(picked.map(item => influence[item]));
+              for (const target of targets) {
+                target.faces.push(picked.map(target.moveAt));
+                target.normalDeltas?.push(picked.map(target.normalAt));
+                target.tangentDeltas?.push(picked.map(target.tangentAt));
+              }
             }
           }
         }
+        if (batch) {
+          for (let i = 0; i < batch.count; i++) {
+            const before = polygons.length;
+            append(batch.matrix(i));
+            if (polygons.length === before) fail('An instanced GLB primitive has no usable triangles.');
+          }
+        } else append(skinned ? identity : placed);
         if ((triangles += polygons.length) > glbTriangleLimit) fail(`An imported mesh can have up to ${glbTriangleLimit} triangles.`);
         if (!polygons.length) continue;
         const material = primitive.material === undefined ? {} : index(primitive.material, materials, 'material') ?? {};

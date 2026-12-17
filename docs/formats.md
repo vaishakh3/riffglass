@@ -163,6 +163,20 @@ The CLI and standalone game builder use the same project setting. `budgets.textu
 
 The regular writer rounds coordinates to float32. Compact export and vertex colors use the precision described above. Supported images, layouts and stored normals survive a round trip. The importer restores the resulting normals. It cannot reconstruct the original crease-angle operation.
 
+#### Read an instanced GLB
+
+Use `input grove: Mesh = meshFile("grove.glb")` to load the mesh.
+
+For a static [`EXT_mesh_gpu_instancing`](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Vendor/EXT_mesh_gpu_instancing) node, `meshFile` expands each primitive into the editable corners of one flat mesh. Instance rows are applied in order. Each row uses the node’s world transform times translation, rotation and scale. Child nodes inherit the original node transform once. Reflections reverse winding and tangent handedness. The ordinary inverse-transpose normal transform, UVs, material grouping and part key rules still apply.
+
+A batch needs at least one of `TRANSLATION` or `SCALE` (float32 triples), or `ROTATION` (XYZW float32 or normalized signed byte/short quaternions). All supplied tables need the same positive row count. Missing channels use identity values. The reader corrects quaternion rounding error and rejects invalid rotations. Both required and optional batches follow these rules.
+
+The result keeps the batch’s part keys. Object names in `node.extras.riffglassInstanceIds` stay in the original GLB for scene tools. They do not become mesh part keys. Re-exporting this flat mesh writes ordinary triangles. Keep the original scene when you need individually editable instances.
+
+The file limits still apply to the expanded mesh. Instanced primitives together can reference up to 196,608 expanded position rows and 65,536 expanded triangles, counting each use before removing degenerate faces. The whole mesh must fit 512 parts and the usual 500 m bounds. Unsupported custom channels such as `_COLOR_0` or `_ID`, sparse instance accessors, singular transforms, instanced skins or morphs, and animation targeting the batch or its ancestors give `RG443`.
+
+The [import test](../test/glb-instancing.test.mjs) compares nested, mirrored and nonuniform transforms against Three.js r187 GLTFLoader. It covers per-corner normals, winding, tangent handedness, UVs, two materials, a non-instanced child, shared primitives, singletons and malformed files.
+
 #### Compact a skin
 
 When a character file contains hundreds of unused joints, opt in to removing
