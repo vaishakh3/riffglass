@@ -286,6 +286,7 @@ The [probe](normal-map.mjs) uses the frozen perspective camera, triangle positio
 
 ### Replay a fitted cast in Three.js
 
+See the [three paired replays](PORTABLE.md) for the six individual results and the command that combines them.
 Follow the [portrait setup](../PORTRAIT.md#two-speaking-takes). The measurements
 below use portraits baked at `5cd8b50` with `--orbital-support --lower-crease`.
 Keep the capture and checker together on the current checkout. For each actor,
