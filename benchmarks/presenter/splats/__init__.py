@@ -1,1 +1,1 @@
-"""Isolated synthetic projection study. No external rigs, subjects or assets."""
+"""Gaussian projection studies with synthetic primitives and optional local fitted actors."""

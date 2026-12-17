@@ -3,6 +3,8 @@
 This is an isolated numerical reference for future browser comparisons. Every primitive is defined in [fixture.py](fixture.py). The [archive study](../WEB-RENDER.md) motivates the experiment. No subject data, archive files, model weights, shaders or outside rasterizers are used by the Python implementation.
 
 [Compare WebGL2 with the numerical reference](WEB.md) on identical projected records.
+For a local fictional actor, [attach pigments to Mara’s animated skin](MARA.md).
+That separate experiment uses an existing baked identity and one compiled take.
 
 ## Reproduce
 
