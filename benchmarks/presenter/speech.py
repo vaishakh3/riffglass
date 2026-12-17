@@ -1,4 +1,4 @@
-"""Generate Mira's five-second line and its phone and word intervals offline."""
+"""Generate a five-second Flite reading and its phone and word intervals offline."""
 
 import argparse
 import ctypes as c
@@ -21,6 +21,17 @@ LINE = "Hi, I'm Mira. Even this smile was made with code."
 ADDENDA = "mira : m iy1 r ax0\nim : ay1 m\n"
 RATE, SAMPLES, LEAD = 48000, 240000, 19200
 NATIVE = 16000
+# Only these installed 16 kHz English voices use this synthesis and timing path.
+_VOICES = {
+    "slt": ("libflite_cmu_us_slt.so.1", "cmu_us_slt"),
+    "rms": ("libflite_cmu_us_rms.so.1", "cmu_us_rms"),
+}
+
+
+def _stock(voice):
+    if type(voice) is not str or voice not in _VOICES:
+        raise ValueError("Choose a stock Flite voice from slt or rms")
+    return _VOICES[voice]
 
 
 # Token text must be comparable to the source after normalizing curly quotes.
@@ -51,7 +62,7 @@ def check_duration(percent):
 
 
 def _timed_synthesis(flite, voice, text, percent):
-    """Ask SLT to predict new state durations and segment boundaries."""
+    """Ask Flite to predict new state durations and segment boundaries."""
     ptr, string = c.c_void_p, c.c_char_p
     if check_duration(percent) == 100:
         return bind(flite, "flite_synth_text", ptr, string, ptr)(text, voice)
@@ -83,23 +94,29 @@ def _timed_synthesis(flite, voice, text, percent):
     return synth(utterance, voice, method)
 
 
-def synthesize(work, line=LINE, *, duration_percent=100):
+def synthesize(work, line=LINE, *, duration_percent=100, voice="slt"):
     """Read audio and Segment end times from the very same Flite utterance."""
+    library, symbol = _stock(voice)
     text = line.replace("’", "'")
     names = _words(text)
     ptr, string = c.c_void_p, c.c_char_p
     flite = c.CDLL("libflite.so.1")
-    slt = c.CDLL("libflite_cmu_us_slt.so.1")
+    try:
+        module = c.CDLL(library)
+        register = bind(module, "register_" + symbol, ptr, string)
+        unregister = bind(module, "unregister_" + symbol, None, ptr)
+    except (OSError, AttributeError) as error:
+        raise RuntimeError(f"Cannot load the CMU US {voice.upper()} voice from {library}") from error
     bind(flite, "flite_init", None)()
-    voice = bind(slt, "register_cmu_us_slt", ptr, string)(b"")
-    if not voice:
-        raise RuntimeError("CMU US SLT is unavailable")
+    handle = register(b"")
+    if not handle:
+        raise RuntimeError(f"CMU US {voice.upper()} is unavailable")
     utterance = None
     try:
         lex = work / "pronunciation.txt"
         lex.write_bytes(ADDENDA.encode("ascii"))
-        bind(flite, "flite_voice_add_lex_addenda", None, ptr, string)(voice, os.fsencode(lex))
-        utterance = _timed_synthesis(flite, voice, text.encode("ascii"), duration_percent)
+        bind(flite, "flite_voice_add_lex_addenda", None, ptr, string)(handle, os.fsencode(lex))
+        utterance = _timed_synthesis(flite, handle, text.encode("ascii"), duration_percent)
         if not utterance:
             raise RuntimeError("Flite could not synthesize the line")
         relation = bind(flite, "utt_relation", ptr, ptr, string)
@@ -150,12 +167,12 @@ def synthesize(work, line=LINE, *, duration_percent=100):
             raise RuntimeError("Flite could not write the native utterance")
         with wave.open(str(path), "rb") as src:
             if (src.getnchannels(), src.getsampwidth(), src.getframerate()) != (1, 2, NATIVE):
-                raise RuntimeError("Expected 16 kHz mono PCM16 from SLT")
+                raise RuntimeError(f"Expected 16 kHz mono PCM16 from {voice.upper()}")
             return segments, src.readframes(src.getnframes())
     finally:
         if utterance:
             bind(flite, "delete_utterance", None, ptr)(utterance)
-        bind(slt, "unregister_cmu_us_slt", None, ptr)(voice)
+        unregister(handle)
 
 
 def interval(first, last):
@@ -167,7 +184,7 @@ def timeline(segments, frames, line=LINE):
     # Flite quantizes the wave to 5 ms. Absorb that residual in the final pause.
     if (not segments or segments[0][0] != "pau" or segments[-1][0] != "pau"
             or abs(segments[-1][2] * NATIVE - frames) > 80):
-        raise RuntimeError("Unexpected SLT boundaries")
+        raise RuntimeError("Unexpected Flite boundaries")
     offset = LEAD - round(segments[0][2] * RATE)
     if offset < 0 or offset + 3 * frames > SAMPLES - 31200:
         raise ValueError("Shorten the line to leave 400 ms of lead and 650 ms of tail")
@@ -187,7 +204,7 @@ def timeline(segments, frames, line=LINE):
         phones.append(dict(phone=phone, word=index, **interval(first, last)))
         first = last
     if len(words) != len(names) or words[0]["startSample"] != LEAD:
-        raise RuntimeError("Unexpected SLT word count or start")
+        raise RuntimeError("Unexpected Flite word count or start")
     overrides = {"i'm": "ay m", "mira": "m iy r ax"}
     for index, name in enumerate(names):
         expected = overrides.get(name.lower().replace("’", "'"))
@@ -232,12 +249,13 @@ def resample(raw, offset):
     return result.tobytes()
 
 
-def generate(out, line=LINE, *, duration_percent=100):
+def generate(out, line=LINE, *, duration_percent=100, voice="slt"):
+    library, _ = _stock(voice)
     _words(line)
     if out.exists() or out.is_symlink():
         raise FileExistsError(f"Use a new destination: {out}")
     with tempfile.TemporaryDirectory(dir=out.parent) as temp:
-        segments, native = synthesize(Path(temp), line, duration_percent=duration_percent)
+        segments, native = synthesize(Path(temp), line, duration_percent=duration_percent, voice=voice)
     offset, phones, words = timeline(segments, len(native) // 2, line)
     pcm = resample(native, offset)
     stream = BytesIO()
@@ -245,9 +263,9 @@ def generate(out, line=LINE, *, duration_percent=100):
         wav.setparams((1, 2, RATE, SAMPLES, "NONE", "not compressed"))
         wav.writeframes(pcm)
     audio = stream.getvalue()
-    data = dict(line=line, voice="slt", sampleRate=RATE, samples=SAMPLES,
+    data = dict(line=line, voice=voice, sampleRate=RATE, samples=SAMPLES,
                 sha256=hashlib.sha256(audio).hexdigest(), words=words, phones=phones,
-                procedure=dict(engine="CMU Flite", library="libflite_cmu_us_slt.so.1",
+                procedure=dict(engine="CMU Flite", library=library,
                                addenda=ADDENDA, nativeRate=NATIVE, nativeSamples=len(native) // 2,
                                nativePcmSha256=hashlib.sha256(native).hexdigest(),
                                timing="Segment.end seconds anchored to the first non-pause phone",
@@ -268,13 +286,17 @@ if __name__ == "__main__":
     parser.add_argument("--line", action="append", metavar="TEXT",
                         help="one short English line, typically 6–10 words. "
                              "Try \"Be honest. Would you keep this take, or try one more?\"")
-    parser.add_argument("--duration-percent", type=int, action="append", help="SLT state duration, 85 through 145")
+    parser.add_argument("--duration-percent", type=int, action="append", help="Flite state duration, 85 through 145")
+    parser.add_argument("--voice", choices=tuple(_VOICES), action="append", help="local CMU voice (default slt)")
     args = parser.parse_args()
+    if args.voice and len(args.voice) > 1:
+        parser.error("Supply just one --voice")
     if args.duration_percent and len(args.duration_percent) > 1:
         parser.error("Supply just one --duration-percent")
     if args.line and len(args.line) > 1:
         parser.error("Supply just one --line")
     try:
-        generate(args.out, args.line[0] if args.line else LINE, duration_percent=(args.duration_percent or [100])[0])
+        generate(args.out, args.line[0] if args.line else LINE, voice=(args.voice or ["slt"])[0],
+                 duration_percent=(args.duration_percent or [100])[0])
     except (ValueError, RuntimeError, OSError, OverflowError) as error:
         parser.error(str(error))
