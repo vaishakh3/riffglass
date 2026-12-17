@@ -303,6 +303,34 @@ test('offset clocks agree bit for bit with the reduced fraction across starts, s
   assert.equal(Object.hasOwn(JSON.parse(JSON.stringify(item)), 'morph'), false);
 });
 
+test('shared clock factors preserve independent shapes and joint blends after seeks and eviction', () => {
+  const { read } = study(), ensemble = read('ensemble');
+  const [actor, , , rigid] = ensemble.nodes;
+  const starts = Array.from({ length: 39 }, (_, i) => core.fraction(-1n, BigInt(18 + i)));
+  // Some pairs need a second reduction after cancelling the denominators.
+  // Others reduce once, even with products beyond Number.MAX_SAFE_INTEGER.
+  starts.push(core.fraction(-1n, 9007199254740993n), core.fraction(-1n, 30n), core.decimal(-0.12500000000000003));
+  const times = Array.from({ length: 20 }, (_, i) => core.fraction(1n, BigInt(9 + i)));
+  times.unshift(core.fraction(11n, 60n), core.fraction(17n, 60n));
+  const nodes = starts.map((shapingFrom, i) => ({ ...rigid, id: 'plate' + i, shapingFrom }));
+  const from = starts.at(-3), blend = { clip: 'rest', from: starts.at(-1), amount: 0.25 };
+  nodes.push({ ...actor, play: { ...actor.play, from, blend } });
+  const scene = { ...ensemble, nodes };
+  const channels = actor.mesh[0].shapeClips.find(clip => clip.name === actor.play.clip).tracks;
+  for (const t of [...times, ...times.toReversed()]) {
+    const elapsed = start => core.asNumber(core.sub(t, start));
+    const { objects } = core.sampleScene(scene, t);
+    for (const [i, start] of starts.entries()) {
+      const seconds = elapsed(start);
+      assert.deepEqual(objects[i].morph.amounts, [['slide', -seconds], ['turn', 2 * seconds]]);
+    }
+    const { actor: pose, morph } = objects.at(-1);
+    assert.equal(pose.seconds, elapsed(from));
+    assert.equal(pose.blend.seconds, elapsed(blend.from));
+    assert.deepEqual(morph.amounts, channels.map(track => [track.shape, core.shapeAmount(track, elapsed(from)) * 0.75]));
+  }
+});
+
 test('adjacent shape channels can change grids, hold a single key and step at a shared knot', () => {
   const { read } = study(), template = read('ensemble'), node = template.nodes[3];
   const channels = [

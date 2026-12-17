@@ -579,16 +579,28 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
   // denominator in the cross products, any remaining common factor
   // divides that same small gcd. Preserve exactly the binary64 result
   // of asNumber(sub(t, from)), even for long decimal start offsets.
+  const clocks = new Map();
   function secondsSince(t, from) {
     if (!from?.n) return asNumber(t);
-    const g = gcd(from.d, t.d);
-    let n = t.n * from.d - from.n * t.d, d = from.d * t.d;
-    if (g > 1n) {
-      const divisor = g * gcd(n / g, g);
-      n /= divisor;
-      d /= divisor;
+    // A crowd can share denominator pairs across many different starts.
+    // Cache only their cross factors, never poses, objects or timestamps.
+    let starts = clocks.get(t.d);
+    if (!starts) {
+      if (clocks.size >= 16) clocks.clear();
+      clocks.set(t.d, starts = new Map());
     }
-    return Number(n) / Number(d);
+    let factors = starts.get(from.d);
+    if (!factors) {
+      if (starts.size >= 32) starts.clear();
+      const g = gcd(from.d, t.d), a = from.d / g, b = t.d / g, d = t.d * a;
+      // If g divides a, both from.n and b are coprime to g, so the
+      // numerator below must also be coprime to g. No further reduction.
+      starts.set(from.d, factors = { a, b, d, scale: Number(d), reduce: a % g === 0n ? 1n : g });
+    }
+    const n = t.n * factors.a - from.n * factors.b;
+    if (factors.reduce === 1n) return Number(n) / factors.scale;
+    const divisor = gcd(n, factors.reduce);
+    return Number(n / divisor) / Number(factors.d / divisor);
   }
   function playClock(mesh, { clip: name, from }, time) {
     const curves = shapeClip(mesh, name);
