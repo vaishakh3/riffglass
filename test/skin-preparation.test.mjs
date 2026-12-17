@@ -51,3 +51,38 @@ test('automatic UVs and missing normals still use rest faces and fans stay align
   assert.deepEqual(a.polygons[1], [[7, 22, 34], [6, 23, 34], [6, 22, 34]]);
   assert.deepEqual(b.normals, part.normals);
 });
+
+test('expression poses share the bind mesh budget and leave draw palettes independent', () => {
+  const actor = createSkinMotion({
+    createGraphics, skinPoint, triangleCount: () => 32_768, // two equal-topology poses
+    solid: (polygons, base) => ({ ...base, polygons }),
+    rigTransforms: (_, clip, time, blend) => [[[1, 0, 0, 0, 1, 0, 0, 0, 1], [clip.x, time, blend?.amount ?? 0]]],
+  });
+  const rest = [{ ...part, bind: [triangle.map(() => [[0, 1]])] }];
+  const open = { mesh: [{ ...rest[0], center: [2, 2, 4] }] };
+  const seal = { mesh: [{ ...rest[0], center: [2, 4, 4] }] };
+  const clip = { name: 'talk', x: 1 };
+  const at = (shape, seconds = 0, track = clip, blend) =>
+    actor(rest, { clip: track, seconds, blend }, undefined, undefined, shape);
+  const draw = at(open).drawPose;
+  const a = at(open).pose, b = at(seal).pose;
+  const held = a.mesh, other = b.mesh;
+  assert.equal(at({ mesh: open.mesh }).pose, a);
+  assert.notEqual(a, b);
+  assert.deepEqual(held[0].polygons[0][0], [3, 2, 4]);
+  assert.deepEqual(b.mesh[0].polygons[0][0], [3, 4, 4]);
+  const moved = at(seal, 1).pose;
+  assert.notEqual(moved, b);
+  assert.equal(at(seal).pose, b);
+  assert.equal(a.mesh, held, 'reading another palette does not evict triangles');
+  assert.deepEqual(moved.mesh[0].polygons[0][0], [3, 5, 4]);
+  assert.equal(at(open).pose, a, 'preserve fallback palette identity');
+  assert.equal(b.mesh, other);
+  const rebuilt = at(open).pose.mesh;
+  assert.ok(rebuilt !== held, 'the third bake must evict the first across expressions');
+  assert.deepEqual(rebuilt, held);
+  assert.equal(a.mesh, rebuilt);
+  assert.equal(at(seal).drawPose, draw);
+  assert.deepEqual(at(open, 0, { ...clip, x: 4 }).pose.mesh[0].polygons[0][0], [6, 2, 4]);
+  assert.deepEqual(at(open, 0, clip, { clip, seconds: 1, amount: 0.5 }).pose.mesh[0].polygons[0][0], [3, 2, 4.5]);
+});

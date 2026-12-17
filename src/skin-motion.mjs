@@ -5,6 +5,7 @@ export function createSkinMotion({ createGraphics, weights, skinPoint, solid, cr
   let graphics;
   const motionRows = createMotionSampler?.();
   const surfaces = new WeakMap(), poses = new WeakMap(), clips = new WeakMap();
+  const bentHistory = new WeakMap();
   let nextClip = 0;
   // A solid stores points relative to its center. Reconstruct them in
   // the same order as graphics.faces(), without keeping another copy of
@@ -107,7 +108,10 @@ export function createSkinMotion({ createGraphics, weights, skinPoint, solid, cr
     #rows;
     #palette;
     #mesh;
-    constructor(rest, clip, time, blend) {
+    #history;
+    #slot;
+    constructor(rest, clip, time, blend, history) {
+      this.#history = history;
       this.#rest = rest;
       this.#clip = clip;
       this.#time = time;
@@ -125,15 +129,34 @@ export function createSkinMotion({ createGraphics, weights, skinPoint, solid, cr
       return this.#palette ??= skin.rig ? rigTransforms(skin, this.#clip, this.#time, this.#blend)
         : rowTransforms(this.rows);
     }
-    get mesh() { return this.#mesh ??= bend(this); }
+    get mesh() {
+      const history = this.#history;
+      if (!history) return this.#mesh ??= bend(this);
+      // Different expressions share a FIFO of baked triangles. A slot
+      // cannot keep a pose or its shaped bind surface alive once evicted
+      // from their own caches. Palette-only reads never consume a slot.
+      const hit = history.slots[this.#slot]?.get(this);
+      if (hit) return hit;
+      const mesh = bend(this);
+      this.#slot = history.next;
+      history.slots[this.#slot] = new WeakMap().set(this, mesh);
+      history.next = (this.#slot + 1) % history.keep;
+      return mesh;
+    }
   }
-  function sample(rest, clip, seconds, blend) {
+  function sample(rest, clip, seconds, blend, original) {
     let store = poses.get(rest);
     if (!store) {
-      // Bound the number of retained poses to 65,536 triangles per
-      // character (or one larger pose). Share the immutable rest mesh.
-      const keep = Math.max(1, Math.min(64, Math.floor(65536 / triangleCount(rest))));
-      poses.set(rest, store = { cache: new Map(), keep, clip });
+      // Keep per-surface pose identity for fallback instancing, but cap
+      // baked geometry across all expressions of one original mesh at
+      // 65,536 triangles (or one larger pose). Shapes preserve topology.
+      const keep = Math.max(1, Math.min(64, Math.floor(65536 / triangleCount(original ?? rest))));
+      let history;
+      if (original) {
+        history = bentHistory.get(original);
+        if (!history) bentHistory.set(original, history = { keep, slots: [], next: 0 });
+      }
+      poses.set(rest, store = { cache: new Map(), keep, clip, history });
     }
     // A number suffices for the first clip. Other clips may share its
     // name and even its LOD mesh, so preserve distinct identity keys.
@@ -145,7 +168,7 @@ export function createSkinMotion({ createGraphics, weights, skinPoint, solid, cr
     const cache = store.cache, cached = cache.get(key);
     if (cached) return cached;
     if (cache.size >= store.keep) cache.delete(cache.keys().next().value);
-    const value = new Pose(rest, clip, seconds, blend);
+    const value = new Pose(rest, clip, seconds, blend, store.history);
     cache.set(key, value);
     return value;
   }
@@ -165,7 +188,7 @@ export function createSkinMotion({ createGraphics, weights, skinPoint, solid, cr
     // Bones and shape weights run on the same clock. A GPU can read the
     // original bind surface, while geometry consumers still see the exact pose.
     get drawPose() { return this.#pose ??= sample(this.rest, this.clip, this.seconds, this.blend); }
-    get pose() { return this.shape ? sample(this.shape.mesh, this.clip, this.seconds, this.blend) : this.drawPose; }
+    get pose() { return this.shape ? sample(this.shape.mesh, this.clip, this.seconds, this.blend, this.rest) : this.drawPose; }
   }
   function actor(rest, playback, from, full, shape) {
     return new Actor(rest, playback, from, full, shape);
