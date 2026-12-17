@@ -419,6 +419,15 @@ def _place(obj, xyz):
     data = obj.data
     coords = xyz[:, :, [0, 2, 1]] * [1, -1, 1]
     data.attributes["position"].data.foreach_set("vector", np.ascontiguousarray(coords, dtype="f").ravel())
+    stroke = data.attributes.get("Hairstroke")
+    if stroke is not None:
+        # Brows move in world space. Regenerate the visible directions
+        # after each lift and turn, including fractional shutter poses.
+        from portrait_hair import _tangents
+
+        offsets = np.arange(len(coords) + 1) * coords.shape[1]
+        vectors = _tangents(coords.reshape(-1, 3), offsets)
+        stroke.data.foreach_set("vector", vectors.ravel())
     if hasattr(data, "tag_positions_changed"):
         data.tag_positions_changed()
     data.update_tag()

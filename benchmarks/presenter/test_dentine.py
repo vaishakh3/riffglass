@@ -1,4 +1,4 @@
-"""Check the optional crown optics on the native oral meshes, without Blender."""
+"""Check optical fields on the native oral meshes, without Blender."""
 
 from types import SimpleNamespace
 import unittest
@@ -27,6 +27,52 @@ def arch(width):
     for data in (actor.vertices, actor.normals, actor.colors, *[p.faces for p in parts]):
         data.setflags(write=False)
     return actor
+
+
+class Tongue(unittest.TestCase):
+    def test_local_tissue_and_pigment(self):
+        for width, dentine in ((42.25, False), (47.49, True)):
+            actor = arch(width)
+            before = _fields(actor, dentine=dentine)
+            rgb, optics = _fields(actor, dentine=dentine, tongue_surface=True)
+            fixed = np.unique(np.concatenate([part.faces for part in actor.parts[:2]]))
+            for original, result in zip(before, (rgb, optics), strict=True):
+                np.testing.assert_array_equal(original[fixed], result[fixed])
+                self.assertTrue(np.all((result >= 0) & (result <= 1)))
+
+            ids = np.unique(actor.parts[2].faces)
+            x, _, z = actor.vertices[ids].T * 1000
+            up = actor.normals[ids, 1]
+            depth = z.max() - z
+            groove = ids[(up > 0.7) & (depth > 20) & (abs(x) < 1)]
+            blade = ids[(up > 0.7) & (depth > 20) & (abs(x) > 4)]
+            tip = ids[depth < 1]
+            for wet in (groove, tip):
+                self.assertGreater(optics[blade, 0].mean(), optics[wet, 0].mean() + 0.05)
+                self.assertLess(optics[blade, 2].mean(), optics[wet, 2].mean() - 0.03)
+            np.testing.assert_array_equal(optics[ids, 1], 0)
+
+            weights = [0.2126, 0.7152, 0.0722]
+            np.testing.assert_allclose(rgb[ids] @ weights, before[0][ids] @ weights)
+            self.assertTrue(np.all(np.ptp(rgb[ids], axis=1) < np.ptp(before[0][ids], axis=1)))
+            self.assertTrue(np.all(rgb[ids, 0] > rgb[ids, 1]))
+
+    def test_rest_coordinates_ignore_translation_and_export_order(self):
+        actor = arch(42.25)
+        ids = np.unique(actor.parts[2].faces)
+        moved = SimpleNamespace(
+            vertices=actor.vertices[::-1] + [0.007, -0.003, 0.015],
+            normals=actor.normals[::-1],
+            colors=actor.colors[::-1],
+            parts=[
+                SimpleNamespace(name=p.name, faces=len(actor.vertices) - 1 - p.faces)
+                for p in actor.parts
+            ],
+        )
+        a = _fields(actor, tongue_surface=True)
+        b = _fields(moved, tongue_surface=True)
+        for first, second in zip(a, b, strict=True):
+            np.testing.assert_allclose(first[ids], second[::-1][ids], atol=1e-12)
 
 
 class Dentine(unittest.TestCase):

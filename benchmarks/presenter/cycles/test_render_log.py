@@ -77,6 +77,7 @@ class RestartTest(unittest.TestCase):
             "skin_signal",
             "skin_balance",
             "dentine",
+            "tongue_surface",
             "atelier",
             "window_light",
             "phone_sensor",
@@ -85,6 +86,7 @@ class RestartTest(unittest.TestCase):
             "lid_fit",
             "round_rim",
             "brow_fibres",
+            "brow_detail",
             "lash_fan",
             "parting",
             "fine_locks",
@@ -92,6 +94,8 @@ class RestartTest(unittest.TestCase):
             "portrait_hair",
             "settle_crown",
             "waterline_tint",
+            "trough_balance",
+            "duct_balance",
             "weathering",
             "eye_glint",
             "iris_light",
@@ -101,6 +105,7 @@ class RestartTest(unittest.TestCase):
             "perfusion",
             "fabric",
             "neck_drape",
+            "neck_balance",
         ):
             with self.subTest(option=name):
                 self.assertEqual(job(**{name: False}), baseline)

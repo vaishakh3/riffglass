@@ -51,7 +51,14 @@ def _softness(nodes, contrast):
     return float(_ramp((0.35 - max(contrast)) / 0.15))
 
 
-def bind(mesh, slot, data, *, soft=0.0):
+def _tint_weights(soft, balance):
+    # The atlas carries the observed fold. Retain part of the dynamic
+    # occlusion but leave the measured 60 µm surface normal at full depth.
+    gain = 1.0 - 0.54 * balance
+    return gain * (0.105 - 0.405 * soft), gain * (-0.64 + 0.38 * soft)
+
+
+def bind(mesh, slot, data, *, soft=0.0, balance=0.0):
     """Evaluate the narrow physical profile after interpolation on the welded display skin."""
     attr = mesh.attributes.new("TearTrough", "FLOAT_VECTOR", "POINT")
     attr.data.foreach_set("vector", data.ravel())
@@ -94,8 +101,9 @@ def bind(mesh, slot, data, *, soft=0.0):
     tint = node("ShaderNodeVectorMath")
     tint.operation = "SCALE"
     link(color.links[0].from_socket, tint.inputs[0])
-    slope = math("MULTIPLY_ADD", catch, 0.105 - 0.405 * soft, 1.0)
-    link(math("MULTIPLY_ADD", crease, -0.64 + 0.38 * soft, slope), tint.inputs["Scale"])
+    broad, narrow = _tint_weights(soft, balance)
+    slope = math("MULTIPLY_ADD", catch, broad, 1.0)
+    link(math("MULTIPLY_ADD", crease, narrow, slope), tint.inputs["Scale"])
     link(tint.outputs["Vector"], color)
     for name in ("Normal", "Coat Normal"):
         normal = skin.inputs[name]
@@ -109,10 +117,13 @@ def bind(mesh, slot, data, *, soft=0.0):
 
 
 class TearTrough:
-    def __init__(self, mesh, slot, detail, points, lower, calibration):
+    def __init__(self, mesh, slot, detail, points, lower, calibration, *, relief=None):
         data = fields(detail, points, lower, slot, calibration)
         soft = _softness(mesh.materials[slot].node_tree.nodes, calibration["contrast"])
-        self.control = bind(mesh, slot, data, soft=soft)
+        balance = soft if relief is not None else 0.0
+        if relief is not None:
+            relief.trough_balance = balance
+        self.control = bind(mesh, slot, data, soft=soft, balance=balance)
 
     def apply(self, weights):
         self.control.default_value = pressure(weights)

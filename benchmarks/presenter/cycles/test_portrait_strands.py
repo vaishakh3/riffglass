@@ -111,6 +111,56 @@ class PortraitStrands(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "protected brow"):
             portrait_strands._attach(self.source.actors["face"].vertices, self.detail, points[1:])
 
+    def test_cool_studio_correction_tracks_the_original_arch(self):
+        fit = portrait_strands.PortraitBrows(self.brow, self.source, self.detail)
+        n = len(self.brow.rings)
+        np.testing.assert_array_equal(fit.guides[:n], np.arange(n))
+        self.assertTrue(np.all(np.diff(fit.guides[n:]) > 0))
+        guide = self.model.colors[self.brow.rings[:, 3, 0], :3].copy()
+        guide[: n // 2] *= [1.5, 0.8, 0.55]
+        color, pigment = portrait_strands._reflectance(fit.tone, guide[fit.guides])
+        y = np.array([0.2126, 0.7152, 0.0722])
+        np.testing.assert_allclose(color @ y, fit.tone @ y, atol=1e-12, rtol=0)
+        self.assertTrue(np.all((0 < color) & (color < 1)))
+        self.assertTrue(np.all(np.abs(pigment) <= 0.095))
+        self.assertGreater(pigment.std(), 0.01)
+        self.assertLess(np.corrcoef(np.log(color @ y), pigment)[0, 1], -0.90)
+        warm = fit.guides < n // 2
+        self.assertTrue((color[warm, 0] > color[warm, 2]).all())
+        # The other half stays independent of the modified guide tint.
+        guide[: n // 2] = 0
+        changed, _ = portrait_strands._reflectance(fit.tone, guide[fit.guides])
+        np.testing.assert_array_equal(changed[~warm], color[~warm])
+        self.assertTrue(np.isfinite(changed).all())
+
+    def test_moving_tangents_match_each_raised_and_turned_shaft(self):
+        # Record the exact positions and guide buffers sent to Cycles.
+        written = {}
+
+        def attribute(name):
+            def record(key, values):
+                self.assertEqual(key, "vector")
+                written[name] = values.copy().reshape(-1, 6, 3)
+
+            return SimpleNamespace(data=SimpleNamespace(foreach_set=record))
+
+        attrs = {key: attribute(key) for key in ("position", "Hairstroke")}
+        obj = SimpleNamespace(data=SimpleNamespace(attributes=attrs, update_tag=lambda: None))
+        fit = portrait_strands.PortraitBrows(self.brow, self.source, self.detail)
+        turn = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
+        for lift, rotation in [(0, np.eye(3)), (1, turn), (0.34, turn), (0, np.eye(3))]:
+            pose = self.frame(lift, rotation)
+            curves = fit.positions(pose)
+            lashes._place(obj, curves)
+            points = curves[:, :, [0, 2, 1]] * [1, -1, 1]
+            np.testing.assert_array_equal(written["position"], points.astype("f"))
+            expected = lashes._unit(np.gradient(points, axis=1))
+            np.testing.assert_array_equal(written["Hairstroke"], expected.astype("f"))
+        del attrs["Hairstroke"]
+        written.clear()
+        lashes._place(obj, curves)
+        self.assertEqual(set(written), {"position"})
+
     def test_blender_attributes(self):
         try:
             import bpy

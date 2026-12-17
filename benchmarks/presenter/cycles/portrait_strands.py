@@ -230,6 +230,7 @@ class PortraitBrows:
         color *= 1 + cool * np.array([-0.15, 0.16, 0.32])
         color *= 1 + demand * np.array([-0.31, 0.15, 0.35])
         self.tone = np.clip(np.concatenate((color[:n], color[n:][keep])), 0.00073, 0.39)
+        self.guides = np.r_[np.arange(n), np.flatnonzero(keep)]
 
     def positions(self, frame):
         face = frame.poses["face"]
@@ -241,11 +242,30 @@ class PortraitBrows:
         return np.concatenate((self.main.positions(frame), fine))
 
 
-def apply(lash, source):
+def _reflectance(tone, guide):
+    """Temper the cool studio correction while retaining the fitted density."""
+    # The baked guides come from the darkest strokes in the source arch.
+    # They include some skin and baked light. Borrow only a bounded hue,
+    # leaving the base luminance and the two layers' variation independent.
+    luma = np.array([0.2126, 0.7152, 0.0722])
+    value = tone @ luma
+    tint = guide / np.maximum((guide @ luma)[:, None], 1e-8)
+    tint = 0.72 * np.clip(tint, 0.48, 1.85) + 0.28 * tone / value[:, None]
+    color = tint * (value / (tint @ luma))[:, None]
+    # retainHair expects a small centred offset, positive on darker hairs.
+    # A one-stop change in shaft reflectance moves it by 0.048.
+    pigment = np.clip(0.048 * np.log2(np.median(value) / value), -0.095, 0.095)
+    return color, pigment
+
+
+def apply(lash, source, *, detail=False):
     """Set up the portrait material and groom in the same bind pose."""
     brow = PortraitBrows(lash.groom.brows, source, lash.groom.detail)
     lash.groom.brows = brow
     tone = brow.tone
+    if detail:
+        rgb = source.actors["brows"].colors[brow.main.rings[:, 3, 0], :3]
+        tone, pigment = _reflectance(tone, rgb[brow.guides])
     data = lash.brows.data
     data.add_curves([6] * (len(tone) - len(data.curves)))
     if hasattr(data, "set_types"):
@@ -264,4 +284,18 @@ def apply(lash, source):
     value = tree.nodes.new("ShaderNodeAttribute")
     value.attribute_name = color.name
     tree.links.new(value.outputs["Color"], hair.inputs["Color"])
+    if detail:
+        from lashes import _place
+        from portrait_hair import _flow
+
+        # Broaden the longitudinal lobe and reduce white surface return
+        # under the bright window. This is an effective finish for dark
+        # brows, not a measurement of an individual cuticle.
+        hair.inputs["Roughness"].default_value = 0.565
+        hair.inputs["Radial Roughness"].default_value = 0.54
+        hair.inputs["IOR"].default_value = 1.345
+        offset = data.attributes.new(name="BrowPigment", type="FLOAT", domain="CURVE")
+        offset.data.foreach_set("value", np.ascontiguousarray(pigment, "f"))
+        _place(lash.brows, brow.positions(lash.rig.current))
+        _flow(data, lash.rig.scene, offset.name)
     data.update_tag()

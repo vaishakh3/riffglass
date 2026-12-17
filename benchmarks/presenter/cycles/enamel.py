@@ -104,7 +104,26 @@ def _arch(actor, part, p, color, layer, dentine):
             )
 
 
-def _fields(actor, *, dentine=False):
+def _tongue_surface(q, top, color, layer):
+    # Use the same midline and sulcus width as oral._tongue, in rest mm.
+    # Papillae cover the upper blade. The tip, sides and groove stay wetter.
+    x, _, z = q.T
+    x = x - 0.5 * (x.min() + x.max())
+    back = z.max() - z
+    sulcus = np.exp(-((x / 2.1) ** 2)) * _ramp(back / 24)
+    blade = _ramp((top - 0.08) / 0.68) * (0.33 + 0.67 * _ramp(back / 8))
+    cover = blade * (1 - 0.8 * sulcus)
+
+    # Approximate shallow neutral scatter above the vascular tissue. Retain
+    # the painted linear luminance and make the dorsum less translucent.
+    light = color @ [0.2126, 0.7152, 0.0722]
+    color += (0.18 + 0.19 * cover[:, None]) * (light[:, None] - color)
+    layer[:, 0] = 0.399 + 0.158 * cover
+    layer[:, 2] = 0.5 - 0.11 * cover
+    return color, layer
+
+
+def _fields(actor, *, dentine=False, tongue_surface=False):
     p = actor.vertices.astype(float) * 1000
     color = actor.colors[:, :3].astype(float)
     layer = np.full_like(color, np.nan)
@@ -121,6 +140,8 @@ def _fields(actor, *, dentine=False):
             )
             layer[ids, 0] = 0.377 + 0.122 * top
             layer[ids, 1:] = (0, 0.5)
+            if tongue_surface:
+                color[ids], layer[ids] = _tongue_surface(q, top, color[ids], layer[ids])
         elif part.name in ("OralUpper", "OralLower"):
             _arch(actor, part, p, color, layer, dentine)
     if not np.isfinite(layer).all():
@@ -192,11 +213,24 @@ def _write(mesh, name, data):
     attr.data.foreach_set("vector", np.ascontiguousarray(data, dtype=np.float32).ravel())
 
 
-def bind(rig, *, dentine=False):
+def _saliva(tree, bs, roughness):
+    # Keep some fill for the limited diffuse path depth. Let the saliva
+    # follow the existing fine relief with a smoother lobe than the tissue.
+    bs.inputs["Emission Strength"].default_value *= 0.8
+    link = tree.links.new
+    link(bs.inputs["Normal"].links[0].from_socket, bs.inputs["Coat Normal"])
+    scale = tree.nodes.new("ShaderNodeMath")
+    scale.operation = "MULTIPLY"
+    scale.inputs[1].default_value = 0.7
+    link(roughness, scale.inputs[0])
+    link(scale.outputs[0], bs.inputs["Coat Roughness"])
+
+
+def bind(rig, *, dentine=False, tongue_surface=False):
     """Attach one fixed material sample to each existing display vertex."""
     actor = rig.source.actors["oral"]
     mesh = rig.objects["oral"].data
-    color, layer = _fields(actor, dentine=dentine)
+    color, layer = _fields(actor, dentine=dentine, tongue_surface=tongue_surface)
     _write(mesh, "OralRest", actor.vertices * 1000)
     _write(mesh, "OralTint", color)
     _write(mesh, "OralLayer", layer)
@@ -211,6 +245,8 @@ def bind(rig, *, dentine=False):
         tree.links.new(_read(tree, "OralLayer"), separate.inputs[0])
         for i, key in enumerate(("Roughness", "Transmission Weight", "Subsurface Weight")):
             tree.links.new(separate.outputs[i], bs.inputs[key])
+        if tongue_surface and part.name == "OralTongue":
+            _saliva(tree, bs, separate.outputs[0])
 
     face = rig.source.actors["face"]
     slot = next(i for i, part in enumerate(face.parts) if part.name == "Mouth")

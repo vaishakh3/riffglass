@@ -133,6 +133,7 @@ The command requires the same capture, camera bridge, topology, subdivision, ren
 | `--specialize-skin` | With `--portrait-surface --lid-fit --skin-finish`, let Cycles simplify layers that can never contribute on a given triangle. Uses additional material slots, with the same mesh and samples. Compare a blink, an open vowel and a smile on your machine. Time savings vary and individual pixels can change. |
 | `--skin-finish` | Include `--detail` and vary the surface film and subsurface response across the cheeks, nose and outer eyelids. The film follows the face and softens with compression. Check reflections in a smile and a turn. |
 | `--skin-balance` | Add to `--skin-finish` to vary coat coverage over a smaller physical area while keeping the two reflection widths closer to the base roughness. Compare the same frame and light, especially the forehead and lower eyelids. The original finish remains available. |
+| `--brow-detail` | For `--portrait-surface`, temper cool brow reflections and follow moving shafts through the existing HairFlow pass. Enables `--guide-detail`, needs a nonzero filter and excludes the stock `--brow-fibres` comb. Check side light and moving brows before use. |
 | `--brow-fibres` | Comb the existing brow hairs in small groups along the performer’s arch. Each root keeps its original motion. Check the upright hairs near the nose and the thin outer ends as the brows lift. |
 | `--lash-fan` | Spread the upper lashes to reduce the dark dots formed by tight groups on the lid. This leaves each root, length, pigment and lower lash in place. |
 | `--lid-follow` | Move the upper and lower eyelids over each eye as fixation changes. Full blinks keep their original vertices. The animated GLB is untouched. |
@@ -140,10 +141,13 @@ The command requires the same capture, camera bridge, topology, subdivision, ren
 | `--round-rim` | With `--portrait-surface --lid-fit`, soften abrupt turns along the lower wet margin in head space. The correction is bounded to 0.18 mm vertically and fades to zero at full blink. Check a portrait capture with `check_lid_follow.py CAPTURE.bin --fit portrait --round-rim` and `check_lashes.py CAPTURE.bin TAKE/project --radius --round-rim`. |
 | `--fabric` | Ease the neckline and shoulder folds with each breath. Use a paler reverse weave on the denim collar. This changes the display geometry, leaving the captured rig and its timing intact. |
 | `--neck-drape` | Fit the [ribbed crew](#compare-a-crew-neck-in-a-fitted-portrait) and the exposed throat together. Works alone or after `--fabric`. |
+| `--neck-balance` | Pull the fitted neck colour towards the original skin swatch under window light. Requires `--neck-drape` and `--portrait-surface`. |
 | `--perfusion` | Anchor a fine branching vascular pattern to each face. Compression gently lightens skin and reduces the contrast of the surface vessels. This is a shading approximation. Check the nose, temples and cheeks for conspicuous lines or flashing color during speech. |
 | `--lip-film` | Let the wet band move as the lips part. Lip creases respond to local stretch. Keep checking the lower lip for flashes in oblique views. |
 | `--soft-limbus` | Soften the dark iris border with four extra taps on each globe texture. The pupil, transparent opening and recessed pigment remain fixed. Check for a pale halo on an open eye. |
 | `--waterline-tint` | With `--portrait-surface --lid-fit`, limit the base colour under the tear film using the median of both lower lids in the fitted atlas. This changes only the thin strip at the lower margin. The moving reflections and inner corners keep their own materials. |
+| `--trough-balance` | With `--skin-signal --lid-fit` and a fitted lower crease, reduce extra darkening and the two generic compression lines below shallow folds. Preserve the measured bump. The effect fades to zero as the stronger fold reaches 0.35 log contrast. Use `--source-smooth` for source views. |
+| `--duct-balance` | With `--portrait-surface --lid-fit`, reduce the saturation of the inner corner by up to 8% when the lower lid is brighter. Diffuse luminance, tear reflections and the separate lower strip are preserved. Use `--source-smooth` for source views. |
 | `--eye-glint` | Vary the reflected window with viewing angle, soften the sclera and integrate the reflected light over the wet lower lid. This affects camera rays at the rim. Check a blink and a change of gaze for flashes. |
 | `--iris-light` | Include `--detail` and estimate the refracted light on the iris from area lights, cap normals and moving lids. The correction acts on the iris pigment and fades at the pupil and rim. It cannot recover fully blocked light. |
 | `--pane-glint` | Limit the frosted reflection to the window opening and keep the indoor bounce separate from the sky. Includes `--window-light`, `--eye-glint` and `--detail`. The iris transmission estimate is a separate option. |
@@ -154,6 +158,7 @@ The command requires the same capture, camera bridge, topology, subdivision, ren
 | `--weathering` | Include `--hair-breakup` and soften positive gloss on the last third of long, loose, moving waves. The updo and the roots are unchanged. Compare flicker across several frames under the same light. |
 | `--fine-locks` | Gather small groups along the existing shafts, vary their pigment and lift short curls. Requires positive `--density`. With `--parting`, this runs after the roots have been combed. Check the bright rim, the part and the tips during a turn. |
 | `--dentine` | Vary reflectance, roughness and scattering across each crown and its cutting edge. |
+| `--tongue-surface` | Reduce saturation and vary scattering over the tongue. A rougher upper blade fades into a wetter tip and central groove. The saliva film follows the existing bump detail. This also reduces tongue fill by 20%. |
 | `--atelier` | Use the afternoon apartment with side light, a chair and leaf shadows. |
 | `--window-light` | Include `--atelier` and light the face with a cooler sky, a dimmer courtyard and a narrow rear pane. A small frosted pane supplies the eye reflection. Framing, exposure and AgX stay fixed. |
 | `--portrait-fill` | Add a 16.4 × 9.2 cm diffused light above the lens and a broad reflector to camera right. Reduce the upper sky contribution. The moving cornea and the skin see the same light. Includes `--window-light`, `--detail` and `--eye-glint`. This light replaces the eye reflection from `--pane-glint`. |
@@ -219,6 +224,17 @@ Frame 104 holds a small smile. Frame 59 is the full blink of this specific readi
 Run a separate test of the simulated camera using `--phone-sensor`. The sample seed depends on the frame index, image size and row. Shutter taps share a single exposure. A filter comparison uses the same noise draws on both versions. Inspect playback as well as individual frames.
 
 Choose a fresh directory for **every** new recipe. When changing the renderer code, keep the original revision to resume an old film, even if you leave all options off.
+
+### Compare brow reflections
+
+Add `--brow-detail` to a filtered `--portrait-surface` render to test a softer
+reflection on dark brow hairs. The original guide hue tempers the cool studio
+tint at the same linear luminance. Each shutter pose supplies the current
+shaft directions and pigment contrast to the HairFlow pass shared with
+`--portrait-hair`. The finish also works without scalp hair. Compare against
+`--guide-detail` alone at the same samples and inspect the bright temple,
+lifted brows and bridge for colour shifts or shimmer. Both layers keep their
+original geometry. The material parameters are estimates for dark hair.
 
 ### Compare the lower eyelids
 
@@ -303,6 +319,28 @@ adjustment use rest coordinates on both neck materials. These are
 procedural estimates. Inspect the colour under the jaw and the hollows
 above the binding in each lighting setup. The jaw and facial animation
 channels, GLBs and native preview stay unchanged.
+
+For a side window compare the same speech frame in two fresh folders.
+
+```sh
+neck_view() {
+  folder=$1
+  shift
+  blender --factory-startup -b -t 1 --python-exit-code 1 --python "$c/look.py" -- \
+    "$m/a540.bin" "$m/a/project" "$m/$folder" 21 --samples 12 --portrait-fill \
+    --portrait-surface --fabric --neck-drape "$@"
+}
+neck_view window
+neck_view balanced --neck-balance
+```
+
+The frontal lighting setup uses a brighter tint in the throat shadow.
+A window can reach further under the jaw and leave the neck much paler
+than the cheek. `--neck-balance` estimates that lift from two bands of the
+baked neck map. It reduces the excess in linear RGB across both skin charts.
+The correction stays fixed to the skin as the head moves. Inspect the jaw
+in soft frontal light as well, where removing the lift may deepen shadows.
+The original swatch is a colour estimate from one portrait.
 
 The [check](check_neck_drape.py) bounds triangle orientation, shading
 normals and separation between the rolled rib and other wardrobe panels

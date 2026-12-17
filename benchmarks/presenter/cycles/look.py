@@ -209,6 +209,8 @@ def shoot(cfg, *, filter_lock=None):
         raise ValueError("Expected a presenter project from build.py")
     if cfg.portrait_surface and "identity" not in take:
         raise ValueError("--portrait-surface needs a baked portrait identity")
+    if cfg.trough_balance and lower_crease(take["identity"]) is None:
+        raise ValueError("--trough-balance needs a portrait with lowerLidCrease calibration")
     if cfg.portrait_hair and ("identity" not in take or take["performer"] != "mira"):
         raise ValueError("--portrait-hair needs a fitted portrait using the Mira rig")
     verify_models(cfg.project, take)
@@ -295,7 +297,7 @@ def shoot(cfg, *, filter_lock=None):
     if cfg.fabric:
         fabric.bind(rig)
     if cfg.neck_drape:
-        neck_drape.bind(rig)
+        neck_drape.bind(rig, balance=cfg.neck_balance)
     if cfg.detail:
         skin.bind(rig, seed=CAST[take["performer"]].seed)
     if cfg.portrait_surface:
@@ -303,7 +305,7 @@ def shoot(cfg, *, filter_lock=None):
 
         ear_detail.bind(rig)
     jawline.apply(rig)
-    enamel.bind(rig, dentine=cfg.dentine)
+    enamel.bind(rig, dentine=cfg.dentine, tongue_surface=cfg.tongue_surface)
     folds = Folds(rig)
     tissue = None
     if cfg.perfusion:
@@ -358,7 +360,7 @@ def shoot(cfg, *, filter_lock=None):
     if cfg.portrait_surface and not cfg.brow_fibres:
         import portrait_strands
 
-        portrait_strands.apply(lash, src)
+        portrait_strands.apply(lash, src, detail=cfg.brow_detail)
     orbital = None
     if cfg.detail and (not cfg.source_view or cfg.source_smooth):
         creases = lid_folds(take.get("identity", {})) if cfg.lid_fit else None
@@ -366,6 +368,8 @@ def shoot(cfg, *, filter_lock=None):
             rig, lash, down, take["performer"], folds=creases,
             portrait=cfg.portrait_surface and cfg.lid_fit,
             waterline=eyes.parts[0].data.materials[0] if cfg.waterline_tint else None,
+            duct=eyes.duct[0].data.materials[0] if cfg.duct_balance else None,
+            relief=folds.relief if cfg.trough_balance else None,
             trough=lower_crease(take["identity"]) if cfg.portrait_surface and cfg.lid_fit else None,
         )
     fibre = build_hair(cfg.project / "guides.npz", density=cfg.density, rig=rig) if cfg.density else None
@@ -496,6 +500,11 @@ if __name__ == "__main__":
         help="ease a fitted crew around the throat and carry the collar through the signed breath",
     )
     parser.add_argument(
+        "--neck-balance",
+        action="store_true",
+        help="limit the frontal diffuse lift on the two fitted throat materials",
+    )
+    parser.add_argument(
         "--perfusion",
         action="store_true",
         help="vary superficial skin attenuation with local compression",
@@ -524,6 +533,16 @@ if __name__ == "__main__":
         "--eye-glint",
         action="store_true",
         help="vary reflected sky light and integrate reflections on the lower tear rim",
+    )
+    parser.add_argument(
+        "--trough-balance",
+        action="store_true",
+        help="reduce duplicate pigment and secondary relief beneath shallow fitted folds",
+    )
+    parser.add_argument(
+        "--duct-balance",
+        action="store_true",
+        help="soften inner corner chroma against the fitted lower lid",
     )
     parser.add_argument(
         "--waterline-tint",
@@ -564,6 +583,11 @@ if __name__ == "__main__":
         "--lash-fan",
         action="store_true",
         help="spread converging upper lashes while keeping the lengths and eyelid anchors",
+    )
+    parser.add_argument(
+        "--brow-detail",
+        action="store_true",
+        help="reduce broad brow glints and follow moving portrait fibres through filtering",
     )
     parser.add_argument(
         "--brow-fibres",
@@ -614,6 +638,11 @@ if __name__ == "__main__":
         "--dentine",
         action="store_true",
         help="vary the transmission and colour across each tooth",
+    )
+    parser.add_argument(
+        "--tongue-surface",
+        action="store_true",
+        help="vary tongue scattering and saliva roughness from the tip to the upper blade",
     )
     parser.add_argument(
         "--atelier",
@@ -671,8 +700,14 @@ if __name__ == "__main__":
         parser.error(str(error))
     if cfg.skin_signal:
         cfg.portrait_surface = cfg.guide_detail = True
+    if cfg.brow_detail:
+        if not cfg.portrait_surface or cfg.brow_fibres:
+            parser.error("--brow-detail needs --portrait-surface without the stock --brow-fibres comb")
+        cfg.guide_detail = True
     if cfg.portrait_surface:
         cfg.detail = cfg.lip_film = cfg.eye_glint = True
+    if cfg.neck_balance and not (cfg.neck_drape and cfg.portrait_surface):
+        parser.error("--neck-balance needs --neck-drape and --portrait-surface")
     if cfg.skin_balance:
         cfg.skin_finish = True
     if cfg.round_rim and not (cfg.portrait_surface and cfg.lid_fit):
@@ -681,6 +716,12 @@ if __name__ == "__main__":
         parser.error("--specialize-skin needs --portrait-surface, --lid-fit and --skin-finish")
     if cfg.skin_finish or cfg.iris_light or cfg.pane_glint:
         cfg.detail = True
+    if cfg.trough_balance and not (cfg.skin_signal and cfg.lid_fit):
+        parser.error("--trough-balance requires --skin-signal and --lid-fit")
+    if cfg.duct_balance and not (cfg.portrait_surface and cfg.lid_fit):
+        parser.error("--duct-balance requires --portrait-surface and --lid-fit")
+    if (cfg.trough_balance or cfg.duct_balance) and cfg.source_view and not cfg.source_smooth:
+        parser.error("Under-eye adjustments require --source-smooth with --source-view")
     if cfg.waterline_tint and not (cfg.portrait_surface and cfg.lid_fit):
         parser.error("--waterline-tint requires --portrait-surface and --lid-fit")
     if cfg.settle_crown:

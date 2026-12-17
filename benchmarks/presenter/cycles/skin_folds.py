@@ -72,6 +72,7 @@ class Relief:
         self.detail = detail
         self.slot = next(i for i, item in enumerate(actor.parts) if item.name == "Face")
         self.phase, self.amplitude = _curves(detail, actor, self.slot)
+        self.trough_balance = 0.0
         rest = detail.evaluate(actor.vertices) * 1000.0
         self.right = _ramp((rest[:, 0] + 9.0) / 18.0).astype("f")
 
@@ -120,7 +121,13 @@ class Relief:
     def heights(self, face):
         left, right = self.pressure(face).astype("f").T
         t = left[:, None] + self.right * (right - left)[:, None]
-        return self.amplitude * t[[0, 0, 0, 1, 1, 1, 2, 2, 3]]
+        depths = self.amplitude * t[[0, 0, 0, 1, 1, 1, 2, 2, 3]]
+        if self.trough_balance:
+            # Keep both compression responses. The second generic fold
+            # sits farther down the cheek than the observed portrait arc.
+            depths[6] *= 1.0 - 0.45 * self.trough_balance
+            depths[7] *= 1.0 - 0.65 * self.trough_balance
+        return depths
 
 
 def _vectors(rows, offset):

@@ -60,6 +60,7 @@ def recipe(cfg, stream, header, blender, *, threads, threads_mode):
         "skin_signal",
         "skin_balance",
         "dentine",
+        "tongue_surface",
         "atelier",
         "window_light",
         "phone_sensor",
@@ -68,6 +69,7 @@ def recipe(cfg, stream, header, blender, *, threads, threads_mode):
         "lid_fit",
         "round_rim",
         "brow_fibres",
+        "brow_detail",
         "lash_fan",
         "parting",
         "fine_locks",
@@ -75,6 +77,8 @@ def recipe(cfg, stream, header, blender, *, threads, threads_mode):
         "portrait_hair",
         "settle_crown",
         "waterline_tint",
+        "trough_balance",
+        "duct_balance",
         "weathering",
         "eye_glint",
         "iris_light",
@@ -84,6 +88,7 @@ def recipe(cfg, stream, header, blender, *, threads, threads_mode):
         "perfusion",
         "fabric",
         "neck_drape",
+        "neck_balance",
     ):
         if getattr(cfg, option, False):
             settings[option] = True

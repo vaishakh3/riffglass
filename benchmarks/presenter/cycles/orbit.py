@@ -217,19 +217,42 @@ def _lower_skin(detail, actor):
     return ids[(depth[ids] > 2.5) & (depth[ids] < 7.5)]
 
 
-def _tint_waterline(material, pigment):
+def _fluid_mix(material):
     # Both sides share this material. Leave tear_fluid, the camera
-    # reflection, transparency and the inner corner untouched.
+    # reflection and transparency untouched.
     bs = material.node_tree.nodes["Principled BSDF"]
     tint = bs.inputs["Base Color"].links[0].from_node
     if tint.type != "MIX_RGB" or tint.inputs[0].links[0].from_node.attribute_name != "tear_fluid":
         raise ValueError("Expected the fitted tear fluid shader")
+    return tint
+
+
+def _tint_waterline(material, pigment):
+    tint = _fluid_mix(material)
     for i, gain in enumerate(_waterline_gain(pigment), 1):
         color = tint.inputs[i].default_value
         tint.inputs[i].default_value = (*(color[:3] * gain), color[3])
 
 
-def _pigment(rig, slot, mask, waterline=None):
+def _duct_colors(colors, pigment):
+    """Ease chroma only where the corner is darker than the adjacent lid."""
+    luma = np.array([0.2126, 0.7152, 0.0722])
+    level = colors @ luma
+    # One shared gain keeps the wet/dry gradient linear. Taper to zero
+    # for lids as dark as the corner and cap the change at one stop.
+    ratio = (pigment @ luma) / max(level.mean(), 1e-6)
+    gain = 0.08 * _ramp(ratio - 1.0)
+    return colors + gain * (level[:, None] - colors)
+
+
+def _tint_duct(material, pigment):
+    tint = _fluid_mix(material)
+    colors = np.array([tuple(tint.inputs[i].default_value) for i in (1, 2)])
+    for i, rgb in enumerate(_duct_colors(colors[:, :3], pigment), 1):
+        tint.inputs[i].default_value = (*rgb, colors[i - 1, 3])
+
+
+def _pigment(rig, slot, mask, waterline=None, duct=None):
     """Read both eyelids from the same packed atlas in the neutral pose."""
     actor = rig.source.actors["face"]
     ref = actor.parts[slot].info["pbrMetallicRoughness"]
@@ -252,8 +275,12 @@ def _pigment(rig, slot, mask, waterline=None):
 
     ids = np.concatenate([detail.rings[eye][4:6] for eye in ("r-eye", "l-eye")]).ravel()
     upper = median(ids[mask[ids] > 0.55])
-    if waterline is not None:
-        _tint_waterline(waterline, median(_lower_skin(detail, actor)))
+    if waterline is not None or duct is not None:
+        lower = median(_lower_skin(detail, actor))
+        if waterline is not None:
+            _tint_waterline(waterline, lower)
+        if duct is not None:
+            _tint_duct(duct, lower)
     return (*upper, 1.0)
 
 
@@ -350,7 +377,8 @@ def _adjust(mesh, slot, pigment, plate=None, pigment_mean=None):
 
 class Orbit:
     def __init__(
-        self, rig, lash, down, performer, *, folds=None, portrait=False, trough=None, waterline=None
+        self, rig, lash, down, performer, *, folds=None, portrait=False, trough=None,
+        waterline=None, duct=None, relief=None,
     ):
         self.mesh = rig.objects["face"].data
         self.tissue = Tissue(
@@ -361,7 +389,7 @@ class Orbit:
         plate = mean = None
         if portrait:
             plate = _plate(rig.face_subdivision, rig.source.actors["face"], slot, folds)
-            mean = _pigment(rig, slot, plate[0][:, 0], waterline)
+            mean = _pigment(rig, slot, plate[0][:, 0], waterline, duct)
         self._opening = _adjust(self.mesh, slot, self.tissue.pigment, plate, mean)
         self._trough = None
         if trough is not None:
@@ -370,7 +398,9 @@ class Orbit:
             detail = self.tissue.detail
             points = detail.evaluate(rig.source.actors["face"].vertices) * 1000
             lower = _margins(detail, points)[1]
-            self._trough = TearTrough(self.mesh, slot, detail, points, lower, trough)
+            self._trough = TearTrough(
+                self.mesh, slot, detail, points, lower, trough, relief=relief
+            )
 
     def apply(self, snapshot):
         from bridge import BASIS, _floats

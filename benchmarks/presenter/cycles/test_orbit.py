@@ -69,6 +69,44 @@ class OrbitTest(unittest.TestCase):
         finally:
             bpy.data.materials.remove(mat)
 
+    def test_corner_keeps_diffuse_luminance_through_wet_dry_mix(self):
+        rgb = np.array([[0.105, 0.036, 0.024], [0.169, 0.051, 0.039]])
+        luma = np.array([0.2126, 0.7152, 0.0722])
+        unchanged = orbit._duct_colors(rgb, [0.09, 0.03, 0.02])
+        np.testing.assert_array_equal(unchanged, rgb)
+        t = np.linspace(0, 1, 13)
+        blend = np.column_stack((1 - t, t))
+        before = blend @ rgb
+        for amount, gain in ((1, 1), (1.5, 0.96), (2, 0.92), (4, 0.92)):
+            lid = amount * rgb.mean(0)
+            after = blend @ orbit._duct_colors(rgb, lid)
+            np.testing.assert_allclose(after @ luma, before @ luma)
+            np.testing.assert_allclose(after[:, 0] - after[:, 1], gain * (before[:, 0] - before[:, 1]))
+
+    def test_corner_material_keeps_fluid_and_camera_reflection(self):
+        try:
+            import bpy
+        except ImportError:
+            self.skipTest("requires Blender")
+        import eye_glint
+        import tearfilm_soft
+
+        mat = tearfilm_soft._material(duct=True, portrait=True)
+        try:
+            tree = mat.node_tree
+            eye_glint._water_shader(tree, portrait=True, duct=True)
+            links = [(link.from_socket, link.to_socket) for link in tree.links]
+            tint = orbit._fluid_mix(mat)
+            old = np.array([tuple(tint.inputs[i].default_value) for i in (1, 2)])
+            lid = np.array([0.22, 0.13, 0.08])
+            orbit._tint_duct(mat, lid)
+            new = np.array([tuple(tint.inputs[i].default_value) for i in (1, 2)])
+            self.assertEqual(links, [(link.from_socket, link.to_socket) for link in tree.links])
+            np.testing.assert_allclose(new[:, :3], orbit._duct_colors(old[:, :3], lid), rtol=1e-6)
+            np.testing.assert_array_equal(new[:, 3], old[:, 3])
+        finally:
+            bpy.data.materials.remove(mat)
+
     def test_registration_and_closed_layout(self):
         d, a = self.detail, self.actor
         before = a.vertices.copy()
@@ -150,6 +188,38 @@ class OrbitTest(unittest.TestCase):
         self.assertAlmostEqual(tear_trough._softness([signal], [0.15, 0.275]), 0.5)
         for pair in ([0.15, 0.35], [0.35, 0.15]):
             self.assertEqual(tear_trough._softness([signal], pair), 0)
+
+    def test_balance_affects_only_duplicate_tint_and_compression(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from skin_folds import Relief
+
+        d, a = self.detail, self.actor
+        relief = Relief(d, a)
+        points = d.evaluate(a.vertices) * 1000
+        margin = orbit._margins(d, points)[1]
+        signal = SimpleNamespace(type="OUTPUT_AOV", aov_name="SkinSignal")
+        mat = SimpleNamespace(node_tree=SimpleNamespace(nodes=[signal]))
+        mesh = SimpleNamespace(materials={self.slot: mat})
+        face = SimpleNamespace(vertices=a.vertices * [1, 0.97, 1], weights={"blink": 0.4})
+        base = relief.heights(face)
+        self.assertTrue(np.all(np.abs(base[6:8]).max(1) > 0))
+        for enabled, contrast, amount in ((False, 0.19, 0), (True, 0.19, 1), (True, 0.35, 0)):
+            trace = dict(belowMm=[[6.25] * 5, [5.25] * 5], contrast=[0.18, contrast])
+            with patch.object(tear_trough, "bind") as bind:
+                tear_trough.TearTrough(
+                    mesh, self.slot, d, points, margin, trace, relief=relief if enabled else None
+                )
+            kwargs = bind.call_args.kwargs
+            self.assertEqual(kwargs["balance"], amount)
+            old = tear_trough._tint_weights(kwargs["soft"], 0.0)
+            np.testing.assert_allclose(tear_trough._tint_weights(**kwargs), np.array(old) * (1 - 0.54 * amount))
+            expected = base.copy()
+            expected[6] *= 1 - 0.45 * amount
+            expected[7] *= 1 - 0.65 * amount
+            np.testing.assert_array_equal(relief.heights(face), expected)
+            relief.heights(SimpleNamespace(vertices=a.vertices, weights={}))
+            np.testing.assert_array_equal(relief.heights(face), expected)
 
     def test_bump_preserves_input_normals(self):
         self._check_bump(False)

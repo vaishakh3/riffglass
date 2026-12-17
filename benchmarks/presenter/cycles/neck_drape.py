@@ -177,7 +177,7 @@ def _flank(mm, rise):
     return 1.65 * w[:, None] * np.column_stack((np.sin(a), -np.cos(a), up))
 
 
-def _swatch(rig, part):
+def _swatch(rig, part, *, original=False):
     index = part.info["pbrMetallicRoughness"]["baseColorTexture"]["index"]
     texture = rig.source.gltf["textures"][index]["source"]
     image = rig.images[texture, "sRGB"]
@@ -190,7 +190,9 @@ def _swatch(rig, part):
     image.pixels.foreach_get(pixels)
     # Blender reads this packed 8-bit PNG bottom up in sRGB.
     chart = pixels.reshape(height, width, 4)[::-1]
-    swatch = np.median(chart[60:69, 115:269, :3], axis=(0, 1))
+    # Above 639 mm the donor map has no mottle or portrait grading.
+    band = chart[20:34] if original else chart[60:69]
+    swatch = np.median(band[:, 115:269, :3], axis=(0, 1))
     return np.where(swatch <= 0.04045, swatch / 12.92, ((swatch + 0.055) / 1.055) ** 2.4)
 
 
@@ -258,9 +260,25 @@ def _pin(data, subdivision):
     return np.ascontiguousarray(data, dtype="f").ravel()
 
 
-def bind(rig):
+def _balance(mm, gain, swatch, tint, amount):
+    # The front-light lift overexposes the throat under a side window.
+    # Estimate where the bake (portrait.periphery._throat) eases back
+    # to the original swatch. Account for the additional diffuse mix
+    # below so the two corrections disappear together above the jaw.
+    _, y, z = mm.T
+    grade = _ease((626 - y) / 11) * _ease((z - 6) / 34)
+    bias = grade + (1 - grade) * amount
+    expected = swatch + bias[:, None] * (tint - swatch)
+    target = np.clip(np.maximum(swatch, 1e-5) / np.maximum(expected, 1e-5), 0.5, 1)
+    weight = _ease((y - 568) / 35)
+    return gain + weight[:, None] * np.minimum(target - gain, 0)
+
+
+def bind(rig, *, balance=False):
     upper = next(part for part in rig.source.actors["face"].parts if part.name == "Neck")
     tint = _swatch(rig, upper)
+    if balance:
+        swatch = _swatch(rig, upper, original=True)
     shadow = 1 - _ease((tint[0] - 0.23) / 0.22)
     # A low collar has gentler slopes. Measure the fitted rim once for
     # both charts to preserve the shared direction across the cut.
@@ -277,14 +295,17 @@ def bind(rig):
         mm = 1000 * points.astype(float)
         if len(mesh.vertices) != len(mm) or mesh.attributes.get("ThroatMM"):
             raise ValueError("Expected a fresh throat surface")
+        amount = (0.47 - 0.13 * shadow) * _field(mm) * _ease((mm[:, 1] - 577) / 17)
+        pigment = _pigment(mm, shadow)
+        if balance:
+            pigment = _balance(mm, pigment, swatch, tint, amount)
         for key, data in (
             ("ThroatMM", mm),
-            ("ThroatPigment", _pigment(mm, shadow)),
+            ("ThroatPigment", pigment),
             ("ThroatFlank", _flank(mm, rise)),
         ):
             attr = mesh.attributes.new(key, "FLOAT_VECTOR", "POINT")
             attr.data.foreach_set("vector", _pin(data, subdivision))
-        amount = (0.47 - 0.13 * shadow) * _field(mm) * _ease((mm[:, 1] - 577) / 17)
         attr = mesh.attributes.new("ThroatDiffuse", "FLOAT", "POINT")
         attr.data.foreach_set("value", _pin(amount, subdivision))
         _finish(mesh.materials[slot].node_tree, tint, shadow)

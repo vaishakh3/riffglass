@@ -155,7 +155,7 @@ def _tangents(points, offsets):
     return np.ascontiguousarray(_unit(tangent), dtype="f")
 
 
-def _flow(data, scene):
+def _flow(data, scene, pigment_name="MiraPigmentVariation"):
     points = np.empty((len(data.points), 3), dtype="f")
     data.attributes["position"].data.foreach_get("vector", points.ravel())
     offsets = np.empty(len(data.curves) + 1, dtype="i")
@@ -167,8 +167,11 @@ def _flow(data, scene):
     # strand contribute. Pass the actual pigment offset through Z. The
     # integrated A channel gives coverage under the same shutter.
     tree = data.materials[0].node_tree
-    layer = scene.view_layers[0].aovs.add()
-    layer.name, layer.type = "HairFlow", "COLOR"
+    passes = scene.view_layers[0].aovs
+    layer = next((aov for aov in passes if aov.name == "HairFlow"), None)
+    if layer is None:
+        layer = passes.add()
+        layer.name, layer.type = "HairFlow", "COLOR"
     read = tree.nodes.new("ShaderNodeAttribute")
     read.attribute_name = attr.name
     camera = tree.nodes.new("ShaderNodeVectorTransform")
@@ -180,7 +183,7 @@ def _flow(data, scene):
     for i in range(2):
         tree.links.new(split.outputs[i], pair.inputs[i])
     pigment = tree.nodes.new("ShaderNodeAttribute")
-    pigment.attribute_name = "MiraPigmentVariation"
+    pigment.attribute_name = pigment_name
     tree.links.new(pigment.outputs["Fac"], pair.inputs[2])
     out = tree.nodes.new("ShaderNodeOutputAOV")
     out.aov_name = layer.name

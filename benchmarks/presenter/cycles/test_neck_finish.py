@@ -40,7 +40,9 @@ class NeckFinishTest(unittest.TestCase):
         border = detail.cut[len(detail.neck):]
         self.assertEqual(len(border), 46)
         ends = detail.pair[~detail.inside]
-        for data in (neck._pigment(mm), neck._flank(mm, 0.5), neck._field(mm)):
+        balanced = neck._balance(mm, neck._pigment(mm), np.array([0.4, 0.16, 0.08]),
+                                 np.array([0.44, 0.22, 0.13]), 0.47 * neck._field(mm))
+        for data in (neck._pigment(mm), neck._flank(mm, 0.5), neck._field(mm), balanced):
             desired = data[ends].mean(axis=1)
             self.assertGreater(np.linalg.norm(data[border] - desired), 1e-5)
             rest = data.copy()
@@ -54,6 +56,7 @@ class NeckFinishTest(unittest.TestCase):
         pixels = np.zeros((128, 384, 4), dtype="f")
         pixels[59:68, 115:269, :3] = [0.7, 0.5, 0.2]
         pixels[61:63] = 0.01
+        pixels[94:108, 115:269, :3] = [0.68, 0.42, 0.01]
         image = SimpleNamespace(size=(384, 128), pixels=SimpleNamespace(
             foreach_get=lambda out: np.copyto(out, pixels.ravel())))
         rig = SimpleNamespace(images={(7, "sRGB"): image},
@@ -61,9 +64,34 @@ class NeckFinishTest(unittest.TestCase):
         part = SimpleNamespace(info={"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}})
         expected = ((np.array([0.7, 0.5, 0.2]) + 0.055) / 1.055) ** 2.4
         np.testing.assert_allclose(neck._swatch(rig, part), expected, rtol=1e-6)
+        raw = ((np.array([0.68, 0.42, 0.01]) + 0.055) / 1.055) ** 2.4
+        raw[2] = 0.01 / 12.92
+        np.testing.assert_allclose(neck._swatch(rig, part, original=True), raw, rtol=1e-6)
         image.size = (128, 384)
         with self.assertRaisesRegex(ValueError, "cylindrical"):
             neck._swatch(rig, part)
+
+    def test_window_gain_tracks_the_two_lifts(self):
+        # The upper band already contains the fitted colour. Undo just
+        # the residual mix there. The lower band carries both lifts.
+        mm = np.array([[38., 611, 63], [38, 627, 67], [38, 650, 64], [0, 566, 61], [0, 606, -12]])
+        for original, tint, dark in (
+            ([0.46, 0.16, 0.07], [0.47, 0.22, 0.12], 0),
+            ([0.18, 0.07, 0.025], [0.25, 0.10, 0.043], 1),
+        ):
+            swatch, mixed = np.array(original), np.array(tint)
+            old = neck._pigment(mm, dark)
+            amount = (0.47 - 0.13 * dark) * neck._field(mm)
+            gain = neck._balance(mm, old, swatch, mixed, amount)
+            self.assertTrue(np.all((gain <= old) & (gain >= 0.5)))
+            np.testing.assert_allclose(gain[0] * mixed, swatch)
+            under_jaw = swatch + amount[1] * (mixed - swatch)
+            np.testing.assert_allclose(gain[1] * under_jaw, swatch)
+            np.testing.assert_array_equal(gain[2:], old[2:])
+            np.testing.assert_array_equal(neck._pigment(mm, dark), old)
+        black = np.zeros(3)
+        result = neck._balance(mm, old, black, black, amount)
+        self.assertTrue(np.isfinite(result).all())
 
     def test_tint_and_direction_are_shader_inputs_only(self):
         try:
