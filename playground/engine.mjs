@@ -114,12 +114,12 @@ function evaluate(text, wanted, files = new Map(), textureProfile) {
       }
       return view;
     },
-    readMesh(path, location, shapes) {
+    readMesh(path, location, shapes, compactSkin = false) {
       const model = files.get(path);
       if (!model?.glb) missing(path, 'the model (.glb)', location);
-      const key = glbMeshKey(path, shapes, location);
+      const key = glbMeshKey(path, shapes, location, compactSkin);
       if (!models.has(key)) {
-        selected ||= shapes !== undefined;
+        selected ||= shapes !== undefined || compactSkin;
         if (models.size >= 32 && selected) throw new Diagnostic('RG443', 'A target supports up to 32 imported meshes.', location);
         const bytes = Bytes.from(model.glb);
         // The page decoded the images inside the file when it was added; each is found again by where it sits in the file.
@@ -134,7 +134,7 @@ function evaluate(text, wanted, files = new Map(), textureProfile) {
           const map = { id: imageId(path, { width, height, pixels: solid }), width, height, rgba: btoa(rgba) };
           embedded.set(pixels, map);
           return map;
-        }, undefined, { shapes }));
+        }, undefined, { shapes, compactSkin }));
       }
       return models.get(key);
     },

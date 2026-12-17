@@ -153,7 +153,7 @@ The CLI and standalone game builder use the same project setting. `budgets.textu
 | `extras.riffglassPlain` on a material: the part comes back with no `material()`, as it was authored | |
 | Normals on rigid and skinned meshes. During playback the normals follow the weighted joint transforms, ignoring translation. A zero or backward normal gives way to the triangle's own. | Cuts and `simplify()` recompute flat normals. Use `.smooth()` to share them. |
 | Authored float `TANGENT` with `NORMAL` on rigid and skinned primitives. The tangent follows node, mesh and joint transforms. Mirroring reverses its handedness. Rotating the texture leaves the tangent and pixels intact. Invalid directions or a fourth component other than +1 or −1 give RG443. | Surfaces without stored normals and meshes changed by smoothing, unwrapping or remeshing derive directions from their new geometry and UVs. |
-| One skin: up to 256 joints with their rest pose and inverse bind matrices, and up to four weighted joints per vertex. A mesh node without a skin follows the nearest joint above it. | A file that uses more than one skin is refused. |
+| One skin with up to 256 joints after optional [compaction](#compact-a-skin), including their rest pose and inverse bind matrices, and up to four weighted joints per vertex. A mesh node without a skin follows the nearest joint above it. | A file that uses more than one skin is refused. |
 | Up to 16 animations of joint translation, rotation and scale as clips for `.playing(name)`. STEP, LINEAR and CUBICSPLINE tracks survive re-export. For splines each tangent is a derivative per second. Rotation splines preserve the signs of all four components and normalize the result. Names are lowercased and other characters become `-`. Unnamed clips become `clip-1`, `clip-2`, … Joint clips loop unless the animation sets `extras.riffglassLoop` to false. | Animations after the sixteenth. Animation of nodes outside the skin. The limit of one million scalar values includes tangents. |
 | Up to 8 morph targets (position, normal and tangent offsets), [selected by name](#select-morph-targets) or taken in source order, as shapes for `.shaped(name)`, named from the mesh's `extras.targetNames`, else `shape-1`, `shape-2`, … Up to 16 animations of the morph weights as shape clips for `.playing(name)`. | Unselected targets and the mesh's starting weights. Without a selection, each primitive keeps its first 8 targets. If that leaves more than 8 distinct shapes across the file, import fails. Weights outside −1 to 2 are clamped. STEP holds the earlier weight. CUBICSPLINE keeps derivatives and nonuniform key times. Equivalent straight or smooth curves can be simplified within float precision. Tracks longer than 4,096 keys are sampled down to that many, including both endpoints. An imported shape clip normally plays once and holds its last weights. When an animation also drives joints, its shapes follow the same loop as the joints. Override playback with `.loopClip(name, enabled)`. Riffglass reads the animation’s optional `extras.riffglassLoop` boolean and accepts `extras.riffglassPeriod` only for a repeating clip when it rounds to the same final float32 key time. Other players choose their own repeat mode. |
 | Cameras via `viewFile` and directional, point and spot lights via `lightsFile` in the active scene ([lighting guide](scenes.md#importing-a-camera-and-lights)). | `meshFile` reads only the model. Camera and light inputs use the authored pose before animation. Lens shift, area lights and custom light profiles have no mapping. |
@@ -162,6 +162,31 @@ The CLI and standalone game builder use the same project setting. `budgets.textu
 | Sparse float32 `VEC3` morph offsets for position, normal and tangent. A sparse table replaces selected rows in a dense or all-zero base. Entries need strictly increasing unsigned indices. | The total expanded sparse data per import is limited to 16 MiB. Re-export writes dense offsets. Other sparse accessors, required extensions outside this table, external buffers and `.gltf` text files are refused. |
 
 The regular writer rounds coordinates to float32. Compact export and vertex colors use the precision described above. Supported images, layouts and stored normals survive a round trip. The importer restores the resulting normals. It cannot reconstruct the original crease-angle operation.
+
+#### Compact a skin
+
+When a character file contains hundreds of unused joints, opt in to removing
+unused branches during import. The source file stays intact.
+
+```riffglass
+input actor: Mesh = meshFile("actor.glb", compactSkin = true)
+export actor to "actor-small.glb"
+```
+
+Riffglass keeps every joint with positive weight on any active primitive, every
+ancestor and the joints needed by rigid attachments. It remaps vertex weights,
+inverse binds and animation tracks together. Omitted joints are absent from
+re-exports. Keep the original if a later edit needs those joints.
+
+- The final rig still fits 256 joints, including one fixed joint per unskinned
+  mesh node. Without `compactSkin`, the original 256-joint input limit applies.
+- The file may contain up to 4,096 nodes. Its active scene must contain all
+  joints of one skin. The scan accepts a single set of four weights per vertex
+  and up to 196,608 vertices across 512 distinct skinned primitives.
+- Import fails with `RG443` if a removed joint is animated, a fixed transform on a
+  retained branch is animated, or the retained rig exceeds the budget.
+- Combine with `shapes` for named facial controls. Run `riffglass check actor --json`
+  and inspect `meshImports[].skin` for the source, kept, dropped and fixed counts.
 
 #### Select morph targets
 

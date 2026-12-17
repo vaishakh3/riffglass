@@ -174,9 +174,15 @@ function selectedShapes(shapes, location) {
   return names;
 }
 
-export function glbMeshKey(path, shapes, location) {
-  if (shapes === undefined) return path;
+function checkCompactSkin(value, location) {
+  if (typeof value !== 'boolean') throw new Diagnostic('RG443', 'compactSkin must be a Bool.', location);
+}
+
+export function glbMeshKey(path, shapes, location, compactSkin = false) {
+  checkCompactSkin(compactSkin, location);
   selectedShapes(shapes, location);
+  if (compactSkin) return '@mesh/' + JSON.stringify([path, shapes, true]);
+  if (shapes === undefined) return path;
   return '@mesh/' + JSON.stringify([path, shapes]);
 }
 
@@ -185,7 +191,8 @@ export function glbMeshKey(path, shapes, location) {
 // docs/formats.md lists what is read and what is dropped.
 // `decodeImage(bytes, maxSide)` fits the map to its requested profile. Without both callbacks, images are left out.
 // `unpack(document, binary, limit, fail)` undoes Draco compression (src/draco.mjs); without it such a file is refused.
-export function importGlb(bytes, location, decodeImage, toTexture, unpack, { shapes, report } = {}) {
+export function importGlb(bytes, location, decodeImage, toTexture, unpack, { shapes, report, compactSkin = false } = {}) {
+  checkCompactSkin(compactSkin, location);
   const aliases = selectedShapes(shapes, location);
   const fail = message => { throw new Diagnostic('RG443', message, location); };
   const list = value => value === undefined ? [] : Array.isArray(value) ? value : fail('The GLB document has an invalid table.');
@@ -415,17 +422,90 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack, { sha
     matrix: numbers(node.matrix, 16), translation: numbers(node.translation, 3),
     rotation: numbers(node.rotation, 4), scale: numbers(node.scale, 3),
   }), 16);
+  // Inspect all active primitives before assigning joint slots. Reuse their decoded
+  // attributes during import, charging even unreferenced vertices to the budget.
+  const sourceNodeLimit = 4096;
+  const bindings = compactSkin && new Map();
+  function readBinding(primitive, count) {
+    const { JOINTS_0: jointList, WEIGHTS_0: weightList } = primitive.attributes;
+    if (jointList === undefined || weightList === undefined) fail('A skinned GLB primitive needs joints and weights.');
+    if (compactSkin) {
+      const joints = index(jointList, accessors, 'accessor'), weights = index(weightList, accessors, 'accessor');
+      const extra = key => /^(JOINTS|WEIGHTS)_/.test(key) && key !== 'JOINTS_0' && key !== 'WEIGHTS_0';
+      if (Object.keys(primitive.attributes).some(extra) || ![false, undefined].includes(joints.normalized) ||
+          (weights.componentType === 5126 ? ![false, undefined].includes(weights.normalized) : weights.normalized !== true) ||
+          joints.count !== count || weights.count !== count) fail('Skin compaction needs one valid set of four joints and weights per vertex.');
+    }
+    const picks = read(jointList, 'VEC4', [5121, 5123], 'joints');
+    const shares = read(weightList, 'VEC4', [5121, 5123, 5126], 'weights');
+    if (picks.length !== count * 4 || shares.length !== count * 4) fail('The GLB joints and weights do not match its vertices.');
+    return { picks, shares };
+  }
+  function requiredNodes(active, parentOf, source, members, skin) {
+    const keep = new Set();
+    function retain(at) {
+      for (; at !== undefined && !keep.has(at); at = parentOf.get(at)) keep.add(at);
+    }
+    let vertices = 0;
+    for (const at of active.keys()) {
+      const node = nodes[at];
+      if (node.mesh === undefined) continue;
+      if (node.skin === undefined) { retain(at); continue; } // fixed attachment
+      if (node.skin !== skin) fail('A GLB with more than one skin in use is not supported.');
+      for (const primitive of list(index(node.mesh, meshes, 'mesh')?.primitives)) {
+        if (bindings.has(primitive)) continue;
+        if (bindings.size >= 512) fail('Skin compaction supports up to 512 distinct skinned primitives.');
+        const count = index(primitive?.attributes?.POSITION, accessors, 'position accessor')?.count;
+        if (!Number.isInteger(count) || count < 1 || (vertices += count) > 3 * glbTriangleLimit) fail('Too many or invalid skinned vertices for skin compaction.');
+        const binding = readBinding(primitive, count);
+        bindings.set(primitive, binding);
+        const { picks, shares } = binding;
+        for (let base = 0; base < picks.length; base += 4) {
+          let weighted = false;
+          for (let i = base; i < base + 4; i++) {
+            if (picks[i] >= members.length || !Number.isFinite(shares[i]) || shares[i] < 0) fail('Invalid GLB joint index or weight for skin compaction.');
+            if (shares[i] > 0) { retain(members[picks[i]]); weighted = true; }
+          }
+          if (!weighted) fail('A GLB vertex has no joint weights.');
+        }
+      }
+    }
+    for (const animation of list(document.animations)) for (const channel of list(animation?.channels)) {
+      const target = channel?.target;
+      if (!['translation', 'rotation', 'scale'].includes(target?.path)) continue;
+      const node = index(target.node, nodes, 'animation node');
+      if (source.has(target.node) && !keep.has(target.node)) fail('Skin compaction would discard an animated joint.');
+      if (keep.has(target.node) && (!source.has(target.node) || node.matrix !== undefined)) {
+        fail('Skin compaction cannot preserve an animated fixed transform affecting the rig.');
+      }
+    }
+    return keep;
+  }
   let rig;
   function readRig() {
     const skins = list(document.skins);
-    const user = nodes.find(node => node && typeof node === 'object' && node.mesh !== undefined && node.skin !== undefined);
+    const parentOf = new Map(), active = compactSkin && new Map();
+    if (compactSkin) {
+      // Traversal order also gives the depth of every active joint in linear time.
+      function add(at, depth) {
+        if (!index(at, nodes, 'node') || active.has(at)) fail('Skin compaction requires a valid node tree.');
+        active.set(at, depth);
+      }
+      for (const root of roots) add(root, 0);
+      for (const [at, depth] of active) for (const child of list(nodes[at].children)) {
+        add(child, depth + 1);
+        parentOf.set(child, at);
+      }
+    }
+    const user = nodes.find((node, at) => (!compactSkin || active.has(at)) && node && typeof node === 'object' && node.mesh !== undefined && node.skin !== undefined);
     if (!user) return;
     const skin = index(user.skin, skins, 'skin');
     const members = list(skin?.joints);
-    if (!members.length || members.length > rigJointLimit || new Set(members).size !== members.length) fail(`A skin needs 1–${rigJointLimit} distinct joints.`);
+    const limit = compactSkin ? sourceNodeLimit : rigJointLimit;
+    if (!members.length || members.length > limit || new Set(members).size !== members.length) fail(`A skin needs 1–${limit} distinct joints.`);
     members.forEach(member => index(member, nodes, 'joint') ?? fail('The GLB refers to a missing joint.'));
-    const parentOf = new Map();
-    nodes.forEach((node, at) => { for (const child of list(node?.children)) parentOf.set(child, at); });
+    if (compactSkin && members.some(member => !active.has(member))) fail('Skin compaction needs all joints in the active scene.');
+    if (!compactSkin) nodes.forEach((node, at) => { for (const child of list(node?.children)) parentOf.set(child, at); });
     const chain = member => {
       const up = [];
       for (let at = parentOf.get(member); at !== undefined; at = parentOf.get(at)) {
@@ -434,11 +514,20 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack, { sha
       }
       return up;
     };
-    const depth = new Map(members.map(member => [member, chain(member).length]));
-    const order = [...members].sort((a, b) => depth.get(a) - depth.get(b) || members.indexOf(a) - members.indexOf(b));
-    const slot = new Map(order.map((member, at) => [member, at]));
+    const depth = active || new Map(members.map(member => [member, chain(member).length]));
+    const source = compactSkin && new Map(members.map((member, at) => [member, at]));
+    const keep = compactSkin && requiredNodes(active, parentOf, source, members, user.skin);
+    if (compactSkin && skin.inverseBindMatrices !== undefined) {
+      const accessor = index(skin.inverseBindMatrices, accessors, 'inverse bind accessor');
+      if (accessor.count !== members.length || (accessor.normalized !== undefined && accessor.normalized !== false)) {
+        fail('The GLB inverse bind matrices do not match its joints.');
+      }
+    }
     const inverses = skin.inverseBindMatrices === undefined ? undefined : read(skin.inverseBindMatrices, 'MAT4', [5126], 'inverse bind matrices');
     if (inverses && inverses.length !== members.length * 16) fail('The GLB inverse bind matrices do not match its joints.');
+    if (compactSkin && inverses && !inverses.every((x, i) => Number.isFinite(x) && (i % 4 !== 3 || x === (i % 16 === 15 ? 1 : 0)))) {
+      fail('A GLB skin needs finite, affine inverse bind matrices.');
+    }
     const taken = new Set();
     const named = (text, at) => {
       let name = typeof text === 'string' ? text.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^[^a-z]+/, '').slice(0, 56) : '';
@@ -447,6 +536,13 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack, { sha
       taken.add(name);
       return name;
     };
+    // Assign names before filtering so that dropping an earlier namesake
+    // cannot change a retained joint's suffix. Stable ties follow source order.
+    const all = [...members].sort((a, b) => depth.get(a) - depth.get(b));
+    const labels = keep && new Map(all.map((member, at) => [member, named(nodes[member].name, at)]));
+    const order = keep ? all.filter(member => keep.has(member)) : all;
+    if (order.length > rigJointLimit) fail(`Weighted joints and their ancestors exceed ${rigJointLimit} joints.`);
+    const slot = new Map(order.map((member, at) => [member, at]));
     const joints = [];
     const rest = [];
     const before = [];
@@ -467,11 +563,11 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack, { sha
       const parent = stop < 0 ? undefined : slot.get(up[stop]);
       const world = multiply(parent === undefined ? fixed : multiply(worlds[parent], fixed), matrixOf(node.matrix !== undefined ? {} : node));
       worlds.push(world);
-      joints.push({ name: named(node.name, at), ...(parent !== undefined && { parent: joints[parent].name }), at: [world[12], world[13], world[14]] });
+      joints.push({ name: labels ? labels.get(member) : named(node.name, at), ...(parent !== undefined && { parent: joints[parent].name }), at: [world[12], world[13], world[14]] });
       rest.push(pose);
       before.push(between.length || node.matrix !== undefined ? rowMajor(fixed) : null);
-      const source = members.indexOf(member);
-      inverse.push(inverses ? rowMajor(inverses.slice(source * 16, source * 16 + 16)) : rowMajor(identity));
+      const offset = (source ? source.get(member) : members.indexOf(member)) * 16;
+      inverse.push(inverses ? rowMajor(inverses.slice(offset, offset + 16)) : rowMajor(identity));
     });
     rig = { skin: user.skin, members, slot, joints, rest, before, inverse, named, chain, fixed: new Map() };
   }
@@ -479,14 +575,20 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack, { sha
   function fixedJoint(nodeIndex, world) {
     if (rig.fixed.has(nodeIndex)) return rig.fixed.get(nodeIndex);
     const up = rig.chain(nodeIndex);
+    // A rigid mesh attached directly to a retained joint must follow that
+    // joint's own animation. Its transform is already in the parent pose.
+    const direct = compactSkin && rig.slot.has(nodeIndex);
     const stop = up.findIndex(ancestor => rig.slot.has(ancestor));
+    const parent = direct ? nodeIndex : up[stop];
     let fixed = identity;
-    for (const ancestor of [...(stop < 0 ? up : up.slice(0, stop)).reverse(), nodeIndex]) fixed = multiply(fixed, matrixOf(nodes[ancestor] ?? {}));
+    if (!direct) {
+      for (const ancestor of [...(stop < 0 ? up : up.slice(0, stop)).reverse(), nodeIndex]) fixed = multiply(fixed, matrixOf(nodes[ancestor] ?? {}));
+    }
     const back = invert(rowMajor(world)) ?? fail('A GLB node has a transform that cannot be undone.');
     const at = rig.joints.length;
     if (at >= rigJointLimit) fail(`An imported rig has up to ${rigJointLimit} joints, counting one for each unskinned mesh node.`);
-    rig.joints.push({ name: rig.named(`fixed-${nodes[nodeIndex].name ?? ''}`, at), ...(stop >= 0 && { parent: rig.joints[rig.slot.get(up[stop])].name }),
-      at: [world[12], world[13], world[14]] });
+    rig.joints.push({ name: rig.named(`fixed-${nodes[nodeIndex].name ?? ''}`, rig.members.length + rig.fixed.size),
+      ...(parent !== undefined && { parent: rig.joints[rig.slot.get(parent)].name }), at: [world[12], world[13], world[14]] });
     rig.rest.push([0, 0, 0, 0, 0, 0, 1, 1, 1, 1]);
     rig.before.push(rowMajor(fixed));
     rig.inverse.push(back);
@@ -820,11 +922,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack, { sha
         if (independent) normalRepeat = undefined;
         let influence;
         if (skinned) {
-          const [jointList, weightList] = [primitive.attributes.JOINTS_0, primitive.attributes.WEIGHTS_0];
-          if (jointList === undefined || weightList === undefined) fail('A skinned GLB primitive needs joints and weights.');
-          const picks = read(jointList, 'VEC4', [5121, 5123], 'joints');
-          const shares = read(weightList, 'VEC4', [5121, 5123, 5126], 'weights');
-          if (picks.length !== count * 4 || shares.length !== count * 4) fail('The GLB joints and weights do not match its vertices.');
+          const { picks, shares } = compactSkin ? bindings.get(primitive) : readBinding(primitive, count);
           influence = Array.from({ length: count }, (_, at) => {
             const pairs = [];
             for (let part = 0; part < 4; part++) {
@@ -1126,6 +1224,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack, { sha
   }
   const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
   const scene = scenes.length ? index(document.scene ?? 0, scenes, 'scene') : undefined;
+  if (compactSkin && nodes.length > sourceNodeLimit) fail(`Skin compaction supports at most ${sourceNodeLimit} source nodes.`);
   const roots = scene ? list(scene.nodes) : nodes.map((_, at) => at).filter(at => !nodes.some(node => list(node?.children).includes(at)));
   try {
     readRig();
@@ -1150,6 +1249,9 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack, { sha
     fail('The GLB could not be read.');
   }
   if (!parts.length) fail('The GLB has no triangles to import.');
-  if (summaries.length) report({ requested: shapes ?? null, meshes: summaries, meshCount: reported.size });
+  if (report && (summaries.length || (compactSkin && rig))) {
+    const skin = compactSkin && rig && { sourceCount: rig.members.length, kept: rig.slot.size, dropped: rig.members.length - rig.slot.size, fixed: rig.fixed.size };
+    report({ requested: shapes ?? null, meshes: summaries, meshCount: reported.size, ...(skin && { skin }) });
+  }
   return parts;
 }

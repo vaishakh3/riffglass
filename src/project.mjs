@@ -862,9 +862,9 @@ export function loadProject(directory, sources = new Map(), {
         meshes.set(key, mesh);
         return mesh;
       },
-      readMesh(path, location, shapes) {
+      readMesh(path, location, shapes, compactSkin = false) {
         if (!relativePath(path) || !/\.glb$/i.test(path)) throw new Diagnostic('RG443', 'Expected a project-relative .glb path.', location);
-        const key = glbMeshKey(path, shapes, location);
+        const key = glbMeshKey(path, shapes, location, compactSkin);
         if (meshes.has(key)) return meshes.get(key);
         const bytes = readGlb(path, location);
         if (meshes.size === 32) throw new Diagnostic('RG443', 'A target supports up to 32 imported meshes.', location);
@@ -875,7 +875,7 @@ export function loadProject(directory, sources = new Map(), {
           embedded.set(map.id, map);
           charge(width, height, location, true);
           return map;
-        }, unpackDraco, { shapes, report: summary => meshImports.push({ path, ...summary }) });
+        }, unpackDraco, { shapes, compactSkin, report: summary => meshImports.push({ path, ...summary }) });
         meshes.set(key, mesh);
         return mesh;
       },
