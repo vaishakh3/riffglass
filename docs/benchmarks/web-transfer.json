@@ -1,0 +1,394 @@
+{
+  "node": "v24.22.3",
+  "zlib": "1.3.2.1-motley-285e94b",
+  "engines": {
+    "before": "d13e9249526b27c88b81c279c2dbe7a3a105a049cbb4ede8995a69debe3f53bf",
+    "after": "8c480897af29be84fa32cb50648453268b366f66c4dbe45dd202b3058eac0c29"
+  },
+  "totals": {
+    "games": {
+      "pages": 7,
+      "before": {
+        "raw": 19390868,
+        "gzip9": 9397992
+      },
+      "after": {
+        "raw": 15342536,
+        "gzip9": 7752300
+      }
+    },
+    "controls": {
+      "pages": 3,
+      "before": {
+        "raw": 2239523,
+        "gzip9": 557101
+      },
+      "after": {
+        "raw": 2060972,
+        "gzip9": 553861
+      }
+    }
+  },
+  "pages": {
+    "Aphelion": {
+      "parity": {
+        "images": 7,
+        "models": 8,
+        "textures": "0a25d7dfba2e06011d50d3fe4a7213d5d37f710f00f025770eee1237a388a2ac",
+        "geometry": "f6cf423852008d5304de6542a22837e194d7bc73294940255331c3a4c9b21ac9",
+        "gpu": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "inputs": "f4c6137ab37fe14b3766cdece03cb7acb17d0af4b4ade5fda6db1f4b09d0d358"
+      },
+      "before": {
+        "raw": 3806798,
+        "gzip9": 2270658,
+        "parts": {
+          "shell": 31946,
+          "program": 199339,
+          "sounds": 1673,
+          "images": 1978166,
+          "models": 719546,
+          "assetIndex": 382,
+          "runtime": 875746
+        }
+      },
+      "after": {
+        "raw": 3087551,
+        "gzip9": 1832085,
+        "parts": {
+          "shell": 31946,
+          "program": 97359,
+          "sounds": 1673,
+          "images": 1760452,
+          "models": 315742,
+          "assetIndex": 382,
+          "runtime": 879997
+        }
+      }
+    },
+    "Carillon": {
+      "parity": {
+        "images": 7,
+        "models": 33,
+        "textures": "b4066c21127104df409e5de085fc5d1ce9ee4070bb78e1cfae5dbde7c91b28fb",
+        "geometry": "980d89119c8fe6d8f5558f6cc2bb99dcf3598546aacdd41274aeb2dec5510fb7",
+        "gpu": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "inputs": "80473782f8bb2550a2a91bd85f4716cc594ca859ba2be0c2dbaed25507ae6726"
+      },
+      "before": {
+        "raw": 2596025,
+        "gzip9": 1323243,
+        "parts": {
+          "shell": 31946,
+          "program": 277646,
+          "sounds": 3386,
+          "images": 1029238,
+          "models": 413698,
+          "assetIndex": 382,
+          "runtime": 839729
+        }
+      },
+      "after": {
+        "raw": 2207662,
+        "gzip9": 1160503,
+        "parts": {
+          "shell": 31946,
+          "program": 133070,
+          "sounds": 3386,
+          "images": 987614,
+          "models": 208114,
+          "assetIndex": 382,
+          "runtime": 843150
+        }
+      }
+    },
+    "Tidemark": {
+      "parity": {
+        "images": 3,
+        "models": 0,
+        "textures": "518df20e360497bfe2ed3ee0816e7717f1b187818d4a0287c7670398526db8d5",
+        "geometry": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "gpu": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "inputs": "8ef0bf112aa33c3c6dd49e5598b32c1046a80fc0b3f5691b217bd95fca035681"
+      },
+      "before": {
+        "raw": 2394036,
+        "gzip9": 790336,
+        "parts": {
+          "shell": 31946,
+          "program": 860971,
+          "sounds": 3403,
+          "images": 704946,
+          "models": 0,
+          "assetIndex": 145,
+          "runtime": 792625
+        }
+      },
+      "after": {
+        "raw": 1708376,
+        "gzip9": 685428,
+        "parts": {
+          "shell": 31946,
+          "program": 296304,
+          "sounds": 3403,
+          "images": 581332,
+          "models": 0,
+          "assetIndex": 145,
+          "runtime": 795246
+        }
+      }
+    },
+    "Tidelands": {
+      "parity": {
+        "images": 2,
+        "models": 37,
+        "textures": "038018145a380f6cd0f85f8e00629b9e13142751a014f69a28ac173964a7e619",
+        "geometry": "798cef7c68f95ea860b9d7d0c91905343da1f0f4a4ab98f1a357ea3d213b3e02",
+        "gpu": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "inputs": "617be8eb91107ee4e33664a78b7dcb40bc059e34167278db2793b7f043e911a0"
+      },
+      "before": {
+        "raw": 2684832,
+        "gzip9": 1257186,
+        "parts": {
+          "shell": 31946,
+          "program": 488071,
+          "sounds": 5567,
+          "images": 288973,
+          "models": 1056618,
+          "assetIndex": 96,
+          "runtime": 813561
+        }
+      },
+      "after": {
+        "raw": 1931973,
+        "gzip9": 900851,
+        "parts": {
+          "shell": 31946,
+          "program": 212725,
+          "sounds": 5567,
+          "images": 273219,
+          "models": 591438,
+          "assetIndex": 96,
+          "runtime": 816982
+        }
+      }
+    },
+    "Pelagic": {
+      "parity": {
+        "images": 5,
+        "models": 12,
+        "textures": "60483bda452668f94c1dce142f8a07bd3cf8dfcc0e3dedc96990427e3a9a0a88",
+        "geometry": "19e406bacab5156d2ce851a31c7cea14502a0aa4d8371ee56b6d14e06701cf0d",
+        "gpu": "ad7a4f208694c6ad76de586b00712643b31fca9f4782124a888144988b5cd6f6",
+        "inputs": "fd2444acb9230043bb60a79df5241ff1b71f7def79e6f22944fd39fcf8d20df2"
+      },
+      "before": {
+        "raw": 3487513,
+        "gzip9": 1761287,
+        "parts": {
+          "shell": 31946,
+          "program": 574611,
+          "sounds": 2845,
+          "images": 560884,
+          "models": 1414930,
+          "assetIndex": 204,
+          "runtime": 902093
+        }
+      },
+      "after": {
+        "raw": 2972377,
+        "gzip9": 1632077,
+        "parts": {
+          "shell": 31946,
+          "program": 231680,
+          "sounds": 2845,
+          "images": 539306,
+          "models": 1260882,
+          "assetIndex": 204,
+          "runtime": 905514
+        }
+      }
+    },
+    "Rimepost": {
+      "parity": {
+        "images": 1,
+        "models": 19,
+        "textures": "3da77844a68f83667b874893cb08a31867d2431b0aa47bb4453957843208da54",
+        "geometry": "f8ba8fc806c1d994ef9d023a2d93aad4e3ee674fc22c8c189293dd8f7b9bea0e",
+        "gpu": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "inputs": "80962ca542c29d665f48bc8810f24ed5d09b581160c5caba845612f7caff7c01"
+      },
+      "before": {
+        "raw": 2301414,
+        "gzip9": 921051,
+        "parts": {
+          "shell": 31946,
+          "program": 526079,
+          "sounds": 6230,
+          "images": 102794,
+          "models": 763254,
+          "assetIndex": 64,
+          "runtime": 871047
+        }
+      },
+      "after": {
+        "raw": 1542021,
+        "gzip9": 568151,
+        "parts": {
+          "shell": 31946,
+          "program": 230119,
+          "sounds": 6230,
+          "images": 102794,
+          "models": 295570,
+          "assetIndex": 64,
+          "runtime": 875298
+        }
+      }
+    },
+    "Zephyr": {
+      "parity": {
+        "images": 2,
+        "models": 19,
+        "textures": "6d61a0af0a51c456ffdeff50f2c9ae9428b332e6170d3eb2fa2e0aef344a795a",
+        "geometry": "4a617b85068e565aeac2f71afc79e3993a64d81485c81ff56b1538c67728cc1d",
+        "gpu": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "inputs": "30aee9b886a1004d4cfd06b026eeeed97794ec3d86411b2030ca0ea8d113bd14"
+      },
+      "before": {
+        "raw": 2120250,
+        "gzip9": 1074231,
+        "parts": {
+          "shell": 31946,
+          "program": 165386,
+          "sounds": 1441,
+          "images": 556567,
+          "models": 556998,
+          "assetIndex": 99,
+          "runtime": 807813
+        }
+      },
+      "after": {
+        "raw": 1892576,
+        "gzip9": 973205,
+        "parts": {
+          "shell": 31946,
+          "program": 88103,
+          "sounds": 1441,
+          "images": 542143,
+          "models": 417610,
+          "assetIndex": 99,
+          "runtime": 811234
+        }
+      }
+    },
+    "DockingBay": {
+      "parity": {
+        "images": 0,
+        "models": 0,
+        "textures": "643d5437104296e21d906ecb15b2c96ad278f20cfc4af53b12bb6069bd853726",
+        "geometry": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "gpu": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "inputs": "07f08aca88428ed412e093d4250b7d53e27acde87bcc4b16ead20c11d7480831"
+      },
+      "before": {
+        "raw": 940097,
+        "gzip9": 232199,
+        "parts": {
+          "shell": 11351,
+          "program": 133379,
+          "sounds": 200,
+          "images": 0,
+          "models": 0,
+          "assetIndex": 0,
+          "runtime": 795167
+        }
+      },
+      "after": {
+        "raw": 856715,
+        "gzip9": 230801,
+        "parts": {
+          "shell": 11351,
+          "program": 47102,
+          "sounds": 200,
+          "images": 0,
+          "models": 0,
+          "assetIndex": 0,
+          "runtime": 798062
+        }
+      }
+    },
+    "DockingBayLit": {
+      "parity": {
+        "images": 0,
+        "models": 0,
+        "textures": "643d5437104296e21d906ecb15b2c96ad278f20cfc4af53b12bb6069bd853726",
+        "geometry": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "gpu": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "inputs": "d2fb638a30e9fe540c93bfc829a774f30733edf6ea6c88312b3e9093a3842a42"
+      },
+      "before": {
+        "raw": 956785,
+        "gzip9": 235814,
+        "parts": {
+          "shell": 11351,
+          "program": 135227,
+          "sounds": 200,
+          "images": 0,
+          "models": 0,
+          "assetIndex": 0,
+          "runtime": 810007
+        }
+      },
+      "after": {
+        "raw": 872346,
+        "gzip9": 234319,
+        "parts": {
+          "shell": 11351,
+          "program": 47893,
+          "sounds": 200,
+          "images": 0,
+          "models": 0,
+          "assetIndex": 0,
+          "runtime": 812902
+        }
+      }
+    },
+    "Switchyard": {
+      "parity": {
+        "images": 0,
+        "models": 0,
+        "textures": "643d5437104296e21d906ecb15b2c96ad278f20cfc4af53b12bb6069bd853726",
+        "geometry": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "gpu": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "inputs": "e554f1fdfaba4750a2fd6b75677c82d107d5a7afdb1a1846471cdbe166224361"
+      },
+      "before": {
+        "raw": 342641,
+        "gzip9": 89088,
+        "parts": {
+          "shell": 11351,
+          "program": 36421,
+          "sounds": 296,
+          "images": 0,
+          "models": 0,
+          "assetIndex": 0,
+          "runtime": 294573
+        }
+      },
+      "after": {
+        "raw": 331911,
+        "gzip9": 88741,
+        "parts": {
+          "shell": 11351,
+          "program": 24922,
+          "sounds": 296,
+          "images": 0,
+          "models": 0,
+          "assetIndex": 0,
+          "runtime": 295342
+        }
+      }
+    }
+  }
+}

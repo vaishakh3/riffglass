@@ -4,6 +4,8 @@ Use the [revision map](../release/revision-map.tsv) to match a commit in a raw r
 
 [**Matched frames against Three.js r187**](stages.md) · Courtyard, 72 mantas and 72 moths on WebGL2 and WebGPU. The comparison includes the paired timing samples, pictures, geometric errors, asset sizes and reproduction commands.
 
+[**Standalone game download size**](web-transfer.md) · Seven published games and three controls. Compare complete pages, gzip sizes and decoded assets side by side.
+
 [**Simulation across nine routes**](game-steps-4/README.md) · The proposed runtime change reduced CPU time on three primary routes but missed two latency checks. Read the decision and replay it from 108 raw records.
 
 [**Moving shadows**](game-shadows/README.md) · Fewer draw calls still cost more time on a moving view. See the rejected change, all six recordings and a verifier.
