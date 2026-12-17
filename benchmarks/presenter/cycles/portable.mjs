@@ -1,6 +1,7 @@
 // CPU-only presenter interchange check. Run with --expose-gc and a 1768 MiB old heap.
 // Arguments: the editable Mira project directory and, optionally, sample.mjs output.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { takeDigest } from './take.mjs';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -12,10 +13,27 @@ import { pngPixels } from '../../../src/png-input.mjs';
 const args = process.argv.slice(2);
 const mapped = args.at(-1) === '--normal-map';
 if (mapped) args.pop();
+const peaks = args.at(-1) === '--joint-peaks';
+if (peaks) args.pop();
+const replay = args.at(-1) === '--replay';
+if (replay) args.pop();
 const [project, capture] = args;
-const film = openProject(resolve(project)).film('Mira');
+assert.ok(project && args.length <= 2 && (!replay || (capture && !peaks && !mapped)),
+  'Expected PROJECT [CAPTURE] [--joint-peaks] [--normal-map] or PROJECT CAPTURE --replay');
+const film = replay ? { frames: 120, fps: 24, seconds: 5 } : openProject(resolve(project)).film('Mira');
 const report = JSON.parse(readFileSync(resolve(project, 'performance.json')));
-const frames = [...new Set([0, report.lipContact?.widestOpening?.frame ?? 14,
+function peakFrames() {
+  const frames = new Set();
+  for (const joint of [report.labiodental, report.tongueLift]) {
+    const keys = joint?.pitchFrames?.filter(([i]) => i < film.frames) ?? [];
+    const peak = Math.max(0, ...keys.map(([, angle]) => Math.abs(angle)));
+    const matches = keys.filter(([, angle]) => Math.abs(angle) === peak);
+    if (peak) frames.add(matches[Math.floor(matches.length / 2)][0]);
+  }
+  assert.ok(frames.size, 'No active lip or tongue joint');
+  return [...frames];
+}
+const frames = peaks ? peakFrames() : [...new Set([0, report.lipContact?.widestOpening?.frame ?? 14,
   report.closedLipFrames[0] ?? 27, report.fullBlinkFrames[0] ?? 40, 104, 119])];
 let width = 540, height = 960;
 
@@ -62,7 +80,7 @@ const [clip] = animations;
 assert.equal(clip.name, 'Mira');
 assert.equal(clip.duration, film.seconds);
 const mixer = new AnimationMixer(scene);
-mixer.clipAction(clip).setLoop(LoopOnce, 1).play();
+const action = mixer.clipAction(clip).setLoop(LoopOnce, 1).play();
 
 const meshes = new Map(), skins = {}, shapes = {}, tangentTargets = {};
 const key = (name, p) => name + '/' + p.extras.riffglassPart;
@@ -179,10 +197,19 @@ function compare(frame) {
   return { frame, corners, maxMetres, maxNormalVector, maxWeight, tangents, ...(maps && { normalMaps: maps.report() }) };
 }
 
-const samples = [];
-for (const frame of frames) {
-  globalThis.gc?.();
-  samples.push(compare(frame));
-  console.error('Checked',frame,'peak MiB',Math.ceil(process.resourceUsage().maxRSS/1024));
+if (replay) {
+  const { replay: check } = await import('./replay.mjs');
+  const alignment = readFileSync(resolve(project, 'speech.json'));
+  const result = await check({ file, scene, parser, clip, mixer, action, report, alignment, meshes });
+  console.log(JSON.stringify({ revision: REVISION, parts: meshes.size, ...result }, null, 2));
+} else {
+  const samples = [];
+  for (const frame of frames) {
+    globalThis.gc?.();
+    samples.push(compare(frame));
+    console.error('Checked',frame,'peak MiB',Math.ceil(process.resourceUsage().maxRSS/1024));
+  }
+  // Hash the GLB payload alone, exactly as in --replay.
+  const glb = mapped ? createHash('sha256').update(new Uint8Array(file.data)).digest('hex') : undefined;
+  console.log(JSON.stringify({ revision: REVISION, parts: meshes.size, glb, skins, shapes, tangentTargets, samples }, null, 2));
 }
-console.log(JSON.stringify({ revision: REVISION, parts: meshes.size, skins, shapes, tangentTargets, samples }, null, 2));

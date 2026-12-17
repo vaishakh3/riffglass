@@ -283,3 +283,67 @@ Append `--normal-map` to the `portable.mjs` command for a CPU estimate at visibl
 For each part with tangent targets, `normalMaps.parts` gives the assisted tangent error across all indexed corners and the number of visible samples. When a normal map is present, `stock` and `assisted` give angular errors in the resulting shading normal against the frozen SDK frame. A zero-length frame has no direction and counts as invalid. Means and maxima are null when there are no valid pixels.
 
 The [probe](normal-map.mjs) uses the frozen perspective camera, triangle positions and opaque depth for both cases. It interpolates the frame and UVs with perspective correction and samples the same loaded texture, transform and strength. All three cases use Three.js WebGL’s tangent-space convention. Riffglass projects the tangent onto the shading plane in its own renderer, so this comparison isolates playback in Three.js. It uses the base texture level and one sample per pixel, up to 2,097,152 pixels. It assumes the presenter stays between the near and far planes. It does not measure final pixel colors, mip filtering, lighting or GPU performance.
+
+### Replay a fitted cast in Three.js
+
+Follow the [portrait setup](../PORTRAIT.md#two-speaking-takes). The measurements
+below use portraits baked at `5cd8b50` with `--orbital-support --lower-crease`.
+Keep the capture and checker together on the current checkout. For each actor,
+start from a fresh output folder.
+
+```sh
+set -e
+p=benchmarks/presenter
+c="$p/cycles"
+export OPENBLAS_NUM_THREADS=1
+for actor in mara nari simone; do
+  ref="$p/portrait/fixtures/$actor"
+  m="../$actor-portable"
+  mkdir "$m"
+  python3 -B "$p/reconstruct.py" "$ref/$actor.png" "$ref/landmarks.json" "$m/identity" --orbital-support --lower-crease
+  for t in a b; do
+    sed "s/Portrait(\"mara\")/Portrait(\"$actor\")/" "$p/lines/mara-$t.rg" > "$m/$t.rg"
+    python3 -B "$p/read.py" "$m/$t.rg" "$m/$t" --identity "$m/identity" \
+      --short-vowels --labiodental --tongue-lift --no-player
+    project="$m/$t/project"
+    node --max-old-space-size=1768 "$c/sample.mjs" . "$project" Mira 540 960 1 > "$m/${t}540.bin"
+    node "$c/portable.mjs" "$project" "$m/${t}540.bin" --replay > "$m/$t-replay.json"
+    node --expose-gc --max-old-space-size=1768 "$c/portable.mjs" "$project" "$m/${t}540.bin" --normal-map > "$m/$t-portable.json"
+  done
+  node --input-type=module - "$m" <<'JS'
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const [a, b] = ['a', 'b'].map(t => JSON.parse(readFileSync(process.argv[2] + '/' + t + '-replay.json')));
+assert.ok(a.identity && a.line !== b.line);
+assert.equal(a.identity, b.identity);
+assert.deepEqual(a.models, b.models);
+JS
+done
+mara=../mara-portable
+node --expose-gc --max-old-space-size=1768 "$c/portable.mjs" "$mara/a/project" "$mara/a540.bin" --joint-peaks --normal-map
+```
+
+`--replay` reads an existing 24 fps motion-key capture and validates its GLB.
+It compares Three’s translations, quaternion components and shape weights to
+the stored channels, then checks the 120 display times, aligned M/B/P seal
+boundaries, blinks, reverse and shuffled seeks, the held end and a restart.
+At exactly five seconds the action pauses. Reset and play it again before
+seeking. This pass evaluates controls. The separate `--normal-map` run checks
+the posed geometry against fresh SDK freezes. Use `--joint-peaks` to sample
+the strongest active lower-lip and tongue pitches instead of the usual six
+frames. A tied maximum uses the middle matching key, rounded up.
+
+On the three fitted portraits at 540 × 960, Three.js r187 replayed 2,715
+stored times across six clips with exact weights. At 720 frame starts the
+largest weight difference was 0.00000135. All 33 distinct M/B/P boundaries
+across the three first readings had full seal weight. The second line has
+no M/B/P. The extra F joint in the first reading changes the exported skin
+bindings while the six source model hashes stay fixed within each pair.
+
+Across the usual 36 poses and 13,119,048 indexed corners, the largest position
+difference was 0.000055 mm. Stock Three skipped the eight Face tangent targets.
+Of 2,930,397 visible Face normal-map samples, 15,220 differed from the frozen
+reference by over 1° (maximum 6.25°). With the helper, none did (maximum below
+0.000005°). The separate Mara joint check at frames 29 and 38 also passed.
+These are CPU geometry and shading-direction checks. They cannot establish
+render speed, GPU image parity, lip contact geometry or perceived realism.
