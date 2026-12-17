@@ -1,0 +1,33 @@
+{
+  "revision": "b2097316b2e2b81914c160cf6ff636bc8d5198af",
+  "sdk": "799bde4446932abcc5c67e01095b23f16004ac77c268799cfcd27c15e9f209c1",
+  "props": [
+    {
+      "parts": 10,
+      "fields": 6,
+      "frontHits": [621, 621],
+      "triangles": [3456, 12],
+      "accepted": 35,
+      "excluded": 93
+    },
+    {
+      "parts": 10,
+      "fields": 6,
+      "frontHits": [480, 480],
+      "triangles": [3576, 12],
+      "accepted": 35,
+      "excluded": 93
+    }
+  ],
+  "sha256": {
+    "protocol": "69bc2ce4a571ef33ec561523e3acb3f71778eb5b3117d3d092eb0d077d678a91",
+    "models": "9a61f38eb8d35cea5657611842a8af3be0b80b2fb75024ea41bd905fda2d942a",
+    "requests": "b9797bcddae6cee1ee9460410ef6255fe4aa8d5fe07cde85620ae9448bdccaab",
+    "assets": "8bb8b1cbc04c89be3c77403a660f6ac2564417fcfa457ae6a5439ae637655966",
+    "bundle": "b1806669bf2b72b94da140bd7b85f7832f3d1cd6d55bf476c57ed771a0fefbec",
+    "plan": "596380c3bd74d926fc1c6e39a03cff354dedaa9b725ad88f694edd19d80fa57d",
+    "deck": "7a11598f3e5c3f5172653e173599f99a1cee7db4be3eacc22d7908d4fc515633",
+    "audit": "0af122bbd55d319ad0d904327e089f872d890435659c49630f7f17e877cb7e1d",
+    "schedule": "1225a194bc6c25b074ed8fbfd3dcf6bf1c6cc66caa97c8d30202976d26d1b3b9"
+  }
+}
