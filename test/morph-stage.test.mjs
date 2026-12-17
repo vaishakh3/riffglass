@@ -213,6 +213,31 @@ test('a shape-only draw omits the joint attributes and uploads one weight record
   assert.equal(pack([at(0.15), at(0.55), at(0.8)]).bytes, 144);
 });
 
+test('one rigid shape table stays equivalent to the mixed route across holds, edits and seeks', () => {
+  const { sample } = study(), pack = graphics.stageSkins(), mixed = graphics.stageSkins();
+  const first = sample(0.12).objects[3], last = sample(0.94).objects[3];
+  const [fallback] = sample(0.42, 'defaultNormals').objects;
+  const rest = first.morph.rest;
+  const edited = { morph: { rest, amounts: [['slide', 1], ['turn', -0.25], ['slide', -0.5]] },
+    position: first.position, yaw: first.yaw, scale: first.scale };
+  const alias = { ...edited, morph: { rest, amounts: [['slide', -0.5], ['turn', -0.25]] } };
+  const rows = frame => frame.objects.filter(o => o !== fallback).map(({ skinBox, jointBase }) => [skinBox, jointBase]);
+  for (const group of [[first, last, first, edited, alias], [first, last, first, edited, alias],
+    [last, first, fallback], [alias, edited], [first], [first, last, first, edited, alias]]) {
+    const a = pack(group), b = mixed([...group, fallback]);
+    assert.deepEqual(rows(a), rows(b));
+    assert.deepEqual(a.data, b.data);
+    for (const field of ['actors', 'poses', 'bytes', 'first', 'last', 'revision', 'morphs']) {
+      assert.deepEqual(a[field], b[field], field);
+    }
+    if (group.length === 5) {
+      assert.equal(a.poses, 3);
+      assert.equal(a.objects[3].skinBox, a.objects[4].skinBox);
+    }
+  }
+  assert.equal(pack([fallback, fallback]).objects[0], fallback);
+});
+
 test('rigid, skinned and fallback slots stay aligned, including a repeated object', () => {
   const { sample } = study(), pack = graphics.stageSkins();
   const [actor, , , first, floor] = sample(0.37).objects;

@@ -168,11 +168,61 @@ export function createMorphTargets({ stageGeometry, compactSkin, skinBoxes, skin
     return chosen;
   }
 
+  function poseFor(amounts, names, entry, offset, motion, matches, rigidPoses) {
+    // Compare the complete vector, including signed weights, without
+    // formatting every scalar as text. A numeric hash only selects a
+    // bucket. Different poses can have the same sum.
+    const header = [0, 0, 0, 0, 0, 0, 0, 0, offset, names.length, motion ? 0 : 1, entry.axes];
+    for (let i = 0; i < amounts.length; i++) {
+      const pair = amounts[i];
+      const index = i < names.length && pair[0] === names[i] ? i : names.indexOf(pair[0]);
+      if (index >= 0) header[index] = pair[1];
+    }
+    let sum = 0;
+    for (let i = 0; i < names.length; i++) sum = 31 * sum + header[i];
+    const head = matches.get(sum);
+    let pose = head;
+    while (pose) {
+      let i = 0;
+      while (i < names.length && pose.header[i] === header[i]) i++;
+      if (i === names.length) break;
+      pose = pose.next;
+    }
+    if (!pose) {
+      // The first two vec4s hold eight amounts. The third addresses a
+      // shared table, which stays resident across changing expressions.
+      // A shape without a rig needs no joint attributes or joint rows.
+      if (motion) {
+        pose = { header, rigid: false, drawMesh: entry.drawMesh, boxes: shifted(entry, header), rows: skinRows(motion), next: head };
+      } else {
+        pose = { header, rigid: true, drawMesh: entry.drawMesh, volume: rigidVolume(entry, header), slot: rigidPoses?.length, next: head };
+        rigidPoses?.push(pose);
+      }
+      matches.set(sum, pose);
+    }
+    return pose;
+  }
+
   function frame(objects) {
+    const instances = new Array(objects.length);
+    let rigidPoses = [];
+    // A rigid crowd may have just one shared rest mesh. The layout
+    // already guarantees it fits the table budget in isolation. Keep
+    // the same slot and weight checks without per-actor table lookups.
+    const rest = objects[0]?.morph?.rest;
+    if (rest && objects.every(o => !o.actor && o.morph?.rest === rest)) {
+      const info = layout(rest);
+      if (!info?.size || info.size > limit) return;
+      const entry = prepare(rest, info, true), matches = new Map();
+      for (let i = 0; i < objects.length; i++) {
+        instances[i] = poseFor(objects[i].morph.amounts, info.names, entry, 0, undefined, matches, rigidPoses);
+      }
+      return { tables: [entry.table], instances, size: entry.table.length / 12, count: info.names.length, actors: objects.length, rigidPoses };
+    }
     // Keep slots aligned with the draw list. The same object can occur
     // more than once, and some entries take the CPU fallback.
-    const tables = new Map(), instances = new Array(objects.length), variants = new Map();
-    let rigidPoses = [], size = 0, count = 0, actors = 0;
+    const tables = new Map(), variants = new Map();
+    let size = 0, count = 0, actors = 0;
     visit(objects, (index, info, motion, base) => {
       const { morph } = objects[index];
       let entry = tables.get(base);
@@ -188,38 +238,7 @@ export function createMorphTargets({ stageGeometry, compactSkin, skinBoxes, skin
       const key = motion ?? base;
       let matches = variants.get(key);
       if (!matches) variants.set(key, matches = new Map());
-      // Compare the complete vector, including signed weights, without
-      // formatting every scalar as text. A numeric hash only selects a
-      // bucket. Different poses can have the same sum.
-      const header = [0, 0, 0, 0, 0, 0, 0, 0, entry.offset, info.names.length, motion ? 0 : 1, entry.axes];
-      for (let i = 0; i < morph.amounts.length; i++) {
-        const pair = morph.amounts[i];
-        const index = i < info.names.length && pair[0] === info.names[i] ? i : info.names.indexOf(pair[0]);
-        if (index >= 0) header[index] = pair[1];
-      }
-      let sum = 0;
-      for (let i = 0; i < info.names.length; i++) sum = 31 * sum + header[i];
-      const head = matches.get(sum);
-      let pose = head;
-      while (pose) {
-        let i = 0;
-        while (i < info.names.length && pose.header[i] === header[i]) i++;
-        if (i === info.names.length) break;
-        pose = pose.next;
-      }
-      if (!pose) {
-        // The first two vec4s hold eight amounts. The third addresses a
-        // shared table, which stays resident across changing expressions.
-        // A shape without a rig needs no joint attributes or joint rows.
-        if (motion) {
-          pose = { header, rigid: false, drawMesh: entry.drawMesh, boxes: shifted(entry, header), rows: skinRows(motion), next: head };
-        } else {
-          pose = { header, rigid: true, drawMesh: entry.drawMesh, volume: rigidVolume(entry, header), slot: rigidPoses?.length, next: head };
-          rigidPoses?.push(pose);
-        }
-        matches.set(sum, pose);
-      }
-      instances[index] = pose;
+      instances[index] = poseFor(morph.amounts, info.names, entry, entry.offset, motion, matches, rigidPoses);
       actors++;
     });
     if (size) return { tables: Array.from(tables.values(), entry => entry.table),
