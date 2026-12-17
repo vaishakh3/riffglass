@@ -134,6 +134,7 @@ def versions():
     # External libraries and voice binaries belong to the fixed local environment.
     runtime = [p for p in HERE.glob("*.py") if not p.name.startswith(("test_", "check_"))]
     utilities = "pair campaign sequence sequence_check assemble proof_pair validate_portrait filmcheck".split()
+    utilities.append("trace")
     runtime = [p for p in runtime if p.stem not in utilities]
     motion = "read speech delivery narration phrasing cues build timing handheld fixation native_seat".split()
     baking = [p for p in runtime if p.stem not in motion]

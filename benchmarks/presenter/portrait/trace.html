@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'sha256-RYMMKz9KKneObe4mBMXgu+esiKdLdB+HxKgzbi/dQDE='; script-src 'sha256-aRfB97KB02uFJzpaSxHkhbCQZIxdRFLdi9wtl6MFWUE='; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Portrait trace · Riffglass</title>
+<style>
+:root {
+  color-scheme: dark;
+  --paper:#181c20; --panel:#20252a; --stroke:#373e44; --muted:#b1bbc0;
+  --mint:#a3f6d0; --gold:#ffc183; --white:#f1f5f5;
+  font:14px/1.4 system-ui,sans-serif;
+  background:#121518; color:var(--white);
+}
+* { box-sizing:border-box }
+body { margin:0; min-height:100dvh; display:flex; flex-direction:column }
+header,.row,footer,.tools,.legend { display:flex; align-items:center; gap:10px }
+header { min-height:64px; padding:12px 22px; background:var(--paper); border-bottom:1px solid var(--stroke) }
+h1,h2,p { margin:0 }
+h1 { font-size:16px; font-weight:600; letter-spacing:-.3px }
+h2 { font-size:17px; letter-spacing:-.25px }
+strong { font-weight:650 }
+small,.small,summary { font-size:12px; color:var(--muted) }
+.mono,output,input[type=number],kbd { font:13px/1.4 ui-monospace,"SFMono-Regular",Consolas,monospace; font-variant-numeric:tabular-nums }
+.mono { color:var(--muted); font-size:12px }
+.spacer { flex:1 }
+.between { justify-content:space-between }
+.gap { gap:5px }
+svg { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round }
+.logo { width:29px; height:29px; color:var(--mint) }
+button,select,input[type=number] {
+  font:inherit; color:inherit; background:var(--panel); border:1px solid var(--stroke);
+  border-radius:7px; min-height:36px; padding:6px 11px; min-width:0;
+}
+button { display:inline-flex; align-items:center; justify-content:center; gap:7px; font-weight:550; cursor:pointer }
+button:disabled { opacity:.45; cursor:default }
+button:not(:disabled):hover,select:hover { border-color:#708087; background:#2b3238 }
+button.icon { min-width:36px; padding:7px }
+button.primary { color:#123329; background:var(--mint); border-color:transparent; padding-inline:16px }
+button.primary:not(:disabled):hover { background:#ccffe6 }
+button[aria-pressed=true] { color:var(--mint); background:#244139; border-color:#487767 }
+:focus-visible { outline:2px solid var(--mint); outline-offset:3px }
+main { display:grid; grid-template-columns:minmax(0,1fr) 340px; flex:1; min-height:0 }
+.stage { display:flex; flex-direction:column; min-width:0; min-height:0 }
+.tools,footer { min-height:54px; padding:8px 16px; gap:6px; background:#171b1e }
+.tools { border-bottom:1px solid #2b3035 }
+.tools button { min-height:34px; font-size:13px }
+#level { min-width:48px; text-align:center }
+#space { flex:1; position:relative; min-height:400px; overflow:hidden; background:radial-gradient(#2e3539 .85px,transparent 1px) 0 0/16px 16px }
+canvas { position:absolute; inset:0; width:100%; height:100%; cursor:crosshair; touch-action:none }
+canvas:focus-visible { outline-offset:-3px }
+canvas.pan { cursor:grab }
+canvas:active { cursor:grabbing }
+footer { justify-content:space-between; min-height:44px; padding:9px 18px; border-top:1px solid #2b3035; color:var(--muted); font-size:12px }
+.legend { gap:14px }
+.legend span { display:flex; align-items:center; gap:7px }
+.legend span::before { content:""; width:8px; height:8px; background:var(--mint); border-radius:50% }
+.legend span+span::before { background:var(--gold); border-radius:1px; transform:rotate(45deg) }
+aside { border-left:1px solid var(--stroke); background:var(--paper); padding:20px; display:flex; flex-direction:column; gap:17px }
+#identity { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:18ch; text-transform:capitalize }
+#state { color:var(--muted); font-size:12px }
+#state.changed { color:var(--gold) }
+.tabs { display:flex; gap:3px; padding:3px; background:#101316; border-radius:9px }
+.tabs button { flex:1; border:0; font-size:13px; background:transparent; color:var(--muted) }
+.tabs button[aria-pressed=true] { background:#30383d; color:var(--white); box-shadow:0 1px 4px #0004 }
+label,.stack { display:grid; gap:6px; min-width:0 }
+label,.label { color:var(--muted); font-size:13px }
+select,input[type=number] { width:100%; color:var(--white); font-size:14px }
+select { font-weight:550; text-overflow:ellipsis }
+input[type=number] { font-family:ui-monospace,monospace }
+input[type=range],input[type=checkbox] { accent-color:var(--mint); cursor:pointer }
+input[type=range] { flex:1; min-width:0; margin:0; min-height:36px }
+input[type=checkbox] { width:18px; height:18px; margin:0 }
+#confidence { width:86px }
+.coords { display:grid; grid-template-columns:1fr 1fr; gap:12px }
+#properties,#vertices { display:grid; gap:14px }
+#properties { border-top:1px solid var(--stroke); padding-top:16px }
+#vertices button { flex:1 }
+#vertices #vertex { width:75px }
+#status { margin-top:auto; font-size:13px; padding:11px 12px; border-left:2px solid var(--mint); background:#1d302b; color:#c4f7df }
+#status.issue { background:#362a20; color:#ffdaa8; border-color:var(--gold) }
+details { border-top:1px solid var(--stroke); padding-top:12px }
+summary { cursor:pointer; color:var(--gold); font-size:13px }
+#tips { padding-left:16px; margin:10px 0 0; font-size:13px; color:var(--muted); overflow-wrap:anywhere }
+#tips li+li { margin-top:7px }
+dialog { width:min(460px,92vw); padding:22px; background:var(--paper); color:var(--white); border:1px solid #485259; border-radius:14px }
+dialog::backdrop { background:#0009 }
+dialog p { margin-top:14px; color:#c5ced2 }
+kbd { background:#30373c; border-radius:4px; padding:2px 5px; color:var(--white) }
+[hidden] { display:none!important }
+@media(min-width:761px) {
+  body { height:100dvh }
+  #space { min-height:0 }
+  aside { overflow:auto }
+}
+@media(max-width:980px) {
+  .wide { display:none }
+  main { grid-template-columns:minmax(0,1fr) 315px }
+  .tools,header { padding-inline:10px }
+}
+@media(max-width:760px) {
+  main { display:flex; flex-direction:column }
+  header { min-height:54px; padding-block:8px; gap:7px }
+  h1 { font-size:14px }
+  .logo { width:24px }
+  button.primary { padding-inline:10px; font-size:13px }
+  #space { height:52dvh; min-height:280px; flex:auto }
+  .tools { padding:6px; gap:3px; flex-wrap:wrap }
+  .tools button.icon { min-width:32px; padding:5px }
+  footer { padding:7px 12px }
+  aside { border-left:0; border-top:1px solid var(--stroke); padding:16px; gap:14px }
+}
+</style>
+</head>
+<body>
+<header>
+  <svg class="logo" viewBox="0 0 30 30" aria-hidden="true"><path d="M3 12V5h7m10 0h7v7M3 18v7h7m10 0h7v-7M7 16l5-5 6 8 5-5"/><circle cx="12" cy="11" r="2" fill="currentColor"/><circle cx="18" cy="19" r="2" fill="currentColor"/></svg>
+  <h1><span class="wide">Riffglass <span class="mono"> / </span></span> Portrait trace</h1>
+  <span class="spacer"></span><span class="wide" id="state">Local file</span>
+  <button id="help" class="icon" aria-label="Controls and privacy" title="Controls and privacy"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 .4-1 1-1 2m0 3v.1"/></svg></button>
+  <button id="download" class="primary" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download JSON</button>
+</header>
+<main>
+  <section class="stage" aria-label="Portrait">
+    <div class="tools">
+      <button class="icon" id="undo" disabled aria-label="Undo" title="Undo (Ctrl or ⌘ Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 4 9l5 5M5 9h9a6 6 0 0 1 0 12h-3"/></svg></button>
+      <button class="icon" id="redo" disabled aria-label="Redo" title="Redo (Shift Ctrl or ⌘ Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 4 5 5-5 5m4-5h-9a6 6 0 0 0 0 12h3"/></svg></button>
+      <button id="hide" class="icon" aria-label="Hide marks" aria-pressed="false" title="Hide marks (H)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12q10-15 20 0-10 15-20 0Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+      <span class="spacer"></span>
+      <button class="icon" id="minus" aria-label="Zoom out" title="Zoom out">−</button>
+      <output id="level" aria-label="Zoom relative to fit">100%</output>
+      <button class="icon" id="plus" aria-label="Zoom in" title="Zoom in">+</button>
+      <button class="icon" id="fit" aria-label="Fit portrait" title="Fit portrait (0)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg><span class="wide">Fit</span></button>
+      <button class="icon" id="focus" aria-label="Zoom to selection" title="Zoom to selection (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></svg></button>
+    </div>
+    <div id="space"><canvas id="portrait" tabindex="0" aria-label="Portrait marks" aria-describedby="how">Edit locations with the fields in the inspector.</canvas></div>
+    <footer>
+      <div class="legend"><span id="fitCount">Fit</span><span id="holdCount">Holdout</span></div>
+      <span class="wide">Drag a mark to move · Drag the image to pan</span><span class="mono" id="size"></span>
+    </footer>
+  </section>
+  <aside aria-label="Inspector">
+    <div class="row between">
+      <h2 id="identity">Portrait</h2>
+      <button id="restore" class="small" disabled>Restore original</button>
+    </div>
+    <div class="tabs" aria-label="Edit layer" role="group">
+      <button id="points" aria-pressed="true">Landmarks</button>
+      <button id="paths" aria-pressed="false">Contours</button>
+    </div>
+    <div class="stack">
+      <div class="row between">
+        <label for="target" id="field">Landmark</label>
+        <div class="row gap">
+          <span id="index" class="mono"></span>
+          <button id="prev" class="icon" aria-label="Previous mark" title="Previous mark ([)">‹</button>
+          <button id="next" class="icon" aria-label="Next mark" title="Next mark (])">›</button>
+        </div>
+      </div>
+      <select id="target"></select>
+      <small id="side">Right and left refer to the subject.</small>
+    </div>
+    <div id="vertices" hidden>
+      <div class="row between">
+        <label for="vertex">Vertex</label>
+        <input id="vertex" type="number" min="1" step="1">
+        <button id="add">Insert</button><button id="remove">Delete</button>
+      </div>
+      <small id="pathHint"></small>
+    </div>
+    <div class="coords">
+      <label>X position · px<input id="x" type="number" min="0" step="any"></label>
+      <label>Y position · px<input id="y" type="number" min="0" step="any"></label>
+    </div>
+    <div id="properties">
+      <div class="row between">
+        <label class="row" for="visible"><input type="checkbox" id="visible">Visible</label>
+        <label class="row">Set<select id="split"><option value="fit">Fit</option><option value="hold">Holdout</option></select></label>
+      </div>
+      <div class="stack">
+        <label for="confidence">Confidence · 0 to 1</label>
+        <div class="row"><input aria-label="Adjust confidence" id="slider" type="range" min="0" max="1" step=".01"><input id="confidence" type="number" min="0" max="1" step="any"></div>
+      </div>
+    </div>
+    <small id="how">Click a mark to select it. Click elsewhere on the portrait to place it. Arrow keys nudge one pixel.</small>
+    <details id="notes" hidden><summary id="noteLabel">Review notes</summary><ul id="tips"></ul></details>
+    <p id="status" role="status" aria-live="polite">Opening the embedded portrait…</p>
+  </aside>
+</main>
+<dialog aria-labelledby="helpTitle">
+  <div class="row between"><h2 id="helpTitle">Tracing controls</h2><button id="close">Close</button></div>
+  <p>Each side belongs to the subject. Their right eye is on the left of an upright portrait. Green circles guide fitting. Amber diamonds stay out of the fit for evaluation. Crosses are hidden or have zero confidence.</p>
+  <p>Drag a mark, click to place it, or edit the X and Y fields. Focus the portrait and use the arrow keys to nudge. Hold <kbd>Shift</kbd> for 5 px or <kbd>Alt</kbd> for 0.1 px.</p>
+  <p>Scroll to zoom. Drag the background or hold <kbd>Space</kbd> while dragging to pan. <kbd>F</kbd> centers the selection. <kbd>0</kbd> fits the portrait. <kbd>H</kbd> hides marks.</p>
+  <p>Use <kbd>[</kbd> and <kbd>]</kbd> to step through landmarks or vertices. Undo with <kbd>Ctrl / ⌘ Z</kbd> and add <kbd>Shift</kbd> to redo.</p>
+  <p>Edits stay in this tab until you download the JSON. The HTML contains the full portrait. Keep it private and retain the original image for fitting.</p>
+</dialog>
+<script type="application/json" id="payload">__RIFFGLASS_TRACE__</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const canvas = $('portrait'), ctx = canvas.getContext('2d'), photo = new Image();
+const marksLayer = $('points'), pathLayer = $('paths');
+const {image, marks, review} = JSON.parse($('payload').textContent);
+const {width: W, height: H} = marks.image;
+const right = 'Subject’s right · image left', left = 'Subject’s left · image right';
+const anchorLabels = {
+  OuterEye:'outer eye corner', InnerEye:'inner eye corner', LidTop:'upper eyelid', LidBase:'lower eyelid',
+  tip:'Nose tip', Wing:'nose wing', Nostril:'nostril', Corner:'mouth corner', seam:'Lip seam',
+  Peak:'lip peak', Iris:'iris center', Rim:'nostril rim', upperLip:'Upper lip', lowerLip:'Lower lip',
+  noseBase:'Nose base', Ear:'ear', Lobe:'earlobe'
+};
+const names = Object.keys(marks.points);
+const anchorName = key => {
+  const side = key.match(/^(right|left)/)?.[0] || '';
+  return (side ? side === 'right' ? 'Right ' : 'Left ' : '') + (anchorLabels[key.slice(side.length)] || key);
+};
+// The outline consists of the hairline prefix followed by the jaw. Present
+// these as two paths so the same physical point never has two drag handles.
+const paths = [
+  ['hairline', 'Hairline', 4], ['outline', 'Jaw and cheeks', 8],
+  ['brows', 'Right brow', 5, 0], ['brows', 'Left brow', 5, 1],
+  ['eyes', 'Right eye', 3, 0], ['eyes', 'Left eye', 3, 1], ['iris', 'Iris centers', 2],
+  ['nose', 'Nose bridge', 2], ['nostrils', 'Right nostril', 3, 0], ['nostrils', 'Left nostril', 3, 1],
+  ['lips', 'Lip outline', 5], ['seam', 'Mouth seam', 2]
+].filter(([key]) => key in marks.contours);
+const isPolygon = key => ['eyes','brows','nostrils','lips'].includes(key);
+const required = ['rightOuterEye', 'rightInnerEye', 'leftInnerEye', 'leftOuterEye', 'rightCorner', 'leftCorner', 'tip', 'seam'];
+const active = p => p.visible && p.confidence > 0;
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+const original = JSON.stringify(marks), undo = [], redo = [];
+let saved = original, doc = marks, mode = 'points', name = names[0], curve = 0, vertex = 0;
+let zoom = 1, cx = W / 2, cy = H / 2, hidden = false, panning = false, drag, ready = false;
+const contour = () => mode === 'paths';
+function coords(i = curve) {
+  const [key,,,side] = paths[i], c = doc.contours;
+  if (key === 'outline') return c.outline.slice(c.hairline.length);
+  return side === undefined ? c[key] : c[key][side];
+}
+const selected = () => contour() ? coords()[vertex] : doc.points[name].xy;
+const label = () => contour() ? paths[curve][1] + ' · ' + (vertex + 1) : anchorName(name);
+function editCurve(change) {
+  const c = doc.contours, jaw = coords(1), key = paths[curve][0];
+  change(key === 'outline' ? jaw : coords());
+  if (key === 'hairline' || key === 'outline') c.outline = c.hairline.concat(jaw);
+}
+function move(x, y) {
+  const xy = [clamp(x, 0, W - 1), clamp(y, 0, H - 1)];
+  if (contour()) editCurve(path => { path[vertex] = xy; });
+  else doc.points[name].xy = xy;
+}
+function snapshot() { return {data: JSON.stringify(doc), name, mode, curve, vertex}; }
+function record(before) {
+  if (before.data !== JSON.stringify(doc)) {
+    undo.push(before);
+    if (undo.length > 80) undo.shift();
+    redo.length = 0;
+  }
+  update();
+}
+function edit(fn) { const before = snapshot(); fn(); record(before); }
+function historyStep(from, to) {
+  if (!from.length || drag) return;
+  to.push(snapshot());
+  const state = from.pop();
+  doc = JSON.parse(state.data);
+  ({name, mode, curve, vertex} = state);
+  reveal();
+  update();
+}
+function area(poly) {
+  return Math.abs(poly.reduce((sum,[x,y],i) => {
+    const [u,v] = poly[(i+1) % poly.length];
+    return sum + x * v - y * u;
+  }, 0)) / 2;
+}
+function span(values) { return Math.max(...values) - Math.min(...values); }
+// Mirror source.validate's editable constraints. Image metadata, template
+// keys and style come from the validated input and cannot be edited here.
+function issue(fit, hold) {
+  const p = doc.points, c = doc.contours;
+  for (const k of required) {
+    if (!active(p[k]) || p[k].set !== 'fit') return anchorName(k) + ' needs to be visible in Fit with positive confidence.';
+  }
+  if (fit < 12) return 'Keep at least 12 visible fit landmarks with positive confidence.';
+  if (!hold) return 'Reserve one visible holdout with positive confidence.';
+  const [r,l] = c.iris, distance = l[0] - r[0];
+  if (distance < 80 || Math.abs(l[1]-r[1]) > 0.17 * distance) return 'Check the iris contour. Centers need 80 px of separation and nearly level eyes.';
+  if (!(p.rightOuterEye.xy[0] < r[0] && r[0] < p.rightInnerEye.xy[0] && p.rightInnerEye.xy[0] < p.leftInnerEye.xy[0] &&
+        p.leftInnerEye.xy[0] < l[0] && l[0] < p.leftOuterEye.xy[0])) return 'Keep each iris contour center between the corresponding eye corners.';
+  if (!(Math.max(r[1],l[1]) < p.tip.xy[1] && p.tip.xy[1] < p.seam.xy[1] &&
+        p.seam.xy[1] < Math.max(...c.outline.map(v => v[1])))) return 'Check the height of the nose tip, lip seam and chin.';
+  if (c.hairline[0][0] >= c.hairline.at(-1)[0]) return 'Trace the hairline from image left to right.';
+  const jaw = coords(1).map(v => v[1]), chin = jaw.indexOf(Math.max(...jaw));
+  if (chin < 2 || jaw.length - chin <= 2 || span(jaw) < 16) return 'Trace both cheeks and the chin along the jaw.';
+  if (span(c.seam.map(v => v[0])) < 4) return 'Draw a mouth seam at least 4 px wide.';
+  if (area(c.outline) < 2) return 'The face outline needs more area.';
+  for (const [i,[key,title]] of paths.entries()) if (isPolygon(key) && area(coords(i)) < 2) return title + ' needs more area.';
+  if (new Blob([JSON.stringify(doc) + '\n']).size > 131072) return 'This file exceeds 128 KiB. Remove extra contour vertices.';
+}
+function update() {
+  const path = contour(), count = path ? coords().length : names.length;
+  const index = path ? vertex : names.indexOf(name);
+  marksLayer.setAttribute('aria-pressed', String(!path));
+  pathLayer.setAttribute('aria-pressed', String(path));
+  $('field').textContent = path ? 'Contour' : 'Landmark';
+  $('index').textContent = (index + 1) + ' / ' + count;
+  if ($('target').dataset.mode !== mode) {
+    $('target').replaceChildren(...(path ? paths.map(([,title], i) => new Option(title, i)) : names.map(k => new Option(anchorName(k), k))));
+    $('target').dataset.mode = mode;
+  }
+  $('target').value = path ? curve : name;
+  $('vertices').hidden = !path;
+  $('properties').hidden = path;
+  const item = doc.points[name], [key,,,side] = paths[curve];
+  const sideID = path ? (key === 'iris' ? vertex : side) : name.startsWith('right') ? 0 : name.startsWith('left') ? 1 : undefined;
+  $('side').textContent = [right,left][sideID] || 'Right and left refer to the subject.';
+  if (path) {
+    $('vertex').max = count;
+    $('vertex').value = vertex + 1;
+    const boundary = key === 'hairline' || key === 'outline';
+    $('add').disabled = key === 'iris' || (boundary ? doc.contours.outline.length : count) >= 256;
+    $('remove').disabled = count <= paths[curve][2];
+    $('pathHint').textContent = boundary ? 'Hairline and jaw share a single outline. Changes stay synchronized.' :
+      key === 'iris' ? 'These two centers guide the eyes. Holdout landmarks stay independent.' : 'Insert a vertex after this one, then drag it into place.';
+  } else {
+    $('confidence').value = $('slider').value = item.confidence;
+    $('visible').checked = item.visible;
+    $('split').value = item.set;
+  }
+  const valid = Object.values(doc.points).filter(active), fit = valid.filter(p => p.set === 'fit').length, hold = valid.length - fit;
+  $('fitCount').textContent = fit + ' fit';
+  $('holdCount').textContent = hold + ' holdout';
+  const problem = issue(fit, hold);
+  $('status').textContent = problem || 'Geometry checks passed. Review placement before fitting.';
+  $('status').classList.toggle('issue', !!problem);
+  $('download').disabled = !ready || !!problem;
+  $('undo').disabled = !undo.length;
+  $('redo').disabled = !redo.length;
+  const data = JSON.stringify(doc), dirty = data !== saved;
+  $('restore').disabled = data === original;
+  $('state').textContent = dirty ? 'Unsaved edits' : saved === original ? 'Local file' : 'Downloaded';
+  $('state').classList.toggle('changed', dirty);
+  canvas.setAttribute('aria-label', 'Portrait marks · ' + label());
+  fields();
+  draw();
+}
+function fields() { const [x,y] = selected(); $('x').value = x; $('y').value = y; }
+const view = () => {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  const scale = zoom * Math.min(w / W, h / H);
+  cx = clamp(cx, Math.min(W/2,w/(2*scale)), Math.max(W/2,W-w/(2*scale)));
+  cy = clamp(cy, Math.min(H/2,h/(2*scale)), Math.max(H/2,H-h/(2*scale)));
+  const x = w/2 - cx*scale, y = h/2 - cy*scale;
+  return { w, h, scale, x, y,
+    screen: ([u,v]) => [x + (u+.5)*scale, y + (v+.5)*scale],
+    source: ([u,v]) => [(u-x)/scale-.5, (v-y)/scale-.5] };
+};
+function handles() {
+  if (contour()) return paths.flatMap((_, i) => coords(i).map((xy, j) => ({i, j, xy, chosen:i===curve && j===vertex})));
+  return names.map(k => ({k, xy:doc.points[k].xy, chosen:k===name}));
+}
+function draw() {
+  if (!ready || !canvas.clientHeight || !canvas.clientWidth) return;
+  const {w,h,scale,x,y,screen} = view();
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const cw = Math.round(w*dpr), ch = Math.round(h*dpr);
+  if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+  ctx.setTransform(cw/w,0,0,ch/h,0,0);
+  ctx.clearRect(0,0,w,h);
+  ctx.drawImage(photo,x,y,W*scale,H*scale);
+  $('level').textContent = Math.round(100*zoom) + '%';
+  $('minus').disabled = zoom <= 1;
+  $('plus').disabled = zoom >= 24;
+  if (hidden) return;
+  ctx.lineJoin = 'round';
+  for (const [i,[key]] of paths.entries()) {
+    if (key === 'iris') continue;
+    const path = coords(i).slice(), lit = contour() && i === curve;
+    if (key === 'outline') path.push(doc.contours.hairline[0]), path.unshift(doc.contours.hairline.at(-1));
+    ctx.beginPath();
+    for (const p of path) ctx.lineTo(...screen(p));
+    if (isPolygon(key)) ctx.closePath();
+    ctx.lineWidth = lit ? 3.5 : 2.8;
+    ctx.strokeStyle = '#0d171c69'; ctx.stroke();
+    ctx.lineWidth = lit ? 1.8 : 1.2;
+    ctx.strokeStyle = lit ? '#afffd8' : contour() ? '#fffb' : '#ffffff85'; ctx.stroke();
+  }
+  const marks = handles();
+  for (const {k,xy,chosen,i} of marks.sort((a,b) => Number(a.chosen)-Number(b.chosen))) {
+    const [u,v] = screen(xy);
+    const p = doc.points[k], inactive = p && !active(p), hold = p?.set === 'hold';
+    const size = chosen ? 5 : p ? 4 : i === curve ? 3.6 : 2.6;
+    ctx.save(); ctx.translate(u,v);
+    if (chosen) {
+      ctx.beginPath(); ctx.arc(0,0,10,0,2*Math.PI);
+      ctx.strokeStyle = '#0c181cd9'; ctx.lineWidth = 4; ctx.stroke();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+    }
+    ctx.beginPath();
+    if (inactive) { ctx.moveTo(-4,-4); ctx.lineTo(4,4); ctx.moveTo(-4,4); ctx.lineTo(4,-4); }
+    else if (hold) { ctx.rotate(Math.PI/4); ctx.rect(-size,-size,size*2,size*2); }
+    else ctx.arc(0,0,size,0,2*Math.PI);
+    ctx.lineWidth = inactive ? 4 : 2; ctx.strokeStyle = '#102021'; ctx.stroke();
+    if (inactive) { ctx.strokeStyle = '#eee'; ctx.lineWidth = 2; ctx.stroke(); }
+    else { ctx.fillStyle = hold ? '#ffc183' : !p && i!==curve ? '#e5f3fa' : '#a3f6d0'; ctx.fill(); }
+    ctx.restore();
+  }
+  // Anchor the label to the selection, offset from the mark, inside the view.
+  const [u,v] = screen(selected());
+  if (u < 0 || u > w || v < 0 || v > h) return;
+  ctx.font = '600 12px system-ui, sans-serif';
+  const title = label(), width = ctx.measureText(title).width+20;
+  const left = clamp(u-width/2,4,w-width-4), top = v > 47 ? v-44 : v+16;
+  ctx.beginPath(); ctx.roundRect(left,top,width,25,6); ctx.fillStyle = '#10181ef2'; ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillText(title,left+10,top+17);
+}
+function center() {
+  const [x,y] = selected();
+  cx=x+.5; cy=y+.5;
+}
+function reveal() {
+  const {screen,w,h} = view(), [u,v] = screen(selected());
+  if (u < 14 || u > w - 14 || v < 14 || v > h - 14) center();
+}
+function changeZoom(factor, at) {
+  const {source,w,h,scale} = view();
+  const [u,v] = at || [w/2,h/2], [x,y] = source([u,v]);
+  const next = clamp(zoom*factor,1,24);
+  cx = x+.5-(u-w/2)*zoom/(scale*next);
+  cy = y+.5-(v-h/2)*zoom/(scale*next);
+  zoom = next;
+  draw();
+}
+function step(direction) {
+  const cycle = (i,n) => (i+direction+n)%n;
+  if (contour()) vertex = cycle(vertex,coords().length);
+  else name = names[cycle(names.indexOf(name),names.length)];
+  reveal(); update();
+}
+const click = (id, fn) => { $(id).onclick = () => { if (!drag) fn(); }; };
+click('fit', () => { zoom=1; draw(); });
+click('focus', () => { center(); zoom = Math.max(3,zoom); draw(); canvas.focus({preventScroll:true}); });
+click('plus', () => changeZoom(1.3));
+click('minus', () => changeZoom(1/1.3));
+click('hide', () => { hidden = !hidden; $('hide').setAttribute('aria-pressed',String(hidden)); draw(); });
+click('undo', () => historyStep(undo,redo));
+click('redo', () => historyStep(redo,undo));
+click('restore', () => edit(() => { doc = JSON.parse(original); vertex = 0; reveal(); }));
+click('prev', () => step(-1));
+click('next', () => step(1));
+for (const layer of ['points','paths']) click(layer, () => { mode = layer; reveal(); update(); });
+$('target').onchange = e => {
+  if (contour()) { curve = Number(e.target.value); vertex = 0; }
+  else name = e.target.value;
+  reveal(); update();
+};
+$('vertex').onchange = e => {
+  if (e.target.value && e.target.validity.valid) vertex = e.target.valueAsNumber - 1;
+  reveal(); update();
+};
+click('add', () => edit(() => {
+  editCurve(path => {
+    const key = paths[curve][0], [x,y] = path[vertex];
+    const [u,v] = path[vertex+1] ?? (isPolygon(key) ? path[0] :
+      key === 'hairline' ? coords(1)[0] : key === 'outline' ? coords(0)[0] : [x,y]);
+    path.splice(++vertex,0,[(x+u)/2,(y+v)/2]);
+  });
+  reveal();
+}));
+click('remove', () => edit(() => {
+  editCurve(path => path.splice(vertex,1));
+  vertex = Math.min(vertex,coords().length-1);
+  reveal();
+}));
+$('x').max = W-1;
+$('y').max = H-1;
+for (const id of ['x','y','confidence']) $(id).onchange = e => {
+  const el = e.target, n = el.valueAsNumber;
+  if (!Number.isFinite(n) || !el.validity.valid) {
+    update();
+    $('status').textContent = 'Enter a number from ' + el.min + ' to ' + el.max + '. The original value was kept.';
+    $('status').classList.add('issue');
+    return;
+  }
+  edit(() => {
+    if (id === 'confidence') doc.points[name].confidence = n;
+    else { const xy = selected().slice(); xy[id === 'x' ? 0 : 1] = n; move(...xy); reveal(); }
+  });
+};
+$('visible').onchange = e => edit(() => { doc.points[name].visible = e.target.checked; });
+$('split').onchange = e => edit(() => { doc.points[name].set = e.target.value; });
+$('slider').oninput = e => { $('confidence').value = e.target.value; };
+$('slider').onchange = e => edit(() => { doc.points[name].confidence = e.target.valueAsNumber; });
+const atPointer = e => { const r = canvas.getBoundingClientRect(); return [e.clientX-r.left,e.clientY-r.top]; };
+const rounded = x => Math.round(x*10)/10;
+canvas.onwheel = e => {
+  if (drag) return;
+  e.preventDefault();
+  changeZoom(Math.exp(-clamp(e.deltaY*(e.deltaMode ? 16 : 1),-200,200)*.002),atPointer(e));
+};
+canvas.onpointerdown = e => {
+  if (drag || !ready || !e.isPrimary || (e.button !== 0 && e.button !== 1)) return;
+  canvas.focus({preventScroll:true});
+  const [u,v] = atPointer(e), {screen,scale} = view();
+  const panOnly = panning || hidden || e.button === 1;
+  let hit, best = e.pointerType === 'touch' ? 18 : 11;
+  if (!panOnly) for (const h of handles()) {
+    const [x,y] = screen(h.xy), dist = Math.hypot(x-u,y-v);
+    if (dist < best || (h.chosen && dist === best)) { hit = h; best = dist; }
+  }
+  if (hit) {
+    if (contour()) { curve = hit.i; vertex = hit.j; }
+    else name = hit.k;
+    update();
+  }
+  drag = {id:e.pointerId,u,v,cx,cy,scale,hit,panOnly,moved:false,before:snapshot()};
+  canvas.setPointerCapture(e.pointerId);
+};
+function dragTo(e) {
+  const [x,y] = atPointer(e), d = drag;
+  if (!d || d.id !== e.pointerId) return;
+  const dx = x-d.u, dy = y-d.v;
+  if (!d.moved && Math.hypot(dx,dy) < 3) return;
+  d.moved = true;
+  if (d.hit) {
+    move(rounded(d.hit.xy[0]+dx/d.scale),rounded(d.hit.xy[1]+dy/d.scale));
+    fields();
+  } else { cx = d.cx-dx/d.scale; cy = d.cy-dy/d.scale; }
+  draw();
+}
+canvas.onpointermove = dragTo;
+canvas.onpointerup = e => {
+  if (!drag || drag.id !== e.pointerId) return;
+  dragTo(e);
+  const d = drag; drag = undefined;
+  if (!d.hit && !d.moved && !d.panOnly) {
+    const [x,y] = view().source(atPointer(e));
+    if (x >= -.5 && x < W-.5 && y >= -.5 && y < H-.5) move(rounded(x),rounded(y));
+  }
+  record(d.before);
+};
+function cancelDrag() {
+  if (!drag) return;
+  doc = JSON.parse(drag.before.data);
+  cx = drag.cx; cy = drag.cy; drag = undefined;
+  update();
+}
+canvas.onpointercancel = canvas.onlostpointercapture = cancelDrag;
+const dialog = document.querySelector('dialog');
+click('help', () => dialog.showModal());
+click('close', () => dialog.close());
+function panKey(value) { panning = value; canvas.classList.toggle('pan',value); }
+window.onblur = () => { panKey(false); cancelDrag(); };
+window.onkeyup = e => { if (e.code === 'Space') panKey(false); };
+window.onkeydown = e => {
+  if (!ready || dialog.open || e.target.matches('input, select')) return;
+  if (e.key === 'Escape') { cancelDrag(); return; }
+  if (drag) return;
+  const key = e.key.toLowerCase();
+  if (e.metaKey || e.ctrlKey) {
+    if (key === 'z') { e.preventDefault(); $(e.shiftKey ? 'redo' : 'undo').click(); }
+    return;
+  }
+  if (e.code === 'Space' && !e.target.matches('button')) { e.preventDefault(); panKey(true); return; }
+  const shortcut = new Map([['[','prev'],[']','next'],['f','focus'],['0','fit'],['h','hide'],['+','plus'],['-','minus']]).get(key);
+  if (shortcut) { e.preventDefault(); $(shortcut).click(); return; }
+  if (e.target !== canvas) return;
+  const arrow = {arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]}[key];
+  if (arrow && !hidden) {
+    e.preventDefault();
+    const amount = e.altKey ? .1 : e.shiftKey ? 5 : 1;
+    edit(() => {
+      const xy = selected().slice();
+      for (let i=0;i<2;i++) if (arrow[i]) xy[i] = rounded(xy[i]+amount*arrow[i]);
+      move(...xy); reveal();
+    });
+  }
+};
+click('download', () => {
+  const data = JSON.stringify(doc), blob = new Blob([data+'\n'],{type:'application/json'});
+  const a = document.createElement('a');
+  a.download = doc.identity + '-landmarks.json';
+  a.href = URL.createObjectURL(blob);
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href),30000);
+  saved = data; update();
+});
+$('identity').textContent = doc.identity;
+$('size').textContent = W + ' × ' + H + ' px';
+if (review.length) {
+  $('notes').hidden = false;
+  $('noteLabel').textContent = 'Review notes (' + review.length + ')';
+  for (const text of review) {
+    const li = document.createElement('li'); li.textContent = text; $('tips').append(li);
+  }
+}
+function failed() {
+  $('status').textContent = 'The embedded image is missing or has the wrong dimensions. Regenerate this page.';
+  $('status').classList.add('issue');
+  $('download').disabled = true;
+}
+photo.onload = () => {
+  if (photo.naturalWidth !== W || photo.naturalHeight !== H) return failed();
+  ready = true;
+  new ResizeObserver(draw).observe(canvas);
+  update();
+};
+photo.onerror = failed;
+if (image.startsWith('data:image/png;base64,')) photo.src = image;
+else failed();
+</script>
+</body>
+</html>
