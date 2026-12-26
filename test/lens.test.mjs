@@ -234,6 +234,32 @@ test('reconstruction reduces error on far lights and preserves the sharp foregro
   assert.ok(smooth.worst < raw.worst);
 });
 
+test('a wide macro lens fills the gaps between distant glints without bleeding across a focused edge', () => {
+  const width = 288, height = 144;
+  const tile = (position, size, color) => ({ position, yaw: 0, scale: 1,
+    mesh: [{ kind: 'box', center: [0, 0, 0], size, color }] });
+  const objects = [tile([-0.09, 0, -0.6], [0.015, 0.08, 0.001], '#ff0000'),
+    tile([0.4, 0, -9], [0.09, 0.09, 0.001], '#ffffff')];
+  function render(samples, raw) {
+    const view = { mode: 'perspective', eye: [0, 0, 0], target: [0, 0, -0.6], size: 14,
+      lens: { aperture: 0.125, focus: 0.6, samples, raw, blades: 0 } };
+    const frame = graphics.raster(width, height);
+    graphics.draw(frame, { kind: 'scene3d', objects, view, background: '#000000' });
+    return frame.pixels;
+  }
+  // The white source projects a disc over 110 pixels wide at the far plane.
+  const reference = render(512, true);
+  const raw = render(12, true);
+  const smooth = render(12, false);
+  let before = 0, after = 0;
+  for (let i = 0; i < smooth.length; i += 4) {
+    if (i / 4 % width < 90) assert.equal(smooth[i], reference[i]);
+    before += Math.abs(reference[i + 1] - raw[i + 1]);
+    after += Math.abs(reference[i + 1] - smooth[i + 1]);
+  }
+  assert.ok(before > 0 && after < before * 0.45);
+});
+
 test('the WebGL lens resolves before the caption, follows the same focus planes and does not leak into the next frame', {
   skip: !process.env.RIFFGLASS_CHROME || process.env.RIFFGLASS_MEDIA_TEST !== '1',
 }, async t => {

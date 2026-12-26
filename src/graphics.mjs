@@ -1462,6 +1462,12 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     }
   }
 
+  // Keep one kernel bank per graphics context. Macro views at delivery
+  // resolution can project a single pupil sample over tens of pixels.
+  // Eight steps per pixel, with a 24 px sigma limit (60 px support).
+  const apertureKernels = [Float32Array.of(1)];
+  const maxFootprint = 24 * 8;
+
   // Each sample covers a small area of the pupil. Estimate its projected footprint from
   // reciprocal depth. Probe the centre and extremes on both axes to keep a focused edge
   // crisp even when a blurry foreground object partially conceals it.
@@ -1469,7 +1475,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     const { focus, aperture, samples } = scene.view.lens;
     const focal = height / (2 * Math.tan(scene.view.size * Math.PI / 360));
     const scale = 0.6 * focal * aperture / (2 * Math.sqrt(samples));
-    const footprint = new Uint8Array(width * height).fill(40);
+    const footprint = new Uint8Array(width * height).fill(maxFootprint);
     const surface = raster(width, height, true);
     // Use the extrema of the full aperture for depth protection, even
     // when this pose draws only one of the shutter's interleaved subsets.
@@ -1494,10 +1500,12 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     // Protect the one-pixel fringe of a focused silhouette. A multisampled pixel can
     // cover that edge even when its centre, which the depth probe reads, misses it.
     const protectedEdge = footprint.slice();
+    let largest = 0;
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
         const i = y * width + x;
         if (!protectedEdge[i]) continue;
+        largest = Math.max(largest, protectedEdge[i]);
         for (let row = Math.max(0, y - 1); row <= Math.min(height - 1, y + 1); row++) {
           const at = row * width + x;
           if (!protectedEdge[at] || (x && !protectedEdge[at - 1]) || (x + 1 < width && !protectedEdge[at + 1])) {
@@ -1509,10 +1517,12 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     }
     // Use the smaller footprint on either side of an edge. The finite support and one
     // line of scratch space bound both the work per pixel and memory use at high resolution.
-    const kernels = Array.from({ length: 41 }, (_, step) => {
-      const sigma = step / 8;
-      return Float32Array.from({ length: Math.ceil(sigma * 2.5) + 1 }, (_, x) => x ? Math.exp(-0.5 * (x / sigma) ** 2) : 1);
-    });
+    const kernels = apertureKernels;
+    while (kernels.length <= largest) {
+      const sigma = kernels.length / 8;
+      kernels.push(Float32Array.from({ length: Math.ceil(sigma * 2.5) + 1 },
+        (_, x) => Math.exp(-0.5 * (x / sigma) ** 2)));
+    }
     const scan = new Float32Array(4 * Math.max(width, height));
     function filter(lines, length, stride, step) {
       for (let line = 0; line < lines; line++) {
