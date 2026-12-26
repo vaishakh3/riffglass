@@ -31,7 +31,8 @@ Games need WebGL 2. Touch controls and 320-pixel layouts are checked in Chromium
 | --- | --- |
 | Software rasterizer (SwiftShader) | CI; [timings](../benchmarks/README.md) |
 | NVIDIA Tesla T4, driver 580, ANGLE Vulkan | By hand; [timings](../benchmarks/README.md) |
-| Integrated, mobile, AMD, Intel and Apple graphics | Not tested |
+| Apple M1 Max, Chrome 159, Metal | WebGL2 and WebGPU glass, lens and mist fixtures by hand on macOS 26.5.1 |
+| Other integrated, mobile, AMD and Intel graphics | Not tested |
 
 ## Desktop game packages
 

@@ -8,6 +8,10 @@ Riffglass 0.1.0 is a prototype. All six [release gates](evidence.md) remain open
 
 The next release should make it easier to ship a browser game and direct a film from the same project than to maintain two pipelines. Compare the entire workflow with a capable Three.js implementation. Also measure the renderer in isolation so an advantage in the editor cannot hide a slow frame.
 
+### Wet-forest rally milestone
+
+Build an original stage and direct a recorded run into a wet-weather film. The [rally specification](wet-forest-rally.md) tracks the observable effects in the Three.js reference, the shared game and film workflow, and the matched comparisons required to claim parity.
+
 ### What to build next
 
 | Order | Deliverable | Pass condition |
