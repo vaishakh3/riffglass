@@ -3,8 +3,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import validator from 'gltf-validator';
+import { DataTexture } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { encodeGlb, graphics, meshBuffers } from '../src/artifacts.mjs';
+import { pngPixels } from '../src/png-input.mjs';
 import { core, loadProject } from '../src/project.mjs';
 import { rayScene } from '../src/ray-scene.mjs';
 
@@ -138,7 +140,21 @@ test('Three.js imports the assembled RS with glazing, coated paint, lamps and al
   const bytes = new Uint8Array(encodeGlb(car, 'BlackwaterCoupe'));
   const { issues } = await validator.validateBytes(bytes);
   assert.deepEqual([issues.numErrors, issues.numWarnings], [0, 0], JSON.stringify(issues.messages.slice(0, 3)));
-  const { scene } = await new GLTFLoader().parseAsync(bytes.buffer, '');
+  // Use the embedded PNG directly. Node lacks the browser's ImageBitmap loader.
+  const loader = new GLTFLoader().register(parser => ({
+    name: 'embedded-race-paint',
+    async loadTexture(index) {
+      const { textures, images } = parser.json;
+      const { bufferView, mimeType } = images[textures[index].source];
+      assert.equal(mimeType, 'image/png');
+      const data = Buffer.from(await parser.getDependency('bufferView', bufferView));
+      const pixels = pngPixels(data, 1024, 616);
+      const vinyl = readFileSync(join(example, 'blackwater-assets/vinyl.png'));
+      assert.ok(pixels?.equals(pngPixels(vinyl, 1024, 616)));
+      return new DataTexture(pixels, 1024, 616);
+    },
+  }));
+  const { scene } = await loader.parseAsync(bytes.buffer, '');
   const paint = new Map();
   let indices = 0;
   scene.traverse(o => {
@@ -152,6 +168,7 @@ test('Three.js imports the assembled RS with glazing, coated paint, lamps and al
   }
   assert.ok(paint.get('glass')?.transparent && paint.get('glass').opacity < 1);
   assert.ok(paint.get('body')?.clearcoat > 0);
+  assert.ok(paint.get('body').map?.isDataTexture);
   const materials = [...paint.values()];
   assert.ok(materials.some(m => m.anisotropy > 0));
   assert.ok(materials.filter(m => m.emissive.getHex() > 0).length >= 8);

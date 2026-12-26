@@ -188,8 +188,46 @@ const low = perspective(point3(2.55m, 0.93m, 6.62m), zero, 34deg).rolled(2deg)
 const catchUp = perspective(point3(1.95m, 1.41m, 5.97m), zero, 37deg).rolled(2.6deg)
 const release = perspective(point3(3.58m, 1.43m, 5.92m), zero, 33deg).rolled(-2.2deg)
 
-pub fn runShot() -> Clip {
-    return sceneShot(runScene(runners, lineUp), duration)
+// A few large, backlit beads leave the contact patch while the wheel
+// passes the pool. Speeds include the forward component of the tire.
+const beadlet = sphere(0.0045m, 7, 4).smooth().paint("#918271")
+    .material(0.38, 0.11, "#f9e2b3", 1.49).clearcoat(1, 0.08).opacity(0.84).castsShadow(false)
+fn companion(i: Int) -> Mesh {
+    let r = 0.26 + seeded(112, i) * 0.64
+    return beadlet.scale(r, 1.6 * r, r)
+        .at((seeded(83, i) - 0.5) * 0.11m, seeded(362, i) * 0.23m, (seeded(47, i) - 0.5) * 0.49m)
+}
+const dew = merge([beadlet].concat(range(9).map(i => companion(i))))
+const grit = sphere(0.011m, 6, 3).scale(1.24, 0.65, 0.86)
+    .paint("#403932").material(0.11, 0.37).clearcoat(0.42, 0.22)
+fn sprayDetail(i: Int) -> Node3D {
+    let j = 11 + i % 5
+    let fraction = seeded(81, i)
+    let a = chassisAt(j)
+    let b = chassisAt(j + 1)
+    let born = j * 120ms + 120ms * fraction
+    let rotation = a.yaw + (b.yaw - a.yaw) * fraction
+    let source = a.at.mix(b.at, fraction).add(point3(1.02m, 0.047m, 1.45m).rotated(rotation))
+    let lateral = 2.1m + 4.3m * seeded(833, i)
+    let launch = point3(lateral, 0m, -3.4m + seeded(387, i) * 2.43m).rotated(rotation)
+    let up = 1.49m + seeded(372, i) * 4.27m
+    let scale = 0.34 + seeded(445, i) * 1.13
+    var mesh = dew
+    if i % 9 == 0 { mesh = grit }
+    var keys: List<PoseKey> = []
+    for k in range(6) {
+        let age = k * 0.052
+        let at = source.add(launch.scale(age / (1 + age * 0.45))).add(point3(0m, age * (up - age * 4.90m), 0m))
+        var size = scale
+        if k == 0 || k == 5 { size = 0.001 }
+        keys = keys.append(poseKey(born + k * 52ms, at, k * 75deg, size, roll = k * 52deg))
+    }
+    return object3d("droplet-" + text(i), mesh, source).motion(keys)
+}
+pub fn runShot(splash: Bool = false) -> Clip {
+    var cast = runners
+    if splash { cast = runners.concat(range(68).map(i => sprayDetail(i))) }
+    return sceneShot(runScene(cast, lineUp), duration)
         .withViews([viewKey(0s, lineUp), viewKey(1.32s, sweep, "linear"),
             viewKey(1.77s, low, "linear"), viewKey(2.56s, catchUp, "linear"), viewKey(duration, release, "linear")], "curved")
         .mountedOn("bw-camera-rail").aimedAt("bw-car", 0.49m, 29ms)

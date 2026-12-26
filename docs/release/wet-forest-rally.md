@@ -1,8 +1,10 @@
 # Wet-forest rally milestone
 
-The [Three.js clip](https://x.com/threejs/status/2136617940510548213) plays at 1920 × 1080 and runs about 18 seconds. It follows a rally car into a wet forest drift, carries spray and gravel past the camera, pulls focus onto a droplet that refracts the car, then returns to racing in cool rain with headlights reflected on the road. It sets the visual bar. Riffglass will use an original car, course and edit.
+The [Three.js clip](https://x.com/threejs/status/2136617940510548213) plays at 1920 × 1080 and runs about 18 seconds. It follows a rally car into a wet forest drift, carries spray and gravel past the camera, pulls focus onto a droplet that refracts the car, then returns to racing in cool rain with headlights reflected on the road. It sets the visual bar. Riffglass uses an original car, course and edit.
 
 The production milestone is a playable timed stage and a finished 18–30 second film from one recorded run. A creator should be able to change the stage, drive it again, and use the same cut on the new take. They should also be able to change camera, focus, and delivery settings while keeping the recorded performance. This milestone contributes to [S01–S05, A01–A04, T02–T05, V01–V06 and G01–G06](evidence.md).
+
+[Inversion](../examples/sable-pass/README.md#inversion) covers the full visual sequence in seven shots over 18.6 seconds. The first five shots use authored motion. The two closing shots use a single 383-tick recording of the storm. The goal of recutting a full film from a single playable run remains open.
 
 [Blackwater RS](../examples/sable-pass/blackwater-rs.mp4) is a 5.1-second, 1080p60 lighting and motion study with an authored driving line. The [visual review](blackwater-quality.md#rs-review-and-action-plan) tracks the revised car, wet road, forest, spray and six rendering features. The playable stage and the longer recorded edit have separate acceptance tests below.
 

@@ -1,3 +1,6 @@
+use "corners.rg"
+use "bead.rg"
+use "tempest.rg"
 use "blackwater.rg"
 use "blackwater-macro.rg"
 use "blackwater-shot.rg"
@@ -96,3 +99,9 @@ export BlackwaterRun to "film/blackwater-run.mp4" at 60fps
 export BlackwaterCanopy to "film/blackwater-canopy.mp4" at 24fps
 export BlackwaterRS to "film/blackwater-rs.mp4" at 60fps
 export BlackwaterCoupe to "models/blackwater-rs.glb"
+
+export BlackwaterContact to "film/blackwater-contact.mp4" at 60fps
+export Bead to "film/bead.mp4" at 60fps
+export BlackwaterRoll to "film/blackwater-roll.mp4" at 60fps
+export TempestRun to "play/tempest.html"
+export Tempest to "film/tempest.mp4" at 60fps

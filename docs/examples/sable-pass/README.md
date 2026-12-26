@@ -1,10 +1,38 @@
 # Sable Pass
 
+## Inversion
+
+[Watch Inversion at 1080p60](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/examples/sable-pass/inversion.mp4) · [Edit the film](inversion.mjs) · [Rebuild Vector 04](blackwater-assets/README.md#blackwater-rs)
+
+[![Vector 04 at dawn, through water and in the storm](inversion.jpg)](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/examples/sable-pass/inversion.mp4)
+
+A rally coupe throws gravel into the lens. The camera finds the car upside down in a single droplet, rolls back onto the course and meets a second car in the rain. The same Vector 04 paint, body and wheels appear in all seven shots.
+
+| Frames | Riffglass source | Camera and light |
+| --- | --- | --- |
+| 0–89, 90–305 | [BlackwaterRS](blackwater-shot.rg) | See the driver through the glazing, then look for the lamps reflected in the pool. |
+| 306–425 | [BlackwaterContact](corners.rg) | Ride beside the rear hub at 30% speed through backlit spray. |
+| 426–605 | [Bead](bead.rg) | Push through airborne grit. The wheel comes into focus upside down as the background falls away. |
+| 606–755 | [BlackwaterRoll](corners.rg) | Pick up the inverted horizon and unwind the camera around the bend. |
+| 756–974, 975–1115 | [Tempest](tempest.rg) | Track two cars with four spotlights, then cut to the verge and fade through the last 30 frames. |
+
+Run from the repository root with Node.js, FFmpeg, FFprobe and a WebGL 2 browser with float attachments. Allow several GB of space for resumable PNG sequences. Omit the environment variable when using the pinned Chromium.
+
+```sh
+RIFFGLASS_CHROME="/path/to/chrome" node docs/examples/sable-pass/inversion.mjs
+```
+
+The script records and replays 383 ticks of `TempestRun`. It renders five setups in WebGL, then checks the order and bytes of their source pictures. The [stereo effects](blackwater-assets/foley.mjs) are synthesized at 48 kHz. Riffglass adds them to a 1,116-frame timeline. The SDK delivery applies [shot-specific print curves](blackwater-assets/print.mjs) and a linear-light fade. The final check compares the decoded MP4 with its graded frames and the sound with its PCM mix.
+
+Find the movie and WAV under `build/inversion/build/film` inside this example. The command prints their paths. Open `build/inversion` in Studio for a still-frame storyboard with the same cut points and audio. To finish again from existing renders, give the script five complete video manifest paths in the order in the table.
+
+The macro shot uses 12 aperture samples per picture. A curved glass surface with water's refractive index bends the transmitted image. A compressed, inverted copy of the 3D car and road approximates the second interface. That arrangement is specific to the macro camera. The full film combines authored driving, the optical insert and a separate recorded storm take.
+
 ## Blackwater RS
 
 [Watch the 5.1-second film at 60 fps](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/examples/sable-pass/blackwater-rs.mp4) · [Open the shot source](blackwater-shot.rg) · [Rebuild the assets](blackwater-assets/README.md)
 
-![Copper rally coupe under the firs in Blackwater RS](blackwater-rs.jpg)
+![Vector 04 under the firs in Blackwater RS](blackwater-rs.jpg)
 
 The camera tracks the driver and then cuts behind the car as it crosses a sunlit puddle. Both views follow the same suspension, wheel rotation and spray on one 3.6-second source track. At frame 90, the edit changes from 3/5 to 3/4 speed. The 60 fps output samples that motion directly through a 152° shutter. There is no soundtrack.
 
@@ -16,8 +44,8 @@ node docs/examples/sable-pass/inspect-rs.mjs
 node bin/riffglass.mjs framing BlackwaterRS --project docs/examples/sable-pass \
   --preset 1080p --subject bw-car --margin 0.04
 node bin/riffglass.mjs render BlackwaterRS --project docs/examples/sable-pass \
-  --preset 1080p --renderer webgl --temporal 12
-node bin/riffglass.mjs verify-film build/film/blackwater-rs.1080p.aa1.t12-s180.webgl.video.manifest.json \
+  --preset 1080p --renderer webgl --temporal 8
+node bin/riffglass.mjs verify-film build/film/blackwater-rs.1080p.aa1.t8-s180.webgl.video.manifest.json \
   --project docs/examples/sable-pass --compare
 ```
 

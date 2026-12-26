@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Generate stage-wheel.glb from millimetre profiles. The spin axis is X.
 
+Warm white magnesium wheels have a machined lip and ceramic enamel faces.
 The shot uses the same mesh for all four corners. Both sides have a finished
 face and share a single cross-drilled rotor, barrel and tyre carcass.
 """
@@ -28,14 +29,20 @@ rubber = finish('Sidewall', '242628', 0, .71)
 groove = finish('Channels', '111314', 0, .86)
 tread = finish('Wet tread', '2a2927', 0, .56)
 raised = finish('Mould marks', '474642', 0, .7)
-alloy = finish('Satin aluminium', 'dedacc', .52, .31)
+alloy = finish('Satin aluminium', 'fff7e5', .18, .28)
 lip = finish('Diamond cut', 'fbf5e8', .78, .21)
-cast = finish('Cast returns', '827e76', .62, .44)
+cast = finish('Cast returns', 'a29f99', .31, .4)
 iron = finish('Brake track', '696767', .76, .41)
 bell = finish('Graphite', '383b40', .63, .44)
 bore = finish('Shadow', '0f1012', .15, .67)
-gold = finish('Anodised bronze', 'c18741', .68, .32)
-paint = finish('Inspection paint', 'e5b455', .02, .58)
+gold = finish('Anodised bronze', 'd49947', .62, .28)
+paint = finish('Inspection paint', 'ffc128', .02, .46)
+
+
+ivory = finish('Vector', 'fff9e8', 0, .49)
+cyan = finish('Timing', '29d4e2', .11, .37)
+red = finish('Fixings', 'f03d1d', .29, .26)
+navy = finish('Enamel', '10213a', .22, .27)
 
 
 def unit(v):
@@ -100,21 +107,89 @@ def casing(side):
     lathe(side, [
         (99,205,rubber), (105,219,rubber), (114,235,rubber),
         (116,240,raised), (118,242,rubber), (117,244,rubber),
-        (119,257,rubber), (120,274,rubber), (119,289,rubber),
+        (118.5,257,rubber), (119,274,rubber), (118.5,289,rubber),
         (117,298,raised), (118,300,rubber), (116,302,rubber),
         (113,311,rubber), (106,319,groove), (96,324,groove),
         (80,326,groove), (46,327,groove), (0,327,None)])
+    lettering(side)
     for i in range(60):
         a = tau*i/60
+        if abs(cos(a)) > .75:
+            continue
         for j in range(2 if i % 5 == 0 else 1):
             h = a + j*.017
             face(raised, [polar(side*x, r, h+t) for x,r,t in
                           [(120,282,0),(120,282,.009),(118.8,295,.034),(118.8,295,.025)]],
                  (side,0,0))
-    for i in range(2):
-        a = i*.029
-        face(paint, [polar(120*side, r, a+t) for r,t in
-                     [(252,0),(252,.018),(271,.034),(271,.016)]], (side,0,0))
+    for m, a, radius in [(red, .87, 6), (paint, .927, 4), (cyan, -1.97, 5)]:
+        face(m, [polar(120*side, 260+radius*cos(j*tau/12), a, radius*sin(j*tau/12))
+                 for j in range(12)], (side,0,0))
+    for j in range(3):
+        a = 1.42 + .062*j
+        face(paint, [polar(120*side,r,a+t) for r,t in
+                     [(247,0),(247,.045),(288,.107),(288,.062)]], (side,0,0))
+
+
+# Convex strokes of our slanted race lettering, on a 9 by 10 grid. Only
+# advance varies with the side. Both tyre faces read left to right.
+glyphs = {
+    'V': [[(0,10),(2.8,10),(4.5,2.92),(4.5,0),(3.1,0)],[(6.2,10),(9,10),(5.9,0),(4.5,0),(4.5,2.92)]],
+    'E': [[(0,0),(2.6,0),(2.6,10),(0,10)],[(2.6,0),(9,0),(9,2.2),(2.6,2.2)],
+          [(2.6,4),(7.8,4),(7.8,6),(2.6,6)],[(2.6,7.8),(9,7.8),(9,10),(2.6,10)]],
+    'T': [[(0,7.6),(9,7.6),(9,10),(0,10)],[(3,0),(6,0),(6,7.6),(3,7.6)]],
+    'R': [[(0,0),(2.7,0),(2.7,10),(0,10)],[(2.7,7.8),(6.3,7.8),(9,8.3),(7.3,10),(2.7,10)],
+          [(6.3,6),(9,5.5),(9,8.3),(6.3,7.8)],[(2.7,3.8),(7.3,3.8),(9,5.5),(6.3,6),(2.7,6)],
+          [(3.5,3.8),(6.6,3.8),(9.3,0),(6.1,0)]],
+    '4': [[(0,3),(2.6,3),(2.6,10),(0,10)],[(2.6,3),(6.3,3),(6.3,5.3),(2.6,5.3)],
+          [(6.3,0),(9,0),(9,10),(6.3,10)]],
+}
+glyphs['C'] = [
+    [(0,1.8),(2.6,2.3),(2.6,7.7),(0,8.2)],
+    [(0,8.2),(2.6,7.7),(6.4,7.7),(9,8.2),(7.2,10),(1.8,10)],
+    [(0,1.8),(1.8,0),(7.2,0),(9,1.8),(6.4,2.3),(2.6,2.3)]]
+glyphs['O'] = glyphs['C'] + [[(6.4,2.3),(9,1.8),(9,8.2),(6.4,7.7)]]
+glyphs['C'] += [[(6.4,6.5),(9,6.5),(9,8.2),(6.4,7.7)],[(6.4,2.3),(9,1.8),(9,3.5),(6.4,3.5)]]
+
+
+def lettering(side):
+    for a in (0, tau/2):
+        def mark(m, start, points):
+            face(m, [polar(side*120, 248+4*y, a-side*(start+4*x+.86*y)/268)
+                     for x, y in points], (side,0,0))
+        for i, c in enumerate('VECTOR'):
+            for stroke in glyphs[c]:
+                mark(ivory, i*42-127, stroke)
+        for i, color in enumerate((cyan, paint, red)):
+            mark(color, -177+i*15, [(0,0),(2.8,0),(4,10),(1.2,10)])
+        mark(paint, 134, [(0,0),(2.2,0),(4.5,10),(2.3,10)])
+        for stroke in glyphs['R']:
+            mark(paint, 158, stroke)
+
+
+def hardware(side):
+    # Two unequal runs of zinc clips curl over the barrel lip.
+    for start, count in [(-.43,3),(2.67,2)]:
+        for j in range(count):
+            a = start + j*.078
+            def row(x,r):
+                return [polar(side*x,r,a+t) for t in (-.036,.036)]
+            for lo, hi, m, dx, dr in [(row(104,204),row(109,208),iron,1,-1),
+                                      (row(109,208),row(109,218),cast,1,0),
+                                      (row(109,218),row(102,220),iron,1,1)]:
+                face(m, lo+hi[::-1], polar(side*dx,dr,a))
+                for k in (0,1):
+                    face(iron,[lo[k],hi[k],(side*101,*hi[k][1:]),(side*101,*lo[k][1:])],
+                         polar(0,0,a,2*k-1))
+
+    # Numbered dust cap and five torque witnesses.
+    for i, char in enumerate('O4'):
+        for stroke in glyphs[char]:
+            face(ivory, [(side*89,1.7*(y-5),-side*(1.7*(x-10)+i*18)) for x,y in stroke],
+                 (side,0,0))
+    for j in range(5):
+        a = tau*j/5
+        face(paint, [polar(side*98.2,r,a,t) for r,t in
+                     [(53.5,-1.3),(56.7,-1.3),(56.7,1.3),(53.5,1.3)]], (side,0,0))
 
 
 def block(side, a, shoulder):
@@ -138,6 +213,7 @@ def block(side, a, shoulder):
 
 
 def rim(side):
+    hardware(side)
     lathe(side, [
         (0,188,bell), (62,188,cast), (76,191,alloy), (94,193,alloy),
         (101,198,lip), (104,201,alloy), (104,206,cast), (102,208,cast),
@@ -146,14 +222,14 @@ def rim(side):
     lathe(side, [
         (24,65,cast),
         (57,68,alloy), (72,72,alloy), (79,69,alloy), (83,63,alloy),
-        (83,33,lip), (85,30,bell), (85,26,gold), (88,24,bell),
-        (88,17,bore), (85,15,bell), (85,0,None)], 50, flip=True)
+        (83,33,lip), (85,30,bell), (85,26,red), (88,24,navy),
+        (88,20,cyan), (88,19,navy), (88,0,None)], 50, flip=True)
     for i in range(5):
         a = tau*i/5
         offset = polar(0,49,a)[1:]
         lathe(side, [(82,15,cast),(84,14,bore),(84,9,bore),
                      (85,0,None)], 12, offset, flip=True)
-        lathe(side, [(83,10,gold),(96,10,lip),(98,8,bell),
+        lathe(side, [(83,10,red),(95,10,gold),(98,8,red),
                      (98,5,bore),(96,4,bore),(96,0,None)], 6, offset, smooth=False, flip=True)
         for direction in [-1, 1]:
             # Paired forged spokes split from a shared root and flare into the rim.
@@ -212,7 +288,11 @@ def write():
     append(positions)
     accessors[0].update(min=list(map(min,zip(*positions))), max=list(map(max,zip(*positions))))
     append([v[3:] for v in vertices])
-    for m, ids in faces.items():
+    # Preserve the original primitive order. Riffglass uses the slot as
+    # a fallback part key when a finish has spaces in its name.
+    original = [rubber, raised, groove, paint, bell, cast, alloy, lip, gold, bore, tread, iron]
+    for m in original + [ivory, cyan, red, navy]:
+        ids = faces[m]
         primitives.append(dict(attributes=dict(POSITION=0, NORMAL=1), material=m, indices=append(ids,True)))
     gltf = dict(asset=dict(version='2.0', generator='Sable stage wheel'), scene=0,
                 scenes=[dict(nodes=[0])], nodes=[dict(mesh=0, name='Stage wheel')],

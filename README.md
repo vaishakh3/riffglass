@@ -45,7 +45,9 @@ Keep the performance. Change the [camera and focus](docs/render-quality.md), [tr
 
 [**Fly Sunthread**](docs/examples/sunthread/) · Thread six gates through 1,037 city props. Cut a three-shot film on the beat or [take the course into Three.js](docs/formats.md#gpu-instances-in-a-frozen-scene).
 
-[**Watch Blackwater RS**](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/examples/sable-pass/blackwater-rs.mp4) · Follow a copper rally coupe over wet gravel at 1080p60. [Rebuild the car and inspect the lighting](docs/examples/sable-pass/README.md#blackwater-rs).
+[**Watch Inversion · 18.6 s at 1080p60**](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/examples/sable-pass/inversion.mp4) · Follow Vector 04 from sunlit gravel into a single droplet, then through the rain. [Rebuild the car and seven shots](docs/examples/sable-pass/README.md#inversion).
+
+[![The rally coupe, its inverted image in a droplet and the two-car storm](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/examples/sable-pass/inversion.jpg)](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/examples/sable-pass/inversion.mp4)
 
 [**Drive Sable Pass**](docs/examples/sable-pass/) · Run a wet spruce stage, recut the recorded finish, or watch the roadside focus pull. [Rally milestone](https://github.com/vaishakh3/riffglass/blob/main/docs/release/wet-forest-rally.md)
 

@@ -204,7 +204,17 @@ fn skyline(i: Int) -> Node3D {
     return object3d("bw-copse-sky-" + text(i), farFir, point3(x, height, z),
         yaw = seeded(273, i) * 360deg, scale = 0.83 + seeded(277, i) * 0.98)
 }
-const wood = range(82).map(i => firTree(i)).concat(range(256).map(i => copse(i))).concat(range(36).map(i => skyline(i)))
+const backdrop = range(36).map(i => skyline(i))
+const wood = range(82).map(i => firTree(i)).concat(range(256).map(i => copse(i))).concat(backdrop)
+fn exitSkyline(i: Int) -> Node3D {
+    let side = (i % 2) * 2 - 1
+    let z = -68m - seeded(737, i) * 3.6m
+    let edge = 5.8m + roundDown(i / 2) * 2.14m + seeded(103, i) * 2.95m
+    return object3d("bw-copse-exit-" + text(i), farFir, blackwaterRoad(z, side * edge),
+        yaw = seeded(527, i) * 360deg, scale = 0.96 + seeded(550, i) * 0.89)
+}
+const reducedWood = range(68).map(i => firTree(i)).concat(range(232).map(i => copse(i)))
+    .concat(range(18).map(i => skyline(i))).concat(range(18).map(i => exitSkyline(i)))
 // Dark, low stems bridge the open strip of soil between the larger rushes.
 const tuft = grass.scale(0.72, 0.47, 0.65).paint("#555930").material(0.01, 0.82).castsShadow(false)
 fn verge(i: Int) -> Node3D {
@@ -218,9 +228,9 @@ const lowerBank = range(292).map(i => verge(i))
 const rim = point3(-8.3m, 4.9m, -13m)
 input brokenCloud: Texture = daylight(rim, 6.6, 1.8, haze = 0.006, clouds = 0.42)
 
-fn runSet(nodes: List<Node3D>, view: View3D) -> Scene3D {
+fn runSet(nodes: List<Node3D>, view: View3D, trees: List<Node3D>) -> Scene3D {
     return scene3d(nodes.concat(course), view, "#91a8af")
-        .withInstances(wood.concat(stones).concat(grasslands).concat(lowerBank))
+        .withInstances(trees.concat(stones).concat(grasslands).concat(lowerBank))
         .lit(rim, "#ffdfaf", 2.48, "#adcae1", 0.67).withGround("#494341")
         .withShadows(0.98).withShadowMaps(2048, 2)
         .withHaze("#84a3ad", 0.016, "srgb")
@@ -234,11 +244,13 @@ fn runSet(nodes: List<Node3D>, view: View3D) -> Scene3D {
 const probeEye = blackwaterRoad(7m).add(point3(0m, 1.27m, 0m))
 const probeView = perspective(probeEye, probeEye.add(point3(0m, 0m, -1m)), 90deg)
 pub video BlackwaterCanopy {
-    let forest = runSet([], probeView).withSkyImage(brokenCloud, 0.097, true, shownAt = 0.24)
+    let forest = runSet([], probeView, wood).withSkyImage(brokenCloud, 0.097, true, shownAt = 0.24)
     sequence [sceneShot(forest, 1s)]
 }
 
 input canopyLight: Texture = skyFile("blackwater-assets/canopy.hdr")
-pub fn runScene(nodes: List<Node3D>, view: View3D) -> Scene3D {
-    return runSet(nodes, view).withSkyImage(canopyLight, 2.2, true, shownAt = 1.48)
+pub fn runScene(nodes: List<Node3D>, view: View3D, reducedForest: Bool = false) -> Scene3D {
+    var trees = wood
+    if reducedForest { trees = reducedWood }
+    return runSet(nodes, view, trees).withSkyImage(canopyLight, 2.2, true, shownAt = 1.48)
 }

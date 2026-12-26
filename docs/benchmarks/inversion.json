@@ -1,0 +1,689 @@
+{
+  "edit": {
+    "version": 1,
+    "editDigest": "e9047f3a199ec69a57fde02cf17e41ae025f5d5eb0e0e1288d2edd7703790368",
+    "gradeDigest": "5f09111cf340b49d80b7ea18b04b128637a7f65f0a2923033ec3c52a930ce39b",
+    "fps": 60,
+    "width": 1920,
+    "height": 1080,
+    "frames": 1116,
+    "soundDigest": "9ecbb201c4db0e55a944eb83c62196861416b4d0891935838ec7d32ddc56c557",
+    "sources": [
+      {
+        "name": "BlackwaterRS",
+        "fingerprint": "fca527811f49815b4dae0aef1bc143fe65d436e7c37002407e232750bed7bcb3",
+        "count": 306,
+        "samples": 8,
+        "frameDigest": "5a0d9cd5bd35d022c09b4052d62b70b48364338cb86f3408d49242ca534d233a",
+        "shots": [
+          [
+            "approach",
+            90
+          ],
+          [
+            "pursuit",
+            216
+          ]
+        ]
+      },
+      {
+        "name": "BlackwaterContact",
+        "fingerprint": "d24fc3497bba0701894a7d24ef310a677d869f3d5cc10fc696d83f67c848d2b1",
+        "count": 120,
+        "samples": 8,
+        "frameDigest": "cc9c6a49cc966684eec989715dca8a7b175eae3d62ef8cfe16d0955e9d1e5506",
+        "shots": [
+          [
+            "contact",
+            120
+          ]
+        ]
+      },
+      {
+        "name": "Bead",
+        "fingerprint": "f68b34439aeb8e109f1fa2b05d4590b51222b44c29b47f1bcff6f08de13eae66",
+        "count": 180,
+        "samples": 1,
+        "frameDigest": "a2c7c3af31bb9d16d57e39229d23d9f5f0f971f198e059336d3bb868379b4e9d",
+        "shots": [
+          [
+            "bead",
+            180
+          ]
+        ]
+      },
+      {
+        "name": "BlackwaterRoll",
+        "fingerprint": "41055bddd6a4c8563becce1bf6d40310235dd1c7ff579b948289ee857501d159",
+        "count": 150,
+        "samples": 6,
+        "frameDigest": "70e46a8283067e1bbcdd9d4d7efab57a7c5849af2f2d8527589a65cf396178b3",
+        "shots": [
+          [
+            "inversion",
+            150
+          ]
+        ]
+      },
+      {
+        "name": "Tempest",
+        "fingerprint": "e1ce5933331282bf9d7abc2911aa0ace4cc18a265f561410b3dacac40f8d2764",
+        "count": 360,
+        "samples": 6,
+        "frameDigest": "f37204f5fac4252f15f440b15340b3fbf4fe04789bd18510e64523a8b544314f",
+        "shots": [
+          [
+            "storm-approach",
+            219
+          ],
+          [
+            "storm-exit",
+            141
+          ]
+        ]
+      }
+    ],
+    "fadeFrames": 30
+  },
+  "verified": {
+    "target": "Inversion",
+    "manifest": "build/film/inversion.custom-644a5271eee27e98807cdd1e.1920x1080.video.manifest.json",
+    "output": "build/film/inversion.custom-644a5271eee27e98807cdd1e.1920x1080.mp4",
+    "sha256": "d6f835eefabef46725d8015d9dc9d26c6a68e5cb77c970d9e0ea0277a2e56c14",
+    "files": 2,
+    "video": {
+      "frames": 1116,
+      "range": [
+        0,
+        1116
+      ],
+      "width": 1920,
+      "height": 1080,
+      "rate": "60",
+      "codec": "h264",
+      "pixelFormat": "yuv420p",
+      "color": "bt709",
+      "rangeMode": "limited"
+    },
+    "comparison": {
+      "frameDigest": "9af886e213322fc4101e7712b168ccc74217a44f267f3e921e2a40a5cc9047e3",
+      "digestInManifest": true,
+      "meanSSIM": 0.979228,
+      "minSSIM": 0.961386,
+      "worstSSIM": 219,
+      "psnrDb": 43.266233,
+      "minPsnrDb": 39.607509,
+      "worstPSNR": 974
+    },
+    "audio": {
+      "rate": 48000,
+      "channels": 2,
+      "samples": 892800,
+      "containerSamples": 892800,
+      "decodedSamples": 892928,
+      "comparedSamples": 892800,
+      "master": {
+        "samplePeak": [
+          0.668487549,
+          0.690429688
+        ],
+        "peakDbfs": [
+          -3.498134,
+          -3.217611
+        ],
+        "clippedSamples": [
+          0,
+          0
+        ],
+        "truePeak": [
+          0.673263515,
+          0.699715181
+        ],
+        "truePeakDbtp": [
+          -3.44,
+          -3.1
+        ],
+        "loudnessLufs": -15.08
+      },
+      "decoded": {
+        "samplePeak": [
+          0.671054423,
+          0.72717917
+        ],
+        "peakDbfs": [
+          -3.464845,
+          -2.767171
+        ],
+        "clippedSamples": [
+          0,
+          0
+        ],
+        "truePeak": [
+          0.694138129,
+          0.738444525
+        ],
+        "truePeakDbtp": [
+          -3.17,
+          -2.63
+        ],
+        "loudnessLufs": -15.27
+      },
+      "snrDb": 14.554298
+    },
+    "warnings": []
+  },
+  "analysis": {
+    "source": {
+      "width": 1920,
+      "height": 1080,
+      "color_range": "tv",
+      "color_space": "bt709",
+      "avg_frame_rate": "60/1",
+      "nb_frames": "1116",
+      "sha256": "d6f835eefabef46725d8015d9dc9d26c6a68e5cb77c970d9e0ea0277a2e56c14"
+    },
+    "numpy": "2.3.5",
+    "ffmpeg": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+    "reference": {
+      "width": 1920,
+      "height": 1080,
+      "color_range": "tv",
+      "color_space": "bt709",
+      "avg_frame_rate": "60/1",
+      "nb_frames": "1096",
+      "sha256": "9aa18d2ee4062a0ee37b3711ca3cc9200a585b4f952171a0c1c69fc83dbf4957"
+    },
+    "windows": [
+      [
+        0,
+        306,
+        0,
+        270
+      ],
+      [
+        306,
+        426,
+        270,
+        300
+      ],
+      [
+        426,
+        606,
+        300,
+        540
+      ],
+      [
+        606,
+        756,
+        540,
+        745
+      ],
+      [
+        756,
+        1116,
+        745,
+        1096
+      ]
+    ],
+    "pair_count": 1231,
+    "unique_rgb_frames": 1116,
+    "duplicates": [],
+    "shots": {
+      "approach": {
+        "frames": 90,
+        "start": 0,
+        "stop": 90,
+        "means": {
+          "mean": 57.185203552246094,
+          "contrast": 31.26401138305664,
+          "edge": 3.3285748958587646,
+          "dark_pct": 3.9023726851851848,
+          "hot_pct": 0.12327942815500685,
+          "black_pct": 0.00023576817558299044,
+          "white_pct": 0.0028854809670781894
+        },
+        "motion_mean": 7.153197765350342,
+        "motion_median": 7.141340732574463,
+        "motion_p95": 7.631092071533203,
+        "near_holds": [],
+        "jump_threshold": 9.257657051086426,
+        "jumps": [],
+        "flashes": [],
+        "peaks": {
+          "black_pct": {
+            "frame": 19,
+            "value": 0.0010127314814814814
+          },
+          "white_pct": {
+            "frame": 4,
+            "value": 0.006751543209876543
+          },
+          "motion": {
+            "frame": 1,
+            "value": 8.566380500793457
+          },
+          "transient_pixels": {
+            "frame": 1,
+            "value": 3192
+          }
+        },
+        "pairs": {
+          "count": 90,
+          "rgb_mae": 42.133276318515655,
+          "y_mae": 41.241336822509766,
+          "y_rmse": 56.505489349365234
+        },
+        "reference": {
+          "start": 0,
+          "stop": 79,
+          "means": {
+            "mean": 71.68930053710938,
+            "contrast": 43.604835510253906,
+            "edge": 2.140296220779419,
+            "dark_pct": 4.8814432675027355,
+            "hot_pct": 0.24990660161744027,
+            "black_pct": 0.37013779008438813,
+            "white_pct": 0.04702578039537427,
+            "motion": 11.827589988708496
+          }
+        }
+      },
+      "pursuit": {
+        "frames": 216,
+        "start": 90,
+        "stop": 306,
+        "means": {
+          "mean": 82.69569396972656,
+          "contrast": 46.58565902709961,
+          "edge": 4.433037281036377,
+          "dark_pct": 4.141178921253429,
+          "hot_pct": 0.27620866912437125,
+          "black_pct": 0.010344998499657065,
+          "white_pct": 0.01309719007201646
+        },
+        "motion_mean": 11.042582511901855,
+        "motion_median": 10.960238456726074,
+        "motion_p95": 12.767029762268066,
+        "near_holds": [],
+        "jump_threshold": 16.064491271972656,
+        "jumps": [],
+        "flashes": [],
+        "peaks": {
+          "black_pct": {
+            "frame": 94,
+            "value": 0.07026427469135801
+          },
+          "white_pct": {
+            "frame": 122,
+            "value": 0.03911072530864197
+          },
+          "motion": {
+            "frame": 194,
+            "value": 13.977656364440918
+          },
+          "transient_pixels": {
+            "frame": 194,
+            "value": 8292
+          }
+        },
+        "pairs": {
+          "count": 216,
+          "rgb_mae": 52.18418585557651,
+          "y_mae": 52.29414367675781,
+          "y_rmse": 67.02335357666016
+        },
+        "reference": {
+          "start": 79,
+          "stop": 270,
+          "means": {
+            "mean": 83.28450775146484,
+            "contrast": 47.82918930053711,
+            "edge": 2.9791159629821777,
+            "dark_pct": 2.385520186962704,
+            "hot_pct": 0.7605037752084542,
+            "black_pct": 0.13335131051645013,
+            "white_pct": 0.04492881843449034,
+            "motion": 11.185466766357422
+          }
+        }
+      },
+      "contact": {
+        "frames": 120,
+        "start": 306,
+        "stop": 426,
+        "means": {
+          "mean": 73.07384490966797,
+          "contrast": 60.26830291748047,
+          "edge": 3.4206318855285645,
+          "dark_pct": 17.183012635030863,
+          "hot_pct": 0.563987750771605,
+          "black_pct": 0.024818351337448554,
+          "white_pct": 0.01709104938271605
+        },
+        "motion_mean": 12.424903869628906,
+        "motion_median": 11.880298614501953,
+        "motion_p95": 14.745874404907227,
+        "near_holds": [],
+        "jump_threshold": 22.127397537231445,
+        "jumps": [],
+        "flashes": [],
+        "peaks": {
+          "black_pct": {
+            "frame": 381,
+            "value": 0.07079475308641975
+          },
+          "white_pct": {
+            "frame": 425,
+            "value": 0.18465470679012347
+          },
+          "motion": {
+            "frame": 381,
+            "value": 15.410080909729004
+          },
+          "transient_pixels": {
+            "frame": 361,
+            "value": 16559
+          }
+        },
+        "pairs": {
+          "count": 120,
+          "rgb_mae": 63.8318195007073,
+          "y_mae": 63.86579132080078,
+          "y_rmse": 82.07234954833984
+        },
+        "reference": {
+          "start": 270,
+          "stop": 300,
+          "means": {
+            "mean": 91.27709197998047,
+            "contrast": 64.7906494140625,
+            "edge": 3.7531046867370605,
+            "dark_pct": 7.72115162037037,
+            "hot_pct": 1.0069235468106994,
+            "black_pct": 0.09168756430041156,
+            "white_pct": 0.05789287551440328,
+            "motion": 11.356193542480469
+          }
+        }
+      },
+      "bead": {
+        "frames": 180,
+        "start": 426,
+        "stop": 606,
+        "means": {
+          "mean": 60.6865119934082,
+          "contrast": 51.452049255371094,
+          "edge": 2.143648386001587,
+          "dark_pct": 18.80379238468793,
+          "hot_pct": 0.3757330246913581,
+          "black_pct": 0.0016953875171467764,
+          "white_pct": 0.00020254629629629626
+        },
+        "motion_mean": 2.9299118518829346,
+        "motion_median": 2.629457950592041,
+        "motion_p95": 4.4374213218688965,
+        "near_holds": [],
+        "jump_threshold": 7.266705513000488,
+        "jumps": [],
+        "flashes": [],
+        "peaks": {
+          "black_pct": {
+            "frame": 430,
+            "value": 0.01017554012345679
+          },
+          "white_pct": {
+            "frame": 538,
+            "value": 0.0013503086419753088
+          },
+          "motion": {
+            "frame": 605,
+            "value": 4.618842124938965
+          },
+          "transient_pixels": {
+            "frame": 438,
+            "value": 876
+          }
+        },
+        "pairs": {
+          "count": 240,
+          "rgb_mae": 62.85704740882738,
+          "y_mae": 62.654598236083984,
+          "y_rmse": 80.35874938964844
+        },
+        "reference": {
+          "start": 300,
+          "stop": 540,
+          "means": {
+            "mean": 71.9889144897461,
+            "contrast": 53.77779006958008,
+            "edge": 1.8537592887878418,
+            "dark_pct": 11.005216772762346,
+            "hot_pct": 0.15929261509773662,
+            "black_pct": 0.9872178819444443,
+            "white_pct": 0.05016396604938271,
+            "motion": 5.868265151977539
+          }
+        }
+      },
+      "inversion": {
+        "frames": 150,
+        "start": 606,
+        "stop": 756,
+        "means": {
+          "mean": 73.2419662475586,
+          "contrast": 42.7888069152832,
+          "edge": 3.9580492973327637,
+          "dark_pct": 5.238967656893004,
+          "hot_pct": 0.17657921810699592,
+          "black_pct": 0.004969778806584363,
+          "white_pct": 0.0026356738683127575
+        },
+        "motion_mean": 13.464999198913574,
+        "motion_median": 13.262664794921875,
+        "motion_p95": 16.6502742767334,
+        "near_holds": [],
+        "jump_threshold": 23.671451568603516,
+        "jumps": [],
+        "flashes": [],
+        "peaks": {
+          "black_pct": {
+            "frame": 705,
+            "value": 0.040268132716049385
+          },
+          "white_pct": {
+            "frame": 716,
+            "value": 0.03510802469135803
+          },
+          "motion": {
+            "frame": 703,
+            "value": 17.227970123291016
+          },
+          "transient_pixels": {
+            "frame": 703,
+            "value": 14707
+          }
+        },
+        "pairs": {
+          "count": 205,
+          "rgb_mae": 44.293791095020325,
+          "y_mae": 42.93460464477539,
+          "y_rmse": 55.890804290771484
+        },
+        "reference": {
+          "start": 540,
+          "stop": 745,
+          "means": {
+            "mean": 79.75199127197266,
+            "contrast": 48.10905075073242,
+            "edge": 1.5670092105865479,
+            "dark_pct": 1.3545929313459801,
+            "hot_pct": 0.07697629667268896,
+            "black_pct": 0.15259334537789823,
+            "white_pct": 0.0413403812857573,
+            "motion": 6.76570463180542
+          }
+        }
+      },
+      "storm-approach": {
+        "frames": 219,
+        "start": 756,
+        "stop": 975,
+        "means": {
+          "mean": 81.83267974853516,
+          "contrast": 46.398929595947266,
+          "edge": 3.304204225540161,
+          "dark_pct": 2.4578997459693332,
+          "hot_pct": 1.185230768011162,
+          "black_pct": 0.0004214759851175377,
+          "white_pct": 0.025003611392975925
+        },
+        "motion_mean": 7.74622106552124,
+        "motion_median": 7.709539413452148,
+        "motion_p95": 10.461215019226074,
+        "near_holds": [],
+        "jump_threshold": 14.084096908569336,
+        "jumps": [],
+        "flashes": [],
+        "peaks": {
+          "black_pct": {
+            "frame": 974,
+            "value": 0.01832561728395062
+          },
+          "white_pct": {
+            "frame": 974,
+            "value": 0.12649498456790123
+          },
+          "motion": {
+            "frame": 757,
+            "value": 11.820683479309082
+          },
+          "transient_pixels": {
+            "frame": 757,
+            "value": 5866
+          }
+        },
+        "pairs": {
+          "count": 219,
+          "rgb_mae": 69.15104738910969,
+          "y_mae": 68.37774658203125,
+          "y_rmse": 84.21768951416016
+        },
+        "reference": {
+          "start": 745,
+          "stop": 959,
+          "means": {
+            "mean": 85.16606903076172,
+            "contrast": 57.625370025634766,
+            "edge": 3.2018892765045166,
+            "dark_pct": 11.29817775938906,
+            "hot_pct": 0.8215733439338871,
+            "black_pct": 1.3405391859928466,
+            "white_pct": 0.08373085410176533,
+            "motion": 11.587486267089844
+          }
+        }
+      },
+      "storm-exit": {
+        "frames": 111,
+        "start": 975,
+        "stop": 1086,
+        "means": {
+          "mean": 43.1609992980957,
+          "contrast": 30.787973403930664,
+          "edge": 3.0586464405059814,
+          "dark_pct": 18.698432373345568,
+          "hot_pct": 0.0006603826048270492,
+          "black_pct": 0.004009217550884218,
+          "white_pct": 0.0000030412356801245694
+        },
+        "motion_mean": 5.726823806762695,
+        "motion_median": 5.404409408569336,
+        "motion_p95": 9.267864227294922,
+        "near_holds": [],
+        "jump_threshold": 21.082141876220703,
+        "jumps": [],
+        "flashes": [],
+        "peaks": {
+          "black_pct": {
+            "frame": 990,
+            "value": 0.016685956790123458
+          },
+          "white_pct": {
+            "frame": 1010,
+            "value": 0.00004822530864197531
+          },
+          "motion": {
+            "frame": 976,
+            "value": 9.731266975402832
+          },
+          "transient_pixels": {
+            "frame": 979,
+            "value": 3021
+          }
+        },
+        "pairs": {
+          "count": 111,
+          "rgb_mae": 41.684407431158014,
+          "y_mae": 41.79845428466797,
+          "y_rmse": 52.902835845947266
+        },
+        "reference": {
+          "start": 959,
+          "stop": 1067,
+          "means": {
+            "mean": 12.276954650878906,
+            "contrast": 16.666019439697266,
+            "edge": 0.5250635147094727,
+            "dark_pct": 79.4945081197131,
+            "hot_pct": 0.30714118584247846,
+            "black_pct": 73.07179810742454,
+            "white_pct": 0.09134587905807044,
+            "motion": 2.392265558242798
+          }
+        }
+      }
+    },
+    "fade": {
+      "frames": 30,
+      "start": 1086,
+      "stop": 1116,
+      "means": {
+        "mean": 22.888002395629883,
+        "contrast": 18.116342544555664,
+        "edge": 1.765674114227295,
+        "dark_pct": 53.900204153806584,
+        "hot_pct": 0.0006092463991769546,
+        "black_pct": 24.261773405349793,
+        "white_pct": 0.000006430041152263375
+      },
+      "motion_mean": 2.8915469646453857,
+      "motion_median": 3.3630757331848145,
+      "motion_p95": 3.9307494163513184,
+      "near_holds": [
+        1114,
+        1115
+      ],
+      "jump_threshold": 7.428221225738525,
+      "jumps": [],
+      "flashes": [],
+      "peaks": {
+        "black_pct": {
+          "frame": 1114,
+          "value": 100
+        },
+        "white_pct": {
+          "frame": 1088,
+          "value": 0.00009645061728395063
+        },
+        "motion": {
+          "frame": 1086,
+          "value": 3.989856719970703
+        },
+        "transient_pixels": {
+          "frame": 1086,
+          "value": 487
+        }
+      }
+    }
+  }
+}

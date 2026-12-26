@@ -188,10 +188,6 @@ def side(m, coords, offset):
         polygon(m, [(d*x, y, z) for x, y, z in pts], (d, 0, 0))
 
 
-for y, h, m in [(.477, .031, ink), (.513, .026, bone), (.538, .008, bone)]:
-    for i in range(32):
-        a = -.83+i*.052
-        side(m, [(a, y-h/2), (a+.052, y-h/2), (a+.052, y+h/2), (a, y+h/2)], .002)
 # Bridge the mirror pods to the door and seat the latches against the panel.
 for d in (-1, 1):
     for y, z, w, h, x0, x1 in [(1.058, -.59, .073, .046, .682, .778), (.868, .78, .117, .025, .873, .903)]:
@@ -200,23 +196,6 @@ for z in (-.706, .688):
     for i in range(16):
         y = .456+.027*i
         side(black, [(z, y), (z+.006, y), (z+.006, y+.027), (z, y+.027)], .004)
-# Concentric paint masks and slanted door numerals. Both doors read 04.
-for j in range(48):
-    def arc(i, r):
-        return -.109+r*cos(i*pi/24), .695+r*sin(i*pi/24)
-    for r, s, m in [(0, .1, bone), (.1, .124, bone), (.124, .143, bone), (.143, .159, bone), (.159, .168, ink), (.168, .177, bone)]:
-        points = [arc(j, r), arc(j, s), arc(j+1, s)]
-        side(m, points+([arc(j+1, r)] if r else []), .004)
-for d in (-1, 1):
-    for l, b, r, t in [(-.105, -.094, -.07, .094), (-.045, -.094, -.01, .094),
-                    (-.07, .059, -.045, .094), (-.07, -.094, -.045, -.059),
-                    (.016, -.036, .048, .094), (.048, -.036, .116, -.005), (.075, -.094, .106, .094)]:
-        pts = []
-        for u, v in ((l, b), (r, b), (r, t), (l, t)):
-            z, y = -.109-d*(u+v*.14), .695+v
-            pts.append((d*(width(z, y)+.008), y, z))
-        polygon(ink, pts, (d, 0, 0))
-
 # Flared arch lips bridge the outboard wheel shoulders and the original wells.
 for axle in (-1.28, 1.28):
     for d in (-1, 1):
@@ -266,6 +245,11 @@ from pilot import build_pilot
 build_greenhouse(positions, normals, faces, materials, finish, polygon)
 build_pilot(positions, normals, faces, materials, finish, polygon)
 
+from kit import build_kit
+from wrap import wrap, embed
+build_kit(positions, normals, faces, materials, finish, polygon)
+coords = wrap(positions, normals, faces, materials)
+
 # Write compact, shared position and normal buffers.
 binary = bytearray()
 g['accessors'] = []
@@ -290,6 +274,7 @@ points = [positions[i] for i in used]
 append(points, 'fff', 5126, 'VEC3', 34962)
 g['accessors'][0].update(min=list(map(min, zip(*points))), max=list(map(max, zip(*points))))
 append([normals[i] for i in used], 'fff', 5126, 'VEC3', 34962)
+uv = append([coords.get(i,(0,0)) for i in used], 'ff', 5126, 'VEC2', 34962)
 g['materials'] = []
 for m, ids in faces.items():
     # A replacement panel can retire every triangle using a finish.
@@ -297,10 +282,12 @@ for m, ids in faces.items():
         continue
     indices = append([(remap[i],) for i in ids], 'I', 5125, 'SCALAR', 34963)
     prim = dict(attributes=dict(POSITION=0, NORMAL=1), indices=indices, material=len(g['materials']))
+    if m == 0: prim['attributes']['TEXCOORD_0'] = uv
     if 'extras' in materials[m]:
         prim['extras'] = materials[m]['extras']
     primitives.append(prim)
     g['materials'].append(materials[m])
+embed(g, binary, here/'vinyl.png')
 g['buffers'] = [dict(byteLength=len(binary))]
 js = json.dumps(g, separators=(',', ':'), allow_nan=False).encode()
 js += b' '*(-len(js)%4)
