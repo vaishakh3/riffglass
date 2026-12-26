@@ -30,6 +30,33 @@ export function createClipEditor({
     return objectNames.get(source);
   }
 
+  function recordedObject(take, index, id, loc) {
+    const rows = take.samples[index]?.[2];
+    if (!rows) return;
+    charge(rows.length, loc);
+    return rows.find(row => row[0] === id);
+  }
+
+  function measureTake(take, id, time, node) {
+    if (take.format !== 'riffglass.stage-take/1') {
+      fault('RG305', `${node.name}() needs a captured 3D game.`, node.loc);
+    }
+    const none = { variant: 'None', values: [] };
+    const start = tickTime(take.startTick, take.tickRate), end = tickTime(take.endTick, take.tickRate);
+    if (compare(time, start) < 0 || compare(time, end) > 0) return none;
+    const index = Number(time.n * BigInt(take.tickRate) / time.d) - take.startTick;
+    const before = recordedObject(take, index, id, node.loc);
+    if (!before) return none;
+    if (node.name === 'positionAt') {
+      const [, , x, y, z] = before;
+      return { variant: 'Some', values: [{ x, y, z }] };
+    }
+    const after = recordedObject(take, index + 1, id, node.loc);
+    if (!after || before[1] !== after[1]) return none;
+    const speed = Math.hypot(after[2] - before[2], after[3] - before[3], after[4] - before[4]) * take.tickRate;
+    return { variant: 'Some', values: [speed] };
+  }
+
   function rebindTake(take, entity, mesh, rig, loc) {
     const stage = take.format === 'riffglass.stage-take/1';
     const expectedBinding = stage ? stageBinding(take, entity.name) : take.binding;
@@ -136,6 +163,9 @@ export function createClipEditor({
         return target.binding;
       case 'hasObject':
         return target.format === 'riffglass.stage-take/1' && namesIn({ take: target }).has(a);
+      case 'positionAt':
+      case 'speedAt':
+        return measureTake(target, a, b, node);
       case 'object': {
         const names = target.format === 'riffglass.stage-take/1' ? target.rigs?.map(({ name }) => name) ?? [] : [];
         if (!names.includes(a)) fault('RG305', `Take has no captured rigged object named ${a}.`, node.loc,
@@ -146,9 +176,8 @@ export function createClipEditor({
         if (target.format !== 'riffglass.stage-take/1') fault('RG305', 'wakeOf() needs a captured 3D game.', node.loc);
         const path = [];
         let ended = false;
-        for (const [i, [, , objects]] of target.samples.entries()) {
-          charge(objects.length, node.loc);
-          const row = objects.find(([name]) => name === a);
+        for (let i = 0; i < target.samples.length; i++) {
+          const row = recordedObject(target, i, a, node.loc);
           if (row) {
             if (ended) fault('RG305', `A wake cannot cross a gap in the recorded poses of ${a}.`, node.loc);
             path.push([(i + target.startTick) / target.tickRate, row[2] - d, row[4] - e]);

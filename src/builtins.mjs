@@ -612,6 +612,8 @@ export const methods = {
     endTime: { params: [], result: 'Time' },
     duration: { params: [], result: 'Time' },
     hasObject: { params: [parameter('id', 'String')], result: 'Bool' },
+    positionAt: { params: [parameter('id', 'String'), parameter('time', 'Time')], result: 'Option<Point3>' },
+    speedAt: { params: [parameter('id', 'String'), parameter('time', 'Time')], result: 'Option<Float>' },
     entity: { params: [parameter('name', 'String')], result: 'Entity' },
     object: { params: [parameter('id', 'String')], result: 'Entity' },
     wakeOf: { params: [

@@ -79,6 +79,96 @@ test('compact capture is opt-in, stable and restores the ordered stage exactly',
   assert.equal(run(undefined).content, original.content);
 });
 
+test('authored shots read held world positions and interval speeds from JSON and compact stage takes', t => {
+  const root = forest(t);
+  writeFileSync(join(root, 'main.rg'), `
+const origin = point3(0m, 0m, 0m)
+const camera = perspective(point3(0m, 4m, 4m), origin)
+const chassis = box(0.3m, 0.2m, 0.5m)
+const spare = box(0.4m, 0.2m, 0.5m)
+const marker = object3d("marker", box(0.1m, 0.1m, 0.1m), origin)
+record Clock(tick: Int)
+system advance(s: Clock, input: WorldInput) -> Clock { return Clock(s.tick + 1) }
+fn draw(s: Clock) -> Scene3D {
+    let rig = group3d("rig", point3(s.tick * 0.3m, 0m, s.tick * 0.4m))
+    let model = object3d("car", chassis, point3(0m, 0.2m, 0m), "rig")
+    if s.tick == 3 { return scene3d([marker], camera) }
+    if s.tick >= 5 {
+        return scene3d([marker, rig, object3d("car", spare, point3(0m, 0.2m, 0m), "rig")], camera)
+    }
+    if s.tick == 1 { return scene3d([marker, rig, model], camera) }
+    return scene3d([rig, model, marker], camera)
+}
+game Course { initial = Clock(0) step = advance draw = draw tickRate = 30 }
+export Course to "course.html"
+input run = takeFile("takes/walk.take")
+fn sample(id: String, time: Time) -> Clip {
+    var p = point3(-1m, -1m, -1m)
+    var s = -1.0
+    match run.positionAt(id, time) {
+        Some(position) { p = position }
+        None {}
+    }
+    match run.speedAt(id, time) {
+        Some(speed) { s = speed }
+        None {}
+    }
+    return sceneShot(scene3d([
+        object3d("position", chassis, p),
+        object3d("speed", chassis, point3(s * 1m, 0m, 0m))
+    ], camera), 1s)
+}
+video Measure {
+    sequence [
+        sample("car", 0s),
+        sample("car", seconds(1, 60fps)),
+        sample("car", seconds(1, 30fps)),
+        sample("car", seconds(2, 30fps)),
+        sample("car", seconds(3, 30fps)),
+        sample("car", seconds(4, 30fps)),
+        sample("car", seconds(5, 30fps)),
+        sample("car", run.endTime()),
+        sample("car", run.endTime() + 1ms),
+        sample("car", -1ms),
+        sample("unknown", 0s),
+        sample("marker", 0s)
+    ]
+}
+export Measure to "measure.mp4" at 24fps
+`);
+  writeFileSync(join(root, 'walk.json'), JSON.stringify({ commands: [{ ticks: 6, keys: [] }] }));
+  const miss = [-1, -1, -1];
+  const expected = [
+    [[0, 0.2, 0], 15],
+    [[0, 0.2, 0], 15],
+    [[0.3, 0.2, 0.4], 15],
+    [[0.6, 0.2, 0.8], -1],
+    [miss, -1],
+    [[1.2, 0.2, 1.6], -1],
+    [[1.5, 0.2, 2], 15],
+    [[1.8, 0.2, 2.4], -1],
+    [miss, -1],
+    [miss, -1],
+    [miss, -1],
+    [[0, 0, 0], 0],
+  ];
+  for (const compact of [false, true]) {
+    const saved = capture(loadProject(root), 'Course', 'takes/walk.take', undefined, 'walk.json', { compact });
+    const recording = readFileSync(join(root, saved.output));
+    assert.equal(JSON.parse(recording).format, compact ? 'riffglass.stage-take/3' : 'riffglass.stage-take/1');
+    const project = loadProject(root);
+    const film = core.timeline(project.plan(project.target('Measure')).value);
+    for (const index of [7, 1, 3, 4, 0, 10, 8, 9, 2, 11, 6, 5, 1]) {
+      const { objects } = film.sample(core.decimal(index));
+      const [position, speed] = expected[index];
+      assert.ok(objects[0].position.every((value, axis) => Math.abs(value - position[axis]) < 1e-12), `position at shot ${index}`);
+      assert.ok(Math.abs(objects[1].position[0] - speed) < 1e-12, `speed at shot ${index}`);
+    }
+    assert.deepEqual(readFileSync(join(root, saved.output)), recording);
+    assert.equal(replay(project, 'Course', saved.replay).ticks, 6);
+  }
+});
+
 test('a forest in a large stage recording persists once alongside the changing poses', t => {
   const root = forest(t);
   const result = capture(loadProject(root), 'Forest', 'takes/walk.take', undefined, 'walk.json');

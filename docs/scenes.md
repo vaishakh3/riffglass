@@ -225,6 +225,14 @@ The Kinetic Signal source shows reusable procedural assets, a parented rotor tra
 
 [Stage template](../templates/stage/main.rg) · [Automated scene and browser checks](../test/scene.test.mjs)
 
+### Derive effects from captured motion
+
+Use `take.positionAt("car", time)` to read the world-space pivot at the last recorded tick at or before `time`. The end time includes the final pose. Use `take.speedAt("car", time)` to read the average speed in meters per second over the tick interval starting at that pose. The time is on the original take clock.
+
+Match the result with `Some(value)` or `None`. Both queries return `None` outside the recording or when the object is absent at that tick. Speed also returns `None` at the final tick or when the object is absent or has changed meshes at the next tick. Speed measures straight-line displacement, including any jump.
+
+Collect positions at `take.startTime() + seconds(i, 60fps)` for a 60 Hz capture. Pass a continuous list to [`ground.trail(points, width)`](fields.md#trails-across-a-slope) for tire marks. To animate a spray mesh in an authored scene shot, make pose keys from the sampled positions and use the measured speed to size the spray. A take window plays its recorded objects. Place new 3D objects in an authored scene shot and use `overlay` when you want to combine two rendered pictures.
+
 ### Moving mirrors
 
 In [Orbit](examples/mirror.rg) the brass frame and the mirror turn together. The planet stays still. Watch the thin band around it travel across the disk.
