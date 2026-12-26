@@ -27,7 +27,7 @@ The pursuit preview uses six shutter samples per frame. The lens shot traces bot
 
 ### Exposure and materials pass
 
-The [60 fps fidelity still](blackwater-fidelity.jpg) adds a visible cockpit, tinted glazing and wheel contact shadows. The [soft-light optics still](blackwater-optics-soft.jpg) keeps the inverted image while replacing the bright rectangular emitter with a graded light source.
+[Watch the 60 fps pursuit excerpt](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/examples/sable-pass/blackwater-fidelity.mp4). The [fidelity still](blackwater-fidelity.jpg) adds a visible cockpit, tinted glazing and wheel contact shadows. The [soft-light optics still](blackwater-optics-soft.jpg) keeps the inverted image while replacing the bright rectangular emitter with a graded light source.
 
 ```sh
 node bin/riffglass.mjs render BlackwaterFidelity --project docs/examples/sable-pass \

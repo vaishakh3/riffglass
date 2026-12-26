@@ -70,7 +70,7 @@ The Pursuit patch is in deep shade while the reference catches grazing light, st
 
 ## Native 60 fps pursuit
 
-The same authored scene was sampled directly at 1920 × 1080 and 60 fps using six temporal samples and a 270° shutter, preserving the 12.5 ms exposure of the 24 fps baseline. Independent decode verified 218 limited-range BT.709 frames. All 270 source rows in the pursuit window were compared again. The duration mapping held 52 rows, down from 183. Average displayed luma change rose from 6.00 to 10.37 code values per mapped row, compared with 11.37 for the reference. Full-frame RGB MAE was 59.20 versus 59.02 for the 24 fps version. Shot content, lighting and camera motion still differ.
+The same authored scene was sampled directly at 1920 × 1080 and 60 fps using six temporal samples and a 270° shutter, preserving the 12.5 ms exposure of the 24 fps baseline. Independent decode verified 218 limited-range BT.709 frames. The 218 source PNG digests are distinct. All 270 source rows in the pursuit window were compared again. The duration mapping held 52 rows, down from 183. Average displayed luma change rose from 6.00 to 10.37 code values per mapped row, compared with 11.37 for the reference. Full-frame RGB MAE was 59.20 versus 59.02 for the 24 fps version. Shot content, lighting and camera motion still differ.
 
 ```sh
 node bin/riffglass.mjs render BlackwaterPursuit60 --project docs/examples/sable-pass \
