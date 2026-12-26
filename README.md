@@ -45,6 +45,8 @@ Keep the performance. Change the [camera and focus](docs/render-quality.md), [tr
 
 [**Fly Sunthread**](docs/examples/sunthread/) · Thread six gates through 1,037 city props. Cut a three-shot film on the beat or [take the course into Three.js](docs/formats.md#gpu-instances-in-a-frozen-scene).
 
+[**Drive Sable Pass**](docs/examples/sable-pass/) · Run a wet spruce stage, recut the recorded finish, or watch the roadside focus pull. [Rally milestone](https://github.com/vaishakh3/riffglass/blob/main/docs/release/wet-forest-rally.md)
+
 ## Measured against Three.js
 
 | Matched workload | Riffglass | Three.js r187 | Time saved |

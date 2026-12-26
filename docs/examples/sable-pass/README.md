@@ -1,0 +1,71 @@
+# Sable Pass
+
+A copper-and-ivory rally coupe crosses a wet spruce hollow. A low front tracking shot cuts to the rear quarter, where a puddle catches the wheel and tail lights as the car passes. The terrain, car, wheel motion, lights, and cut are authored in Riffglass.
+
+![The coupe in a spruce hollow, with its rear wheel and tail light reflected in a puddle](puddle.jpg)
+
+[Watch the six-second rally film](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/examples/sable-pass/sable-pass.mp4). The 768 × 432 preview comes from the 1080p master.
+
+## Render the film
+
+From the repository root, with Node.js 22 or later and FFmpeg available, run the following commands. Install the pinned Chromium with `npx playwright install chromium`, or pass `--chrome /path/to/chrome`.
+
+```sh
+npm ci --ignore-scripts
+node bin/riffglass.mjs check SablePass --project docs/examples/sable-pass
+node bin/riffglass.mjs render SablePass --project docs/examples/sable-pass \
+  --preset 1080p --renderer webgl --temporal 4 --shutter 110
+node bin/riffglass.mjs build SableCar --project docs/examples/sable-pass
+```
+
+`SablePass` is a six-second cut at 24 fps. Frame 88 shows the puddle in the rear-quarter shot. Use `--frame 88 --preset proxy` for a quick still. The source also exposes **Tire radius** as a Studio control. It sets the tire size and wheel openings for the film, game, and standalone GLB.
+
+The road cut and the placement of trees, rocks, and grass share one [height field](forest.rg). The wet surface uses varying roughness, while a small planar puddle draws an actual reflection. Seeded particles leave the rear axles in world space, while shadows and low mist put depth between the trees. The [car](car.rg) has Boolean wheel openings, independent rotating wheels, clear-coated paint, and emissive lamps. Its headlights and tail lights are emissive mesh surfaces in this cut.
+
+The framing check sampled all 144 frames at the 1080p aspect with a 4% margin and found no camera or framing flags for the car body. Khronos glTF Validator reported zero errors and zero warnings for the 31,275-triangle coupe.
+
+Apple M1 Max with Chrome 159.0.8154.113 and ANGLE Metal delivered the full 1080p cut in 59.65 seconds from an empty frame cache. The verifier decoded all 144 BT.709 frames and compared them with the ordered PNGs, measuring 0.992695 mean SSIM and 0.988580 minimum SSIM. Those figures measure encoding fidelity within Riffglass.
+
+```sh
+node bin/riffglass.mjs framing SablePass --project docs/examples/sable-pass \
+  --subject car --preset 1080p --margin 0.04 --check
+node bin/riffglass.mjs verify-film build/film/sable-pass.1080p.aa1.t4-s110.webgl.video.manifest.json \
+  --project docs/examples/sable-pass --compare
+node --test test/sable-pass.test.mjs
+```
+
+## Watch the focus pull
+
+[View the two-second rain-bead shot](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/examples/sable-pass/sable-macro.mp4). `SableMacro` uses the same terrain and vehicle in a short roadside shot. Focus shifts from the distant subject to a refractive foreground droplet. The raster renderer bends its view through the available screen-space image. [Macro source](macro.rg)
+
+![A roadside focus pull follows a refractive rain bead](rain-bead.jpg)
+
+```sh
+node bin/riffglass.mjs render SableMacro --project docs/examples/sable-pass \
+  --renderer webgl --size 640x360
+```
+
+## Drive and recut the stage
+
+[Watch the recorded run](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/examples/sable-pass/sable-replay.mp4) · [Watch the portrait cut](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/examples/sable-pass/sable-replay-portrait.mp4).
+
+```sh
+node bin/riffglass.mjs build SableTrial --project docs/examples/sable-pass
+node bin/riffglass.mjs capture SableTrial --project docs/examples/sable-pass \
+  --input rally-drive.json --out takes/sable-trial.take --compact
+node bin/riffglass.mjs render SableReplay --project docs/examples/sable-pass \
+  --preset proxy --renderer webgl
+```
+
+Open the printed HTML file and choose **Drive**. Use the arrow keys to steer, accelerate, and brake. The game shares the authored terrain, coupe, wheel mesh, and tire spray. `SableReplay` cuts at the recorded finish crossing. The film uses the recorded positions and event time, so a different run moves the edit. [Game and edit source](rally-game.rg)
+
+Render both 1080p layouts from the same take. The portrait edit uses cameras that leave room for both headlights in the finish shot.
+
+```sh
+node bin/riffglass.mjs render SableReplay --project docs/examples/sable-pass \
+  --preset 1080p --renderer webgl
+node bin/riffglass.mjs render SableReplayPortrait --project docs/examples/sable-pass \
+  --portrait --preset 1080p --renderer webgl
+```
+
+Use the printed manifests with `riffglass verify-film MANIFEST --project docs/examples/sable-pass --compare`. To move the cut to the braking run, repeat capture with `--input rally-drive-brake.json` and render either edit again.
