@@ -129,6 +129,9 @@ The [baseline](agent-proof/README.md) separates 38 historical model trials from 
 
 Results are from the workflow runs for commit `4df25a7`. On Windows the Studio browser test has timed out on its first page load in some earlier runs and the batch case once; neither cause is established. The packaged 3D game test timed out on Windows in several whole-suite runs: with a software GPU the page redrew an unchanged view every frame, which kept its main thread about three-quarters busy on Linux and left clicks waiting seconds on a loaded Windows runner. Grid and 3D players now skip a frame whose view and HUD are unchanged (`test/scene.test.mjs`); whether that ends the Windows timeouts is decided by later runs.
 
+
+A focused macOS arm64 regression edits a source file immediately before the job's command loads it. An interrupted job rejects the revised plan with `RG411` and preserves the prior PNG checkpoint. Accepted jobs consume the plans and input bytes they checked. This run also passed the mid-encode and batch interruption tests. [Recovery fixtures](../../test/recovery.test.mjs)
+
 ## Release metrics
 
 None of the PRD section 14 metrics has been measured to its definition.

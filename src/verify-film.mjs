@@ -10,6 +10,7 @@ import { createAudioMeter, describeAudioMeter, hearBetween, hearLoudness } from 
 import { audioRate } from './media-format.mjs';
 import { encodeColorFilter } from './jobs.mjs';
 import { Diagnostic } from './diagnostic.mjs';
+import { pinJobFilmManifest } from './mcp/job-plan.mjs';
 
 function requireThat(ok, message, notes = []) {
   if (!ok) throw new Diagnostic('RG445', message, undefined, notes);
@@ -65,7 +66,9 @@ function inspect(root, manifest, signal) {
   const suffix = '.video.manifest.json';
   requireThat(typeof manifest === 'string' && manifest.startsWith('build/') && manifest.endsWith(suffix),
     'Give a project-relative build/...video.manifest.json path from an MP4 delivery.');
-  const data = parseJson(read(root, manifest, 1024 * 1024), manifest);
+  const manifestBytes = read(root, manifest, 1024 * 1024);
+  pinJobFilmManifest(manifestBytes);
+  const data = parseJson(manifestBytes, manifest);
   const { profile, outputs } = data ?? {};
   requireThat(data?.format === 'riffglass.artifacts/1' && profile?.video?.codec === 'h264' &&
     profile.mix?.videoAudioCodec === 'aac-lc' && outputs && typeof outputs === 'object',

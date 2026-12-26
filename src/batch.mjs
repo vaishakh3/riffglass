@@ -9,6 +9,7 @@ import { graphics, sampleBoundary } from './artifacts.mjs';
 import { audioRate } from './media-format.mjs';
 import { estimateRender, prepareRender, renderPrepared, renderPreparedBrowser } from './jobs.mjs';
 import { batchSpecLimit, pictureOptions } from './workspace-input.mjs';
+import { pinJobBatch } from './mcp/job-plan.mjs';
 
 export { batchSpecLimit };
 
@@ -249,6 +250,7 @@ export function preflightBatch(directory, source, { renderer = 'software' } = {}
 export async function renderBatch(directory, source, { renderer = 'software', chrome } = {}) {
   const input = batchSpec(directory, source);
   const report = prepareBatch(input, renderer);
+  pinJobBatch(report);
   report.mode = 'render';
   report.status = 'running';
   report.report = `${input.folder}/report-${randomUUID()}.json`;

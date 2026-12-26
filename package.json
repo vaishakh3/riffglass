@@ -119,7 +119,7 @@
     "src/desktop/main.cjs",
     "src/fonts/{NotoSans-Regular.ttf,NotoSansArabic-Regular.ttf,NotoSansDevanagari-Regular.ttf,OFL.txt}",
     "src/lsp/{server.mjs,symbols.mjs}",
-    "src/mcp/{authoring,camera,history,http,inspection-worker,job-watch,job-worker,jobs,lease,project-service}.mjs",
+    "src/mcp/{authoring,camera,history,http,inspection-worker,job-plan,job-watch,job-worker,jobs,lease,project-service}.mjs",
     "src/mcp/{server,source-edit}.mjs",
     "src/studio/{contact-sheet.mjs,control-presets.mjs,curves.mjs,drafts.mjs,index.html,monitor.mjs,preview-audio.mjs,server.mjs,studio.css}",
     "src/studio/{model-draft.mjs,recipe-dialog.mjs,studio.mjs,timing.mjs}",

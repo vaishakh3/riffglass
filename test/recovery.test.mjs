@@ -6,7 +6,7 @@ import {
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { jobHistory } from '../src/mcp/history.mjs';
 import { projectJobs } from '../src/mcp/jobs.mjs';
@@ -57,8 +57,8 @@ function terminate(pid) {
 }
 
 // Starts another session in its own process and returns once its job has been accepted.
-async function session(t, root, operation, env = process.env) {
-  const child = spawn(process.execPath, [sessionScript, root, JSON.stringify(operation)], { stdio: ['ignore', 'pipe', 'inherit'], env });
+async function session(t, root, request, env = process.env, action = 'start') {
+  const child = spawn(process.execPath, [sessionScript, root, JSON.stringify(request), action], { stdio: ['ignore', 'pipe', 'inherit'], env });
   t.after(() => { if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL'); });
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
   const accepted = JSON.parse((await lines.next()).value);
@@ -267,9 +267,25 @@ test('resumes frame generation after its session is killed and rejects a changed
   assert.equal(readdirSync(folder).filter(name => /^frame-\d{6}\.png$/.test(name)).length, recovered.result.frames);
   assert.equal(jobs.status(running.id).status, 'interrupted');
 
-  writeFileSync(join(root, 'main.rg'), reel('1s', 'REVISED'));
-  const stale = jobs.resume(running.id);
-  const refused = await jobs.wait(stale.id, 60_000, never);
+  // An editor can save while the worker imports the CLI. A pin checked before
+  // this import must not authorize a render that loads the revised source after it.
+  const source = join(root, 'main.rg');
+  const revised = reel('1s', 'REVISED');
+  const loader = join(root, 'edit-on-cli-import.mjs');
+  writeFileSync(loader, `
+    import { writeFileSync } from 'node:fs';
+    export function resolve(specifier, context, nextResolve) {
+      if (context.parentURL?.endsWith('/src/mcp/job-worker.mjs') && specifier.endsWith('/bin/riffglass.mjs')) {
+        writeFileSync(${JSON.stringify(source)}, ${JSON.stringify(revised)});
+      }
+      return nextResolve(specifier, context);
+    }
+  `);
+  const register = `import { register } from 'node:module'; register(${JSON.stringify(pathToFileURL(loader).href)});`;
+  const env = { ...process.env, NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent(register)}` };
+  const stale = await session(t, root, running.id, env, 'resume');
+  const refused = await stale.outcome;
+  assert.equal(readFileSync(source, 'utf8'), revised);
   assert.equal(refused.status, 'failed');
   assert.equal(refused.diagnostic.code, 'RG411');
   assert.deepEqual(readFileSync(checkpoint), bytes);

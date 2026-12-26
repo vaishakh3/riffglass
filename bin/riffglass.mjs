@@ -11,6 +11,7 @@ import { describeAsset } from '../src/artifacts.mjs';
 import { creditReport, creditText } from '../src/credits.mjs';
 import { warnings, warningText } from '../src/lint.mjs';
 import { initializeProject, templateDirectory, templateNames } from '../src/templates.mjs';
+import { bindJobProject } from '../src/mcp/job-plan.mjs';
 
 const template = templateDirectory('rover-rally');
 const help = `Riffglass ${version}
@@ -528,7 +529,7 @@ try {
       const directory = values.project ?? (command === 'demo' ? fileURLToPath(template) : '.');
       const { project, previewControl, previewPlacement } = draftInspection
         ? (await import('../src/control-preview.mjs')).openForPreview(directory, sources)
-        : { project: loadProject(directory, sources) };
+        : { project: bindJobProject(loadProject(directory, sources)) };
       const buildables = [...project.program.exports.values()].filter(item => item.type !== 'Video');
       switch (command) {
         case 'credits': {
