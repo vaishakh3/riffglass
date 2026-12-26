@@ -4,7 +4,7 @@ The [Three.js clip](https://x.com/threejs/status/2136617940510548213) plays at 1
 
 The production milestone is a playable timed stage and a finished 18–30 second film from one recorded run. A creator should be able to change the stage, drive it again, and use the same cut on the new take. They should also be able to change camera, focus, and delivery settings while keeping the recorded performance. This milestone contributes to [S01–S05, A01–A04, T02–T05, V01–V06 and G01–G06](evidence.md).
 
-The [Blackwater visual quality plan](blackwater-quality.md) tracks shot-by-shot fidelity against the uploaded master.
+[Blackwater RS](../examples/sable-pass/blackwater-rs.mp4) is a 5.1-second, 1080p60 lighting and motion study with an authored driving line. The [visual review](blackwater-quality.md#rs-review-and-action-plan) tracks the revised car, wet road, forest, spray and six rendering features. The playable stage and the longer recorded edit have separate acceptance tests below.
 
 ## Specifications
 

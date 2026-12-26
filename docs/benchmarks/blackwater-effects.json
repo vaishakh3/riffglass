@@ -1,0 +1,64 @@
+{
+  "fingerprint": "0482562672293b87c1adeec646d1201aabc41a30691dfea94e0d264ad5313eb2",
+  "renderer": {
+    "backend": "webgl2",
+    "chrome": "159.0.8154.113",
+    "canvas": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "device": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)",
+    "samples": 4
+  },
+  "width": 960,
+  "height": 540,
+  "temporal": 12,
+  "checks": [
+    {
+      "frame": 55,
+      "effect": "lamps",
+      "pixels": 19352,
+      "peak": 163,
+      "rgbMeanAbsolute": 0.6340149176954732
+    },
+    {
+      "frame": 55,
+      "effect": "bloom",
+      "pixels": 44749,
+      "peak": 134,
+      "rgbMeanAbsolute": 1.1564570473251028
+    },
+    {
+      "frame": 119,
+      "effect": "firs",
+      "pixels": 466709,
+      "peak": 204,
+      "rgbMeanAbsolute": 36.5531204989712
+    },
+    {
+      "frame": 119,
+      "effect": "road",
+      "pixels": 235188,
+      "peak": 182,
+      "rgbMeanAbsolute": 10.774232896090535
+    },
+    {
+      "frame": 119,
+      "effect": "mist",
+      "pixels": 512789,
+      "peak": 197,
+      "rgbMeanAbsolute": 30.87011574074074
+    },
+    {
+      "frame": 119,
+      "effect": "grade",
+      "pixels": 498927,
+      "peak": 45,
+      "rgbMeanAbsolute": 10.908931327160493
+    },
+    {
+      "frame": 155,
+      "effect": "reflection",
+      "pixels": 109607,
+      "peak": 191,
+      "rgbMeanAbsolute": 6.51313721707819
+    }
+  ]
+}

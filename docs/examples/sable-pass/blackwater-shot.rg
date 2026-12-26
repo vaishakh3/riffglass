@@ -1,3 +1,4 @@
+use "wake.rg"
 use "blackwater.rg"
 use "car.rg"
 use "heritage-car.rg"
@@ -62,6 +63,52 @@ fn wheel(id: String, x: Length, z: Length, steer: Angle) -> Node3D {
         .motion(points).tumbling(spin)
 }
 
+// Integrate distance along the driven line before retiming the shots.
+fn wheelTurns() -> List<Angle> {
+    var angles = [0deg]
+    var angle = 0deg
+    var previous = chassisAt(0).at
+    for i in range(30) {
+        let next = chassisAt(i + 1).at
+        angle = angle - 57.295779513deg * (previous.distanceTo(next) / tireRadius)
+        angles = angles.append(angle)
+        previous = next
+    }
+    return angles
+}
+const rolling = wheelTurns()
+fn turnAt(i: Int) -> Angle {
+    match rolling.at(i) {
+        Some(angle) { return angle }
+        None { return 0deg }
+    }
+}
+
+// Share each interpolated chassis pose across all four mounts. Every 30 ms,
+// adjust steering against the slide while the tread rolls on its own axis.
+record AxleSample(time: Time, body: Chassis, up: Float, rotation: Angle, correction: Angle)
+fn axleSample(i: Int) -> AxleSample {
+    let first = roundDown(i / 4)
+    let a = chassisAt(first)
+    let b = chassisAt(first + 1)
+    let blend = (i % 4) / 4
+    let body = Chassis(a.at.mix(b.at, blend), a.yaw + (b.yaw - a.yaw) * blend,
+        a.pitch + (b.pitch - a.pitch) * blend, a.roll + (b.roll - a.roll) * blend)
+    let up = point3(0m, 1m, 0m).rotated(body.yaw, body.pitch, body.roll)
+    let angle = turnAt(first)
+    let pitch = angle + (turnAt(first + 1) - angle) * blend
+    return AxleSample(30ms * i, body, up.y / 1m, pitch, -12deg * sin((i / 4 - 11) * 8.6deg))
+}
+const axles = range(121).map(i => axleSample(i))
+fn mounted(rig: AxleSample, rest: Point3) -> PoseKey {
+    let body = rig.body
+    let at = body.at.add(rest.rotated(body.yaw, body.pitch, body.roll))
+    let travel = (blackwaterHeight(at.x, at.z) + tireRadius - at.y) / rig.up
+    var steer = 0deg
+    if rest.z < 0m { steer = rig.correction }
+    return poseKey(rig.time, point3(rest.x, tireRadius + travel, rest.z), yaw = steer, pitch = rig.rotation)
+}
+
 fn railPose(i: Int) -> PoseKey {
     let z = 26m - i * 1.644m
     let road = blackwaterRoad(z)
@@ -71,13 +118,27 @@ const rail = group3d("bw-camera-rail", zero).motion(range(31).map(i => railPose(
 const spray = cinematicTireSpray(range(30).map(i => TireSprayKey(120ms * i, placement(i))),
     seed = 392, cameraOffset = point3(3.43m, 1.45m, 5.30m))
 
-fn trackPool() -> Node3D {
-    let at = blackwaterRoad(4.2m, 0.88m)
+// Fine capillary ripples break up the highlight without disturbing the reflection plane.
+fn waterSkin() -> Surface {
+    let u = fieldInput("u")
+    let v = fieldInput("v")
+    let wind = noiseField(u.scale(22), v.scale(63), 89)
+    let rings = noiseField(u.scale(72), v.scale(97), 401)
+    return surface(colorField("#505050").mix(colorField("#b2b2b2"), wind.scale(0.67).add(rings.scale(0.33))))
+}
+input rippleNormal: Texture = relief(bakeSurface(waterSkin(), 256), 0.79)
+
+fn trackPool(stage: Bool = false) -> Node3D {
+    var at = blackwaterRoad(4.2m, 0.88m)
+    if stage { at = blackwaterRoad(4.67m, 1.28m) }
     let x = fieldInput("x")
     let z = fieldInput("z")
     let warp = noiseField(x.scale(3), z.scale(4), 733).scale(2, -1)
     let contour = disk(0.90m, 68).scale(0.82, 1, 2.28).warped(0.31m, warp, fieldValue(0), warp.scale(0.37))
-    let water = contour.paint("#202b2c").material(0.07, 0.135).reflecting(1.2px).castsShadow(false)
+    var pool = contour
+    if stage { pool = contour.scale(1.63, 1, 1.36) }
+    if stage { pool = pool.withNormalMap(rippleNormal, 0.67, 2) }
+    let water = pool.paint("#202b2c").material(0.07, 0.135).reflecting(1.2px).castsShadow(false)
     return object3d("bw-pool", water, at.add(point3(0m, 0.044m, 0m)))
 }
 
@@ -98,3 +159,77 @@ pub fn blackwaterPursuit(body: Mesh = heritageBody) -> Clip {
 }
 
 pub video BlackwaterPursuit { sequence [blackwaterPursuit()] }
+
+input raceCar: Mesh = meshFile("blackwater-assets/stage-car.glb")
+const wake = waterWake(range(30).map(i => TireSprayKey(120ms * i, placement(i))))
+const pack = object3d("bw-car", raceCar, zero, parent = "bw-driver")
+// Four sections of the sump guard block both sky and the tracking softbox.
+// The wheels shade their own patches independently as the suspension travels.
+const skid = box(1.36m, 0.061m, 1.005m).at(0m, -0.396m, 0m).paint("#181914").material(0.24, 0.72)
+fn guard(i: Int) -> Node3D {
+    let pos = point3(0m, 0.682m, -1.51m + i * 1.01m)
+    return object3d("bw-guard-" + text(i), skid, pos, parent = "bw-driver")
+}
+input stageWheel: Mesh = meshFile("blackwater-assets/stage-wheel.glb")
+const runRim = stageWheel.scale(tireRadius / 0.335m, tireRadius / 0.335m, tireRadius / 0.335m)
+fn roadWheel(id: String, x: Length, z: Length) -> Node3D {
+    let rest = point3(x, tireRadius, z)
+    return object3d(id, runRim, rest, parent = "bw-driver")
+        .motion(axles.map(rig => mounted(rig, rest)), rotation = "unwrapped")
+}
+const runWheels = [
+    roadWheel("bw-wheel-fl", -0.92m, -1.28m), roadWheel("bw-wheel-fr", 0.92m, -1.28m),
+    roadWheel("bw-wheel-rl", -0.92m, 1.28m), roadWheel("bw-wheel-rr", 0.92m, 1.28m)]
+const runners = [pilot, rail, pack, trackPool(true)].concat(range(4).map(i => guard(i)))
+    .concat(runWheels).concat(wake)
+const lineUp = perspective(point3(0.85m, 1.47m, 7.77m), zero, 34deg).rolled(-2.4deg)
+const sweep = perspective(point3(3.23m, 1.04m, 5.49m), zero, 36deg).rolled(1.8deg)
+const low = perspective(point3(2.55m, 0.93m, 6.62m), zero, 34deg).rolled(2deg)
+const catchUp = perspective(point3(1.95m, 1.41m, 5.97m), zero, 37deg).rolled(2.6deg)
+const release = perspective(point3(3.58m, 1.43m, 5.92m), zero, 33deg).rolled(-2.2deg)
+
+pub fn runShot() -> Clip {
+    return sceneShot(runScene(runners, lineUp), duration)
+        .withViews([viewKey(0s, lineUp), viewKey(1.32s, sweep, "linear"),
+            viewKey(1.77s, low, "linear"), viewKey(2.56s, catchUp, "linear"), viewKey(duration, release, "linear")], "curved")
+        .mountedOn("bw-camera-rail").aimedAt("bw-car", 0.49m, 29ms)
+        .withShadowSphere("bw-wheel-fl", tireRadius).withShadowSphere("bw-wheel-fr", tireRadius)
+        .withShadowSphere("bw-wheel-rl", tireRadius).withShadowSphere("bw-wheel-rr", tireRadius)
+        .withShadowSphere("bw-guard-0", 1.02m).withShadowSphere("bw-guard-1", 1.03m)
+        .withShadowSphere("bw-guard-2", 1.03m).withShadowSphere("bw-guard-3", 1.02m)
+        .withPanel(point3(4.1m, 2.4m, 3.7m), point3(0m, 0.52m, 0m),
+            4.5m, 2.6m, "#e1edff", 3.4, space = "target")
+        .withPanel(point3(-2.1m, 2.8m, 4.3m), point3(0m, 0.57m, 0m),
+            3.9m, 1.6m, "#fce6d3", 2.2, space = "target")
+        .withLens(0.032m, samples = 8, blades = 7, smooth = false, sampling = "joint")
+        .focusedOn("bw-wheel-rr", 0.33m).withShutter(152deg)
+}
+
+pub video BlackwaterRun { sequence [runShot().trim(0s, 3.6s).shot("blackwater-run")] }
+
+// Stay on the same side of the coupe and cut at 0.9 s on the source clock.
+// A faster second shot lets the car pull away out of the bend.
+pub video BlackwaterRS {
+    let master = runShot()
+    let approach = perspective(point3(0.62m, 1.28m, -6.22m), zero, 35deg).rolled(1.9deg)
+    let flank = perspective(point3(3.92m, 1.59m, -3.94m), zero, 37deg).rolled(-2.4deg)
+    let lead = master.trim(0s, 0.9s).moveView(approach, flank, "linear")
+        .mountedOn("bw-driver").aimedAt("bw-car", 0.75m, 18ms)
+        .focusedOn("bw-wheel-fr", 0.48m)
+        .withPanel(point3(-4.2m, 2.85m, 2.1m), point3(0m, 0.57m, 0m),
+            4.63m, 1.47m, "#d0e6ff", 5.8, space = "target")
+        .withPanel(point3(0.70m, 2.45m, -3.7m), point3(0m, 0.32m, 0m),
+            3.35m, 0.73m, "#ffdfab", 4.5, space = "target")
+        .graded(1.23, "aces").withBloom(0.19, 0.91)
+        .retime(3, 5).shot("approach")
+    let chase = master.trim(0.9s, 3.6s).retime(3, 4).shot("pursuit")
+    sequence [lead, chase]
+}
+
+// Rest pose for inspection and interchange. The film drives each wheel independently.
+pub const BlackwaterCoupe = merge([raceCar,
+    runRim.at(-0.92m, tireRadius, -1.28m).namespaceParts("rs-front-left"),
+    runRim.at(0.92m, tireRadius, -1.28m).namespaceParts("rs-front-right"),
+    runRim.at(-0.92m, tireRadius, 1.28m).namespaceParts("rs-rear-left"),
+    runRim.at(0.92m, tireRadius, 1.28m).namespaceParts("rs-rear-right")
+])

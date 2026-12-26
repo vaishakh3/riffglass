@@ -2,6 +2,62 @@
 
 The [18-second reference](https://x.com/threejs/status/2136617940510548213) is a 1920 × 1080, 60 fps film. The first Sable Pass release proves the shared game and film workflow. Its sparse spray, simplified surfaces and bright, even forest leave major visual gaps. Blackwater uses original assets and checks one shot at a time against those gaps.
 
+## RS review and action plan
+
+[Watch Blackwater RS](../examples/sable-pass/blackwater-rs.mp4) · [Build the movie or inspect the car](../examples/sable-pass/README.md#blackwater-rs) · [Shot source](../examples/sable-pass/blackwater-shot.rg)
+
+The goal for this two-shot cut is a credible copper rally coupe on wet gravel, with a readable driver, suspension, reflected tail lamps and spray. The edit uses original geometry, effects, lighting and cameras throughout. Frame numbers start at zero.
+
+| State | Inspect | Action and evidence |
+| --- | --- | --- |
+| [x] | Roof, windshield, side windows and rear glass | Remove the external tube work. Shape the roof and pillars from shared cross sections, fit glass, seals and wipers, and recess the cage. Inspect with front, side, rear and overhead camera presets. |
+| [x] | Opening horizon and shoulders, frames 0–89 | Break up the empty horizon with two ranks of trees. Subdivide the lower boughs, set large trees farther back, layer short grass below the rushes and rebake the forest light probe. |
+| [x] | Body seams and wheel wells, frames 55 and 89 | Match the bonnet to the door shoulder, remove overlapping panels, close the liners, round the flare and carry the chin around the brake ducts. Repeat assembly and validate both the inputs and the assembled GLB. |
+| [x] | Contact and rotation, both shots | Sample the suspension every 30 ms. Follow centreline travel and countersteer against the slide. The old constant rate covered 49.320 m over the source clock. The chassis travels 52.121 m. The new rotation matches that length at all 31 keys. |
+| [x] | The camera cut, frames 89–90 | End the front shot and begin pursuit at 0.9 s on the same source track. Test the pose at either side of the edit. Shutter exposures remain inside their own shot. |
+| [x] | Rear quarter and water, frames 114–168 | Rebuild the bumper returns, exhaust surround and sill trim. Dip the camera above the pool. Use a normal map to break up the highlight and a soft planar reflection for the two lamp arrays. |
+| [x] | Spray, frames 55, 119, 155 and 251 | Keep a thin sheet at the footprint, carry folded mist along the tread path and use dimmer, elongated glints. Shorten the closest trajectories. The 306-frame framing scan reports zero flags with a 4% margin and 0.25 m clearance. |
+| [ ] | Further realism | Refine the remaining panel joins under grazing light and compare against a deforming tire footprint. Review fine branch shimmer, translucent water layers and fixed probe reflections in motion. |
+| [ ] | Long-form delivery | Join the optical and storm studies with this sequence at a consistent level of detail. Review the full film independently before making a quality comparison to Three.js. |
+
+Across 1,224 wheel samples the mean absolute nominal gap fell from 1.45 to 0.53 mm and the peak fell from 15.53 to 6.62 mm. The probe casts a vertical ray through each wheel centre into the rendered mesh and subtracts the nominal tire radius. It does not measure rubber compression or contact across the full tread. Steering is authored and the wheels share a path length. [Regression tests](../../test/blackwater.test.mjs)
+
+### Effect isolation
+
+At 960 × 540 with 12 shutter samples, change one input at a time and count pixels whose largest RGB channel change reaches 3/255. The original frame must reproduce byte for byte after the changes. Measurements use Chrome 159 on Apple M1 Max with WebGL 2 and 4× MSAA. A larger affected area says how widely the effect is visible. It says nothing about how realistic it looks.
+
+| State | Feature | Frame | Change | Affected pixels out of 518,400 |
+| --- | --- | ---: | --- | ---: |
+| [x] | Procedural instancing | 119 | Remove all 374 fir placements while retaining the probe. Separately assert that they share two source meshes. | 466,709 |
+| [x] | PBR textures | 119 | Remove only the course's base color, normal and packed material maps. | 235,188 |
+| [x] | Planar reflection | 155 | Keep the puddle, normal map and direct specular light. Disable its mirrored view. | 109,607 |
+| [x] | Emissive lamps | 55 | Set emission to black on the car, keeping bloom active. | 19,352 |
+| [x] | Bloom | 55 | Leave the light sources in place and disable the bloom pass. | 44,749 |
+| [x] | Volumetric light | 119 | Disable the 14-step mist pass and retain the distance haze and tire wake. | 512,789 |
+| [x] | Color grading | 119 | Remove the ACES curve and use unit exposure. | 498,927 |
+
+[Measurements](../benchmarks/blackwater-effects.json) · [Comparison code](../../benchmarks/blackwater-effects.mjs) · [Local review page generator](../../benchmarks/blackwater-review.mjs)
+
+Run from the repository root. Open `build/blackwater-effects/index.html` to move the divider across each pair. The motion check uses FFmpeg, FFprobe, Python 3 and NumPy. It checks the frame grid, hashes decoded RGB frames and flags large changes for review within each shot.
+
+```sh
+RIFFGLASS_CHROME="/path/to/chrome" node benchmarks/blackwater-effects.mjs
+node benchmarks/blackwater-review.mjs
+python3 benchmarks/blackwater-motion.py docs/examples/sable-pass/blackwater-rs.mp4 --csv build/blackwater-motion.csv
+```
+
+### Interchange and movement
+
+The [assembly test](../../test/blackwater.test.mjs) passes the full coupe through Khronos validation and Three.js r187’s GLTFLoader. The loader recovered 148,920 triangles and 99 materials, including transparent glazing, six clearcoat finishes, eight emissive materials and all four named tire sidewalls. The imported car spans 2.084 m across, 1.524 m high and 4.283 m long. This checks asset interchange. The film itself uses Riffglass WebGL 2.
+
+The [motion audit](../benchmarks/blackwater-motion.json) compares each internal picture to both neighbors within its shot. It checks for a reversal in mean luma of at least 8/255 on both sides. A separate count flags individual pixels brighter than both neighbors by 48/255 or more at 960 × 540. This catches moving glints, fine gravel and thin edges that can disappear in a frame average. The reported patch starts at the top left of the busiest 60 × 60 tile. Check it in the film before attributing a peak to flicker.
+
+### Decoded RS film
+
+All 306 pictures have distinct RGB hashes and exact 60 fps timestamps. Neither shot had a flagged hold, jump or whole-frame flash. A headlamp edge at frame 1 and sunlit gravel at frame 194 produced the highest local transient counts. Inspection shows both crossing the corresponding tile. The MP4 scored 0.9769 mean SSIM and 43.14 dB PSNR against its own rendered frames. These scores measure encoding loss only.
+
+In frames 120–188, look for the reflected lamps below y 840 in the original 1920 × 1080 frames. Count red pixels with R > 110, R − G > 50 and R − B > 50. In x 400–899 and 900–1449 both boxes contain at least 100 such pixels on every frame from 154 through 176, in both the original PNGs and the decoded movie. This is a visibility check for this camera. The separate mirror control above tests what supplied the image.
+
 ## Shot acceptance
 
 | Status | Reference moment | Required result |
@@ -12,7 +68,7 @@ The [18-second reference](https://x.com/threejs/status/2136617940510548213) is a
 | [ ] | Storm at 12.63–15.85 s | Use separate cars with lights that illuminate the road and fog and reflections that move with their sources. Retain readable car paint and silhouettes. Give wet areas distinct boundaries without uniformly glossy terrain. Verify that each feature reads in the encoded motion. |
 | [ ] | Finished cut | Bring the original dawn drift, optical insert and storm into an 18–30 s edit with visual continuity and purposeful cuts. Deliver and decode 1080p60. Review each shot at full size for temporal artifacts, shadow stability, tire contact and highlight clipping. Compare anonymously at matched display size using the [rally review rubric](wet-forest-rally.md#comparison-protocol). |
 
-The first engineering checkpoint is one convincing rear-quarter shot. Work first on the scene's road, forest, spray and contact. Audit the other shots separately before spending on a full-length master.
+The first engineering checkpoint is one convincing rear-quarter shot. Compare the RS sequence to the reference at the same display size and audit the other shots separately before rendering the long edit.
 
 ## Baseline probes
 
@@ -24,8 +80,10 @@ The figures below guide lighting and texture. They measure different composition
 | Reference at 4.18 s | 7.97 | 10.37× |
 | Sable Pass frame 88 | 0.50 | 1.56× |
 | Blackwater Pursuit frame 37 | 1.20 | 2.59× |
+| Blackwater RS frame 114 | 2.82 | 3.88× |
+| Blackwater RS frame 119 | 3.10 | 4.50× |
 
-For the next rear-quarter shot, use at least 2.0/255 road variation and 4:1 lighting separation as initial targets on comparable areas. Visually verify that the added detail comes from the surface and lighting. Use masks or hand-selected regions when changed framing sends a fixed region onto a different subject. Record the crop, chosen frame and renderer. Film quality also depends on motion, optical behavior, composition and temporal stability.
+The WebGL RS master clears the 2.0/255 road target on both rear-quarter frames, with 2.14 and 2.81 on the smaller x 670–820, y 400–475 crop. Frame 114 falls just short of 4:1 lighting separation. Frame 119 clears it. Both retain a softer opening than the reference. Visually verify that the added detail comes from the surface and lighting. Use masks or hand-selected regions when changed framing sends a fixed region onto a different subject. Record the crop, chosen frame and renderer. Film quality also depends on motion, optical behavior, composition and temporal stability.
 
 ## Current evidence
 

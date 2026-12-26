@@ -1,3 +1,4 @@
+use "blackwater.rg"
 use "blackwater-macro.rg"
 use "blackwater-shot.rg"
 use "heritage-car.rg"
@@ -91,3 +92,7 @@ video BlackwaterPursuit60 {
 }
 export BlackwaterPursuit60 to "film/blackwater-pursuit-60.mp4" at 60fps
 export BlackwaterOpticsSoft to "film/blackwater-optics-soft.mp4" at 30fps
+export BlackwaterRun to "film/blackwater-run.mp4" at 60fps
+export BlackwaterCanopy to "film/blackwater-canopy.mp4" at 24fps
+export BlackwaterRS to "film/blackwater-rs.mp4" at 60fps
+export BlackwaterCoupe to "models/blackwater-rs.glb"

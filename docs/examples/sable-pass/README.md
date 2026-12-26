@@ -1,5 +1,41 @@
 # Sable Pass
 
+## Blackwater RS
+
+[Watch the 5.1-second film at 60 fps](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/examples/sable-pass/blackwater-rs.mp4) · [Open the shot source](blackwater-shot.rg) · [Rebuild the assets](blackwater-assets/README.md)
+
+![Copper rally coupe under the firs in Blackwater RS](blackwater-rs.jpg)
+
+The camera tracks the driver and then cuts behind the car as it crosses a sunlit puddle. Both views follow the same suspension, wheel rotation and spray on one 3.6-second source track. At frame 90, the edit changes from 3/5 to 3/4 speed. The 60 fps output samples that motion directly through a 152° shutter. There is no soundtrack.
+
+From the repository root, with Node.js, FFmpeg, FFprobe and Chrome available, run the following commands. Install the pinned Chromium or add `--chrome /path/to/chrome` to the render command.
+
+```sh
+node bin/riffglass.mjs build BlackwaterCoupe --project docs/examples/sable-pass
+node docs/examples/sable-pass/inspect-rs.mjs
+node bin/riffglass.mjs framing BlackwaterRS --project docs/examples/sable-pass \
+  --preset 1080p --subject bw-car --margin 0.04
+node bin/riffglass.mjs render BlackwaterRS --project docs/examples/sable-pass \
+  --preset 1080p --renderer webgl --temporal 12
+node bin/riffglass.mjs verify-film build/film/blackwater-rs.1080p.aa1.t12-s180.webgl.video.manifest.json \
+  --project docs/examples/sable-pass --compare
+```
+
+For a single frame add `--frame 155` to the render command. Open `build/models/blackwater-rs.html` in a WebGL 2 browser to rotate the car under studio lights. Find the assembled model in `build/models/blackwater-rs.glb` under the example directory. Use `BlackwaterRun` for the unretimed chase view.
+
+| Feature | Where to look |
+| --- | --- |
+| Procedural instancing | [The forest](blackwater.rg) places 374 firs from two shared meshes. Nearby trees switch detail with distance. |
+| PBR textures | The wet course combines a color map, tangent-space normals and a packed material map with procedural rut roughness. |
+| Planar reflections | The camera dips at the puddle. At frame 155 two red lamp arrays appear upside down under the car. A normal map breaks up the water highlight. |
+| Emissive bloom | At frame 55 the projector lenses and running lights glow against dark recesses. Emission and bloom are separately adjustable. |
+| Volumetric light | Sunlight passes through the gaps between branches. The mist samples the sun shadow maps along the view ray. The [tire wake](wake.rg) uses separate layers of spray, droplets and gravel. |
+| Color grading | Each shot uses ACES tone mapping with its own exposure. The front view lifts the driver out of shadow and the rear view protects sunlit highlights. |
+
+The WebGL reflection and bloom passes need floating-point color attachments. The canopy HDR provides fixed indirect light and paint reflections. The puddle renders the moving scene from a mirrored camera. For a breakdown, run [the effect comparisons](https://github.com/vaishakh3/riffglass/blob/main/benchmarks/blackwater-effects.mjs) from a source checkout.
+
+## Original Sable Pass
+
 A copper-and-ivory rally coupe crosses a wet spruce hollow. A low front tracking shot cuts to the rear quarter, where a puddle catches the wheel and tail lights as the car passes. The terrain, car, wheel motion, lights, and cut are authored in Riffglass.
 
 ![The coupe in a spruce hollow, with its rear wheel and tail light reflected in a puddle](puddle.jpg)

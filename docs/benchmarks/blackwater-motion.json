@@ -1,0 +1,100 @@
+{
+  "source": {
+    "width": 1920,
+    "height": 1080,
+    "color_range": "tv",
+    "color_space": "bt709",
+    "avg_frame_rate": "60/1",
+    "nb_frames": "306",
+    "sha256": "f7d7c766a3bb212bf18c1c63928bf9a83c2c5af0ea06c7ce4165e1f15295d374"
+  },
+  "unique_rgb_frames": 306,
+  "cut_change": 45.937679290771484,
+  "shots": {
+    "approach": {
+      "frames": 90,
+      "median_change": 5.769140720367432,
+      "p95_change": 6.384383678436279,
+      "near_holds": [],
+      "jump_candidates": [],
+      "flash_candidates": [],
+      "bright_transients": {
+        "mean_pixels": 609.0113636363636,
+        "peak_pixels": 1210,
+        "peak_frame": 1,
+        "peak_patch_xy": [
+          600,
+          300
+        ]
+      }
+    },
+    "pursuit": {
+      "frames": 216,
+      "median_change": 9.562320709228516,
+      "p95_change": 11.303277969360352,
+      "near_holds": [],
+      "jump_candidates": [],
+      "flash_candidates": [],
+      "bright_transients": {
+        "mean_pixels": 2147.5654205607475,
+        "peak_pixels": 4281,
+        "peak_frame": 194,
+        "peak_patch_xy": [
+          120,
+          480
+        ]
+      }
+    }
+  },
+  "pool_red_spans_inclusive": {
+    "either": [
+      [
+        149,
+        176
+      ]
+    ],
+    "both": [
+      [
+        154,
+        176
+      ]
+    ]
+  },
+  "probes": [
+    {
+      "frame": 114.0,
+      "road_box": 2.818267345428467,
+      "road_inner": 2.141874313354492,
+      "opening_ratio": 3.881728172302246,
+      "hot_pct": 0.11530671296296295
+    },
+    {
+      "frame": 119.0,
+      "road_box": 3.0984604358673096,
+      "road_inner": 2.80708646774292,
+      "opening_ratio": 4.502073287963867,
+      "hot_pct": 0.16748649691358025
+    },
+    {
+      "frame": 155.0,
+      "road_box": 3.85197114944458,
+      "road_inner": 3.937615394592285,
+      "opening_ratio": 2.739903450012207,
+      "hot_pct": 0.47092013888888884
+    },
+    {
+      "frame": 251.0,
+      "road_box": 6.951706886291504,
+      "road_inner": 5.829028129577637,
+      "opening_ratio": 3.653874397277832,
+      "hot_pct": 0.11501736111111112
+    },
+    {
+      "frame": 305.0,
+      "road_box": 7.902888298034668,
+      "road_inner": 7.375666618347168,
+      "opening_ratio": 1.6782424449920654,
+      "hot_pct": 0.08193479938271606
+    }
+  ]
+}

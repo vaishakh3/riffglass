@@ -142,3 +142,103 @@ pub fn blackwaterScene(nodes: List<Node3D>, view: View3D) -> Scene3D {
         .withMist(92m, "#bdc3ba", 0.46, 16, 0.35m, 4.3m)
         .withBloom(0.11, 1.19).graded(0.72, "aces")
 }
+
+// Rain has pooled in the ruts. The coarse field follows the bend. All three
+// maps share a 3.2 m repeat in world space across every terrain patch.
+input silt: Texture = textureFile("media/objects/531434cc43a187cac9a3c9619447f23386bd0e2ea184282ee21a6d1d10579003.rgmedia")
+input slate: Texture = textureFile("media/objects/80240ca30bee18a9cb0ea58694a9c92aacb5aa9a597dffdd22c3f3b2206d1841.rgmedia")
+input finishMap: Texture = textureFile("media/objects/61deb69420a343379ee83128bb75c4017fe5601d552a499d11392fecb7af2a6e.rgmedia")
+
+fn runSurface() -> Surface {
+    let path = x.subtract(center)
+    let wash = noiseField(x.scale(2.8), z.scale(2.1), 479)
+    let churn = noiseField(path.scale(8.7), z.scale(1.9), 89)
+    let track = shoulder
+    let lane = track.smoothstep(2.90, 4.14).oneMinus()
+    let trench = rut
+    let runs = noiseField(path.scale(3.1), z.scale(0.42), 74)
+    let wet = runs.scale(0.65).add(churn.scale(0.31)).add(trench.scale(0.33))
+        .add(wash.scale(0.13)).smoothstep(0.43, 0.83).multiply(lane)
+    let soil = colorField("#534d4a").mix(colorField("#b7aba4"), churn.scale(0.46).add(runs.scale(0.64)))
+    let edge = colorField("#68704b")
+    return surface(edge.mix(soil, lane).mix(colorField("#292827"), wet.scale(0.81)))
+        .withRoughness(wet.scale(-0.68, 0.88))
+}
+const bed = runSurface()
+
+fn runTile(i: Int) -> Node3D {
+    let col = i % 4
+    let row = round((i - col) / 4)
+    let mesh = grade.patch(col * 24, row * 32, 24, 32).material(0.014, 0.58)
+        .withSurface(bed).withTexture(silt).withNormalMap(slate, 0.76)
+        .withSurfaceMap(finishMap).repeatTextures(30, 45).smoothTextures(8, "linear")
+    return object3d("bw-ground-" + text(i), mesh, zero)
+}
+const course = range(24).map(i => runTile(i))
+input fir: Mesh = meshFile("blackwater-assets/fir.glb")
+input farFir: Mesh = meshFile("blackwater-assets/fir-distant.glb")
+fn firTree(i: Int) -> Node3D {
+    let side = (i % 2) * 2 - 1
+    let z = -65m + seeded(346, i) * 113m
+    // Allow the full crown to clear the chase rail, even on the outside turn.
+    let scale = 0.53 + seeded(333, i) * 1.28
+    let x = side * (4.35m + 2.15m * scale + seeded(340, i) * 4.19m)
+    let at = blackwaterRoad(z, x)
+    return object3d("bw-fir-" + text(i), fir, at, yaw = seeded(55, i) * 360deg,
+        roll = (seeded(44, i) - 0.5) * 8deg, scale = scale)
+        .withDetail(26m, farFir)
+}
+fn copse(i: Int) -> Node3D {
+    let side = (i % 2) * 2 - 1
+    let z = -70m + seeded(912, i) * 119m
+    let size = 0.74 + seeded(620, i) * 1.71
+    let x = side * (7.4m + size * 2.65m + seeded(235, i) * 26m)
+    return object3d("bw-copse-" + text(i), farFir, blackwaterRoad(z, x),
+        yaw = seeded(16, i) * 360deg, scale = size)
+}
+// The road disappears behind two irregular ranks along the far ridge.
+fn skyline(i: Int) -> Node3D {
+    let x = 14m - (i % 18) * 2.78m + seeded(266, i) * 1.52m
+    let z = 41m + seeded(267, i) * 9.6m + roundDown(i / 18) * 9.1m
+    let height = blackwaterHeight(x, z) - 0.18m
+    return object3d("bw-copse-sky-" + text(i), farFir, point3(x, height, z),
+        yaw = seeded(273, i) * 360deg, scale = 0.83 + seeded(277, i) * 0.98)
+}
+const wood = range(82).map(i => firTree(i)).concat(range(256).map(i => copse(i))).concat(range(36).map(i => skyline(i)))
+// Dark, low stems bridge the open strip of soil between the larger rushes.
+const tuft = grass.scale(0.72, 0.47, 0.65).paint("#555930").material(0.01, 0.82).castsShadow(false)
+fn verge(i: Int) -> Node3D {
+    let side = (i % 2) * 2 - 1
+    let z = 44m - 94m * seeded(617, i)
+    let x = side * (3.24m + 3.36m * seeded(807, i) * seeded(141, i))
+    return object3d("bw-tuft-" + text(i), tuft, blackwaterRoad(z, x),
+        yaw = seeded(618, i) * 360deg, scale = 0.64 + 0.76 * seeded(391, i))
+}
+const lowerBank = range(292).map(i => verge(i))
+const rim = point3(-8.3m, 4.9m, -13m)
+input brokenCloud: Texture = daylight(rim, 6.6, 1.8, haze = 0.006, clouds = 0.42)
+
+fn runSet(nodes: List<Node3D>, view: View3D) -> Scene3D {
+    return scene3d(nodes.concat(course), view, "#91a8af")
+        .withInstances(wood.concat(stones).concat(grasslands).concat(lowerBank))
+        .lit(rim, "#ffdfaf", 2.48, "#adcae1", 0.67).withGround("#494341")
+        .withShadows(0.98).withShadowMaps(2048, 2)
+        .withHaze("#84a3ad", 0.016, "srgb")
+        .withMist(79m, "#bac9d4", 0.54, 14, 0.47m, 6.2m)
+        .withBloom(0.14, 1.07).graded(0.92, "aces")
+}
+
+
+// Capture the unoccupied bend once. Its trees, pavement and openings in
+// the canopy provide the indirect light and reflections during the shot.
+const probeEye = blackwaterRoad(7m).add(point3(0m, 1.27m, 0m))
+const probeView = perspective(probeEye, probeEye.add(point3(0m, 0m, -1m)), 90deg)
+pub video BlackwaterCanopy {
+    let forest = runSet([], probeView).withSkyImage(brokenCloud, 0.097, true, shownAt = 0.24)
+    sequence [sceneShot(forest, 1s)]
+}
+
+input canopyLight: Texture = skyFile("blackwater-assets/canopy.hdr")
+pub fn runScene(nodes: List<Node3D>, view: View3D) -> Scene3D {
+    return runSet(nodes, view).withSkyImage(canopyLight, 2.2, true, shownAt = 1.48)
+}
