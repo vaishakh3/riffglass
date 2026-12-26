@@ -1506,6 +1506,10 @@ ${graphics.thinFilm.shader('glsl')}`);
       gl.deleteRenderbuffer(mirrorTarget.depths);
     }
     mirrorTarget = floatTarget(width, height);
+    // A mirror may enter the view after the sky and maps have warmed up.
+    // Remove its attachment from the sampler before the first untextured
+    // draw in a batch that also contains textured objects.
+    gl.bindTexture(gl.TEXTURE_2D, white);
     mirrorTarget.depths = gl.createRenderbuffer();
     gl.bindRenderbuffer(gl.RENDERBUFFER, mirrorTarget.depths);
     gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT32F, width, height);
@@ -1897,24 +1901,31 @@ ${graphics.thinFilm.shader('glsl')}`);
       scene = { ...scene, objects: scene.objects.map(object => object.instance
         ? { ...object.instance, position: object.position, yaw: object.yaw, scale: object.scale, drift: object.drift } : object) };
     }
-    const glass = scene.light && floats && scene.objects.find(mirrors);
+    // All mirror surfaces use the first plane. Even when its owner is offscreen
+    // another instance can still need the capture. Test the actual pupil view.
+    const surfaces = scene.light && floats && scene.objects.filter(mirrors);
+    const glass = surfaces?.length && surfaces.some(graphics.frustum(scene.view, canvas.width / canvas.height)) ? surfaces[0] : undefined;
     const clear = glass && glass.mesh.find(part => part.mirror?.clear)?.mirror.clear;
     const reflection = glass && graphics.reflectedView(glass, scene.view, graphics.cameraBasis(scene.view));
+    let shadowObjects = scene.objects;
     if (glass) {
       const others = { ...scene, objects: scene.objects.filter(object => !mirrors(object)) };
+      // Only the caster snapshot may be shared. Each pass still computes its own
+      // projection keys from every receiver, including a non-casting mirror.
+      if (surfaces.every(object => object.mesh.every(part => part.noShadow))) shadowObjects = others.objects;
       draw(others, glass.position[1], false, clear ? 0 : undefined, undefined, reflection);
       if (reflection.blur) softenMirror(reflection.blur);
       if (clear) draw(others, glass.position[1], false, clear, graphics.waterLens(glass));
     }
     if (!reflection?.blur) freeMirrorTemp();
-    draw(scene, undefined, Boolean(glass), clear, glass ? glass.position[1] : 0, reflection);
+    draw(scene, undefined, Boolean(glass), clear, glass ? glass.position[1] : 0, reflection, shadowObjects);
     if (reflection?.blur) metrics.calls += 2;
   }
   // Capture the scene from the reflected camera. The visible mirror
   // reads the picture at the matching screen pixel.
   // With `clear`, the mirror's picture is the left half of an image twice as wide, and what shows through water
   // `clear` meters deep to the eye is drawn into the right half (`clear` 0 draws the mirror's half).
-  function draw(scene, mirrorLevel, mirrored, clear, lens, reflection) {
+  function draw(scene, mirrorLevel, mirrored, clear, lens, reflection, shadowObjects = scene.objects) {
     const { objects, background, light } = scene;
     const capture = mirrorLevel !== undefined;
     const previous = direct;
@@ -1952,7 +1963,7 @@ ${graphics.thinFilm.shader('glsl')}`);
     const casters = (light?.lamps ?? []).flatMap((lamp, index) => lamp.shadows > 0 ? [index] : []);
     // Snapshot only the projection inputs. A changed exposure, shadow strength or light
     // color can use the very same depths. Moving the view can shift a fine sun map alone.
-    const state = sunFrame || casters.length ? shadowState(objects) : (casting = undefined);
+    const state = sunFrame || casters.length ? shadowState(shadowObjects) : (casting = undefined);
     const parts = sunFrame ? [sunFrame, sunFrame.focus, sunFrame.around] : [];
     const sunKeys = parts.map(part => part && [part.center, part.radius, part.deep, sunFrame.toSun, sunFrame.size].join());
     const redraw = sunKeys.map((key, i) => Boolean(key && key !== state.sun[i]));
