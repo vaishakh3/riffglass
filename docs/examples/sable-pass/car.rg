@@ -20,7 +20,34 @@ fn lamp(part: Mesh, paint: String, glow: String, strength: Float) -> Mesh {
 pub const tireRadius: Length = control(0.335m, min = 0.30m, max = 0.38m, step = 0.005m,
     label = "Tire radius", description = "Sets the wheel radius across the exported car and animated stage shots.")
 
+fn canopyRoof(glazed: Bool) -> Mesh {
+    if glazed {
+        return loft([
+            section(-0.48m, 1.22m, 0.044m, y = 1.398m, exponent = 5),
+            section(0.43m, 1.23m, 0.056m, y = 1.425m, exponent = 5),
+            section(0.56m, 1.21m, 0.046m, y = 1.397m, exponent = 5)
+        ], 20).smooth(30deg)
+    }
+    return loft([
+        section(-0.48m, 0.93m, 0.044m, y = 1.398m, exponent = 5),
+        section(0.43m, 1.05m, 0.056m, y = 1.425m, exponent = 5),
+        section(0.98m, 0.92m, 0.046m, y = 1.264m, exponent = 5)
+    ], 20).smooth(30deg)
+}
+
+fn glazing(cabin: Mesh, glazed: Bool) -> Mesh {
+    let pane = cabin.paint("#253b43").material(0.43, 0.18).clearcoat(0.68, 0.14)
+    if glazed {
+        return pane.opacity(0.49).castsShadow(false)
+    }
+    return pane
+}
+
 asset Body() -> Mesh {
+    return coupeBody(false)
+}
+
+pub fn coupeBody(glazed: Bool) -> Mesh {
     let shell = loft([
         section(-2.05m, 1.61m, 0.39m, y = 0.59m, exponent = 4),
         section(-1.83m, 1.81m, 0.50m, y = 0.65m, exponent = 5),
@@ -45,11 +72,7 @@ asset Body() -> Mesh {
         section(1.14m, 1.34m, 0.49m, y = 0.996m, exponent = 5),
         section(1.48m, 1.22m, 0.26m, y = 0.91m, exponent = 4)
     ], 28).smooth(25deg)
-    let roof = loft([
-        section(-0.48m, 0.93m, 0.044m, y = 1.398m, exponent = 5),
-        section(0.43m, 1.05m, 0.056m, y = 1.425m, exponent = 5),
-        section(0.98m, 0.92m, 0.046m, y = 1.264m, exponent = 5)
-    ], 20).smooth(30deg)
+    let roof = canopyRoof(glazed)
     let skirt = roundedBox(1.74m, 0.145m, 3.93m, 0.065m).smooth().at(0m, 0.37m, 0m)
     let air = roundedBox(1.35m, 0.158m, 0.084m, 0.031m, 3).smooth().at(0m, 0.478m, -2.059m)
     let front = roundedBox(0.53m, 0.103m, 0.074m, 0.032m, 3).smooth()
@@ -68,7 +91,7 @@ asset Body() -> Mesh {
     let accent = roundedBox(0.044m, 0.245m, 0.085m, 0.016m).smooth().rotate(-25deg, 0deg, 0deg)
     var pieces = [
         painted(skin, copper).namedPart("body"),
-        cabin.paint("#253b43").material(0.43, 0.18).clearcoat(0.68, 0.14).namedPart("glass"),
+        glazing(cabin, glazed).namedPart("glass"),
         painted(roof, porcelain).namedPart("roof"),
         rubber(skirt).namedPart("sill"),
         rubber(air).namedPart("grille"),

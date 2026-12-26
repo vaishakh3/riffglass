@@ -1,0 +1,143 @@
+{
+  "target": "BlackwaterPursuit",
+  "fingerprint": "855d35b0e0232974b8e5d9b84d9d8a77e03a78d912721bf2046f1c8e9dd124ff",
+  "fps": "24",
+  "width": 640,
+  "height": 360,
+  "counts": [
+    6,
+    12,
+    24
+  ],
+  "baseline": 128,
+  "frames": [
+    {
+      "index": 37,
+      "angle": 108,
+      "reference": {
+        "sha256": "f411a3ab1bfe806743353c03a5c17d98de9de703aedf8ed7458e081b515f242d",
+        "elapsedMs": 9745.693167000001
+      },
+      "comparisons": [
+        {
+          "samples": 6,
+          "meanRGB": 0.9503269675925926,
+          "p95MaxRGB": 5,
+          "shareOver8": 0.021762152777777776,
+          "linearRMSE": 0.006801102112221785,
+          "peak": 70,
+          "sha256": "7357d217d77ca7db84ba81541001ccf2e6cef6fcc08c7ea7ebf4cb42128b5d1a",
+          "elapsedMs": 2701.1733749999994
+        },
+        {
+          "samples": 12,
+          "meanRGB": 0.5245847800925926,
+          "p95MaxRGB": 2,
+          "shareOver8": 0.009188368055555556,
+          "linearRMSE": 0.0037539472275844323,
+          "peak": 49,
+          "sha256": "8dbcfec611c8731cdc675b272f76fa9176a0ac7e3ece438512231d7041a9b4e5",
+          "elapsedMs": 2977.551541
+        },
+        {
+          "samples": 24,
+          "meanRGB": 0.27902633101851854,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.003081597222222222,
+          "linearRMSE": 0.0019457120606654855,
+          "peak": 29,
+          "sha256": "d64852373b2df77df62a00c2c5763eefbe61c6849d41eaa7fc939d1b9c738b53",
+          "elapsedMs": 3848.565917
+        }
+      ]
+    },
+    {
+      "index": 52,
+      "angle": 108,
+      "reference": {
+        "sha256": "976993b82d44ceeff4ed94c1bc5dbe4e11fa330020ba78cd5a7ee99a5701c0d8",
+        "elapsedMs": 7308.479791999998
+      },
+      "comparisons": [
+        {
+          "samples": 6,
+          "meanRGB": 0.9125448495370371,
+          "p95MaxRGB": 4,
+          "shareOver8": 0.017044270833333333,
+          "linearRMSE": 0.006105701996826028,
+          "peak": 70,
+          "sha256": "f486a5b3b7f7c0de28b59461c6e6698d4a6a6c6eae18ce4d3bdecd0c5446dae0",
+          "elapsedMs": 430.06466699999964
+        },
+        {
+          "samples": 12,
+          "meanRGB": 0.45708622685185185,
+          "p95MaxRGB": 2,
+          "shareOver8": 0.0033810763888888888,
+          "linearRMSE": 0.003164254951572858,
+          "peak": 51,
+          "sha256": "92e152af6ac60d0ce512c96a15df3ecc114237792019b81538d7d6e311314a5b",
+          "elapsedMs": 661.8152500000015
+        },
+        {
+          "samples": 24,
+          "meanRGB": 0.2271701388888889,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.0004730902777777778,
+          "linearRMSE": 0.001650310304201625,
+          "peak": 25,
+          "sha256": "4fe8a50ccd67d8795d6fdea20f1c0b2640589608aca4f341cef3fbf8996a4953",
+          "elapsedMs": 1529.5135410000003
+        }
+      ]
+    },
+    {
+      "index": 70,
+      "angle": 108,
+      "reference": {
+        "sha256": "f21d776192d4ec439ec9edefce469ebc7348dc777a571c3fc74bcaa8ad7f9909",
+        "elapsedMs": 6725.779084000002
+      },
+      "comparisons": [
+        {
+          "samples": 6,
+          "meanRGB": 1.2983666087962964,
+          "p95MaxRGB": 7,
+          "shareOver8": 0.036293402777777775,
+          "linearRMSE": 0.0076377610168807545,
+          "peak": 71,
+          "sha256": "e8a4966bf4561163820e7d48fea887dc769e1c1677ad7b119d418a5fef696f73",
+          "elapsedMs": 380.29154199999994
+        },
+        {
+          "samples": 12,
+          "meanRGB": 0.6503833912037037,
+          "p95MaxRGB": 3,
+          "shareOver8": 0.009522569444444445,
+          "linearRMSE": 0.003959014035195905,
+          "peak": 39,
+          "sha256": "dedefc3a5a5046a4367e7d2f4c1d05be08fdfe75ba122a9e25cdfeee89297c56",
+          "elapsedMs": 702.250333
+        },
+        {
+          "samples": 24,
+          "meanRGB": 0.32201244212962965,
+          "p95MaxRGB": 2,
+          "shareOver8": 0.0007074652777777778,
+          "linearRMSE": 0.002054220146623276,
+          "peak": 27,
+          "sha256": "7f7bc735a70031649f58d66ee7074973fdcf608318c70fde3ecb15b699061e93",
+          "elapsedMs": 1411.0865830000002
+        }
+      ]
+    }
+  ],
+  "node": "v24.15.0",
+  "renderer": {
+    "backend": "webgl2",
+    "chrome": "159.0.8154.113",
+    "canvas": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "device": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)",
+    "samples": 4
+  }
+}

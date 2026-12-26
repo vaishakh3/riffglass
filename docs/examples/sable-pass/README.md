@@ -8,7 +8,7 @@ A copper-and-ivory rally coupe crosses a wet spruce hollow. A low front tracking
 
 ## Blackwater fidelity studies
 
-Blackwater adds a treaded version of the coupe, generated spruce geometry with two levels of detail, a normal-mapped wet course and separate particle tracks for the translucent plume, droplets and gravel. Compare the originals against the [visual quality plan](https://github.com/vaishakh3/riffglass/blob/main/docs/release/blackwater-quality.md).
+Blackwater adds a treaded version of the coupe, generated spruce geometry with two levels of detail, a normal-mapped wet course and separate particle tracks for the translucent plume, droplets and gravel. Compare the originals against the [visual quality plan](https://github.com/vaishakh3/riffglass/blob/main/docs/release/blackwater-quality.md) and [frame audit](https://github.com/vaishakh3/riffglass/blob/main/docs/release/rally-pixels.md).
 
 [Watch the dawn pursuit](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/examples/sable-pass/blackwater-pursuit.mp4) · [Watch the captured storm shot](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/examples/sable-pass/sable-storm.mp4) · [Watch the traced focus study](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/examples/sable-pass/blackwater-optics.mp4) · [Droplet still](blackwater-optics.jpg)
 
@@ -24,6 +24,17 @@ node bin/riffglass.mjs render SableStorm --project docs/examples/sable-pass \
 ```
 
 The pursuit preview uses six shutter samples per frame. The lens shot traces both boundaries of the water bead. The storm shot reads four moving spotlights from a stage take. The lights scatter in mist and illuminate the road as the cars move. [Spruce generator and asset validation](blackwater-assets/README.md)
+
+### Exposure and materials pass
+
+The [60 fps fidelity still](blackwater-fidelity.jpg) adds a visible cockpit, tinted glazing and wheel contact shadows. The [soft-light optics still](blackwater-optics-soft.jpg) keeps the inverted image while replacing the bright rectangular emitter with a graded light source.
+
+```sh
+node bin/riffglass.mjs render BlackwaterFidelity --project docs/examples/sable-pass \
+  --frame 130 --preset 1080p --renderer webgl --temporal 24
+node bin/riffglass.mjs render BlackwaterOpticsSoft --project docs/examples/sable-pass \
+  --frame 40 --size 480x270
+```
 
 ## Render the film
 

@@ -33,3 +33,17 @@ For the next rear-quarter shot, use at least 2.0/255 road variation and 4:1 ligh
 - Traced frame 40 shows the inverted wheel and orange body through the water bead at 1280 × 720. The background car is blurred. This uses 32 paths per pixel and six bounces. The independently verified 60-frame motion study draws the focus from the car to its image in the bead. High-resolution motion and bokeh stability still need review. [Motion study](../examples/sable-pass/blackwater-optics.mp4) [Optical still](../examples/sable-pass/blackwater-optics.jpg)
 - The storm shot records two cars, four moving spotlights and rain in a 215-tick stage take. On a road-only crop at frame 26, enabling the lights raised mean displayed luma from 96.6 to 189.8 with the camera, geometry and emissive lamp meshes held fixed. Independent decode passed all 90 frames of the 960 × 540 BT.709 preview at 30 fps. The reflections use a local plane and the rain remains sparse compared with the reference. [Storm preview](../examples/sable-pass/sable-storm.mp4)
 - The 87-frame pursuit decodes at 960 × 540 and 24 fps after six shutter samples per frame. All frames pass camera framing checks. Terrain-following wheel mounts cut mean absolute nominal tire contact error from 25.61 mm to 1.55 mm across 348 samples. Weak rear contact shadows and discrete shutter trails on nearby gravel are visible. The fixed lighting and road probes still fall below the first-shot targets. [Pursuit preview](../examples/sable-pass/blackwater-pursuit.mp4)
+
+## Exposure and contact checks
+
+The [pixel audit](rally-pixels.md) profiles 1,096 source frames, records every pixel comparison in the mapped shot windows and marks the unpaired spans. The original scene is dark in the pursuit and has a large bright rectangle in the optics shot. Full-frame error also includes different subjects, shots and compositions.
+
+In a separate controlled shutter test, the scene, framing, duration and output resolution are identical across sample counts. The [benchmark](../../benchmarks/blackwater-shutter.mjs) draws three 640 × 360 frames against a 128-sample exposure at the same 108° shutter. Mean RGB error at frames 37, 52 and 70 fell from 0.950, 0.913 and 1.298 out of 255 at six samples to 0.279, 0.227 and 0.322 at 24. The nearest gravel still exposes discrete samples in some frames. [Raw measurements](../benchmarks/blackwater-shutter.json)
+
+```sh
+RIFFGLASS_CHROME="/path/to/chrome" node benchmarks/blackwater-shutter.mjs build/blackwater-shutter
+```
+
+A controlled pursuit frame with additional wheel contact shadows darkened the two rear tire road patches from 49.18 to 25.46 and from 29.31 to 19.22 displayed luma. The trunk patch stayed at 18.92. The enhanced pursuit uses those contact shadows, a visible cockpit behind tinted glazing, and a 270° shutter at 60 fps. The glazing is alpha transmission. The model can be edited and rebuilt from its source. [Glazed asset](../examples/sable-pass/blackwater-assets/README.md)
+
+At optics frame 40, a graded warm emitter replaces the flat rectangular light and the sky contribution rises. At 480 × 270 with 32 paths per pixel, pixels at or above luma 235 fell from 10.56% to 0.19% with the camera, lens, bead and car held fixed. The inverted wheel remains visible. Pixels under luma 16 rose from 20.24% to 24.79%, so separate shadow fill remains a quality target. [Soft-light still](../examples/sable-pass/blackwater-optics-soft.jpg)

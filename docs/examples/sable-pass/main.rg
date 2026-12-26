@@ -1,6 +1,7 @@
 use "blackwater-macro.rg"
 use "blackwater-shot.rg"
 use "heritage-car.rg"
+use "heritage-cabin.rg"
 use "storm.rg"
 use "car.rg"
 use "forest.rg"
@@ -73,3 +74,20 @@ export BlackwaterPursuit to "film/blackwater-pursuit.mp4" at 24fps
 export BlackwaterOptics to "film/blackwater-optics.mp4" at 30fps
 export SableStormRun to "play/sable-storm.html"
 export SableStorm to "film/sable-storm.mp4" at 30fps
+
+export glazedHeritageBody to "models/glazed-coupe.glb"
+
+input fidelityBody: Mesh = meshFile("blackwater-assets/glazed-coupe.glb")
+video BlackwaterFidelity {
+    sequence [blackwaterPursuit(fidelityBody)
+        .withShadowSphere("bw-wheel-fl", tireRadius).withShadowSphere("bw-wheel-fr", tireRadius)
+        .withShadowSphere("bw-wheel-rl", tireRadius).withShadowSphere("bw-wheel-rr", tireRadius)
+        .graded(0.83, "aces").withShutter(270deg)]
+}
+export BlackwaterFidelity to "film/blackwater-fidelity.mp4" at 60fps
+
+video BlackwaterPursuit60 {
+    sequence [blackwaterPursuit().withShutter(270deg)]
+}
+export BlackwaterPursuit60 to "film/blackwater-pursuit-60.mp4" at 60fps
+export BlackwaterOpticsSoft to "film/blackwater-optics-soft.mp4" at 30fps

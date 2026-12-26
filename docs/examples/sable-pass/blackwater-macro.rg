@@ -16,6 +16,12 @@ const bank = box(17m, 7m, 0.42m).paint("#26302a").material(0.01, 0.92)
 const road = sheet(24m, 28m, 2, 2).paint("#3d392e").material(0.05, 0.32)
 const boxLight = sheet(2.8m, 1.9m, 1, 1).rotate(90deg, 0deg, 0deg)
     .paint("#151a0f").material(0, 1, "#fff0ce", 4.8).castsShadow(false)
+const skyBreak = fieldInput("u").scale(2, -1).hypot(fieldInput("v").scale(2, -1))
+    .smoothstep(0.04, 0.98).oneMinus()
+const softLight = sheet(2.8m, 1.9m, 1, 1).rotate(90deg, 0deg, 0deg).material(0, 0.88)
+    .withSurface(surface(colorField("#26302a"))
+        .withEmission(colorField("#eecb97").multiply(skyBreak.scale(2.2))))
+    .castsShadow(false)
 const thinLight = sheet(1.2m, 3.7m, 1, 1).rotate(90deg, 0deg, 0deg)
     .paint("#161a17").material(0, 1, "#d7eda4", 0.45).castsShadow(false)
 
@@ -40,20 +46,24 @@ const objects = [
     object3d("bead", water, beadCenter),
     object3d("ground", road, point3(0m, -0.018m, -2m)),
     object3d("soft-wall", bank, point3(0m, 2.4m, -8.5m)),
-    object3d("gold-window", boxLight, point3(2m, 2.3m, -6.9m)),
     object3d("canopy-break", thinLight, point3(-2.8m, 1.7m, -6.2m))
 ].concat(drops())
 
 const opening = perspective(eye, point3(-0.02m, 0.63m, -4m), 29deg)
 const ending = perspective(point3(-0.02m, 0.684m, 1.29m), beadCenter, 22deg).rolled(-5deg)
-const set = scene3d(objects, opening, "#282d20")
-    .lit(point3(-1.3m, 3.8m, -5m), "#ffe3ab", 2.0, "#a9bbc8", 0.42)
-    .withPanel(point3(-1.18m, 1.44m, 0.48m), beadCenter, 1.4m, 2.8m, "#bfcbdc", 3.1)
-    .withPanel(point3(0.51m, 2.6m, -2m), rallyCenter, 2.8m, 1.8m, "#ffe4ad", 3.7)
-    .graded(0.90, "aces")
+fn lensSet(emitter: Mesh, sky: Float) -> Scene3D {
+    let light = object3d("gold-window", emitter, point3(2m, 2.3m, -6.9m))
+    return scene3d(objects.append(light), opening, "#282d20")
+        .lit(point3(-1.3m, 3.8m, -5m), "#ffe3ab", 2.0, "#a9bbc8", sky)
+        .withPanel(point3(-1.18m, 1.44m, 0.48m), beadCenter, 1.4m, 2.8m, "#bfcbdc", 3.1)
+        .withPanel(point3(0.51m, 2.6m, -2m), rallyCenter, 2.8m, 1.8m, "#ffe4ad", 3.7)
+        .graded(0.90, "aces")
+}
 
-pub fn blackwaterOptics(samples: Int) -> Clip {
-    return sceneShot(set, 2s).moveView(opening, ending)
+pub fn blackwaterOptics(samples: Int, soft: Bool = false) -> Clip {
+    var scene = lensSet(boxLight, 0.42)
+    if soft { scene = lensSet(softLight, 0.68) }
+    return sceneShot(scene, 2s).moveView(opening, ending)
         .withLens(0.033m, focus = 4.9m)
         .withFocus([focusKey(0s, 4.9m), focusKey(0.26s, 4.9m),
             focusKey(1.12s, 0.57m), focusKey(2s, 0.49m)])
@@ -62,3 +72,5 @@ pub fn blackwaterOptics(samples: Int) -> Clip {
 }
 
 pub video BlackwaterOptics { sequence [blackwaterOptics(32)] }
+
+pub video BlackwaterOpticsSoft { sequence [blackwaterOptics(32, soft = true)] }

@@ -68,7 +68,6 @@ fn railPose(i: Int) -> PoseKey {
     return poseKey(120ms * i, road, blackwaterRoad(z + 0.7m).yawTo(blackwaterRoad(z - 0.7m)))
 }
 const rail = group3d("bw-camera-rail", zero).motion(range(31).map(i => railPose(i)))
-const actor = object3d("bw-car", heritageBody, zero, parent = "bw-driver")
 const spray = cinematicTireSpray(range(30).map(i => TireSprayKey(120ms * i, placement(i))),
     seed = 392, cameraOffset = point3(3.43m, 1.45m, 5.30m))
 
@@ -82,14 +81,16 @@ fn trackPool() -> Node3D {
     return object3d("bw-pool", water, at.add(point3(0m, 0.044m, 0m)))
 }
 
-const nodes = [pilot, rail, actor, trackPool(),
+const wheels = [
     wheel("bw-wheel-fl", -0.92m, -1.28m, -5deg), wheel("bw-wheel-fr", 0.92m, -1.28m, -5deg),
     wheel("bw-wheel-rl", -0.92m, 1.28m, 0deg), wheel("bw-wheel-rr", 0.92m, 1.28m, 0deg)]
 const initial = perspective(point3(1.98m, 1.26m, 6.42m), point3(0.24m, 0.81m, -1.41m), 35deg).rolled(-1.25deg)
 const finish = perspective(point3(3.06m, 1.47m, 5.90m), point3(0.13m, 0.93m, -1.33m), 39deg).rolled(1.82deg)
 
-pub fn blackwaterPursuit() -> Clip {
-    return sceneShot(blackwaterScene(nodes.concat(spray), initial), duration)
+pub fn blackwaterPursuit(body: Mesh = heritageBody) -> Clip {
+    let actor = object3d("bw-car", body, zero, parent = "bw-driver")
+    let nodes = [pilot, rail, actor, trackPool()].concat(wheels).concat(spray)
+    return sceneShot(blackwaterScene(nodes, initial), duration)
         .moveView(initial, finish, "inOut").mountedOn("bw-camera-rail").aimedAt("bw-car", 0.75m, 38ms)
         .withPanel(point3(3.14m, 2.12m, 2.91m), point3(-0.25m, 0.11m, -0.62m),
             4.75m, 1.82m, "#e3eaf0", 1.88, space = "target")

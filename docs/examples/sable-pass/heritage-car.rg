@@ -83,11 +83,15 @@ fn cabin() -> Mesh {
     ]).tube(0.012m, 6, 3, 1).smooth()
     let wiper = curve3d([point3(-0.075m, 0.983m, 1.25m), point3(0.09m, 1.12m, 1.078m),
         point3(0.385m, 1.209m, 0.971m)]).tube(0.009m, 6, 2, 1)
+    return heritageCabin(merge([rail.at(0m, 0.958m, 1.239m), polymer(rearTrace), polymer(wiper)]))
+}
+
+pub fn heritageCabin(details: Mesh) -> Mesh {
     let vent = polymer(roundedBox(0.43m, 0.082m, 0.26m, 0.024m, 3))
         .at(0m, 1.448m, -0.23m)
     let cap = enamel(roundedBox(0.40m, 0.039m, 0.22m, 0.014m, 3), flax)
         .at(0m, 1.485m, -0.23m)
-    return merge([rail.at(0m, 0.958m, 1.239m), polymer(rearTrace), polymer(wiper), vent, cap])
+    return merge([details, vent, cap])
 }
 
 fn rearAerodynamics() -> Mesh {
@@ -126,10 +130,14 @@ fn stoneGuards() -> Mesh {
     return merge(pieces)
 }
 
-pub const heritageBody = merge([
-    rallyBody, sideDetail(-1), sideDetail(1), cabin(), rearAerodynamics(), stoneGuards(),
-    rearCluster(-1), rearCluster(1), auxiliaryEye(-1), auxiliaryEye(1)
-])
+pub fn dressHeritage(body: Mesh, details: Mesh) -> Mesh {
+    return merge([
+        body, sideDetail(-1), sideDetail(1), details, rearAerodynamics(), stoneGuards(),
+        rearCluster(-1), rearCluster(1), auxiliaryEye(-1), auxiliaryEye(1)
+    ])
+}
+
+pub const heritageBody = dressHeritage(rallyBody, cabin())
 
 fn rallyTread() -> Mesh {
     let lug = polymer(roundedBox(0.061m, 0.010m, 0.039m, 0.004m, 2), rubberPaint)
