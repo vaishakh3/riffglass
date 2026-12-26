@@ -219,16 +219,21 @@ async function startOfflinePage(width, height, spatial, temporal, antialias, gra
           ? { ...object, waved: meshes.get(object.mesh), get mesh() { return shown(object); } }
           : { ...object, mesh: shown(object) };
       }) };
-      if (!view.lens) {
-        if (createGPUStage) await stage.capture(scene);
-        else stage.render(scene);
+      // With one raw pupil ray per shutter pose the stage already holds
+      // the resolved pose. Keep its off-axis shift and skip the extra
+      // readback, sRGB round trip and canvas upload before shutter resolve.
+      const views = view.lens && graphics.apertureViews(view, false, light?.mist);
+      if (!views || (view.lens.raw && views.length === 1)) {
+        const direct = views ? { ...scene, view: views[0] } : scene;
+        if (createGPUStage) await stage.capture(direct);
+        else stage.render(direct);
         include(stage, caption, captions.get(captionTile));
         continue;
       }
       // Resolve the lens before captions. Subviews share one set of meshes and wave poses.
       aperture ??= makeCanvas().getContext('2d', { alpha: false, willReadFrequently: true });
       const frame = graphics.exposure(width, height);
-      for (const pinhole of graphics.apertureViews(view, false, light?.mist)) {
+      for (const pinhole of views) {
         if (createGPUStage) await stage.capture({ ...scene, view: pinhole });
         else stage.render({ ...scene, view: pinhole });
         aperture.drawImage(stage.canvas, 0, 0);

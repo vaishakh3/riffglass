@@ -367,6 +367,7 @@ video Over { sequence [shotTest.overlay(spread, at = 1s, x = 0.1, y = 0.1, width
 const moving = `
 const glide = perspective(point3(0.8m, 0.45m, 6m), point3(0m, 0m, 0m), 48deg)
 const move = shotTest.withViews([viewKey(0s, optics), viewKey(0.2s, glide, "linear")])
+video Single { sequence [move.withLens(0.9m, 4.7m, 4, 6, smooth = false, sampling = "joint")] }
 video Gather { sequence [move.withLens(0.9m, 4.7m, 16, 6, sampling = "joint")] }
 video Product { sequence [move.withLens(0.9m, 4.7m, 16, 6)] }
 video Still { sequence [shotTest.withLens(0.9m, 4.7m, 16, 6, sampling = "joint")] }
@@ -423,6 +424,15 @@ for (const renderer of ['webgl', 'webgpu']) {
     assert.notDeepEqual(one, plain);
     const [seek] = await browser.render(shots);
     assert.deepEqual(one, seek);
+    const raw = times.map(time => edit('Single').sample(time));
+    const explicit = raw.map((shot, i) => {
+      const pinholes = graphics.apertureViews(shutterPose(shot, i, temporal).view);
+      assert.equal(pinholes.length, 1);
+      return { ...shot, view: pinholes[0] };
+    });
+    const [single, reference] = await browser.render([...raw, ...explicit]);
+    assert.deepEqual(single, reference);
+    assert.notDeepEqual(single, plain);
     const decode = png => decodeStill(png, width).pixels;
     const diff = filmError(decode(one), decode(sampledPng(film, times, width, height, quality)));
     t.diagnostic(JSON.stringify(diff));
