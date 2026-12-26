@@ -53,3 +53,5 @@ On the same Chrome and M1 Max, the [grove harness](../../benchmarks/grove.md) co
 node benchmarks/run.mjs --view grove --instances 4096 --three chunks \
   --size 640x360 --smoke --chrome "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 ```
+
+The [wet-road comparison](../benchmarks/wet-road.md) checks two reflected headlights across three views and a dry control. On this Mac, WebGL2 and WebGPU reproduced every Three.js pixel in the fixture. The comparison isolates a sharp planar reflection.

@@ -1,0 +1,765 @@
+{
+  "width": 400,
+  "height": 224,
+  "fov": 44,
+  "road": {
+    "width": 8,
+    "length": 36,
+    "z": -8
+  },
+  "aims": [
+    0,
+    0.45,
+    -7
+  ],
+  "lamps": [
+    {
+      "name": "amber",
+      "x": -0.71,
+      "color": "#ffb94f"
+    },
+    {
+      "name": "blue",
+      "x": 0.71,
+      "color": "#7daaff"
+    }
+  ],
+  "chassis": {
+    "size": [
+      2,
+      0.53,
+      0.32
+    ],
+    "y": 0.55,
+    "color": "#172129"
+  },
+  "lampSize": [
+    0.32,
+    0.18,
+    0.07
+  ],
+  "samples": 1,
+  "sourceSHA256": "f98823232a8ebee90eebfd439f42806bf619c473386decf81e18177948d921cf",
+  "node": "v24.15.0",
+  "host": {
+    "platform": "darwin",
+    "release": "25.5.0",
+    "arch": "arm64",
+    "cpu": "Apple M1 Max"
+  },
+  "cases": [
+    {
+      "eye": [
+        0,
+        1.5,
+        5.6
+      ],
+      "x": 0,
+      "z": -6.6,
+      "wet": true,
+      "metrics": {
+        "three": {
+          "sha256": "00d08e7cf206c6d127be4999825b7e27f7a024dd85d0c7d18af58c5b138647f3",
+          "lights": {
+            "amber": {
+              "direct": {
+                "x": 184,
+                "y": 110.5,
+                "pixels": 40
+              },
+              "reflected": {
+                "x": 184,
+                "y": 135,
+                "pixels": 32
+              }
+            },
+            "blue": {
+              "direct": {
+                "x": 216,
+                "y": 110.5,
+                "pixels": 40
+              },
+              "reflected": {
+                "x": 216,
+                "y": 135,
+                "pixels": 32
+              }
+            }
+          },
+          "meanRGB": 0,
+          "p95MaxRGB": 0,
+          "shareOver8": 0,
+          "centroidError": 0
+        },
+        "software": {
+          "sha256": "983def8c6ac6681f8bb6e7bb42c5cfde84ac035bd27aefdc9ef7d2043bbe9f96",
+          "lights": {
+            "amber": {
+              "direct": {
+                "x": 184,
+                "y": 110.5,
+                "pixels": 40
+              },
+              "reflected": {
+                "x": 184,
+                "y": 135,
+                "pixels": 32
+              }
+            },
+            "blue": {
+              "direct": {
+                "x": 216,
+                "y": 110.5,
+                "pixels": 40
+              },
+              "reflected": {
+                "x": 216,
+                "y": 135,
+                "pixels": 32
+              }
+            }
+          },
+          "meanRGB": 0.0007217261904761905,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.00002232142857142857,
+          "centroidError": 0
+        },
+        "webgl2": {
+          "sha256": "00d08e7cf206c6d127be4999825b7e27f7a024dd85d0c7d18af58c5b138647f3",
+          "lights": {
+            "amber": {
+              "direct": {
+                "x": 184,
+                "y": 110.5,
+                "pixels": 40
+              },
+              "reflected": {
+                "x": 184,
+                "y": 135,
+                "pixels": 32
+              }
+            },
+            "blue": {
+              "direct": {
+                "x": 216,
+                "y": 110.5,
+                "pixels": 40
+              },
+              "reflected": {
+                "x": 216,
+                "y": 135,
+                "pixels": 32
+              }
+            }
+          },
+          "meanRGB": 0,
+          "p95MaxRGB": 0,
+          "shareOver8": 0,
+          "centroidError": 0
+        },
+        "webgpu": {
+          "sha256": "00d08e7cf206c6d127be4999825b7e27f7a024dd85d0c7d18af58c5b138647f3",
+          "lights": {
+            "amber": {
+              "direct": {
+                "x": 184,
+                "y": 110.5,
+                "pixels": 40
+              },
+              "reflected": {
+                "x": 184,
+                "y": 135,
+                "pixels": 32
+              }
+            },
+            "blue": {
+              "direct": {
+                "x": 216,
+                "y": 110.5,
+                "pixels": 40
+              },
+              "reflected": {
+                "x": 216,
+                "y": 135,
+                "pixels": 32
+              }
+            }
+          },
+          "meanRGB": 0,
+          "p95MaxRGB": 0,
+          "shareOver8": 0,
+          "centroidError": 0
+        }
+      }
+    },
+    {
+      "eye": [
+        -1.4,
+        1.15,
+        4.25
+      ],
+      "x": 0.71,
+      "z": -5.4,
+      "wet": true,
+      "metrics": {
+        "three": {
+          "sha256": "6b147e390f26cc55e662b87d2f2234b1f6d83f545a976f340897e098914a1cfc",
+          "lights": {
+            "amber": {
+              "direct": {
+                "x": 205.5,
+                "y": 112,
+                "pixels": 54
+              },
+              "reflected": {
+                "x": 205.6764705882353,
+                "y": 143.14705882352942,
+                "pixels": 51
+              }
+            },
+            "blue": {
+              "direct": {
+                "x": 245.5,
+                "y": 111.5,
+                "pixels": 45
+              },
+              "reflected": {
+                "x": 244.7127659574468,
+                "y": 142.43617021276594,
+                "pixels": 47
+              }
+            }
+          },
+          "meanRGB": 0,
+          "p95MaxRGB": 0,
+          "shareOver8": 0,
+          "centroidError": 0
+        },
+        "software": {
+          "sha256": "6b147e390f26cc55e662b87d2f2234b1f6d83f545a976f340897e098914a1cfc",
+          "lights": {
+            "amber": {
+              "direct": {
+                "x": 205.5,
+                "y": 112,
+                "pixels": 54
+              },
+              "reflected": {
+                "x": 205.6764705882353,
+                "y": 143.14705882352942,
+                "pixels": 51
+              }
+            },
+            "blue": {
+              "direct": {
+                "x": 245.5,
+                "y": 111.5,
+                "pixels": 45
+              },
+              "reflected": {
+                "x": 244.7127659574468,
+                "y": 142.43617021276594,
+                "pixels": 47
+              }
+            }
+          },
+          "meanRGB": 0,
+          "p95MaxRGB": 0,
+          "shareOver8": 0,
+          "centroidError": 0
+        },
+        "webgl2": {
+          "sha256": "6b147e390f26cc55e662b87d2f2234b1f6d83f545a976f340897e098914a1cfc",
+          "lights": {
+            "amber": {
+              "direct": {
+                "x": 205.5,
+                "y": 112,
+                "pixels": 54
+              },
+              "reflected": {
+                "x": 205.6764705882353,
+                "y": 143.14705882352942,
+                "pixels": 51
+              }
+            },
+            "blue": {
+              "direct": {
+                "x": 245.5,
+                "y": 111.5,
+                "pixels": 45
+              },
+              "reflected": {
+                "x": 244.7127659574468,
+                "y": 142.43617021276594,
+                "pixels": 47
+              }
+            }
+          },
+          "meanRGB": 0,
+          "p95MaxRGB": 0,
+          "shareOver8": 0,
+          "centroidError": 0
+        },
+        "webgpu": {
+          "sha256": "6b147e390f26cc55e662b87d2f2234b1f6d83f545a976f340897e098914a1cfc",
+          "lights": {
+            "amber": {
+              "direct": {
+                "x": 205.5,
+                "y": 112,
+                "pixels": 54
+              },
+              "reflected": {
+                "x": 205.6764705882353,
+                "y": 143.14705882352942,
+                "pixels": 51
+              }
+            },
+            "blue": {
+              "direct": {
+                "x": 245.5,
+                "y": 111.5,
+                "pixels": 45
+              },
+              "reflected": {
+                "x": 244.7127659574468,
+                "y": 142.43617021276594,
+                "pixels": 47
+              }
+            }
+          },
+          "meanRGB": 0,
+          "p95MaxRGB": 0,
+          "shareOver8": 0,
+          "centroidError": 0
+        }
+      }
+    },
+    {
+      "eye": [
+        1.6,
+        0.91,
+        3.1
+      ],
+      "x": -0.64,
+      "z": -4.1,
+      "wet": true,
+      "metrics": {
+        "three": {
+          "sha256": "5993d2efc5788c3e803cf87fde0ed8f08cc1fd1cf3839535fdde8502bdbc3620",
+          "lights": {
+            "amber": {
+              "direct": {
+                "x": 134,
+                "y": 112.5,
+                "pixels": 84
+              },
+              "reflected": {
+                "x": 134.07142857142858,
+                "y": 153,
+                "pixels": 84
+              }
+            },
+            "blue": {
+              "direct": {
+                "x": 185,
+                "y": 113.5,
+                "pixels": 84
+              },
+              "reflected": {
+                "x": 185,
+                "y": 154.5,
+                "pixels": 84
+              }
+            }
+          },
+          "meanRGB": 0,
+          "p95MaxRGB": 0,
+          "shareOver8": 0,
+          "centroidError": 0
+        },
+        "software": {
+          "sha256": "2635058c3eb59faeb6dad970ce42b93f50ff11439eaeec936f131cecb72713b0",
+          "lights": {
+            "amber": {
+              "direct": {
+                "x": 134,
+                "y": 112.5,
+                "pixels": 84
+              },
+              "reflected": {
+                "x": 134.07142857142858,
+                "y": 153,
+                "pixels": 84
+              }
+            },
+            "blue": {
+              "direct": {
+                "x": 185,
+                "y": 113.5,
+                "pixels": 84
+              },
+              "reflected": {
+                "x": 185,
+                "y": 154.5,
+                "pixels": 84
+              }
+            }
+          },
+          "meanRGB": 0.00036086309523809525,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.000011160714285714286,
+          "centroidError": 0
+        },
+        "webgl2": {
+          "sha256": "5993d2efc5788c3e803cf87fde0ed8f08cc1fd1cf3839535fdde8502bdbc3620",
+          "lights": {
+            "amber": {
+              "direct": {
+                "x": 134,
+                "y": 112.5,
+                "pixels": 84
+              },
+              "reflected": {
+                "x": 134.07142857142858,
+                "y": 153,
+                "pixels": 84
+              }
+            },
+            "blue": {
+              "direct": {
+                "x": 185,
+                "y": 113.5,
+                "pixels": 84
+              },
+              "reflected": {
+                "x": 185,
+                "y": 154.5,
+                "pixels": 84
+              }
+            }
+          },
+          "meanRGB": 0,
+          "p95MaxRGB": 0,
+          "shareOver8": 0,
+          "centroidError": 0
+        },
+        "webgpu": {
+          "sha256": "5993d2efc5788c3e803cf87fde0ed8f08cc1fd1cf3839535fdde8502bdbc3620",
+          "lights": {
+            "amber": {
+              "direct": {
+                "x": 134,
+                "y": 112.5,
+                "pixels": 84
+              },
+              "reflected": {
+                "x": 134.07142857142858,
+                "y": 153,
+                "pixels": 84
+              }
+            },
+            "blue": {
+              "direct": {
+                "x": 185,
+                "y": 113.5,
+                "pixels": 84
+              },
+              "reflected": {
+                "x": 185,
+                "y": 154.5,
+                "pixels": 84
+              }
+            }
+          },
+          "meanRGB": 0,
+          "p95MaxRGB": 0,
+          "shareOver8": 0,
+          "centroidError": 0
+        }
+      }
+    },
+    {
+      "eye": [
+        0,
+        1.5,
+        5.6
+      ],
+      "x": 0,
+      "z": -6.6,
+      "wet": false,
+      "metrics": {
+        "three": {
+          "sha256": "9400d724d578056096f76587d2d2cb456a8ba80ce10eddfd5ec5c83710261ef9",
+          "lights": {
+            "amber": {
+              "direct": {
+                "x": 184,
+                "y": 110.5,
+                "pixels": 40
+              },
+              "reflected": null
+            },
+            "blue": {
+              "direct": {
+                "x": 216,
+                "y": 110.5,
+                "pixels": 40
+              },
+              "reflected": null
+            }
+          },
+          "meanRGB": 0,
+          "p95MaxRGB": 0,
+          "shareOver8": 0,
+          "centroidError": null
+        },
+        "software": {
+          "sha256": "9400d724d578056096f76587d2d2cb456a8ba80ce10eddfd5ec5c83710261ef9",
+          "lights": {
+            "amber": {
+              "direct": {
+                "x": 184,
+                "y": 110.5,
+                "pixels": 40
+              },
+              "reflected": null
+            },
+            "blue": {
+              "direct": {
+                "x": 216,
+                "y": 110.5,
+                "pixels": 40
+              },
+              "reflected": null
+            }
+          },
+          "meanRGB": 0,
+          "p95MaxRGB": 0,
+          "shareOver8": 0,
+          "centroidError": null
+        },
+        "webgl2": {
+          "sha256": "9400d724d578056096f76587d2d2cb456a8ba80ce10eddfd5ec5c83710261ef9",
+          "lights": {
+            "amber": {
+              "direct": {
+                "x": 184,
+                "y": 110.5,
+                "pixels": 40
+              },
+              "reflected": null
+            },
+            "blue": {
+              "direct": {
+                "x": 216,
+                "y": 110.5,
+                "pixels": 40
+              },
+              "reflected": null
+            }
+          },
+          "meanRGB": 0,
+          "p95MaxRGB": 0,
+          "shareOver8": 0,
+          "centroidError": null
+        },
+        "webgpu": {
+          "sha256": "9400d724d578056096f76587d2d2cb456a8ba80ce10eddfd5ec5c83710261ef9",
+          "lights": {
+            "amber": {
+              "direct": {
+                "x": 184,
+                "y": 110.5,
+                "pixels": 40
+              },
+              "reflected": null
+            },
+            "blue": {
+              "direct": {
+                "x": 216,
+                "y": 110.5,
+                "pixels": 40
+              },
+              "reflected": null
+            }
+          },
+          "meanRGB": 0,
+          "p95MaxRGB": 0,
+          "shareOver8": 0,
+          "centroidError": null
+        }
+      }
+    },
+    {
+      "eye": [
+        0,
+        1.5,
+        5.6
+      ],
+      "x": 0,
+      "z": -6.6,
+      "wet": true,
+      "metrics": {
+        "three": {
+          "sha256": "00d08e7cf206c6d127be4999825b7e27f7a024dd85d0c7d18af58c5b138647f3",
+          "lights": {
+            "amber": {
+              "direct": {
+                "x": 184,
+                "y": 110.5,
+                "pixels": 40
+              },
+              "reflected": {
+                "x": 184,
+                "y": 135,
+                "pixels": 32
+              }
+            },
+            "blue": {
+              "direct": {
+                "x": 216,
+                "y": 110.5,
+                "pixels": 40
+              },
+              "reflected": {
+                "x": 216,
+                "y": 135,
+                "pixels": 32
+              }
+            }
+          },
+          "meanRGB": 0,
+          "p95MaxRGB": 0,
+          "shareOver8": 0,
+          "centroidError": 0
+        },
+        "software": {
+          "sha256": "983def8c6ac6681f8bb6e7bb42c5cfde84ac035bd27aefdc9ef7d2043bbe9f96",
+          "lights": {
+            "amber": {
+              "direct": {
+                "x": 184,
+                "y": 110.5,
+                "pixels": 40
+              },
+              "reflected": {
+                "x": 184,
+                "y": 135,
+                "pixels": 32
+              }
+            },
+            "blue": {
+              "direct": {
+                "x": 216,
+                "y": 110.5,
+                "pixels": 40
+              },
+              "reflected": {
+                "x": 216,
+                "y": 135,
+                "pixels": 32
+              }
+            }
+          },
+          "meanRGB": 0.0007217261904761905,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.00002232142857142857,
+          "centroidError": 0
+        },
+        "webgl2": {
+          "sha256": "00d08e7cf206c6d127be4999825b7e27f7a024dd85d0c7d18af58c5b138647f3",
+          "lights": {
+            "amber": {
+              "direct": {
+                "x": 184,
+                "y": 110.5,
+                "pixels": 40
+              },
+              "reflected": {
+                "x": 184,
+                "y": 135,
+                "pixels": 32
+              }
+            },
+            "blue": {
+              "direct": {
+                "x": 216,
+                "y": 110.5,
+                "pixels": 40
+              },
+              "reflected": {
+                "x": 216,
+                "y": 135,
+                "pixels": 32
+              }
+            }
+          },
+          "meanRGB": 0,
+          "p95MaxRGB": 0,
+          "shareOver8": 0,
+          "centroidError": 0
+        },
+        "webgpu": {
+          "sha256": "00d08e7cf206c6d127be4999825b7e27f7a024dd85d0c7d18af58c5b138647f3",
+          "lights": {
+            "amber": {
+              "direct": {
+                "x": 184,
+                "y": 110.5,
+                "pixels": 40
+              },
+              "reflected": {
+                "x": 184,
+                "y": 135,
+                "pixels": 32
+              }
+            },
+            "blue": {
+              "direct": {
+                "x": 216,
+                "y": 110.5,
+                "pixels": 40
+              },
+              "reflected": {
+                "x": 216,
+                "y": 135,
+                "pixels": 32
+              }
+            }
+          },
+          "meanRGB": 0,
+          "p95MaxRGB": 0,
+          "shareOver8": 0,
+          "centroidError": 0
+        }
+      }
+    }
+  ],
+  "moduleSHA256": {
+    "three.module.js": "104f56145899722094556490d787aae0617cc2fc3382f31df02d724ea1aee341",
+    "three.core.js": "613e370f76638fdef83926642bf256dc9615684922de1ce1f63a8583e5d78578",
+    "Reflector.js": "542861de2dea2e24729a1fa4962424214e1637368017bdd48d5f27eb64dda0fb"
+  },
+  "three": {
+    "version": "187",
+    "chrome": "159.0.8154.113",
+    "device": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)"
+  },
+  "webgl2": {
+    "backend": "webgl2",
+    "chrome": "159.0.8154.113",
+    "canvas": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "device": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)",
+    "samples": 0
+  },
+  "webgpu": {
+    "backend": "webgpu",
+    "chrome": "159.0.8154.113",
+    "canvas": "rgba8unorm",
+    "samples": 1,
+    "device": "apple / metal-3"
+  },
+  "passed": true
+}
