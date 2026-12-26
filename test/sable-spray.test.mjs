@@ -3,6 +3,8 @@ import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { framePng } from '../src/artifacts.mjs';
+import { decodeStill } from '../src/ingest.mjs';
 import { capture } from '../src/jobs.mjs';
 import { core, loadProject } from '../src/project.mjs';
 
@@ -81,4 +83,58 @@ test('Sable Pass seeds spray by its birth pose, retaining paths in a take throug
   assert.ok(burst(20).every(({ scale }) => scale === 0.001));
   assert.ok(burst(0).every(({ scale }) => scale === 0.001));
   assert.deepEqual(burst(8), spray);
+});
+
+test('the film spray keeps soft coverage, droplets and gravel at their own seekable positions', t => {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-film-spray-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const name of ['spray.rg', 'spray-detail.rg']) {
+    copyFileSync(new URL('../docs/examples/sable-pass/' + name, import.meta.url), join(root, name));
+  }
+  writeFileSync(join(root, 'main.rg'), `
+use "spray.rg"
+use "spray-detail.rg"
+const origin = point3(0m, 0m, 0m)
+const eye = point3(2m, 1.5m, 7m)
+const keys = [TireSprayKey(100ms, TireSpraySource(origin, 0deg, 15)),
+    TireSprayKey(220ms, TireSpraySource(point3(0.6m, 0m, -1.5m), 21deg, 15)),
+    TireSprayKey(340ms, TireSpraySource(point3(0.7m, 0m, -3.4m), 44deg, 15))]
+const spray = cinematicTireSpray(keys, cameraOffset = eye)
+const world = scene3d(spray, perspective(eye, origin, 44deg), "#000000")
+    .lit(point3(1m, 2m, 0m), sunStrength = 0.4, skyStrength = 0.3)
+const shot = sceneShot(world, 1.5s)
+video Spray { sequence [shot] }
+video Veil { sequence [shot.onlyObjects(["film-spray-0-2-veil"])] }
+video Slow { sequence [shot.trim(250ms, 750ms).retime(1, 2)] }
+export Spray to "film/spray.mp4" at 24fps
+export Veil to "film/veil.mp4" at 24fps
+export Slow to "film/slow.mp4" at 24fps
+`);
+  writeFileSync(join(root, 'riffglass.json'), JSON.stringify({ format: 1, name: 'Film spray', entry: 'main.rg' }));
+  writeFileSync(join(root, 'riffglass.lock.json'), JSON.stringify({ format: 1, toolchain: '0.1.0', dependencies: [] }));
+  const project = loadProject(root);
+  function sample(target, seconds) {
+    return core.timeline(project.plan(project.target(target)).value).sample(core.decimal(seconds));
+  }
+  const preview = sample('Spray', 0.375);
+  const particle = suffix => preview.objects.find(({ id }) => id === 'film-spray-0-' + suffix);
+  const veil = particle('2-veil');
+  const fan = particle('2-fan');
+  const gravel = particle('gravel');
+  assert.equal(preview.objects.length, 14);
+  assert.equal(new Set(preview.objects.map(({ id }) => id)).size, 14);
+  assert.ok([veil, fan, gravel].every(object => object.position[1] > 0.1 && object.scale > 0.1));
+  assert.ok(fan.position[2] < veil.position[2], 'Airborne droplets carry more of the car’s forward speed');
+  assert.ok(veil.position[2] < gravel.position[2], 'Gravel is thrown behind the finer spray');
+  assert.ok(sample('Spray', 1.25).objects.every(({ scale }) => scale === 0.001));
+  assert.deepEqual(sample('Slow', 0.25).objects, preview.objects);
+  assert.deepEqual(sample('Spray', 0.375).objects, preview.objects);
+
+  const width = 320, height = 180;
+  const image = framePng(sample('Veil', 0.375), width, height);
+  const { pixels } = decodeStill(image, width);
+  const reds = new Set(pixels.filter((_, index) => index % 4 === 0));
+  assert.ok(reds.size >= 10, 'One veil shows a falloff over multiple opacity levels');
+  assert.ok(Math.max(...reds) < 110 && reds.has(0), 'The veil lets the dark background through');
+  assert.deepEqual(framePng(sample('Veil', 0.375), width, height), image);
 });

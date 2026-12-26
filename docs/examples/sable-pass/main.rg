@@ -1,3 +1,7 @@
+use "blackwater-macro.rg"
+use "blackwater-shot.rg"
+use "heritage-car.rg"
+use "storm.rg"
 use "car.rg"
 use "forest.rg"
 use "macro.rg"
@@ -63,3 +67,9 @@ export SableMacro to "film/sable-macro.mp4" at 24fps
 export SableTrial to "play/sable-trial.html"
 export SableReplay to "film/sable-replay.mp4" at 24fps
 export SableReplayPortrait to "film/sable-replay-portrait.mp4" at 24fps
+
+export HeritageCar to "models/sable-rs.glb"
+export BlackwaterPursuit to "film/blackwater-pursuit.mp4" at 24fps
+export BlackwaterOptics to "film/blackwater-optics.mp4" at 30fps
+export SableStormRun to "play/sable-storm.html"
+export SableStorm to "film/sable-storm.mp4" at 30fps

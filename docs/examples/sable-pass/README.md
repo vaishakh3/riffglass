@@ -6,6 +6,25 @@ A copper-and-ivory rally coupe crosses a wet spruce hollow. A low front tracking
 
 [Watch the six-second rally film](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/examples/sable-pass/sable-pass.mp4). The 768 × 432 preview comes from the 1080p master.
 
+## Blackwater fidelity studies
+
+Blackwater adds a treaded version of the coupe, generated spruce geometry with two levels of detail, a normal-mapped wet course and separate particle tracks for the translucent plume, droplets and gravel. Compare the originals against the [visual quality plan](https://github.com/vaishakh3/riffglass/blob/main/docs/release/blackwater-quality.md).
+
+[Watch the dawn pursuit](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/examples/sable-pass/blackwater-pursuit.mp4) · [Watch the captured storm shot](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/examples/sable-pass/sable-storm.mp4) · [Watch the traced focus study](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/examples/sable-pass/blackwater-optics.mp4) · [Droplet still](blackwater-optics.jpg)
+
+```sh
+node bin/riffglass.mjs render BlackwaterPursuit --project docs/examples/sable-pass \
+  --frame 37 --preset 1080p --renderer webgl
+node bin/riffglass.mjs render BlackwaterOptics --project docs/examples/sable-pass \
+  --frame 40 --size 1280x720
+node bin/riffglass.mjs capture SableStormRun --project docs/examples/sable-pass \
+  --input storm-drive.json --out takes/sable-storm.take --compact
+node bin/riffglass.mjs render SableStorm --project docs/examples/sable-pass \
+  --size 960x540 --renderer webgl --temporal 3 --shutter 132
+```
+
+The pursuit preview uses six shutter samples per frame. The lens shot traces both boundaries of the water bead. The storm shot reads four moving spotlights from a stage take. The lights scatter in mist and illuminate the road as the cars move. [Spruce generator and asset validation](blackwater-assets/README.md)
+
 ## Render the film
 
 From the repository root, with Node.js 22 or later and FFmpeg available, run the following commands. Install the pinned Chromium with `npx playwright install chromium`, or pass `--chrome /path/to/chrome`.
